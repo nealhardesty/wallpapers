@@ -40,7 +40,7 @@ WP.defaults('painted-village', {
     snowman: true,
     bandstand: true,        // on the green, hung with garlands
     treeFarm: true,         // Christmas trees in rows up the hill, and the barn that sells them
-    cabin: true,            // the log house up the mountain
+    cabin: true,            // the log lodge up the mountain
     trail: true,            // the way up to it through the woods, with its lanterns
     // Lights and trees
     lights: true,           // strings on the eaves, and bulbs on the grand tree

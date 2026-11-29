@@ -1,7 +1,7 @@
 // Painted Village's scenery, as an underpainting: the sky's place, the
 // mountain, the woods with the cabin's clearing, the trail up to it and
 // the glades cut into them, the ground and its drifts, the pond, the
-// trodden lanes, firs, frosted maples, the grand tree and the toy train's
+// trodden lanes, firs, the grand tree and the toy train's
 // track, lamps, fences, the sledding hill, the snowman, the bonfire. Flat local colour only: the brushwork and the
 // light come after (painted-bake.js). Buildings are in painted-buildings.js.
 // Everything is placed in metres and depth (PaintedLogic.camera).
@@ -74,45 +74,80 @@ const PaintedArt = (() => {
         P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 1.8, ang: 0.1 }); P.line(SNOW, 1.1 * u, g => { g.moveTo(x + rx * 0.3, y + ry * 0.12 - 1.4 * u); g.lineTo(x + rx * 0.52, y + ry * 0.02 - 1.4 * u); });
     }
 
-    // The house up the mountain, in its clearing among the firs: two floors
-    // of logs, lit windows, a lamp by the door, a deck out over the slope
-    // with a hot tub steaming on it, woodsmoke. The way down from its door
-    // is the trail's (trailPath).
+    // The house up the mountain, in its clearing among the firs: a log
+    // lodge, long and low, as a house that size on a mountain is. A middle
+    // block under a steep gable with a great window of glass up into it and
+    // a porch over the door; a wing each side under a snowy roof, a dormer
+    // in each, a stone chimney at each end; a deck out over the slope beyond
+    // the right wing with a hot tub steaming on it, woodsmoke. The way down
+    // from its door is the trail's (trailPath).
     function cabin(P, c) {
-        const { W, hor, u } = P.cam, x = W * c.fx, y = hor - c.up * u, s = 5.2 * u, grp = P.group('cabin', { kind: 'window', far: true });
-        const foot = farFoot(P.cam, 10.5);
-        meadow(P, x - 1 * s, y + 1.1 * s, 14 * s, 3.1 * s, [[0, 0, 1, 1], [-0.5, 0.5, 0.6, 0.8], [0.55, 0.3, 0.5, 0.7], [-0.1, -0.5, 0.7, 0.7]]);
-        // The firs that stand round it.
+        const { W, hor, u } = P.cam, x = W * c.fx, y = hor - c.up * u, s = 4.2 * u, grp = P.group('cabin', { kind: 'window', far: true });
+        const foot = farFoot(P.cam, 10.5), X = k => x + k * s, Y = k => y - k * s;
+        meadow(P, X(3), Y(-1.1), 21 * s, 3.6 * s, [[0, 0, 1, 1], [-0.55, 0.5, 0.5, 0.8], [0.5, 0.35, 0.55, 0.7], [-0.15, -0.5, 0.75, 0.7]]);
+        // The firs that stand round it, the tallest behind the gable.
         P.set({ cls: CLS.UP, foot, m: MAT.FIR, size: 2.6, ang: Math.PI / 2, haze: 0 });
-        for (const [dx, h] of [[-10.5, 11], [-8, 15], [8.5, 14], [11, 10], [14.5, 12], [-13, 8], [-5.6, 17], [6.2, 16]]) P.fill(P.vary([0.16, 0.25, 0.28], 0.15), g => poly(g, [[x + (dx - 1.6) * s, y + 0.5 * s], [x + dx * s, y - h * s], [x + (dx + 1.6) * s, y + 0.5 * s]]));
-        // Two floors of logs under a deep roof, a stone chimney up the gable.
+        for (const [dx, h] of [[-21.5, 8], [-19, 11], [-16.5, 14], [-12, 17], [-6.5, 19], [1.8, 21], [8.5, 18], [14, 15], [18.5, 13], [22, 10], [24.8, 7]]) P.fill(P.vary([0.16, 0.25, 0.28], 0.15), g => poly(g, [[X(dx - 1.9), Y(-0.5)], [X(dx), Y(h)], [X(dx + 1.9), Y(-0.5)]]));
+        // Logs, row on row, with their ends showing at the corners.
+        const logs = (x0, x1, top) => {
+            P.set({ cls: CLS.UP, m: MAT.WOOD, size: 2, ang: 0 });
+            for (let v = 0; v < top - 0.05; v += 0.7) P.fill(P.vary([0.40, 0.28, 0.22], 0.1), g => g.rect(X(x0), Y(Math.min(top, v + 0.7)), (x1 - x0) * s, Math.min(0.74, top - v) * s));
+            P.set({ ang: Math.PI / 2 }); P.fill([0.30, 0.21, 0.17], g => { g.rect(X(x0 - 0.15), Y(top), 0.4 * s, top * s); g.rect(X(x1 - 0.25), Y(top), 0.4 * s, top * s); });
+            P.set({ ang: 0 }); P.fill([0.25, 0.17, 0.14], g => g.rect(X(x0 - 0.1), Y(top * 0.52 + 0.17), (x1 - x0 + 0.2) * s, 0.3 * s));          // the beam between the floors
+        };
+        // The wings: a roof sloping back from us, under snow, hipped at the outer end.
+        const wing = k => {
+            const o = 13.4 * k, i = 4.6 * k, lo = Math.min(o, i), hi = Math.max(o, i);
+            logs(lo, hi, 5.6);
+            P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 2.4, ang: 0 });
+            P.fill(P.vary(SNOW, 0.02), g => poly(g, [[X(o + 0.5 * k), Y(5.35)], [X(i), Y(5.35)], [X(i), Y(8.1)], [X(o - 1.7 * k), Y(8.1)]]));
+            P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.6, ang: 0 }); P.fill([0.26, 0.18, 0.15], g => g.rect(Math.min(X(o + 0.5 * k), X(i)), Y(5.6), (hi - lo + 0.5) * s, 0.3 * s));     // the eave's fascia
+            // A dormer half way along, and the chimney at the end.
+            const dx = 9 * k;
+            P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.6, ang: Math.PI / 2 }); P.fill([0.38, 0.27, 0.21], g => poly(g, [[X(dx - 1.3), Y(5.9)], [X(dx - 1.3), Y(7.3)], [X(dx), Y(8.4)], [X(dx + 1.3), Y(7.3)], [X(dx + 1.3), Y(5.9)]]));
+            P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 1.6, ang: 0 }); P.line(SNOW, 0.5 * s, g => { g.moveTo(X(dx - 1.7), Y(7.0)); g.lineTo(X(dx), Y(8.6)); g.lineTo(X(dx + 1.7), Y(7.0)); });
+            const cx = 12 * k;
+            P.set({ cls: CLS.UP, m: MAT.STONE, size: 2, ang: Math.PI / 2 }); P.fill(P.vary([0.50, 0.47, 0.50], 0.06), g => g.rect(X(cx - 0.7), Y(9.6), 1.4 * s, 4.6 * s));
+            P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 2 }); P.fill(SNOW, g => ell(g, X(cx), Y(9.7), 0.95 * s, 0.38 * s));
+            P.smoke(X(cx), Y(10), 9 * u, 30);
+            return dx;
+        };
+        const dormers = [wing(-1), wing(1)];
+        // The middle block, nearer by its depth than the wings, under its steep gable.
+        logs(-4.6, 4.6, 6.6);
         P.set({ cls: CLS.UP, m: MAT.WOOD, size: 2, ang: 0 });
-        for (let v = 0; v < 7.9; v += 0.8) P.fill(P.vary([0.40, 0.28, 0.22], 0.1), g => g.rect(x - 5 * s, y - (v + 0.8) * s, 10 * s, 0.84 * s));
-        P.fill([0.36, 0.25, 0.20], g => poly(g, [[x - 5 * s, y - 8 * s], [x, y - 11.2 * s], [x + 5 * s, y - 8 * s]]));
-        P.fill([0.25, 0.17, 0.14], g => g.rect(x - 5.2 * s, y - 4.3 * s, 10.4 * s, 0.34 * s));          // the beam between the floors
-        P.set({ m: MAT.STONE, size: 2 }); P.fill([0.50, 0.47, 0.50], g => g.rect(x + 2.6 * s, y - 12.4 * s, 1.5 * s, 4.8 * s));
+        for (let v = 6.6; v < 9.9; v += 0.7) { const w = 4.6 * (1 - (v + 0.35 - 6.6) / 3.4); if (w > 0.2) P.fill(P.vary([0.40, 0.28, 0.22], 0.1), g => g.rect(X(-w), Y(v + 0.7), 2 * w * s, 0.74 * s)); }
         P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 2.4, ang: 0 });
-        P.line(SNOW, 1.1 * s, g => { g.moveTo(x - 6 * s, y - 7.7 * s); g.lineTo(x, y - 11.5 * s); g.lineTo(x + 6 * s, y - 7.7 * s); });
-        P.fill(SNOW, g => ell(g, x + 3.35 * s, y - 12.5 * s, 1.0 * s, 0.4 * s));
-        P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.6, ang: Math.PI / 2 }); P.fill([0.26, 0.15, 0.12], g => g.rect(x - 0.8 * s, y - 2.6 * s, 1.6 * s, 2.6 * s));
-        // Lit windows: two beside the door, three upstairs, one small in the gable.
-        const pane = (cx, cy, w, h) => {
-            P.set({ cls: CLS.SELF, m: MAT.GLASS, size: 1.6, haze: 0.1 });
+        P.line(SNOW, 1.0 * s, g => { g.moveTo(X(-5.6), Y(6.2)); g.lineTo(X(0), Y(10.3)); g.lineTo(X(5.6), Y(6.2)); });
+        // Lit windows.
+        const pane = (cx, cy, w, h, bars = 1) => {
+            P.set({ cls: CLS.SELF, m: MAT.GLASS, size: 1.6, haze: 0.1, ang: 0 });
             P.fill('#ffd27a', g => g.rect(cx - w / 2, cy - h / 2, w, h));
             P.glowRect(grp, 'rgba(255,196,100,0.95)', cx - w / 2, cy - h / 2, w, h);
-            P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.4, haze: 0 }); P.fill([0.24, 0.15, 0.12], g => { g.rect(cx - 0.07 * s, cy - h / 2, 0.14 * s, h); g.rect(cx - w / 2, cy - 0.07 * s, w, 0.14 * s); });
-            P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 1.6 }); P.line(SNOW, 0.26 * s, g => { g.moveTo(cx - w / 2 - 0.1 * s, cy + h / 2 + 0.1 * s); g.lineTo(cx + w / 2 + 0.1 * s, cy + h / 2 + 0.1 * s); });
+            P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.4, haze: 0 }); P.fill([0.24, 0.15, 0.12], g => { for (let i = 1; i <= bars; i++) g.rect(cx - w / 2 + w * i / (bars + 1) - 0.07 * s, cy - h / 2, 0.14 * s, h); g.rect(cx - w / 2, cy - 0.07 * s, w, 0.14 * s); });
+            P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 1.6 }); P.line(SNOW, 0.24 * s, g => { g.moveTo(cx - w / 2 - 0.1 * s, cy + h / 2 + 0.1 * s); g.lineTo(cx + w / 2 + 0.1 * s, cy + h / 2 + 0.1 * s); });
         };
-        for (const dx of [-3.1, 3.1]) pane(x + dx * s, y - 2.05 * s, 1.8 * s, 1.7 * s);
-        for (const dx of [-3.1, 0, 3.1]) pane(x + dx * s, y - 6.1 * s, 1.7 * s, 1.6 * s);
-        pane(x, y - 9.3 * s, 1.0 * s, 0.9 * s);
-        // The deck, out over the slope on posts at the downhill end, with split logs stacked under it.
-        const d0 = x + 5 * s, d1 = x + 13.2 * s, back = y - 2.5 * s, front = y - 0.9 * s, tub = P.group('cabin.tub', { kind: 'porch', far: true });
+        for (const k of [-1, 1]) for (const dx of [6.6, 9.1, 11.5]) { pane(X(dx * k), Y(1.7), 1.4 * s, 1.5 * s); pane(X(dx * k), Y(4.15), 1.3 * s, 1.3 * s); }
+        for (const dx of dormers) pane(X(dx), Y(6.75), 1.2 * s, 1.0 * s);
+        for (const dx of [-3.1, 3.1]) pane(X(dx), Y(1.75), 1.6 * s, 1.7 * s);
+        // The great window: three tall lights up the middle and a triangle of glass in the gable over them.
+        pane(X(0), Y(5.0), 6.0 * s, 2.6 * s, 3);
+        P.set({ cls: CLS.SELF, m: MAT.GLASS, size: 1.6, haze: 0.1 }); P.fill('#ffd27a', g => poly(g, [[X(-2.7), Y(6.75)], [X(0), Y(8.9)], [X(2.7), Y(6.75)]]));
+        P.glowEll(grp, 'rgba(255,196,100,0.95)', X(0), Y(7.4), 1.5 * s, 0.7 * s);
+        P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.4, haze: 0 }); P.fill([0.24, 0.15, 0.12], g => { g.rect(X(-0.07), Y(8.9), 0.14 * s, 2.15 * s); g.rect(X(-2.7), Y(6.75), 5.4 * s, 0.16 * s); });
+        // The door under its porch, a lantern each side.
+        P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.6, ang: Math.PI / 2 }); P.fill([0.26, 0.15, 0.12], g => g.rect(X(-0.9), Y(2.7), 1.8 * s, 2.7 * s));
+        P.fill([0.22, 0.16, 0.13], g => { g.rect(X(-2.05), Y(3.1), 0.32 * s, 3.1 * s); g.rect(X(1.73), Y(3.1), 0.32 * s, 3.1 * s); });
+        P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 1.8, ang: 0 }); P.fill(SNOW, g => poly(g, [[X(-2.6), Y(3.0)], [X(2.6), Y(3.0)], [X(2.2), Y(3.75)], [X(-2.2), Y(3.75)]]));
+        P.set({ cls: CLS.SELF, m: MAT.GLASS, size: 1.4 });
+        for (const k of [-1.35, 1.35]) { P.fill('#ffe2a0', g => ell(g, X(k), Y(2.1), 0.24 * s, 0.3 * s)); P.glowEll(grp, 'rgba(255,210,120,1)', X(k), Y(2.1), 0.28 * s, 0.32 * s); }
+        // The deck, out over the slope on posts beyond the right wing, with split logs stacked under it.
+        const d0 = X(13.6), d1 = X(20.2), back = Y(2.4), front = Y(0.9), tub = P.group('cabin.tub', { kind: 'porch', far: true });
         P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.4, ang: 0, haze: 0 });
-        for (let v = 0; v < 2; v++) for (let k = 0; k < 4 - v; k++) P.fill(P.vary([0.52, 0.40, 0.30], 0.18), g => ell(g, x + (6.0 + k * 0.75 + v * 0.38) * s, y - (0.1 + v * 0.5) * s, 0.36 * s, 0.26 * s));
+        for (let v = 0; v < 2; v++) for (let k = 0; k < 4 - v; k++) P.fill(P.vary([0.52, 0.40, 0.30], 0.18), g => ell(g, X(14.4 + k * 0.75 + v * 0.38), Y(0.1 + v * 0.5), 0.36 * s, 0.26 * s));
         P.set({ ang: Math.PI / 2 });
-        for (const px of [d0 + 0.3 * s, d0 + 4 * s, d1 - 0.5 * s]) P.fill([0.24, 0.17, 0.14], g => g.rect(px - 0.16 * s, front, 0.32 * s, (1.3 + 1.1 * (px - d0) / (d1 - d0)) * s));
-        P.line([0.24, 0.17, 0.14], Math.max(0.8, 0.14 * s), g => { g.moveTo(d0 + 4 * s, front + 0.2 * s); g.lineTo(d1 - 0.5 * s, front + 1.9 * s); });
+        for (const px of [d0 + 0.3 * s, d0 + 3.4 * s, d1 - 0.5 * s]) P.fill([0.24, 0.17, 0.14], g => g.rect(px - 0.16 * s, front, 0.32 * s, (1.3 + 1.1 * (px - d0) / (d1 - d0)) * s));
+        P.line([0.24, 0.17, 0.14], Math.max(0.8, 0.14 * s), g => { g.moveTo(d0 + 3.4 * s, front + 0.2 * s); g.lineTo(d1 - 0.5 * s, front + 1.9 * s); });
         P.set({ cls: CLS.TOP, m: MAT.WOOD, size: 1.6, ang: 0 }); P.fill([0.80, 0.80, 0.90], g => poly(g, [[d0, back], [d1 - 0.5 * s, back], [d1, front], [d0 - 0.3 * s, front]]));        // its boards, swept
         P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.4, ang: 0 }); P.fill([0.30, 0.21, 0.17], g => g.rect(d0 - 0.3 * s, front, d1 - d0 + 0.3 * s, 0.34 * s));
         // The rail behind, the hot tub, the rail in front.
@@ -122,29 +157,26 @@ const PaintedArt = (() => {
             P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 1.4, ang: 0 }); P.line(SNOW, Math.max(0.9, 0.2 * s), g => { g.moveTo(x0, yy - 1.12 * s); g.lineTo(x1, yy - 1.12 * s); });
         };
         rail(d0 + 0.2 * s, d1 - 0.6 * s, back);
-        const tx = x + 9.3 * s, ty = y - 1.5 * s;          // the tub's foot, in the middle of the boards
+        const tx = X(17.1), ty = Y(1.5), t = 1.15;          // the tub's foot, in the middle of the boards
         P.set({ cls: CLS.UP, m: MAT.WOOD, size: 1.4, ang: Math.PI / 2 });
-        for (let k = -4; k <= 4; k++) P.fill(P.vary([0.56, 0.37, 0.24], 0.12), g => g.rect(tx + (k * 0.4 - 0.21) * s, ty - 1.3 * s, 0.42 * s, (1.3 + 0.2 * Math.sqrt(Math.max(0, 1 - (k / 4.4) ** 2))) * s));
-        P.fill([0.18, 0.13, 0.12], g => { g.rect(tx - 1.8 * s, ty - 0.95 * s, 3.6 * s, 0.13 * s); g.rect(tx - 1.8 * s, ty - 0.38 * s, 3.6 * s, 0.13 * s); });        // its hoops
-        P.fill([0.64, 0.45, 0.30], g => ell(g, tx, ty - 1.3 * s, 1.86 * s, 0.66 * s));
-        P.set({ cls: CLS.SELF, m: MAT.GLASS, size: 1.4, ang: 0, haze: 0 }); P.fill('#66d2d6', g => ell(g, tx, ty - 1.3 * s, 1.52 * s, 0.48 * s));
-        P.glowEll(tub, 'rgba(120,236,232,0.95)', tx, ty - 1.3 * s, 1.52 * s, 0.48 * s); P.halo(tub, tx, ty - 1.35 * s, 2.6 * s);
-        P.smoke(tx, ty - 1.6 * s, 5.5 * u, 30);            // steam off the water
+        for (let k = -4; k <= 4; k++) P.fill(P.vary([0.56, 0.37, 0.24], 0.12), g => g.rect(tx + (k * 0.4 - 0.21) * t * s, ty - 1.3 * t * s, 0.42 * t * s, (1.3 + 0.2 * Math.sqrt(Math.max(0, 1 - (k / 4.4) ** 2))) * t * s));
+        P.fill([0.18, 0.13, 0.12], g => { g.rect(tx - 1.8 * t * s, ty - 0.95 * t * s, 3.6 * t * s, 0.13 * t * s); g.rect(tx - 1.8 * t * s, ty - 0.38 * t * s, 3.6 * t * s, 0.13 * t * s); });        // its hoops
+        P.fill([0.64, 0.45, 0.30], g => ell(g, tx, ty - 1.3 * t * s, 1.86 * t * s, 0.66 * t * s));
+        P.set({ cls: CLS.SELF, m: MAT.GLASS, size: 1.4, ang: 0, haze: 0 }); P.fill('#66d2d6', g => ell(g, tx, ty - 1.3 * t * s, 1.52 * t * s, 0.48 * t * s));
+        P.glowEll(tub, 'rgba(120,236,232,0.95)', tx, ty - 1.3 * t * s, 1.52 * t * s, 0.48 * t * s); P.halo(tub, tx, ty - 1.35 * t * s, 2.6 * t * s);
+        P.smoke(tx, ty - 1.6 * t * s, 5.5 * u, 30);            // steam off the water
         // The rail in front, open before the tub so that we see it; a towel over it; a lantern on the corner post.
-        rail(d0 - 0.2 * s, tx - 2.3 * s, front); rail(tx + 2.3 * s, d1 - 0.1 * s, front);
-        P.set({ cls: CLS.UP, m: MAT.FIG, size: 1.4, ang: Math.PI / 2 }); P.fill([0.78, 0.16, 0.14], g => g.rect(d0 + 0.5 * s, front - 1.16 * s, 0.6 * s, 0.7 * s));
+        rail(d0 - 0.2 * s, tx - 2.3 * t * s, front); rail(tx + 2.3 * t * s, d1 - 0.1 * s, front);
+        P.set({ cls: CLS.UP, m: MAT.FIG, size: 1.4, ang: Math.PI / 2 }); P.fill([0.78, 0.16, 0.14], g => g.rect(d0 + 0.4 * s, front - 1.16 * s, 0.6 * s, 0.7 * s));
         P.set({ cls: CLS.SELF, m: MAT.GLASS, size: 1.4 }); P.fill('#ffe2a0', g => ell(g, d1 - 0.1 * s, front - 1.5 * s, 0.24 * s, 0.3 * s));
         P.glowEll(tub, 'rgba(255,210,120,1)', d1 - 0.1 * s, front - 1.5 * s, 0.28 * s, 0.32 * s); P.halo(tub, d1 - 0.1 * s, front - 1.5 * s, 1.2 * s);
-        // Snow drifted up the wall, a lamp by the door.
-        P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 2 }); P.fill(SNOW, g => { for (const dx of [-4.2, -2, 2.2, 4.2]) ell(g, x + dx * s, y - 0.1 * s, 1.5 * s, 0.6 * s); });
-        P.set({ cls: CLS.SELF, m: MAT.GLASS, size: 1.4 }); P.fill('#ffe2a0', g => ell(g, x - 1.5 * s, y - 2.2 * s, 0.26 * s, 0.32 * s));
-        P.glowEll(grp, 'rgba(255,210,120,1)', x - 1.5 * s, y - 2.2 * s, 0.3 * s, 0.34 * s);
+        // Snow drifted up the walls.
+        P.set({ cls: CLS.TOP, m: MAT.ROOF, size: 2 }); P.fill(SNOW, g => { for (const dx of [-12.4, -9.8, -7.4, -5.2, -2.6, 2.6, 5.2, 7.4, 9.8, 12.4]) ell(g, X(dx), Y(0.1), 1.5 * s, 0.6 * s); });
         // What the windows put on the snow in front.
         P.set({ cls: CLS.TOP, m: MAT.SNOW, size: 3, haze: 0, ang: 0 });
-        P.soft(x, y + 1.3 * s, 8 * s, 1.6 * s, [1, 0.86, 0.66], 0.5);
-        for (const [dx, dy] of [[-3.1, 2], [3.1, 2], [-3.1, 6.1], [3.1, 6.1], [-1.5, 2.2]]) P.halo(grp, x + dx * s, y - dy * s, dx === -1.5 ? 1.3 * s : 2.2 * s);
-        P.smoke(x + 3.35 * s, y - 12.8 * s, 9 * u, 30);
-        P.hit('cabin', x - 8 * s, y - 13 * s, x + 13.4 * s, y + 3 * s, { groups: [grp, tub] });
+        P.soft(x, Y(-1.3), 15 * s, 1.8 * s, [1, 0.86, 0.66], 0.5);
+        for (const [dx, dy, r] of [[-3.1, 1.75, 2.2], [3.1, 1.75, 2.2], [0, 5, 3.4], [-1.35, 2.1, 1.3], [1.35, 2.1, 1.3], [-6.6, 1.7, 1.9], [6.6, 1.7, 1.9], [-9.1, 1.7, 1.9], [9.1, 1.7, 1.9], [-11.5, 1.7, 1.9], [11.5, 1.7, 1.9]]) P.halo(grp, X(dx), Y(dy), r * s);
+        P.hit('cabin', X(-14.5), Y(11), X(21), Y(-3), { groups: [grp, tub] });
         P.spots.cabin = { x, y, s, group: grp };
     }
 
@@ -356,28 +388,6 @@ const PaintedArt = (() => {
 
     const star = (g, x, y, r) => { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rad = i % 2 ? r * 0.44 : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * rad, y + Math.sin(a) * rad); } g.closePath(); };
 
-    // A bare maple, every twig thick with frost.
-    function frostTree(P, xm, z, hM, o = {}) {
-        const { sx, sy, sc } = P.cam, fx = sx(xm, z), fy = sy(z), s = sc(z), haze = o.haze ?? clamp((z - 4.5) * 0.03, 0, 0.2);
-        const tint = o.tint || [0.86, 0.76, 0.88];
-        const grow = () => {
-            const segs = [], frost = [];
-            const branch = (x, y, a, len, w, d) => {
-                const x2 = x + Math.cos(a) * len, y2 = y - Math.sin(a) * len;
-                segs.push([x, y, x2, y2, w]);
-                if (d >= 2) frost.push([x2, y2, len * P.rr(0.55, 1.0)]);
-                if (d >= 3) frost.push([(x + x2) / 2 + P.rr(-0.2, 0.2) * len, (y + y2) / 2 + P.rr(-0.2, 0.2) * len, len * P.rr(0.4, 0.7)]);
-                if (d < 5) { const n = d < 1 ? 3 : 2 + (P.R() < 0.45 ? 1 : 0); for (let k = 0; k < n; k++) branch(x2, y2, clamp(a + P.rr(-0.8, 0.8), 0.25, Math.PI - 0.25), len * P.rr(0.6, 0.8), w * 0.6, d + 1); }
-            };
-            branch(fx, fy, Math.PI / 2 + P.rr(-0.08, 0.08), hM * s * 0.3, hM * s * 0.034, 0);
-            return { segs, frost };
-        };
-        const wood = t => { P.set({ cls: CLS.UP, foot: fy, m: MAT.WOOD, size: fine(P, s * 0.05, 2, 4), ang: Math.PI / 2, haze }); for (const [x, y, x2, y2, w] of t.segs) P.line([0.26, 0.20, 0.24], Math.max(0.8, w), g => { g.moveTo(x, y); g.lineTo(x2, y2); }); };
-        const blobs = (t, from, to) => { for (let i = from; i < to; i++) { const [x, y, r] = t.frost[i]; P.set({ cls: CLS.UP, foot: fy, m: MAT.FROST, size: fine(P, s * 0.07, 2.2, 4.5), ang: null, haze }); P.fill(P.vary(tint, 0.07, 0.035), g => ell(g, x, y, r, r * 0.62, P.rr(-0.4, 0.4))); } };
-        P.solid(z, fx, fy, () => { const t = grow(), cut = Math.floor(t.frost.length * 0.6); blobs(t, 0, cut); wood(t); blobs(t, cut, t.frost.length); },
-            { shadowOf: () => wood(grow()), flat: z > 6 });
-    }
-
     // The grand tree on the green: bulbs to the top, a star, parcels at its foot.
     function grandTree(P, t, config) {
         const { sx, sy, sc } = P.cam, fx = sx(t.x, t.z), fy = sy(t.z), s = sc(t.z), h = t.h * s;
@@ -402,7 +412,7 @@ const PaintedArt = (() => {
         P.light(grp, { x: t.x, y: t.h * 1.0, z: t.z, c: [1, 0.86, 0.6], I: 5, r2: 0.8 });
         // Parcels, half under the snow.
         for (let i = 0; i < 9; i++) {
-            const px = fx + P.rr(-0.2, 0.2) * h, w = P.rr(0.9, 1.6) * s, hh = P.rr(0.6, 1.1) * s, col = P.pick([[0.72, 0.14, 0.14], [0.16, 0.36, 0.56], [0.86, 0.66, 0.2], [0.2, 0.46, 0.28], [0.56, 0.2, 0.5]]);
+            const px = fx + P.rr(-0.2, 0.2) * h, w = P.rr(0.9, 1.6) * s, hh = P.rr(0.6, 1.1) * s, col = P.pick([[0.72, 0.14, 0.14], [0.16, 0.36, 0.56], [0.86, 0.66, 0.2], [0.2, 0.46, 0.28], [0.88, 0.88, 0.84]]);
             P.set({ cls: CLS.UP, foot: fy, m: MAT.FIG, size: 2, ang: Math.PI / 2 });
             P.fill(col, g => g.rect(px - w / 2, fy - hh, w, hh));
             P.fill([0.95, 0.9, 0.7], g => { g.rect(px - w * 0.07, fy - hh, w * 0.14, hh); g.rect(px - w / 2, fy - hh * 0.6, w, hh * 0.14); });
@@ -649,7 +659,7 @@ const PaintedArt = (() => {
         ground(P); mountains(P, L, config);
         // Where the woods stand back: the cabin's clearing, the trail down from it, the glades.
         const open = [], c = L.things.find(t => t.kind === 'cabin');
-        if (c) open.push({ x: W * c.fx - 5.2 * u, y: hor - c.up * u + 6 * u, rx: 78 * u, ry: 19 * u, draw: () => cabin(P, c) });
+        if (c) open.push({ x: W * c.fx + 13 * u, y: hor - c.up * u + 6 * u, rx: 98 * u, ry: 19 * u, draw: () => cabin(P, c) });
         const pts = c && L.trail ? trailPath(P, c, L) : null;
         if (pts) for (let i = 0; i < pts.length - 1; i++) { const [x, y] = pts[i], k = 0.75 + 0.5 * (1 - i / pts.length); open.push({ x, y, rx: 7.5 * k * u, ry: 3.4 * k * u, draw: () => meadow(P, x, y, 8.5 * k * u, 3.2 * k * u) }); }
         P.spots.glades = [];
@@ -667,7 +677,6 @@ const PaintedArt = (() => {
             if (t.kind === 'fir' && t.near) (P.spots.firs ||= []).push({ x: t.x, z: t.z, h: t.h });
             const draw = {
                 fir: () => fir(P, t.x, t.z, t.h, { mice: t.mice, shadow: t.z > 5 ? 0.5 : 1, lights: t.lit && config.lights !== false ? Math.round(t.h * 9) : 0, star: t.lit && config.lights !== false, reflect: t.near, haze: 0 }),
-                frostTree: () => frostTree(P, t.x, t.z, t.h),
                 grandTree: () => grandTree(P, t, config),
                 railFence: () => railFence(P, t),
                 picketFence: () => picketFence(P, t),
@@ -683,5 +692,5 @@ const PaintedArt = (() => {
         P.run();
     }
 
-    return { compose, fir, frostTree, lantern, fine, star, SNOW, LAMP, WINDOW };
+    return { compose, fir, lantern, fine, star, SNOW, LAMP, WINDOW };
 })();

@@ -76,6 +76,11 @@ test('layout: three arrangements by the screen’s shape, the whole town in view
         assert.deepEqual(L.glades.map(g => g.kind), ['deer', 'bears']);
         for (const g of L.glades) assert.ok(g.fx > 0.1 && g.fx < 0.9 && g.dy > -30 && g.dy < 60, 'a glade is in the woods, on the screen');
         assert.ok(L.nodes[L.trail].away && cam.sy(L.nodes[L.trail].z) < cam.sy(6) + 1, `the trail leaves from the top of the town at ${W}×${H}`);
+        // The lodge on the mountain is wide and low (painted-art.js's cabin): all of it, deck and all, on the screen.
+        const lodge = L.things.find(t => t.kind === 'cabin');
+        assert.ok(W * lodge.fx - 61 * cam.u > 0 && W * lodge.fx + 88 * cam.u < W, `the lodge is all on the screen at ${W}×${H}`);
+        // Every tree in the town is an evergreen (the frosted maples read pink: the owner, "really should be evergreens").
+        assert.ok(L.things.every(t => t.kind !== 'frostTree'), `only evergreens at ${W}×${H}`);
         // What the eye goes to is on the screen, with its foot above the inset.
         for (const t of L.things.filter(t => ['grandTree', 'snowman', 'bonfire', 'store', 'shop', 'inn', 'church', 'school', 'mill', 'cocoaHut', 'barn', 'bandstand', 'townSign'].includes(t.kind))) { const x = cam.sx(t.x, t.z), y = cam.sy(t.z); assert.ok(x > 0 && x < W && y > cam.hor && y <= H - bottom, `${t.kind} is in view at ${W}×${H}: ${Math.round(x)}, ${Math.round(y)}`); }
         // The glow is in the sky, over the mountain.
@@ -110,7 +115,7 @@ test('layout: three arrangements by the screen’s shape, the whole town in view
         assert.ok(farm.z1 - farm.z0 > cam.dz(60) && farm.x1 < row.x && farm.x0 < farm.x1);
         // No tree grows through a wall, and no two buildings of a row stand in each other.
         const built = L.things.filter(t => ['house', 'shop', 'inn', 'store', 'school', 'mill', 'barn'].includes(t.kind));
-        for (const t of L.things.filter(t => (t.kind === 'fir' || t.kind === 'frostTree') && !t.near)) assert.ok(!built.some(b => Math.abs(t.x - b.x) < b.w / 2 + 1 && t.z > b.z && t.z < b.z + cam.dz(7)), `a ${t.kind} at ${t.x}, ${t.z} is in a building at ${W}×${H}`);
+        for (const t of L.things.filter(t => t.kind === 'fir' && !t.near)) assert.ok(!built.some(b => Math.abs(t.x - b.x) < b.w / 2 + 1 && t.z > b.z && t.z < b.z + cam.dz(7)), `a ${t.kind} at ${t.x}, ${t.z} is in a building at ${W}×${H}`);
         for (const a of built) for (const b of built) if (a !== b && Math.abs(a.z - b.z) < cam.dz(7)) assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 - 0.5, `${a.kind} at ${a.x} and ${b.kind} at ${b.x} overlap at ${W}×${H}`);
     }
 });
@@ -125,7 +130,7 @@ test('layout: every part has its switch, and what stands still stands just neare
     assert.equal(bare.brook, undefined);
     assert.equal(bare.lamps.length, 0);
     assert.ok(!Object.values(bare.nodes).some(n => n.door), 'nobody lives in an empty valley');
-    assert.ok(left.has('fir') && left.has('frostTree'), 'the valley keeps its trees');
+    assert.ok(left.has('fir'), 'the valley keeps its trees');
     for (const [key, kind] of [['church', 'church'], ['school', 'school'], ['mill', 'mill'], ['store', 'store'], ['inn', 'inn'], ['townSign', 'townSign'], ['townTree', 'grandTree'], ['bridge', 'bridge'], ['bandstand', 'bandstand'], ['cocoa', 'cocoaHut'], ['treeFarm', 'barn'], ['treeFarm', 'treeFarm'], ['bonfire', 'bonfire']]) assert.ok(!scene(1600, 900, 0, { [key]: false }).L.things.some(t => t.kind === kind), `${key} off leaves no ${kind}`);
     assert.ok(!scene(1600, 900, 0, { sledders: 0 }).L.things.some(t => t.kind === 'sledHill'), 'no sledders, no hill');
     assert.equal(scene(1600, 900, 0, { lamps: false }).L.lamps.length, 0);

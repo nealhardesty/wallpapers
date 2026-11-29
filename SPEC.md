@@ -6423,6 +6423,21 @@ light step every 170 ms. A change of layout paints a new picture in the
 background and the old one stays up until the new one has its three
 broad passes. `P` paints it again.
 
+**A resize** (the owner, 2026-11-29: "when resizing, or making it
+fullscreen, the animations appear all in the wrong place"). The old
+picture was blitted stretched to the new window while the cast, the sky,
+the smoke and the snow were drawn by the new window's size against the
+old camera, so for the seconds before the new painting was up nothing
+stood where the picture showed it. Now `W`, `H` and `bottom` are the
+painting on show's, set only when it goes up (`show`), and everything
+drawn over it, taps included, works in them; the window's own size is
+`view`. Until the new painting is up, the old one and all that moves on
+it are scaled together to **cover** the window (`fit`: one scale, its
+foot on the window's foot, the sky or the sides cropped), so nothing is
+stretched or out of place. A window being dragged sends a resize a
+frame: the new painting starts 250 ms after the last one, so a drag is
+one bake (smoke-checked).
+
 #### 10.41.3 The picture (`painted-logic.js`, `painted-art.js`, `painted-buildings.js`)
 
 - **The camera** (`PaintedLogic.camera`): the eye 26 m up on the hill
@@ -6447,7 +6462,7 @@ broad passes. `P` paints it again.
   3.95, 5.0 to 5.3, 5.9 to 6.0), the last under the eaves of the woods;
   the tree farm in rows up the left, behind its fence, and the sledding
   hill in front of it; then the woods in ranks with two glades in them,
-  the mountain, and the log house in its clearing on the mountain's
+  the mountain, and the log lodge in its clearing on the mountain's
   shoulder with a trail winding down to the top of the town.
 - **Three arrangements** (`PaintedLogic.layout`, unit-tested on eight
   screens):
@@ -6472,20 +6487,28 @@ broad passes. `P` paints it again.
     keeps the kind it was planned with if that kind is allowed, and takes
     another allowed one if not. None chosen is all five.
   - *Houses' Paint*: a mixture (eight schemes), white clapboard, bright,
-    or brick.
+    or brick. Nothing in the town is pink (the owner: "Pink is an off
+    color in general"): bright's rose is a pumpkin now, the sweet shop is
+    peppermint (mint walls, a red and white awning), and no parcel under
+    the grand tree is magenta.
   - *Shops* (chips): bakery, toys, books, sweets, post office, tea room.
     They open in the street's order, on the places kept for them (four on
     a 16:9 screen, six on a panorama, three on a phone); a place with no
     shop gets a house, and the one by the green its picket fence.
   - *General Store*, *Inn*, *Meetinghouse*, *Schoolhouse*, *Mill*,
-    *Covered Bridge*, *Bandstand*, *Tree Farm*, *Mountain Cabin*,
+    *Covered Bridge*, *Bandstand*, *Tree Farm*, *Mountain Lodge*,
     *Mountain Trail*: a switch each. Where the store, the inn or the
     school is switched off, a house stands.
   - *Town Name* and *Town Sign*: the sign says what the owner types, in
     capitals, on one line or two as evenly as the words allow, the
     lettering sized to the longest; no name, no sign. (The sign is about
     half the size it was: the owner, "can be smaller".)
-- **No tree grows through a wall** (`finish`): the firs and maples are
+- **Every tree is an evergreen.** There were frosted maples among the
+  houses, bare twigs under a lilac frost, and in any light warmer than
+  noon they read pink (the owner: "there are some pink trees, they really
+  should be evergreens instead"). Each is a fir now, where it stood
+  (unit-tested).
+- **No tree grows through a wall** (`finish`): the firs are
   planted from lists, and any that would stand in a building is left out,
   so a place can change what it holds without the lists knowing.
 - **The sledding hill** (`PaintedLogic.knollAt`, `sledHill`). The first
@@ -6525,8 +6548,20 @@ broad passes. `P` paints it again.
     overlapping the clearing's foot, snow drifted up the wall, a lamp by
     the door, and the same air in front of it as the woods round it. It
     has **two floors** (the owner's fourth round: "a double story, with a
-    deck and a hot-tub"): five lit windows and one in the gable, and a
-    **deck** out over the slope on posts at the downhill end, split logs
+    deck and a hot-tub"). It was a box as tall as it was wide, which for
+    a house that size read wrong (the owner, 2026-11-29: "a bit big or at
+    least seems off in dimensions… more like an actual mansion (wider I
+    think)"). It is a **lodge** now, about two and a half times as wide
+    as it is tall and a third lower than it was: a middle block under a
+    steep gable with a **great window** of three tall lights and a
+    triangle of glass up into the gable, a porch over the door with a
+    lantern each side; a **wing** each side, two floors of six windows,
+    a snowy roof hipped at its outer end, a dormer and a stone chimney
+    (both smoke); 21 lit windows in all. Its clearing and its opening in
+    the woods are wider to match, and on a phone it stands a little
+    further left (`fx` 0.70) so that the whole of it, 61 design px left of
+    its door and 88 right, is on the screen (unit-tested on every
+    screen). A **deck** out over the slope on posts beyond the right wing, split logs
     stacked under it, a rail with a gap in front of the **hot tub**: a
     cedar tub, its water lit turquoise after dark (its own group of
     lights, with a lantern on the corner post), steam coming off it.
@@ -6711,10 +6746,10 @@ broad passes. `P` paints it again.
   and no two buildings in each other); every switch, the shops in order
   and a house where there is none, the kinds of house, the sign's name,
   and lamps, doors, the bridge, the rink and the hill on the right side
-  of their bands; the hill's shape, and a sled on every heading: quickest
+  of their bands; only evergreens, and the whole lodge on the screen; the hill's shape, and a sled on every heading: quickest
   near the foot, a glide of 9 to 20 m, stopped short of the fire and the
   pond; the plates' encodings; a stroke's run.
-- **Stage** (`tools/smoke.mjs`, 5): a picture by frame 12 that finishes
+- **Stage** (`tools/smoke.mjs`, 6): a picture by frame 12 that finishes
   painting, every part of the town in it, and **a lamp lit alone raises
   its patch of snow by more than 15%, warmer, with nothing painted
   again**; one bake for noon, dusk and night, the windows' hours,
@@ -6726,7 +6761,10 @@ broad passes. `P` paints it again.
   another, squirrels within the fence and the firs, the deer fleeing and
   coming back, a bear and her cubs across the glade with two stops,
   somebody up the trail and the cabin lit, the mill wheel, and no toast;
-  a phone's arrangement above the bar, the bare valley, a lost painting.
+  a phone's arrangement above the bar, the bare valley, a lost painting;
+  a window dragged through three sizes: the old painting covering it at
+  one scale with its foot on the window's, a tap on the grand tree
+  landing on it meanwhile, then one new painting at the new size.
 
 #### 10.41.7 What it is, what it is not, and what was not built
 

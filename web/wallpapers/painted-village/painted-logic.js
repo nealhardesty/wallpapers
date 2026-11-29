@@ -134,7 +134,7 @@ const PaintedLogic = (() => {
         const door = (name, t, o = {}) => { if (t) node(name, t.x, t.z - dz(1.6), { door: true, at: t, ...o }); };
         const size = config.townTreeSize || 1, name = String(config.townName ?? '').trim().slice(0, 24);
         L.glow = { x: 0.5, y: cam.hor - 150 * Math.min(cam.u, cam.hor / 300) };
-        if (on('cabin')) add('cabin', 0, 0, { fx: up ? 0.74 : 0.83, up: up ? 84 : 62 });
+        if (on('cabin')) add('cabin', 0, 0, { fx: up ? 0.70 : 0.83, up: up ? 84 : 62 });          // the lodge reaches 61 design px left of its door and 88 right, its deck and all
         // Openings in the woods, as shares of the width and design pixels under the horizon: where the deer are, where the bears cross.
         if (on('deer')) L.glades.push({ kind: 'deer', fx: up ? 0.3 : 0.235, dy: up ? 30 : 34, rx: up ? 44 : 66, ry: 11 });
         if (config.bears > 0) L.glades.push({ kind: 'bears', fx: up ? 0.4 : 0.515, dy: up ? -6 : 6, rx: up ? 42 : 60, ry: 10 });
@@ -159,7 +159,7 @@ const PaintedLogic = (() => {
             if (on('treeFarm')) { add('treeFarm', 0, 0, { z0: 4.5, z1: 8.2, x0: -70, x1: -22, spread: 22, slant: 5 }); add('barn', -33, 4.42, { w: 9, side: 1 }); }
             if (on('snowman')) add('snowman', -8.5, 2.03);
             if (on('bonfire') && L.pond) add('bonfire', -16, 1.72, { log: 0 });          // on the shore, clear of the ice
-            for (const [x, z, h] of [[-30, 3.2, 11], [-6, 3.3, 10], [32, 3.25, 11], [-26, 4.6, 10], [6, 4.5, 10], [38, 4.6, 11], [-44, 3.5, 11], [50, 3.6, 11]]) add('frostTree', x, z, { h });
+            for (const [x, z, h] of [[-30, 3.2, 11], [-6, 3.3, 10], [32, 3.25, 11], [-26, 4.6, 10], [6, 4.5, 10], [38, 4.6, 11], [-44, 3.5, 11], [50, 3.6, 11]]) add('fir', x, z, { h });
             for (const [x, z, h] of [[-31, 2.9, 9], [31, 2.92, 9.5], [12, 3.05, 8], [-44, 4.3, 9], [58, 4.4, 10], [3, 5.6, 9], [44, 5.6, 9]]) add('fir', x, z, { h });
             add('fir', cam.at(0.085, 1.07), 1.07, { h: 6.6, near: true, lit: true, mice: on('mice') });
             add('fir', cam.at(0.925, 1.1), 1.1, { h: 5.8, near: true, lit: true });
@@ -222,7 +222,7 @@ const PaintedLogic = (() => {
         if (on('bonfire') && L.pond) add('bonfire', -25.5, 1.74, { log: -1 });
         const farm = x => on('treeFarm') && x < -58 && x > -124;
         for (const [x, z, h] of [[-40, 3.25, 11], [-21, 3.3, 10], [12, 3.28, 11], [47, 3.25, 11], [64, 3.35, 12], [-4, 4.55, 10], [31, 4.6, 11], [-42, 4.5, 10], [58, 4.55, 10], [98, 3.3, 11], [80, 4.6, 11], [-64, 3.2, 10], [118, 3.3, 11], [-98, 3.3, 11], [140, 4.5, 11], [-124, 3.25, 11], [160, 3.3, 11]]) {
-            if (Math.abs(x) < cam.half(z) + 6 && !farm(x)) add('frostTree', x, z, { h });
+            if (Math.abs(x) < cam.half(z) + 6 && !farm(x)) add('fir', x, z, { h });
         }
         for (const [x, z, h] of [[62, 2.97, 10], [21, 4.4, 9], [-11, 4.45, 9], [94, 3.2, 10], [-60, 4.3, 9], [10, 5.6, 9], [-36, 5.6, 9], [84, 5.6, 10], [-84, 2.93, 9.5], [100, 2.93, 9], [116, 2.96, 10], [-120, 2.95, 9]]) {
             if (Math.abs(x) < cam.half(z) + 4 && !farm(x)) add('fir', x, z, { h });
@@ -279,7 +279,7 @@ const PaintedLogic = (() => {
         for (const h of houses.slice(cap)) L.things.splice(L.things.indexOf(h), 1);
         // No tree grows through a building.
         const walls = L.things.filter(t => BUILT.includes(t.kind));
-        L.things = L.things.filter(t => !((t.kind === 'fir' || t.kind === 'frostTree') && !t.near && walls.some(b => Math.abs(t.x - b.x) < (b.w || 12) / 2 + 1.5 && t.z > b.z - 0.05 && t.z < b.z + cam.dz(b.kind === 'church' ? 21 : 11))));
+        L.things = L.things.filter(t => !(t.kind === 'fir' && !t.near && walls.some(b => Math.abs(t.x - b.x) < (b.w || 12) / 2 + 1.5 && t.z > b.z - 0.05 && t.z < b.z + cam.dz(b.kind === 'church' ? 21 : 11))));
         // A door nobody lives behind is no door.
         for (const n of Object.values(L.nodes)) if (n.door && n.at && !L.things.includes(n.at)) n.door = false;
         L.things.sort((a, b) => b.z - a.z);
