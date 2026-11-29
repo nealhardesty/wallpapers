@@ -431,6 +431,33 @@ const MEAN = `(() => {
     return sum.map(v => Math.round(v / (d.length / 4)));
 })()`;
 
+// A painted wallpaper dragged to another shape of window (SPEC §10.41's
+// "A resize"): three sizes in quick succession, the last one kept. While the
+// old painting is up it covers the window at one scale with its foot on the
+// window's foot, and a tap where `point` (an expression of the manager, in
+// the painting's CSS px) now shows reaches the painting there; once the
+// window settles, exactly one new painting comes, at the window's size.
+async function resizeCheck(id, settings, query, point) {
+    if (!await stageWith(id, settings, query)) return record('not ready');
+    if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), 30000)) return record('the painting never finished');
+    const was = await evaluate('(m => ({ W: m.W, H: m.H, bakes: m.bakes }))(WP.stage.manager)');
+    for (const width of [1000, 1050, 1100]) { await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(40); }
+    if (!await waitFor(() => evaluate('WP.stage.manager.view.W === 1100'), 3000)) { await cdp.send('Emulation.clearDeviceMetricsOverride'); return record('the resize never arrived'); }
+    const between = await evaluate(`(m => { const [kx, ky, tx, ty] = m.fit(), cw = m.canvas.width, ch = m.canvas.height, [px, py] = (${point})(m);
+        const x = (px * kx + tx) / (cw / m.view.W), y = (py * ky + ty) / (ch / m.view.H);
+        let got = null; const tap = m.cast.tap; m.cast.tap = (a, b) => { got = [a, b]; return true; }; m.tapAt(x, y); m.cast.tap = tap;
+        return { W: m.W, kx, ky, covers: m.W * kx >= cw - 1 && m.H * ky >= ch - 1, foot: Math.abs(ty + m.H * ky - ch), off: got ? Math.hypot(got[0] - px, got[1] - py) : 1e9, x: Math.round(x), y: Math.round(y) }; })(WP.stage.manager)`);
+    if (between.W !== was.W || Math.abs(between.kx - between.ky) > 1e-9 || !between.covers || between.foot > 1) record(`the old painting while the new one comes: ${JSON.stringify(between)}`);
+    if (!(between.off < 0.5)) record(`a tap at ${between.x}, ${between.y} reached the painting ${between.off.toFixed(1)} px from where it shows while the old painting covered the window`);
+    if (!await waitFor(() => evaluate('WP.stage.manager.W === 1100'), 20000)) { await cdp.send('Emulation.clearDeviceMetricsOverride'); return record('the new painting never came'); }
+    const after = await evaluate(`(m => { const f = m.fit(); return { W: m.W, H: m.H, camW: m.cam.W, bakes: m.bakes, fit: f.map(v => +v.toFixed(3)), cast: !!m.cast && m.cast.T === m.scene, flakes: (m.flakes || []).every(f => f.x < 1100 + 120) }; })(WP.stage.manager)`);
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    if (after.bakes !== was.bakes + 1) record(`${after.bakes - was.bakes} paintings for one drag of the window`);
+    if (after.camW !== 1100 || after.fit[2] !== 0 || after.fit[3] !== 0 || !after.cast || !after.flakes) record(`after the resize: ${JSON.stringify(after)}`);
+    console.log(`    ${id}: ${was.W}×${was.H} to 1100×900 in one painting; the old one covered the window at ×${between.kx.toFixed(2)} meanwhile`);
+    return true;
+}
+
 const STAGE_CHECKS = {
     // Cherry Blossoms: a tree with blossom and petals in the air on frame
     // one; petals land on the grass (the pile grows) and float on water; a
@@ -2939,28 +2966,9 @@ const STAGE_CHECKS = {
             console.log(`    painted-village: upright at ${phone.pw}×${phone.ph} above a ${phone.inset} px bar; the bare valley is ${bare.strokes} strokes and ${bare.trees} trees`);
             return true;
         }],
-        ['a resize keeps everything on the picture: the old painting and all that moves on it cover the window together, a tap lands where it looks, and one new painting comes once the window settles', async () => {
-            if (!await stageWith('painted-village', { configVersion: 1, sky: 'dusk' }, '&seed=7&date=2026-12-20T16:55')) return record('not ready');
-            if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), 30000)) return record('the painting never finished');
-            const was = await evaluate('(m => ({ W: m.W, H: m.H, bakes: m.bakes }))(WP.stage.manager)');
-            // A window dragged to another shape: three sizes in quick succession, the last one kept.
-            for (const width of [1000, 1050, 1100]) { await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(40); }
-            if (!await waitFor(() => evaluate('WP.stage.manager.view.W === 1100'), 3000)) { await cdp.send('Emulation.clearDeviceMetricsOverride'); return record('the resize never arrived'); }
-            const between = await evaluate(`(m => { const [kx, ky, tx, ty] = m.fit(), cw = m.canvas.width, ch = m.canvas.height, t = m.L.tree;
-                // The grand tree, on the window: where the old painting now shows it. A tap there must reach the painting at the tree.
-                const px = m.cam.sx(t.x, t.z), py = m.cam.sy(t.z) - m.cam.sc(t.z) * t.h * 0.4, x = (px * kx + tx) / (cw / m.view.W), y = (py * ky + ty) / (ch / m.view.H);
-                let got = null; const tap = m.cast.tap; m.cast.tap = (a, b) => { got = [a, b]; return true; }; m.tapAt(x, y); m.cast.tap = tap;
-                return { W: m.W, kx, ky, covers: m.W * kx >= cw - 1 && m.H * ky >= ch - 1, foot: Math.abs(ty + m.H * ky - ch), off: got ? Math.hypot(got[0] - px, got[1] - py) : 1e9, x: Math.round(x), y: Math.round(y) }; })(WP.stage.manager)`);
-            if (between.W !== was.W || Math.abs(between.kx - between.ky) > 1e-9 || !between.covers || between.foot > 1) record(`the old painting while the new one comes: ${JSON.stringify(between)}`);
-            if (!(between.off < 0.5)) record(`a tap on the grand tree at ${between.x}, ${between.y} reached the painting ${between.off.toFixed(1)} px from it while the old painting covered the window`);
-            if (!await waitFor(() => evaluate('WP.stage.manager.W === 1100'), 20000)) { await cdp.send('Emulation.clearDeviceMetricsOverride'); return record('the new painting never came'); }
-            const after = await evaluate(`(m => { const f = m.fit(); return { W: m.W, H: m.H, camW: m.cam.W, bakes: m.bakes, fit: f.map(v => +v.toFixed(3)), cast: !!m.cast && m.cast.T === m.scene, flakes: m.flakes.every(f => f.x < 1100 + 120) }; })(WP.stage.manager)`);
-            await cdp.send('Emulation.clearDeviceMetricsOverride');
-            if (after.bakes !== was.bakes + 1) record(`${after.bakes - was.bakes} paintings for one drag of the window`);
-            if (after.camW !== 1100 || after.fit[2] !== 0 || after.fit[3] !== 0 || !after.cast || !after.flakes) record(`after the resize: ${JSON.stringify(after)}`);
-            console.log(`    painted-village: ${was.W}×${was.H} to 1100×900 in one painting; the old one covered the window at ×${between.kx.toFixed(2)} meanwhile`);
-            return true;
-        }],
+        ['a resize keeps everything on the picture: the old painting and all that moves on it cover the window together, a tap lands where it looks, and one new painting comes once the window settles', () => resizeCheck('painted-village', { configVersion: 1, sky: 'dusk' }, '&seed=7&date=2026-12-20T16:55',
+            // The grand tree.
+            'm => { const t = m.L.tree; return [m.cam.sx(t.x, t.z), m.cam.sy(t.z) - m.cam.sc(t.z) * t.h * 0.4]; }')],
     ],
     torchlight: [
         ['at dusk, a picture on frame one and torches already on the mountain; every torch lights the snow it passes; the painting finishes once and is never painted again for the light', async () => {
@@ -3052,6 +3060,9 @@ const STAGE_CHECKS = {
             if (bare.strokes < 50000 || bare.cats || bare.dog || bare.proc || bare.flakes || bare.alpha !== 255) record(`the bare valley: ${JSON.stringify(bare)}`);
             return true;
         }],
+        ['a resize keeps everything on the picture: the old painting and all that moves on it cover the window together, a tap lands where it looks, and one new painting comes once the window settles', () => resizeCheck('torchlight', { configVersion: 1, sky: 'dusk' }, '&seed=7&date=2026-12-20T17:00',
+            // The hut at the top of the run.
+            'm => { const h = m.scene.hits.find(h => h.kind === "hut"); return [(h.x0 + h.x1) / 2, (h.y0 + h.y1) / 2]; }')],
     ],
     'reading-room': [
         ['a winter morning on frame one: the hall painted as it comes, the sun\'s panes on the floor (and gone when sunbeams are off), a cat asleep in them, readers at the tables; a tap lights a table\'s lamps and nothing is painted again', async () => {
@@ -3158,6 +3169,9 @@ const STAGE_CHECKS = {
             if (await evaluate(probe) !== 255 || !await evaluate('WP.stage.manager.bakes === 2')) record('noticed, but not painted again');
             return true;
         }],
+        ['a resize keeps everything on the picture: the old painting and all that moves on it cover the window together, a tap lands where it looks, and one new painting comes once the window settles', () => resizeCheck('reading-room', { configVersion: 1 }, '&seed=7&date=2026-12-10T10:30',
+            // Low in the middle of the hall.
+            'm => [m.W * 0.5, m.H * 0.75]')],
     ],
     'ski-run': [
         ['on the mountain on the first frame: the lead and two friends on the snow, tracks behind them, the land about them', async () => {

@@ -105,21 +105,29 @@ class ReadingRoomAnimationManager {
 
     // ---- Layout and baking ------------------------------------------------------
 
+    // this.W, this.H and this.bottom are the painting on show's, and
+    // everything drawn over it (the cast, the weather, motes, taps) works in
+    // them; the window's own size is this.view. Until a new painting is up,
+    // the old one and all that moves on it are scaled to cover the window
+    // together (fit), so nothing is ever drawn where the picture is not.
     resize() {
         if (!this.canvas) return;
         const dpr = this.dpr = window.devicePixelRatio || 1;
         const W = window.innerWidth, H = window.innerHeight;
         if (!(W >= 16 && H >= 16)) return;
         this.canvas.width = Math.round(W * dpr); this.canvas.height = Math.round(H * dpr);
-        const bottom = this.host.insets?.bottom || 0;
-        if (this.W !== W || this.H !== H || this.bottom !== bottom || !(this.scene || this.next)) { this.W = W; this.H = H; this.bottom = bottom; this.rebuild(); }
+        const bottom = this.host.insets?.bottom || 0, v = this.view;
+        if (v && v.W === W && v.H === H && v.bottom === bottom && (this.scene || this.next)) return;
+        this.view = { W, H, bottom };
+        // A window being dragged sends a resize a frame: paint once it has stopped.
+        if (this.scene) this.rebuildAt = performance.now() + 250; else this.rebuild();
     }
 
     rebuild(lost) {
-        if (!this.running || !(this.W >= 16)) return;
+        if (!this.running || !this.view) return;
         if (lost) this.scene = null;
-        const { W, H } = this, config = { ...this.config, date: this.host.now() }, q = this.host.quality || {}, tier = q.tier || 'high';
-        const cam = ReadingLogic.camera(W, H, this.bottom);
+        const { W, H, bottom } = this.view, config = { ...this.config, date: this.host.now() }, q = this.host.quality || {}, tier = q.tier || 'high';
+        const cam = ReadingLogic.camera(W, H, bottom);
         const L = ReadingLogic.layout(cam, config);
         cam.bands = L.bandsD.map(D => cam.z(D));
         L.bands = cam.bands;
@@ -131,7 +139,7 @@ class ReadingRoomAnimationManager {
         const gen = PaintedBake.bake(P, { seed: Math.round(W + H * 3), brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low', air: 26 });
         const T = gen.next().value;
         T.windows = P.windows; T.shelves = P.shelves;
-        this.next = { gen, T, P, L, cam };
+        this.next = { gen, T, P, L, cam, W, H, bottom };
         this.day = this.host.now().toDateString();
         this.bakes++;
         if (!this.scene) { while (T.progress < 0.04 && !gen.next().done); this.show(); }
@@ -139,7 +147,7 @@ class ReadingRoomAnimationManager {
 
     show() {
         const n = this.next;
-        this.scene = n.T; this.L = n.L; this.cam = n.cam;
+        this.scene = n.T; this.L = n.L; this.cam = n.cam; this.W = n.W; this.H = n.H; this.bottom = n.bottom;
         // The glass, as one path, for the weather outside and the sky.
         this.glass = new Path2D();
         for (const w of this.scene.windows) { const p = w.pts; this.glass.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) this.glass.lineTo(p[i][0], p[i][1]); this.glass.closePath(); }
@@ -435,11 +443,12 @@ class ReadingRoomAnimationManager {
     }
 
     draw() {
-        const { ctx, dpr } = this, T = this.scene;
+        const { ctx } = this, T = this.scene;
+        const [kx, ky, tx, ty] = this.fit();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(T.lit, 0, 0, this.canvas.width, this.canvas.height);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.setTransform(kx, 0, 0, ky, tx, ty);
+        ctx.drawImage(T.lit, 0, 0, this.W, this.H);
         this.drawOutside(ctx);
         this.drawClock(ctx);
         if (this.cast) this.cast.draw(ctx);
@@ -464,6 +473,16 @@ class ReadingRoomAnimationManager {
         }
         ctx.restore();
         ctx.globalAlpha = 1;
+    }
+
+    // The painting's CSS px to the canvas's px: by devicePixelRatio; or,
+    // while a new painting is coming for a new shape of window, the old one
+    // scaled to cover it, its foot on the window's foot, the top cropped.
+    fit() {
+        const cw = this.canvas.width, ch = this.canvas.height, kx = cw / this.W, ky = ch / this.H;
+        if (Math.abs(kx - ky) < 0.01 * kx) return [kx, ky, 0, 0];
+        const k = Math.max(kx, ky);
+        return [k, k, (cw - this.W * k) / 2, ch - this.H * k];
     }
 
     // The great clock keeps the real time.
@@ -518,6 +537,9 @@ class ReadingRoomAnimationManager {
     tapAt(x, y) {
         const T = this.scene;
         if (!T) return;
+        // The window's px, as the painting on show's.
+        const [kx, ky, tx, ty] = this.fit(), dx = this.canvas.width / this.view.W, dy = this.canvas.height / this.view.H;
+        x = (x * dx - tx) / kx; y = (y * dy - ty) / ky;
         if (this.cast && this.cast.tap(x, y)) return;
         for (let i = T.hits.length - 1; i >= 0; i--) {
             const h = T.hits[i];
