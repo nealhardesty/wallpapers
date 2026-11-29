@@ -437,9 +437,11 @@ const MEAN = `(() => {
 // window's foot, and a tap where `point` (an expression of the manager, in
 // the painting's CSS px) now shows reaches the painting there; once the
 // window settles, exactly one new painting comes, at the window's size.
-async function resizeCheck(id, settings, query, point) {
+// `paintMs` is how long the first painting may take (the wallpaper's own
+// boot check allows the same).
+async function resizeCheck(id, settings, query, point, paintMs = 30000) {
     if (!await stageWith(id, settings, query)) return record('not ready');
-    if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), 30000)) return record('the painting never finished');
+    if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), paintMs)) return record('the painting never finished');
     const was = await evaluate('(m => ({ W: m.W, H: m.H, bakes: m.bakes }))(WP.stage.manager)');
     for (const width of [1000, 1050, 1100]) { await cdp.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(40); }
     if (!await waitFor(() => evaluate('WP.stage.manager.view.W === 1100'), 3000)) { await cdp.send('Emulation.clearDeviceMetricsOverride'); return record('the resize never arrived'); }
@@ -3170,8 +3172,9 @@ const STAGE_CHECKS = {
             return true;
         }],
         ['a resize keeps everything on the picture: the old painting and all that moves on it cover the window together, a tap lands where it looks, and one new painting comes once the window settles', () => resizeCheck('reading-room', { configVersion: 1 }, '&seed=7&date=2026-12-10T10:30',
-            // Low in the middle of the hall.
-            'm => [m.W * 0.5, m.H * 0.75]')],
+            // Low in the middle of the hall; its 720k strokes get the 40 s
+            // its boot check gives them (CI's runners need more than 30).
+            'm => [m.W * 0.5, m.H * 0.75]', 40000)],
     ],
     'ski-run': [
         ['on the mountain on the first frame: the lead and two friends on the snow, tracks behind them, the land about them', async () => {
