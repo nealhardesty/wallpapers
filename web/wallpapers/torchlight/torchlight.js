@@ -101,24 +101,32 @@ class TorchlightAnimationManager {
 
     // ---- Layout and baking ------------------------------------------------------
 
+    // this.W, this.H and this.bottom are the painting on show's, and
+    // everything drawn over it (the cast, the sky, smoke, snow, taps) works
+    // in them; the window's own size is this.view. Until a new painting is
+    // up, the old one and all that moves on it are scaled to cover the
+    // window together (fit), so nothing is ever drawn where the picture is not.
     resize() {
         if (!this.canvas) return;
         const dpr = this.dpr = window.devicePixelRatio || 1;
         const W = window.innerWidth, H = window.innerHeight;
         if (!(W >= 16 && H >= 16)) return;
         this.canvas.width = Math.round(W * dpr); this.canvas.height = Math.round(H * dpr);
-        const bottom = this.host.insets?.bottom || 0;
-        if (this.W !== W || this.H !== H || this.bottom !== bottom || !(this.scene || this.next)) { this.W = W; this.H = H; this.bottom = bottom; this.rebuild(); }
+        const bottom = this.host.insets?.bottom || 0, v = this.view;
+        if (v && v.W === W && v.H === H && v.bottom === bottom && (this.scene || this.next)) return;
+        this.view = { W, H, bottom };
+        // A window being dragged sends a resize a frame: paint once it has stopped.
+        if (this.scene) this.rebuildAt = performance.now() + 250; else this.rebuild();
     }
 
     // Lay the valley out for this window and start painting it.
     rebuild(lost) {
-        if (!this.running || !(this.W >= 16)) return;
+        if (!this.running || !this.view) return;
         if (lost) this.scene = null;
-        const { W, H } = this, q = this.host.quality || {}, tier = q.tier || 'high';
+        const { W, H, bottom } = this.view, q = this.host.quality || {}, tier = q.tier || 'high';
         this.cal = TorchLogic.calendar(this.host.now());
         const config = this.paintConfig();
-        const cam = TorchLogic.camera(W, H, this.bottom, config.horizon);
+        const cam = TorchLogic.camera(W, H, bottom, config.horizon);
         cam.bands = TorchLogic.BANDS;
         const L = TorchLogic.layout(cam, config);
         const full = W * H * this.dpr * this.dpr, cap = { low: 0.8e6, medium: 1.4e6, high: 2.5e6 }[tier] || 2.5e6, k = Math.sqrt(Math.min(full, cap) / (W * H));
@@ -128,7 +136,7 @@ class TorchlightAnimationManager {
         const gen = PaintedBake.bake(P, { seed: Math.round(W + H * 3), brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low' });
         const T = gen.next().value;
         T.track = L.track;
-        this.next = { gen, T, P, L, cam };
+        this.next = { gen, T, P, L, cam, W, H, bottom };
         this.day = this.host.now().toDateString();
         this.bakes++;
         if (!this.scene) { while (T.progress < 0.04 && !gen.next().done); this.show(); }
@@ -141,7 +149,7 @@ class TorchlightAnimationManager {
 
     show() {
         const n = this.next;
-        this.scene = n.T; this.L = n.L; this.cam = n.cam;
+        this.scene = n.T; this.L = n.L; this.cam = n.cam; this.W = n.W; this.H = n.H; this.bottom = n.bottom;
         this.buildClouds(); this.buildStars();
         const random = WP.seededRandom(417);
         for (const g of this.scene.groups) { g.habit = VillageLogic.windowHabits(random); if (g.upstairs) { g.habit.dusk = Math.min(0.9, g.habit.dusk + 0.18); g.habit.bed += 0.7; } g.shown = -1; }
@@ -382,12 +390,13 @@ class TorchlightAnimationManager {
     // ---- Drawing ------------------------------------------------------------------
 
     draw() {
-        const { ctx, dpr } = this, T = this.scene, l = this.light, u = this.cam.u;
+        const { ctx } = this, T = this.scene, l = this.light, u = this.cam.u;
+        const [kx, ky, tx, ty] = this.fit();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
         ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(T.lit, 0, 0, this.canvas.width, this.canvas.height);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.setTransform(kx, 0, 0, ky, tx, ty);
+        ctx.drawImage(T.lit, 0, 0, this.W, this.H);
         if (l.stars > 0.3 && T.openSky) {
             ctx.fillStyle = '#fff';
             for (let i = 0; i < T.openSky.length; i += 7) { const s = T.openSky[i], a = Math.sin(this.time * (1.2 + s.v * 2.4) + s.v * 40); if (a > 0.55) { ctx.globalAlpha = (a - 0.55) * 1.6 * l.stars; ctx.fillRect(s.x, s.y, 1.6 * u, 1.6 * u); } }
@@ -399,6 +408,16 @@ class TorchlightAnimationManager {
         this.drawTwinkle(ctx);
         if (this.cast) this.cast.drawOver(ctx);
         this.drawSnow(ctx);
+    }
+
+    // The painting's CSS px to the canvas's px: by devicePixelRatio; or,
+    // while a new painting is coming for a new shape of window, the old one
+    // scaled to cover it, its foot on the window's foot, the sky cropped.
+    fit() {
+        const cw = this.canvas.width, ch = this.canvas.height, kx = cw / this.W, ky = ch / this.H;
+        if (Math.abs(kx - ky) < 0.01 * kx) return [kx, ky, 0, 0];
+        const k = Math.max(kx, ky);
+        return [k, k, (cw - this.W * k) / 2, ch - this.H * k];
     }
 
     // The chapel's clock keeps the real time.
@@ -460,6 +479,9 @@ class TorchlightAnimationManager {
     tapAt(x, y) {
         const T = this.scene;
         if (!T) return;
+        // The window's px, as the painting on show's.
+        const [kx, ky, tx, ty] = this.fit(), dx = this.canvas.width / this.view.W, dy = this.canvas.height / this.view.H;
+        x = (x * dx - tx) / kx; y = (y * dy - ty) / ky;
         if (this.cast && this.cast.tap(x, y)) return;
         for (let i = T.hits.length - 1; i >= 0; i--) {
             const h = T.hits[i];

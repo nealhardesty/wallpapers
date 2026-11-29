@@ -7079,7 +7079,7 @@ invented, and everything is drawn in code.
   nobody climbs to a place, back onto the track below); the year's figure
   for four years; the calendar, the schedule's five modes and the fireworks'
   shells.
-- **Stage** (`tools/smoke.mjs`, 4): a picture by frame 12 with torches
+- **Stage** (`tools/smoke.mjs`, 5): a picture by frame 12 with torches
   already on the mountain at dusk, a finished painting, and the snow by the
   leading torch more than 12% brighter and warmer with the torches' light
   than without it, with nothing painted again; a whole descent fast-forwarded
@@ -7087,7 +7087,15 @@ invented, and everything is drawn in code.
   hut to send it, taps on a cat and the dog, nothing saved; New Year's Eve
   at 23:59:56 (the grand descent spelling 2027, fireworks after midnight),
   and noon (skiers, no torches, no lights); a phone held upright above its
-  gesture bar, and everything switched off still painting a valley.
+  gesture bar, and everything switched off still painting a valley; and a
+  resize: the old painting covering the window with its foot on the
+  window's foot, a tap on the hut reaching the hut, one new painting once
+  the window settles.
+- **A resize** (2026-11-29) works as Painted Village's (§10.41, *A
+  resize*): `W`, `H` and `bottom` are the painting on show's, the window's
+  size is `view`, and until the new painting is up the old one and the
+  torches, smoke and snow on it cover the window together (`fit`), the new
+  one starting 250 ms after the last resize.
 - **Not verified**: on a real phone; at a real midnight on New Year's Eve
   (it is tested at `?date=`).
 
@@ -7525,7 +7533,15 @@ tapped table's lamps; at dusk the lamps lit in turn as the librarian goes
 clock strikes when tapped, the night lamplit; the spine (16 cases), three
 galleries with readers on them, and a busy hall watched for 7 s: nobody
 through anybody, no planted foot sliding; a phone upright; the bare
-hall; a lost painting painted again.
+hall; a lost painting painted again; a resize (the old painting covering
+the window, a tap reaching the painting where it shows, one new painting
+once the window settles).
+
+**A resize** (2026-11-29) works as Painted Village's (§10.41, *A resize*):
+`W`, `H` and `bottom` are the painting on show's, the window's size is
+`view`, and until the new painting is up the old one and the readers,
+weather and motes on it cover the window together (`fit`), the new one
+starting 250 ms after the last resize.
 
 **Not verified** on a real phone or GPU, or in a real browser at speed; the
 thumbnail and the screenshots are headless Chrome's.
