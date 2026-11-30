@@ -95,7 +95,7 @@ class FrostAnimationManager {
         this.config = config;
         if (!this.running) return;
         const changed = keys => keys.some(k => JSON.stringify(old[k]) !== JSON.stringify(config[k]));
-        if (changed(['window', 'frameColour', 'lights', 'blur', 'treeSide', 'treeStyle', 'treeSize', 'treeWidth', 'lightCount', 'coverage'])) this.resize();
+        if (changed(['window', 'frameColour', 'frameWidth', 'barWidth', 'lights', 'blur', 'treeSide', 'treeStyle', 'treeSize', 'treeWidth', 'lightCount', 'coverage'])) this.resize();
         if (changed(['growMinutes'])) this.speed = this.depth / (this.growSeconds() * 0.9);
         if (changed(['doodles', 'doodleMinutes'])) this.planDoodle();
         if (changed(['snow'])) this.flakes = [];
@@ -122,7 +122,7 @@ class FrostAnimationManager {
         const W = this.W = innerWidth, H = this.H = innerHeight;
         for (const c of [this.canvas, this.frameCanvas, this.snowCanvas]) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
         const c = this.config;
-        const L = this.layout = FrostLogic.layout(W, H, { kind: c.window, insets: this.host.insets || {} });
+        const L = this.layout = FrostLogic.layout(W, H, { kind: c.window, frame: c.frameWidth, bars: c.barWidth, insets: this.host.insets || {} });
         const random = WP.seededRandom(2412);
         this.room = FrostArt.room(L, dpr, { lights: c.lights, blur: c.blur, treeSide: c.treeSide, treeStyle: c.treeStyle, treeSize: c.treeSize, treeWidth: c.treeWidth, lightCount: c.lightCount }, random);
         const fg = this.frameCanvas.getContext('2d');
@@ -142,7 +142,7 @@ class FrostAnimationManager {
         this.lit = this.lit || document.createElement('canvas');
         this.lit.width = this.canvas.width; this.lit.height = this.canvas.height;
         // Only the render scale changed (Auto quality): keep the frost, scaled.
-        if (this.mask && this.sized && this.sized.W === W && this.sized.H === H && this.sized.kind === c.window && this.sized.coverage === c.coverage) {
+        if (this.mask && this.sized && this.sized.W === W && this.sized.H === H && this.sized.kind === c.window && this.sized.frame === c.frameWidth && this.sized.bars === c.barWidth && this.sized.coverage === c.coverage) {
             const old = this.mask;
             this.mask = document.createElement('canvas');
             this.mask.width = this.canvas.width; this.mask.height = this.canvas.height;
@@ -151,7 +151,7 @@ class FrostAnimationManager {
             this.host.idleUntil(0);
             return;
         }
-        this.sized = { W, H, kind: c.window, coverage: c.coverage };
+        this.sized = { W, H, kind: c.window, frame: c.frameWidth, bars: c.barWidth, coverage: c.coverage };
         this.mask = this.mask || document.createElement('canvas');
         this.mask.width = this.canvas.width; this.mask.height = this.canvas.height;
         // A new screen grows its frost afresh, already well along (alive on

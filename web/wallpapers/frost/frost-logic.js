@@ -8,12 +8,14 @@ const FrostLogic = (() => {
     const SIXTY = Math.PI / 3;
 
     // The window: an outer frame, a deeper sill at the bottom (above the
-    // inset), and the panes between the muntins. CSS px.
+    // inset), and the panes between the muntins. CSS px. o.frame scales the
+    // outer frame and the sill, o.bars the muntins; at 0 there is only glass.
     const KINDS = { single: [1, 1], two: [2, 1], four: [2, 2], six: [3, 2] };
     function layout(W, H, o = {}) {
         const insets = o.insets || {};
         const u = Math.max(0.5, Math.min(W, H) / 800);
-        const fw = Math.round(24 * u), mw = Math.round(o.kind === 'single' ? 0 : 13 * u), sill = Math.round(44 * u);
+        const frame = o.frame ?? 1, bars = o.bars ?? 1;
+        const fw = Math.round(24 * u * frame), mw = Math.round(o.kind === 'single' ? 0 : 13 * u * bars), sill = Math.round(44 * u * frame);
         let [cols, rows] = KINDS[o.kind] || KINDS.four;
         if (H > W * 1.2) [cols, rows] = [rows, cols];          // portrait: the grid turns
         const x0 = fw + (insets.left || 0), y0 = fw + (insets.top || 0);

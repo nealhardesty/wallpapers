@@ -21,5 +21,7 @@ WP.schema('frost', [
     { group: '🪟 The Window' },
     { key: 'window', label: 'Panes', type: 'select', options: [['single', '⬜ One big pane'], ['two', '◫ Two'], ['four', '⊞ Four'], ['six', '▦ Six']] },
     { key: 'frameColour', label: 'Frame', type: 'select', options: [['white', '🤍 White paint'], ['wood', '🪵 Wood'], ['green', '🌲 Green'], ['red', '🍎 Red']] },
+    { key: 'frameWidth', label: 'Frame width', type: 'range', min: 0, max: 3, step: 0.1, unit: '×', digits: 1, help: 'The frame round the outside and the sill. 0 is only glass, edge to edge.' },
+    { key: 'barWidth', label: 'Glazing bars', type: 'range', min: 0, max: 3, step: 0.1, unit: '×', digits: 1, when: config => config.window !== 'single', help: 'The bars between the panes. 0 leaves just the seams.' },
     { key: 'snow', label: 'Snow outside', type: 'range', min: 0, max: 1, step: 0.05, scale: 100, unit: '%', digits: 0, help: 'Now and then a flake sticks to the glass.' },
 ]);

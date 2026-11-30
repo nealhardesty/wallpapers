@@ -28,6 +28,17 @@ test('the window: panes by kind, turned for portrait, above the inset', () => {
     assert.equal(wide.cols, 3); assert.equal(tall.cols, 2);
 });
 
+test('the window: frame and bars scale, and at 0 it is only glass', () => {
+    const one = F.layout(1280, 800, { kind: 'four' }), big = F.layout(1280, 800, { kind: 'four', frame: 2, bars: 2 });
+    assert.ok(big.fw > one.fw && big.sill > one.sill && big.mw > one.mw, 'twice as thick');
+    const bare = F.layout(1280, 800, { kind: 'single', frame: 0 });
+    assert.equal(bare.fw, 0); assert.equal(bare.sill, 0);
+    assert.deepEqual({ ...bare.panes[0] }, { x: 0, y: 0, w: 1280, h: 800 }, 'one pane, the whole screen');
+    const seams = F.layout(1280, 800, { kind: 'four', frame: 0, bars: 0 });
+    assert.equal(seams.mw, 0);
+    assert.equal(seams.panes.reduce((a, p) => a + p.w * p.h, 0), 1280 * 800, 'four panes cover it edge to edge');
+});
+
 test('seeds: at the edges and corners of their pane, corners first', () => {
     const pane = { x: 20, y: 20, w: 600, h: 360 };
     const { tips, stem } = F.seeds(pane, seeded(9), { u: 1, coverage: 0.55 });
