@@ -3011,6 +3011,10 @@ const STAGE_CHECKS = {
             return true;
         }],
         ['four looks of one street: the same lots in each, each its own picture, each with its own pen', async () => {
+            // A stretch left of where the street starts has a negative number: its bulbs twinkle without an error.
+            if (!await stageWith('humbug-lane', null, '&seed=7')) return record('not ready');
+            const tw = await counts(`(() => { const it = [...m.items.fore.values()].find(it => it.s.i < 0); if (!it) return 'no stretch left of the start'; it.rec.bulbs = [[1, 1, '#ffffff', 0.06], [2, 1, '#ffffff', 0.06], [3, 1, '#ffffff', 0.06]]; m.time = 0.01; try { m.draw(); return 'ok'; } catch (e) { return String(e); } })()`);
+            if (tw !== 'ok') record(`the twinkle on the first frames: ${tw}`);
             const seen = {};
             const PICTURE = `(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(document.querySelector('canvas'), 0, 0, 64, 36); return Array.from(g.getImageData(0, 0, 64, 36).data); })()`;
             for (const style of ['painted', 'bricks', 'storybook', 'picturebook']) {
@@ -3157,11 +3161,22 @@ const STAGE_CHECKS = {
             if (d.first === c.first && d.lots === c.lots && await counts('m.street.config.cheer') !== 0.3) record('new trimmings, the old street');
             if (await counts('m.street.config.cheer') !== 0.3) record('the new street was not built with the new trimmings');
             await set({ framing: 'wide' }); await sleep(300);
-            const e = await counts(`({ span: m.F.span, lots: m.items.lot.size })`);
-            if (e.span !== 40 || e.lots < 6) record(`wide, live: ${JSON.stringify(e)}`);
+            const e = await counts(`({ span: m.F.span, lots: m.items.lot.size, fits: [...m.items.lot.values()].every(it => Math.abs(it.spr.k - m.F.ppm * m.res) < 1e-6) })`);
+            if (e.span !== 40 || e.lots < 6 || !e.fits) record(`wide, live: ${JSON.stringify(e)}`);
+            // Everything at once, as Reset sends it: each change is answered.
+            await set({ cheer: 1.2, framing: 'mid', hour: 'dusk', moon: false }); await sleep(300);
+            const all = await counts(`({ span: m.F.span, cheer: m.street.config.cheer, hour: m.config.hour, fits: [...m.items.lot.values()].every(it => Math.abs(it.spr.k - m.F.ppm * m.res) < 1e-6) })`);
+            if (all.span !== 24 || all.cheer !== 1.2 || !all.fits) record(`four settings at once: ${JSON.stringify(all)}`);
+            // Drawing it again makes nobody twice, and a window that was tapped stays as it was.
+            await set({ speed: 0, windowsChange: false }); await sleep(600);
+            const who = `({ bound: m.cast.ents.filter(e => e.lot !== undefined || e.lamp !== undefined).length, on: [...m.items.lot.values()].map(it => it.on.join('')).join('|') })`;
+            await counts(`(it => { it.on[0] = !it.on[0]; })([...m.items.lot.values()].find(it => it.on.length))`);
+            const before = await counts(who);
             const looks = [];
             for (let i = 0; i < 4; i++) { looks.push(await counts('m.nextLook()')); await sleep(250); if (await evaluate(DRAWN) < 10) record(`after L (${looks.at(-1)}): barely drawn`); }
             if (new Set(looks).size !== 4 || await counts('m.config.style') !== 'painted') record(`L: ${looks.join(', ')}`);
+            const again = await counts(who);
+            if (again.bound !== before.bound || again.on !== before.on) record(`drawn again four times: ${before.bound} at home became ${again.bound}; windows ${again.on === before.on ? 'kept' : 'changed'}`);
             return true;
         }],
         ['a resize: a wider window shows more of the same street with nothing drawn again; a taller one draws it again at its new size, and everybody is still on the pavement', async () => {

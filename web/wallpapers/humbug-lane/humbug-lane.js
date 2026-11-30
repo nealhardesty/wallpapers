@@ -79,9 +79,11 @@ class HumbugLaneAnimationManager {
         this.config = config;
         if (!this.running) return;
         const changed = keys => keys.some(k => JSON.stringify(old[k]) !== JSON.stringify(config[k]));
-        if (changed(['cheer', 'shops', 'pubs', 'works', 'setPieces'])) { this.newStreet(); return; }
-        if (changed(['framing'])) { this.view = null; this.resize(); return; }
-        if (changed(['style', 'hour', 'brush', 'moon', 'stars'])) this.repaint();
+        // Several may change at once (Reset sends everything): each is answered for what it needs.
+        if (changed(['cheer', 'shops', 'pubs', 'works', 'setPieces'])) this.newStreet();
+        if (changed(['framing'])) { this.view = null; this.resize(); }
+        else if (changed(['style', 'hour', 'brush'])) this.repaint();
+        if (changed(['moon', 'stars'])) this.newSky();
         if (this.cast && changed(['people', 'carolers', 'traffic', 'cats', 'dogs', 'squirrels', 'bandits', 'robins', 'catSize'])) this.cast.settle();
     }
 
@@ -89,7 +91,7 @@ class HumbugLaneAnimationManager {
     onQuality() {
         if (!this.running) return;
         if (Math.abs(this.res - this.wantRes()) > 0.01) { this.view = null; this.resize(); }
-        else if (this.F) { const n = this.flakeCount(); while (this.flakes.length > n) this.flakes.pop(); while (this.flakes.length < n) this.flakes.push({ x: Math.random() * this.F.W, y: -Math.random() * 40, d: Math.random(), ph: Math.random() * 6.28 }); }
+        else if (this.F) this.trimSnow();
     }
     onScroll(x) { this.scroll = x; }
     density() { return this.host.quality?.density ?? 1; }
@@ -108,16 +110,21 @@ class HumbugLaneAnimationManager {
         this.canvas.width = Math.round(W * dpr); this.canvas.height = Math.round(H * dpr);
         const bottom = this.host.insets?.bottom || 0, v = this.view, res = this.wantRes();
         if (v && v.W === W && v.H === H && v.bottom === bottom && v.res === res) return;
-        const first = !v, sameScale = v && v.H === H && v.bottom === bottom && v.res === res;
+        // (view is cleared to ask for a new layout, so "first" is whether there has been a frame at all.)
+        const first = !this.F, sameScale = v && v.H === H && v.bottom === bottom && v.res === res, sameSize = v && v.W === W && v.H === H;
         this.view = { W, H, bottom, res };
         this.res = res;
         this.F = HumbugLogic.frame(W, H, bottom, this.config.framing);
         if (!this.street) this.newStreet(true);
         // A wider or narrower window shows more or less of the same street; anything else is drawn again.
         if (!sameScale && !first) this.repaint();
-        this.sky = null;
-        this.seedSnow();
+        this.newSky();
+        // The snow keeps falling where it was unless the window itself changed.
+        if (!sameSize || !this.flakes.length) this.seedSnow(); else this.trimSnow();
     }
+    // The sky again; the one being brushed, if any, is given up.
+    newSky() { if (this.skyJob) this.skyJob.dead = true; this.skyJob = null; this.sky = null; }
+    trimSnow() { const n = this.flakeCount(); while (this.flakes.length > n) this.flakes.pop(); while (this.flakes.length < n) this.flakes.push({ x: Math.random() * this.F.W, y: -Math.random() * 40, d: Math.random(), ph: Math.random() * 6.28 }); }
     // A new street from here on (the settings that say what is built).
     newStreet(first) {
         const L = HumbugLogic, c = this.config;
@@ -130,8 +137,11 @@ class HumbugLaneAnimationManager {
     }
     // Throw every sprite away and draw the street again as it is (a new look, a new size).
     repaint() {
-        this.items = {}; this.queue = []; this.sky = null; this.bakes++;
-        this.cast && this.cast.restyle();
+        // Which windows are lit is kept, and whoever lives at a lot stays as they are (the new sprites are the same lots).
+        this.kept = new Map();
+        if (this.items.lot) for (const [i, it] of this.items.lot) this.kept.set(i, it);
+        this.keptLamps = new Set(this.items.lamp ? this.items.lamp.keys() : []);
+        this.items = {}; this.queue = []; this.newSky(); this.bakes++;
     }
 
     // ---- Sprites -------------------------------------------------------------------
@@ -163,17 +173,18 @@ class HumbugLaneAnimationManager {
         const L = HumbugLogic, F = this.F, A = HumbugArt, res = this.res, cam = this.camNow();
         const span = layer => { const l = F.layers[layer], x = cam * l.p / l.s; return [x, x + F.W / l.ppm]; };
         const keep = (layer, key, make) => { const m = this.items[layer] || (this.items[layer] = new Map()); if (!m.has(key)) m.set(key, make()); m.get(key).seen = this.tick; };
-        const sweep = layer => { const m = this.items[layer]; if (m) for (const [key, it] of m) if (it.seen !== this.tick) m.delete(key); };
+        const sweep = layer => { const m = this.items[layer]; if (m) for (const [key, it] of m) if (it.seen !== this.tick) { it.spr.dead = true; if (it.lit) it.lit.dead = true; m.delete(key); } };
         this.tick = (this.tick || 0) + 1;
         // The front street.
         { const [a, b] = span('lot'), ahead = 6, k = F.layers.lot.ppm * res;
             this.street.ensure(b + ahead + 30);
             for (const s of this.street.lots) {
-                if (s.x + s.w < a - 8 || s.x > b + ahead) continue;
+                if (s.x + s.w < a - 14 || s.x > b + ahead) continue;
                 keep('lot', s.i, () => {
                     const pad = A.lotPad(s, false), box = [-pad[0], -pad[1], s.w + pad[2], s.top + pad[3]], rec = { bulbs: [], smokes: [] };
                     s.lamps = L.lampsBetween(this.seed, s.x - 5, s.x + s.w + 5).map(l => l.x - s.x);
-                    const it = { s, x: s.x, rec, on: s.windows.map(w => w.lit), fade: s.windows.map(w => w.lit ? 1 : 0), rects: A.litRects(s) };
+                    const was = this.kept && this.kept.get(s.i);
+                    const it = { s, x: s.x, rec, on: was ? was.on : s.windows.map(w => w.lit), fade: was ? was.fade : s.windows.map(w => w.lit ? 1 : 0), rects: A.litRects(s), peopled: !!(was && was.peopled) };
                     it.spr = this.sprite('lot', s.seed, box, k, g => A.lot(g, s, 'dark'), { rec, lean: true });
                     if (it.rects.length) it.lit = this.sprite('lot', s.seed, box, k, g => A.lot(g, s, 'lit'), { clip: it.rects, lean: true });
                     return it;
@@ -209,13 +220,14 @@ class HumbugLaneAnimationManager {
                 return { s: t, x, spr: this.sprite('ground', t.seed, [0, -0.6, w, L.GROUND.base + 0.16], k, g => A.ground(g, t)) };
             });
             sweep('ground');
-            for (const l of L.lampsBetween(this.seed, a - 3, b + 5)) keep('lamp', l.i, () => ({ s: l, x: l.x, spr: this.sprite('lot', L.hash(this.seed, l.i + 6000), [-1.9, -0.2, 1.9, 4.7], k * L.laneScale(L.GROUND.kerb), g => A.lamp(g, l)) }));
+            for (const l of L.lampsBetween(this.seed, a - 14, b + 5)) keep('lamp', l.i, () => ({ s: l, x: l.x, peopled: !!(this.keptLamps && this.keptLamps.has(l.i)), spr: this.sprite('lot', L.hash(this.seed, l.i + 6000), [-1.9, -0.2, 1.9, 4.7], k * L.laneScale(L.GROUND.kerb), g => A.lamp(g, l)) }));
             sweep('lamp');
         }
         { const [a, b] = span('fore'), size = A.FORE_TILE, k = F.layers.fore.ppm * res;
             for (let i = Math.floor((a - 2) / size); i * size < b + 5; i++) keep('fore', i, () => { const t = A.foreTile(this.seed, i), rec = { bulbs: [], smokes: [] }; t.x -= 0.05; t.w += 0.1; for (const th of t.things) th.x += 0.05; return { s: t, x: t.x, rec, spr: this.sprite('fore', t.seed, [0, -1, t.w, 2.6], k, g => A.fore(g, t), { rec }) }; });
             sweep('fore');
         }
+        this.kept = this.keptLamps = null;
     }
     // Brush for a few milliseconds: whatever is in the picture first.
     bake(budget) {
@@ -224,7 +236,7 @@ class HumbugLaneAnimationManager {
         const until = performance.now() + budget;
         while (q.length && performance.now() < until) {
             const job = q[0];
-            if (job.work.next().done) { job.spr.done = true; q.shift(); }
+            if (job.spr.dead || job.work.next().done) { job.spr.done = true; q.shift(); }
         }
     }
 
@@ -290,7 +302,7 @@ class HumbugLaneAnimationManager {
                     const m = this.items[layer]; if (!m || !m.size) continue;
                     const its = [...m.values()].filter(it => it.rec && it.rec.smokes.length); if (!its.length) continue;
                     const it = its[Math.floor(Math.random() * its.length)], s = it.rec.smokes[Math.floor(Math.random() * it.rec.smokes.length)];
-                    if (this.puffs.length < 90) this.puffs.push({ layer, it, x: s[0], y: s[1], big: s[2], age: 0, life: 3 + Math.random() * 3, vx: 0, r: Math.random() });
+                    if (this.puffs.length < 90) this.puffs.push({ layer, it, x: s[0], y: s[1], big: s[2], age: 0, life: 3 + Math.random() * 3, r: Math.random() });
                 }
             }
         }
@@ -316,7 +328,7 @@ class HumbugLaneAnimationManager {
             const b = it.rec && it.rec.bulbs; if (!b || !b.length) return;
             const l = F.layers[layer], ox = this.sx(layer, it.x), k = it.px ? 1 : l.ppm, fy = it.px ? F.yb : l.footY;
             ctx.globalCompositeOperation = 'lighter';
-            for (let j = 0; j < n; j++) { const q = b[(Math.floor(t * 2.2 + j * 0.37) * 7919 + j * 104729 + it.s.i * 31) % b.length], rr = q[3] * (it.px ? F.layers.hill.ppm : 1) * k * 5.5, a = 0.5 + 0.5 * Math.sin(t * 7 + j); ctx.globalAlpha = 0.75 * a * S.glow; ctx.drawImage(P.halo(q[2]), ox + q[0] * k - rr, fy - q[1] * k - rr, rr * 2, rr * 2); }
+            for (let j = 0; j < n; j++) { const q = b[(Math.floor(t * 2.2 + j * 0.37) * 7919 + j * 104729 + Math.abs(it.s.i) * 31) % b.length], rr = q[3] * (it.px ? F.layers.hill.ppm : 1) * k * 5.5, a = 0.5 + 0.5 * Math.sin(t * 7 + j); ctx.globalAlpha = 0.75 * a * S.glow; ctx.drawImage(P.halo(q[2]), ox + q[0] * k - rr, fy - q[1] * k - rr, rr * 2, rr * 2); }
             ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
         };
         for (const layer of ['mount', 'hill', 'back']) {
@@ -410,7 +422,7 @@ class HumbugLaneAnimationManager {
         // A few long clouds, low.
         for (let i = 0; i < 7; i++) { const x = r() * W, y = H - low * (0.5 + r() * 0.42), w = (140 + r() * 320) * F.ppm / 37.5; g.ell(x, y, w, w * 0.045 + 3, c.hour === 'night' ? '#2a3a66' : '#7a7aa8', { emit: true, edge: false, a: 0.4 }); }
         const work = pen.close();
-        if (work) this.queue.push({ spr: {}, work });
+        if (work) this.queue.push({ spr: this.skyJob = {}, work });
         return pen.canvas;
     }
 

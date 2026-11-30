@@ -7825,6 +7825,29 @@ Hard-won, 2026-11-30:
   entries kept by hand went with it; the file was put back and one line
   added.
 
+A review of the first build (a second reader, 2026-11-30) found, and
+these are fixed and smoke-checked:
+
+- **A new framing or tier drew nothing again.** Both cleared `view` to ask
+  for a new layout, which `resize` took for the first frame; the old
+  sprites were laid out at the new scale until they had passed.
+- **Drawing it again made everybody twice.** New sprites are new items,
+  and each was peopled afresh while its old residents lived on: four
+  presses of `L` took eight cats to 44. A repaint now hands each lot's
+  windows and its "peopled" on to the item that replaces it, and
+  carollers belong to the lot or the lamp they stand by.
+- **A stretch left of the start has a negative number**, and the twinkle
+  picked a bulb by it: an error on the first frames for one seed in
+  eight.
+- **Settings arrive together** (Reset sends them all): the first one that
+  matched returned, and the rest were dropped.
+- What is swept is no longer brushed, and a new sky gives up the one
+  being brushed; a cab comes in from wholly outside the picture
+  whichever way it faces; the bell swings by the clock, not the frame;
+  lots are kept 14 m behind the edge, past a home-screen pan's reach;
+  *Moon* and *Stars* repaint only the sky; *Cat Size* reaches the cats
+  already out; a tier's change keeps the snow that is falling.
+
 Proposed and not built: a river and its bridge; a railway viaduct behind
 the roofs with a train on it; a theatre; a chimney sweep; the day, or the
 real clock, or decorations that grow through December (the owner chose a

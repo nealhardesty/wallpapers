@@ -32,7 +32,6 @@ const HumbugPens = (() => {
         dusk: { sky: ['#141d4a', '#27306c', '#4a5594', '#8a7a96', '#e0a868'], amb: [0.55, 0.61, 0.9], haze: [86, 100, 156], glow: '#f2b060', stars: 0.5, lamp: 1 },
         night: { sky: ['#050816', '#0b1330', '#16254e', '#22376a', '#33508a'], amb: [0.34, 0.41, 0.7], haze: [30, 44, 88], glow: '#5a78b0', stars: 1, lamp: 1.2 },
     };
-    const WARM = [255, 196, 112];
 
     // ---- A pen ----------------------------------------------------------------------
     class Pen {
@@ -316,5 +315,5 @@ const HumbugPens = (() => {
         return pen;
     }
 
-    return { canvas, rgb, css, mul, mix, HOURS, WARM, Pen, PaperPen, STYLES, open, live, halo, brush, nearest };
+    return { canvas, rgb, css, mul, mix, HOURS, Pen, PaperPen, STYLES, open, live, halo, brush, nearest };
 })();

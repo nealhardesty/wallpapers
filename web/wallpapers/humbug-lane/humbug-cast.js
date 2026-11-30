@@ -229,7 +229,7 @@ const HumbugCast = (() => {
             g.poly([[0.5, 0.5], [1.9, 0.5], [2.1, 1.0], [0.4, 1.0]], '#7a5030', { mat: 'wood' }); g.line([[0.5, 0.95], [-0.25, 0.95]], 0.06, '#7a5030', {});
             wheel(g, 1.6, 0.42, 0.42, rot);
             g.rect(0.9, 1.0, 0.7, 0.42, '#23252e', {}); g.rect(0.93, 1.34, 0.64, 0.1, '#ff7a2a', { emit: true }); g.glow(1.25, 1.4, 1.2, '#ff8a3a', 0.9);
-            g.ctx.save(); g.ctx.translate(-0.45, 0); person(g, { ...v.pusher, phase: v.roll * 0.25, moving: true, carry: 'basket0' }, t); g.ctx.restore();
+            g.ctx.save(); g.ctx.translate(-0.45, 0); person(g, { ...v.pusher, phase: v.roll * 0.25, moving: true }, t); g.ctx.restore();
         }
     }
     function note(g, x, y, s, col) { g.ell(x, y, 0.07 * s, 0.05 * s, col, { edge: false, emit: true }); g.line([[x + 0.06 * s, y], [x + 0.06 * s, y + 0.26 * s], [x + 0.16 * s, y + 0.2 * s]], 0.022 * s, col, { edge: false, emit: true, wob: 0 }); }
@@ -258,9 +258,8 @@ const HumbugCast = (() => {
             this.nextCar = 3; this.nextRat = 14; this.t = 0;
             this.seeded = false;
         }
-        restyle() {}
         // The settings changed: let the numbers find their own way there.
-        settle() { const c = this.m.config; if (!c.carolers) this.ents = this.ents.filter(e => !e.choir); if (!(c.cats > 0)) this.ents = this.ents.filter(e => e.kind !== 'cat'); if (!(c.squirrels > 0)) this.ents = this.ents.filter(e => e.kind !== 'squirrel'); if (!(c.bandits > 0)) this.ents = this.ents.filter(e => e.kind !== 'raccoon' && e.kind !== 'rat'); if (!c.robins) this.ents = this.ents.filter(e => e.kind !== 'robin'); }
+        settle() { const c = this.m.config; if (!c.carolers) this.ents = this.ents.filter(e => !e.choir); if (!(c.cats > 0)) this.ents = this.ents.filter(e => e.kind !== 'cat'); for (const e of this.ents) if (e.kind === 'cat') e.size = (c.catSize || 1) * (e.k0 || 1.05); if (!(c.squirrels > 0)) this.ents = this.ents.filter(e => e.kind !== 'squirrel'); if (!(c.bandits > 0)) this.ents = this.ents.filter(e => e.kind !== 'raccoon' && e.kind !== 'rat'); if (!c.robins) this.ents = this.ents.filter(e => e.kind !== 'robin'); }
         view() { const m = this.m, a = m.camNow(); return [a, a + m.F.view]; }
         density() { return 0.45 + 0.55 * this.m.density(); }
 
@@ -283,9 +282,10 @@ const HumbugCast = (() => {
             if (kind === 'barrow') v.pusher = newPerson(r, 'walker'), v.pusher.skirt = false, v.pusher.bonnet = false, v.pusher.hat = 'cap', v.pusher.carry = null;
             this.ents.push(v);
         }
-        choir(x) {
+        // (They belong to the lot or the lamp they stand by, and go when it does.)
+        choir(x, home) {
             const r = this.r, n = r.int(3, 5);
-            for (let i = 0; i < n; i++) { const e = newPerson(r, i === n - 1 ? 'child' : 'walker'); Object.assign(e, { x: x + (i - (n - 1) / 2) * 0.62, z: G.pave1 - 0.08 - (i % 2) * 0.16, dir: 1, moving: false, choir: true, sing: true, carry: i === 0 ? 'lantern' : 'book', loud: 0 }); this.ents.push(e); }
+            for (let i = 0; i < n; i++) { const e = newPerson(r, i === n - 1 ? 'child' : 'walker'); Object.assign(e, { x: x + (i - (n - 1) / 2) * 0.62, z: G.pave1 - 0.08 - (i % 2) * 0.16, dir: 1, moving: false, choir: true, sing: true, carry: i === 0 ? 'lantern' : 'book', loud: 0, ...home }); this.ents.push(e); }
         }
         // What lives at a lot: cats on its sills, a squirrel on its wall, the raccoon in its bin, carollers by its tree, skaters on its pond.
         populate(it) {
@@ -294,27 +294,27 @@ const HumbugCast = (() => {
                 const at = { x: s.x + p.x, y: p.y, z: base, lot: s.i };
                 if (p.kind === 'bin') { if (c.bandits > 0 && r.chance(0.45 * c.bandits)) this.ents.push({ kind: 'raccoon', ...at, y: p.y - 0.12, inBin: true, peek: 0, want: 0, size: 1, seed: r.int(1, 1e6), next: r.range(1, 5), dir: 1, h: 0.5 }); continue; }
                 if ((p.kind === 'wall' || p.kind === 'eave') && c.squirrels > 0 && r.chance(c.squirrels / 14)) { this.ents.push({ kind: 'squirrel', ...at, x0: s.x + 0.4, x1: s.x + s.w - 0.4, size: r.range(0.9, 1.15), red: r.chance(0.5), seed: r.int(1, 1e6), phase: 0, dir: r.chance(0.5) ? 1 : -1, next: r.range(2, 8), h: 0.4, range: p.kind === 'wall' || s.roof?.kind === 'parapet' || s.roof?.kind === 'eaves' }); continue; }
-                if (c.cats > 0 && r.chance(c.cats / 26 * (p.kind === 'eave' ? 0.4 : 1))) this.ents.push({ kind: 'cat', ...at, home: { ...at }, pose: r.pick(['sit', 'sit', 'loaf', 'groom']), size: (c.catSize || 1) * r.range(0.95, 1.2), coat: r.pick(CATS), seed: r.int(1, 1e6), phase: 0, dir: r.chance(0.5) ? 1 : -1, next: r.range(4, 16), h: 0.5 });
+                if (c.cats > 0 && r.chance(c.cats / 26 * (p.kind === 'eave' ? 0.4 : 1))) this.ents.push({ kind: 'cat', ...at, home: { ...at }, pose: r.pick(['sit', 'sit', 'loaf', 'groom']), k0: (this.k0 = r.range(0.95, 1.2)), size: (c.catSize || 1) * this.k0, coat: r.pick(CATS), seed: r.int(1, 1e6), phase: 0, dir: r.chance(0.5) ? 1 : -1, next: r.range(4, 16), h: 0.5 });
             }
-            if (s.carols && c.carolers) this.choir(s.x + s.carols.x);
+            if (s.carols && c.carolers) this.choir(s.x + s.carols.x, { lot: s.i });
             if (s.pond) for (let i = 0; i < s.skaters; i++) { const e = newPerson(r, i === 0 ? 'child' : 'walker'); Object.assign(e, { skater: true, lot: s.i, pond: { x: s.x + s.pond.x, y: s.pond.y, rx: s.pond.rx * 0.82, ry: s.pond.ry * 0.6 }, a: r() * TAU, w: r.range(0.25, 0.5) * (r.chance(0.5) ? 1 : -1), carry: null, moving: true, z: base, size: e.size * 0.82 }); this.ents.push(e); }
             if (s.kind === 'pub') { this.pub.set(s.i, { cheer: 0 }); if (r.chance(0.6)) { const e = newPerson(r, 'walker'); Object.assign(e, { x: s.x + s.door.x + s.door.w + 1.1, z: G.pave1 - 0.05, dir: -1, moving: false, carry: 'fiddle', skirt: false, bonnet: false, hat: 'cap', fiddler: true, lot: s.i, sing: true }); this.ents.push(e); } }
             if (s.kind === 'square' && r.chance(0.9)) for (let i = 0; i < 2; i++) { const e = newPerson(r, 'walker'); Object.assign(e, { x: s.x + s.tree.x + (i ? 2.6 : -2.9) + r.range(-0.4, 0.4), z: G.pave1 - 0.02, dir: i ? -1 : 1, moving: false, carry: i ? 'mug' : null, lot: s.i, idle: true }); this.ents.push(e); }
         }
-        lampLife(it) { const r = this.r, c = this.m.config; if (c.robins && r.chance(0.3)) this.ents.push({ kind: 'robin', x: it.x + r.range(-0.2, 0.2), y: 4.12, z: G.kerb, lamp: it.s.i, size: 1.25, seed: r.int(1, 1e6), next: r.range(2, 6), dir: r.chance(0.5) ? 1 : -1, h: 0.25 }); if (c.carolers && it.s.i % 5 === 0 && !this.ents.some(e => e.choir && Math.abs(e.x - it.x) < 30)) this.choir(it.x + 1.4); }
+        lampLife(it) { const r = this.r, c = this.m.config; if (c.robins && r.chance(0.3)) this.ents.push({ kind: 'robin', x: it.x + r.range(-0.2, 0.2), y: 4.12, z: G.kerb, lamp: it.s.i, size: 1.25, seed: r.int(1, 1e6), next: r.range(2, 6), dir: r.chance(0.5) ? 1 : -1, h: 0.25 }); if (c.carolers && it.s.i % 5 === 0 && !this.ents.some(e => e.choir && Math.abs(e.x - it.x) < 30)) this.choir(it.x + 1.4, { lamp: it.s.i }); }
 
         // ---- A step -----------------------------------------------------------------
         update(dt) {
             const m = this.m, c = m.config, r = this.r, [a, b] = this.view(), sp = m.camSpeed || 0;
             this.t += dt;
             const lots = m.items.lot, lamps = m.items.lamp;
-            if (lots) for (const it of lots.values()) if (!it.peopled) { it.peopled = true; this.populate(it); }
+            if (lots) for (const it of lots.values()) { if (!it.peopled) { it.peopled = true; this.populate(it); } if (it.ring) it.ring = Math.max(0, it.ring - dt * 0.25); }
             if (lamps) for (const it of lamps.values()) if (!it.peopled) { it.peopled = true; this.lampLife(it); }
             // Walkers: so many to the view. Whoever would stand still against the street comes in at the side they would cross from.
             const want = Math.round(m.F.view / 5.5 * c.people * this.density()), walkers = this.ents.filter(e => e.kind === 'person' && e.moving && !e.skater).length;
             if (!this.seeded) { this.seeded = true; for (let i = 0; i < want; i++) this.walker(lerp(a, b, r()), r.chance(0.5) ? 1 : -1); if (c.traffic > 0) this.car(lerp(a, b, r.range(0.2, 0.8)), r.chance(0.5) ? 1 : -1); }
             else if (walkers < want && r.chance(dt * 1.2)) { const dir = r.chance(0.55) ? 1 : -1, e = this.walker(0, dir); if (Math.abs(e.v * dir - sp) < 0.25) e.v += 0.4; e.x = e.v * dir - sp > 0 ? a - 1.5 : b + 1.5; for (const d of this.ents) if (d.lead === e) d.x = e.x + dir * 0.9; }
-            if (c.traffic > 0) { this.nextCar -= dt * c.traffic; if (this.nextCar <= 0 && this.ents.filter(e => e.kind === 'vehicle').length < 3) { this.nextCar = r.range(9, 22); const dir = r.chance(0.6) ? 1 : -1; this.car(0, dir); const v = this.ents[this.ents.length - 1]; if (Math.abs(v.v * dir - sp) < 0.5) v.v += 1; v.x = v.v * dir - sp > 0 ? a - 9 : b + 2; } }
+            if (c.traffic > 0) { this.nextCar -= dt * c.traffic; if (this.nextCar <= 0 && this.ents.filter(e => e.kind === 'vehicle').length < 3) { this.nextCar = r.range(9, 22); const dir = r.chance(0.6) ? 1 : -1; this.car(0, dir); const v = this.ents[this.ents.length - 1]; if (Math.abs(v.v * dir - sp) < 0.5) v.v += 1; const out = v.len * 1.2 + 2; v.x = v.v * dir - sp > 0 ? a - (dir > 0 ? out : 2) : b + (dir < 0 ? out : 2); } }
             if (c.bandits > 0) { this.nextRat -= dt * c.bandits; if (this.nextRat <= 0) { this.nextRat = r.range(16, 40); const dir = r.chance(0.5) ? 1 : -1; this.ents.push({ kind: 'rat', x: dir > 0 ? a - 0.5 : b + 0.5, z: G.base - 0.04, y: 0, dir, v: r.range(2.6, 3.6) + Math.abs(sp), size: 1.2, phase: 0, seed: r.int(1, 1e6), h: 0.2, pause: r.range(1, 4) }); } }
             for (let i = this.ents.length - 1; i >= 0; i--) {
                 const e = this.ents[i];
@@ -323,7 +323,7 @@ const HumbugCast = (() => {
                 const gone = e.lot !== undefined ? !lots || !lots.has(e.lot) : e.lamp !== undefined ? !lamps || !lamps.has(e.lamp) : e.x < a - 14 || e.x > b + 14;
                 if (gone || e.dead) this.ents.splice(i, 1);
             }
-            for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; f.age += dt; f.x -= 0; if (f.age > f.life) this.fx.splice(i, 1); }
+            for (let i = this.fx.length - 1; i >= 0; i--) { const f = this.fx[i]; f.age += dt; if (f.age > f.life) this.fx.splice(i, 1); }
             for (let i = this.rings.length - 1; i >= 0; i--) { this.rings[i].age += dt; if (this.rings[i].age > 2.2) this.rings.splice(i, 1); }
             for (const p of this.pub.values()) p.cheer = Math.max(0, p.cheer - dt * 0.4);
             for (const k of this.pub.keys()) if (!lots || !lots.has(k)) this.pub.delete(k);
@@ -407,7 +407,7 @@ const HumbugCast = (() => {
             if (lots) for (const it of lots.values()) {
                 const s = it.s, at = { x: s.x, z: G.base, y: 0, dir: 1, seed: s.i + 7 };
                 if (s.kind === 'pub') this.place(ctx, g, at, () => { const p = this.pub.get(s.i) || { cheer: 0 }; s.windows.forEach((w, i) => { if (w.kind !== 'bow' || it.fade[i] < 0.5) return; for (let k = 0; k < 2; k++) { const up = Math.max(0, Math.sin(t * (1.1 + k * 0.4) + i * 2 + k)) * (0.25 + p.cheer), x = w.x + w.w * (0.3 + k * 0.4), y = w.y + 0.05; g.rect(x - 0.2, y, 0.4, 0.62, '#3a2418', { edge: false, emit: true }); g.dot(x, y + 0.76, 0.15, '#3a2418', { edge: false, emit: true }); g.line([[x + 0.12, y + 0.5], [x + 0.32, y + 0.55 + up * 0.5]], 0.09, '#3a2418', { edge: false, emit: true }); g.rect(x + 0.27, y + 0.55 + up * 0.5, 0.12, 0.15, '#5a3418', { edge: false, emit: true }); } }); });
-                if (s.clock) this.place(ctx, g, at, () => { const h = L.hands(m.host.now()), c = s.clock; g.line([[c.x, c.y], [c.x + Math.sin(h.hour) * c.r * 0.5, c.y + Math.cos(h.hour) * c.r * 0.5]], 0.11, '#1c1816', { edge: false, emit: true, wob: 0 }); g.line([[c.x, c.y], [c.x + Math.sin(h.minute) * c.r * 0.78, c.y + Math.cos(h.minute) * c.r * 0.78]], 0.07, '#1c1816', { edge: false, emit: true, wob: 0 }); g.dot(c.x, c.y, 0.08, '#1c1816', { edge: false, emit: true }); const sw = Math.sin(t * 5) * (it.ring || 0) * 0.5; if (it.ring) { it.ring = Math.max(0, it.ring - 0.004); g.ctx.save(); g.ctx.translate(s.bell.x, s.bell.y + 0.9); g.ctx.rotate(sw); g.poly([[-0.34, -0.8], [0.34, -0.8], [0.22, -0.2], [-0.22, -0.2]], '#c89a1f', { emit: true }); g.dot(0, -0.86, 0.08, '#8a6a1a', { emit: true, edge: false }); g.ctx.restore(); } });
+                if (s.clock) this.place(ctx, g, at, () => { const h = L.hands(m.host.now()), c = s.clock; g.line([[c.x, c.y], [c.x + Math.sin(h.hour) * c.r * 0.5, c.y + Math.cos(h.hour) * c.r * 0.5]], 0.11, '#1c1816', { edge: false, emit: true, wob: 0 }); g.line([[c.x, c.y], [c.x + Math.sin(h.minute) * c.r * 0.78, c.y + Math.cos(h.minute) * c.r * 0.78]], 0.07, '#1c1816', { edge: false, emit: true, wob: 0 }); g.dot(c.x, c.y, 0.08, '#1c1816', { edge: false, emit: true }); const sw = Math.sin(t * 5) * (it.ring || 0) * 0.5; if (it.ring) { g.ctx.save(); g.ctx.translate(s.bell.x, s.bell.y + 0.9); g.ctx.rotate(sw); g.poly([[-0.34, -0.8], [0.34, -0.8], [0.22, -0.2], [-0.22, -0.2]], '#c89a1f', { emit: true }); g.dot(0, -0.86, 0.08, '#8a6a1a', { emit: true, edge: false }); g.ctx.restore(); } });
                 if (it.wave) for (const [i, until] of it.wave) { if (t > until) { it.wave.delete(i); continue; } const w = s.windows[i]; if (w && it.fade[i] > 0.5) this.place(ctx, g, at, () => { const x = w.x + w.w / 2, y = w.y; g.rect(x - 0.2, y, 0.4, 0.5, '#3a2a30', { edge: false, emit: true }); g.dot(x, y + 0.64, 0.15, '#3a2a30', { edge: false, emit: true }); g.line([[x + 0.15, y + 0.4], [x + 0.36, y + 0.72 + Math.sin(t * 10) * 0.08]], 0.08, '#3a2a30', { edge: false, emit: true }); }); }
                 if (it.open > t) this.place(ctx, g, at, () => { const d = s.door, y = (d.steps || 0) * 0.18; g.rect(d.x + 0.04, y, d.w * 0.86, d.h - 0.04, '#ffd27a', { emit: true, edge: false }); g.rect(d.x + d.w * 0.82, y, d.w * 0.22, d.h, d.col, { l: 0.8 }); g.glow(d.x + d.w / 2, y + 1, 2.6, '#ffc070', 0.8); });
             }
