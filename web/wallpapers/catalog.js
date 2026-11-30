@@ -184,6 +184,17 @@
               { keys: ['p'], label: 'Paint it again', run: t => t.repaint() },
               { keys: ['m'], label: 'What is happening on the mountain?', run: t => t.report() },
             ] },
+        // A Christmas street that never ends, drawn four ways: painted, toy bricks, storybook, picture-book (SPEC §10.45).
+        { id: 'humbug-lane', name: 'Humbug Lane', icon: '🎩', accent: '#ffb24a', background: '#141d4a',
+          scripts: ['humbug-lane/humbug-logic.js', 'humbug-lane/humbug-pens.js', 'humbug-lane/humbug-bricks.js', 'humbug-lane/humbug-art.js', 'humbug-lane/humbug-cast.js', 'humbug-lane/humbug-lane.js'],
+          make: host => new HumbugLaneAnimationManager(host), cost: 'medium', interactive: true,
+          keys: [
+              { keys: ['l'], label: 'The next look: painted, toy bricks, storybook, picture-book', run: lane => lane.nextLook() },
+              { keys: ['m'], label: 'Make merry: the carollers sing, the tavern cheers', run: lane => lane.merry() },
+              { keys: ['b'], label: 'Ring the church bells', run: lane => lane.bells() },
+              { keys: ['w'], label: 'A flurry', run: lane => lane.flurry() },
+              { keys: ['p'], label: 'Draw it all again', run: lane => lane.repaintKey() },
+            ] },
         { id: 'snow-globe', name: 'Snow Globe', icon: '🔮', accent: '#ffcf8a', background: '#120e18',
           scripts: ['snow-globe/globe-logic.js', 'snow-globe/globe-art.js', 'snow-globe/globe-models.js', 'snow-globe/snow-globe.js'],
           make: host => new SnowGlobeAnimationManager(host), cost: 'medium', interactive: true,

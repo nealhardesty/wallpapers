@@ -73,6 +73,8 @@ SETTLE_MS['ice-patrol'] = 9000;    // headless Chrome draws its WebGL in softwar
 SETTLE_MS.wayfarer = 9000;         // the same: a few frames, so the smoke is up and the camera has settled
 SETTLE_MS['ski-run'] = 12000;      // the same, with a few hundred thousand triangles of trees
 SETTLE_MS['snow-globe'] = 6000;    // it paints itself, and the snow is still coming down
+SETTLE_MS['humbug-lane'] = 8000;   // the painted look brushes every sprite in view first
+PARAMS['humbug-lane'] = '&seed=7';
 OVERRIDES['snow-globe'] = { configVersion: 1, cat: 'harry', scene: 'cottage' };     // the same cat and scene whatever the date
 
 const { chrome, profile, cdp } = await launch({ width: 1280, height: 800 });
