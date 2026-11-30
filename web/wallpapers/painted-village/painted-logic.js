@@ -134,7 +134,7 @@ const PaintedLogic = (() => {
         const door = (name, t, o = {}) => { if (t) node(name, t.x, t.z - dz(1.6), { door: true, at: t, ...o }); };
         const size = config.townTreeSize || 1, name = String(config.townName ?? '').trim().slice(0, 24);
         L.glow = { x: 0.5, y: cam.hor - 150 * Math.min(cam.u, cam.hor / 300) };
-        if (on('cabin')) add('cabin', 0, 0, { fx: up ? 0.70 : 0.83, up: up ? 84 : 62 });          // the lodge reaches 61 design px left of its door and 88 right, its deck and all
+        if (on('cabin')) add('cabin', 0, 0, { fx: up ? 0.70 : 0.83, up: up ? 84 : 62 });          // the lodge reaches 31 design px left of its door and 44 right, its deck and all
         // Openings in the woods, as shares of the width and design pixels under the horizon: where the deer are, where the bears cross.
         if (on('deer')) L.glades.push({ kind: 'deer', fx: up ? 0.3 : 0.235, dy: up ? 30 : 34, rx: up ? 44 : 66, ry: 11 });
         if (config.bears > 0) L.glades.push({ kind: 'bears', fx: up ? 0.4 : 0.515, dy: up ? -6 : 6, rx: up ? 42 : 60, ry: 10 });

@@ -82,7 +82,7 @@ const PaintedArt = (() => {
     // the right wing with a hot tub steaming on it, woodsmoke. The way down
     // from its door is the trail's (trailPath).
     function cabin(P, c) {
-        const { W, hor, u } = P.cam, x = W * c.fx, y = hor - c.up * u, s = 4.2 * u, grp = P.group('cabin', { kind: 'window', far: true });
+        const { W, hor, u } = P.cam, x = W * c.fx, y = hor - c.up * u, s = 2.1 * u, grp = P.group('cabin', { kind: 'window', far: true });
         const foot = farFoot(P.cam, 10.5), X = k => x + k * s, Y = k => y - k * s;
         meadow(P, X(3), Y(-1.1), 21 * s, 3.6 * s, [[0, 0, 1, 1], [-0.55, 0.5, 0.5, 0.8], [0.5, 0.35, 0.55, 0.7], [-0.15, -0.5, 0.75, 0.7]]);
         // The firs that stand round it, the tallest behind the gable.
@@ -659,7 +659,7 @@ const PaintedArt = (() => {
         ground(P); mountains(P, L, config);
         // Where the woods stand back: the cabin's clearing, the trail down from it, the glades.
         const open = [], c = L.things.find(t => t.kind === 'cabin');
-        if (c) open.push({ x: W * c.fx + 13 * u, y: hor - c.up * u + 6 * u, rx: 98 * u, ry: 19 * u, draw: () => cabin(P, c) });
+        if (c) open.push({ x: W * c.fx + 6.5 * u, y: hor - c.up * u + 3 * u, rx: 50 * u, ry: 11 * u, draw: () => cabin(P, c) });
         const pts = c && L.trail ? trailPath(P, c, L) : null;
         if (pts) for (let i = 0; i < pts.length - 1; i++) { const [x, y] = pts[i], k = 0.75 + 0.5 * (1 - i / pts.length); open.push({ x, y, rx: 7.5 * k * u, ry: 3.4 * k * u, draw: () => meadow(P, x, y, 8.5 * k * u, 3.2 * k * u) }); }
         P.spots.glades = [];
