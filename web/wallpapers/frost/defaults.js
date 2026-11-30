@@ -18,6 +18,8 @@ WP.defaults('frost', {
     lightCount: 46,         // bulbs on it (before the screen's size scales them)
     window: 'four',         // panes: single, two, four, six
     frameColour: 'white',   // white, wood, green, red
+    frameWidth: 1,          // × the outer frame and sill (0: the glass to the screen's edges)
+    barWidth: 1,            // × the glazing bars between the panes (0: none)
     snow: 0.5,              // snow falling outside (0: none)
     touch: true,            // drag to draw in the frost, tap to breathe on it
 });

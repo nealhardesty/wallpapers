@@ -1185,6 +1185,22 @@ const STAGE_CHECKS = {
         s = await st();
         if (s.stats.thaws !== 1 || s.phaseT > 5) record(`after the thaw: ${JSON.stringify(s)}`);
         return true;
+    }], ['frame width: 0 is only glass, edge to edge; thicker live', async () => {
+        const L = () => evaluate('(L => ({ fw: L.fw, mw: L.mw, sill: L.sill, W: L.W, H: L.H, p: { ...L.panes[0] } }))(WP.stage.manager.L)');
+        // The frame canvas's alpha at a point: 0 where it is glass.
+        const frameAt = (x, y) => evaluate(`(m => m.frameCanvas.getContext('2d').getImageData(Math.round(${x} * m.dpr), Math.round(${y} * m.dpr), 1, 1).data[3])(WP.stage.manager)`);
+        if (!await stageWith('frost', { configVersion: 2, snow: 0, doodles: false, window: 'single', frameWidth: 0 }, '&seed=7&date=2026-12-10T20:00')) return record('no boot');
+        let l = await L();
+        if (l.fw || l.sill || l.p.x || l.p.y || l.p.w !== l.W || l.p.h !== l.H) record(`frame 0 isn't edge to edge: ${JSON.stringify(l)}`);
+        for (const [x, y] of [[3, 3], [l.W / 2, l.H - 3], [l.W - 3, l.H / 2]]) if (await frameAt(x, y) > 40) record(`frame 0 still paints the edge at ${x},${y}`);
+        await shoot('frost-glass-only');
+        await evaluate(`(m => m.applySettings({ ...m.config, window: 'four', frameWidth: 2.5, barWidth: 0.5 }))(WP.stage.manager)`);
+        await sleep(300);
+        l = await L();
+        if (l.fw < 40 || l.sill < 70 || l.mw < 3 || l.mw > 12) record(`frame 2.5 / bars 0.5 didn't take: ${JSON.stringify(l)}`);
+        if (await frameAt(l.fw / 2, l.H / 2) < 200) record('the thick frame is not painted');
+        await shoot('frost-thick-frame');
+        return true;
     }]],
     // Snow Globe: snow coming down on frame one, the brushwork arriving over
     // the underpainting; a drag shakes it (snow up off the ground, the globe

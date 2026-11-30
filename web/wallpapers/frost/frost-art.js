@@ -170,15 +170,18 @@ const FrostArt = (() => {
             g.fillStyle = random() < 0.5 ? 'rgba(0,0,0,0.05)' : 'rgba(255,255,255,0.04)';
             horiz ? g.fillRect(x, y, 30 + random() * 90, 1) : g.fillRect(x, y, 1, 30 + random() * 90);
         }
-        g.restore();
-        // Each opening: a bevel, shadowed above, catching the room's warm light below,
-        // and the glazing putty against the glass.
+        // Each opening: a bevel, shadowed above, catching the room's warm light below
+        // (still in the clip, so a thin frame or no bars never lets it onto the glass).
         for (const p of L.panes) {
             const b = Math.max(2, 4 * u);
             g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(p.x - b, p.y - b, p.w + 2 * b, b);
             g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(p.x - b, p.y, b, p.h);
             g.fillStyle = 'rgba(255,170,100,0.22)'; g.fillRect(p.x - b, p.y + p.h, p.w + 2 * b, b);
             g.fillStyle = 'rgba(255,170,100,0.14)'; g.fillRect(p.x + p.w, p.y, b, p.h);
+        }
+        g.restore();
+        // The glazing putty against the glass, and the glass's sheen.
+        for (const p of L.panes) {
             g.strokeStyle = 'rgba(20,24,32,0.6)'; g.lineWidth = Math.max(1, 1.5 * u);
             g.strokeRect(p.x + 0.5, p.y + 0.5, p.w - 1, p.h - 1);
             // The glass: a faint cold sheen across it.
@@ -191,7 +194,7 @@ const FrostArt = (() => {
         const sy = L.inner.y + L.inner.h;
         const sill = g.createLinearGradient(0, sy, 0, sy + L.sill);
         sill.addColorStop(0, css(mix(paint, WHITE, 0.12))); sill.addColorStop(0.35, css(paint)); sill.addColorStop(1, css(mix(paint, [0, 0, 0], 0.4)));
-        g.fillStyle = sill; g.fillRect(0, sy + L.fw * 0.3, W, L.sill - L.fw * 0.3);
+        if (L.sill > 0) { g.fillStyle = sill; g.fillRect(0, sy + L.fw * 0.3, W, L.sill - L.fw * 0.3); }
         if (H > sy + L.sill) {
             g.fillStyle = '#141b28'; g.fillRect(0, sy + L.sill, W, H - sy - L.sill);
             g.fillStyle = 'rgba(255,255,255,0.05)';
@@ -213,14 +216,14 @@ const FrostArt = (() => {
             g.fillStyle = snow;
             g.fill();
         };
-        ridge(0, W, sy + L.fw * 0.35, L.sill * 0.5, random() * 9);
-        for (let r = 1; r < L.rows; r++) {
+        if (L.sill > 0) ridge(0, W, sy + L.fw * 0.35, L.sill * 0.5, random() * 9);
+        if (L.mw > 0) for (let r = 1; r < L.rows; r++) {
             const y = L.panes[r * L.cols].y - L.mw * 0.15;
             for (let col = 0; col < L.cols; col++) { const p = L.panes[col]; ridge(p.x - L.mw / 2, p.x + p.w + L.mw / 2, y, L.mw * 0.55, random() * 9); }
         }
         // Glitter in the snow.
         g.fillStyle = 'rgba(255,255,255,0.7)';
-        for (let i = 0; i < 80; i++) g.fillRect(random() * W, sy - L.sill * 0.3 + random() * L.sill * 0.6, 1, 1);
+        if (L.sill > 0) for (let i = 0; i < 80; i++) g.fillRect(random() * W, sy - L.sill * 0.3 + random() * L.sill * 0.6, 1, 1);
         return c;
     }
 

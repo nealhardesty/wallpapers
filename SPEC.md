@@ -3700,6 +3700,10 @@ soft discs of its lights.
 - **The window:** one, two, four or six panes (turned for portrait), the
   frame white, wood, green or red, moonlit, its bevels catching the room's
   light; snow drifted on the sill and on each glazing bar, glittering.
+  Frame width (0–3×, the outer frame and sill together) and glazing bars
+  (0–3×) scale independently; at 0 the glass runs to the screen's edges
+  and the drifts go with what they sat on. Bevels are clipped to the wood,
+  so they never spill onto the glass.
   Snow falls outside (`snow`), a few big soft flakes close by, and now and
   then a flake sticks to the glass as a six-armed crystal and fades.
 - **Cost:** see §4.8. Bench (phone, 4× throttle): 8.3% Low, 16.7% Medium;
