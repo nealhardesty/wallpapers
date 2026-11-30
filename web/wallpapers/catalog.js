@@ -446,6 +446,16 @@
               { keys: ['m'], label: 'What time is it in the Reading Room?', run: room => room.report() },
               { keys: ['r'], label: 'Paint it again', run: room => room.repaint() },
           ] },
+        { id: 'kotoba', name: 'Kotoba', icon: '🎴', accent: '#c2402a', background: '#e9dfc8',
+          scripts: ['kotoba/kotoba-logic.js', 'kotoba/kotoba-data.js', 'kotoba/kotoba-art.js', 'kotoba/kotoba.js'],
+          settingsScripts: ['kotoba/kotoba-logic.js'],
+          make: host => new KotobaAnimationManager(host), cost: 'low', interactive: true,
+          keys: [
+              { keys: ['n', ' '], label: 'Turn the card over now, or deal the next', run: cards => { cards.next(); } },
+              { keys: ['b'], label: 'Back to the card before', run: cards => cards.back() },
+              { keys: ['h'], label: 'Hold this card until H or N', run: cards => cards.toggleHold() },
+              { keys: ['r'], label: 'Romaji: with the answer, with the question too, never', run: cards => cards.cycleRomaji() },
+          ] },
         { id: 'bing', name: 'Bing Image of the Day', icon: '🖼️', accent: '#8ab4ff', scripts: ['bing/bing.js'],
           make: host => new BingWallpaperManager(host), cost: 'none', network: ['www.bing.com'] },
     ];
