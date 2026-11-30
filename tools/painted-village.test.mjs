@@ -78,7 +78,7 @@ test('layout: three arrangements by the screen’s shape, the whole town in view
         assert.ok(L.nodes[L.trail].away && cam.sy(L.nodes[L.trail].z) < cam.sy(6) + 1, `the trail leaves from the top of the town at ${W}×${H}`);
         // The lodge on the mountain is wide and low (painted-art.js's cabin): all of it, deck and all, on the screen.
         const lodge = L.things.find(t => t.kind === 'cabin');
-        assert.ok(W * lodge.fx - 61 * cam.u > 0 && W * lodge.fx + 88 * cam.u < W, `the lodge is all on the screen at ${W}×${H}`);
+        assert.ok(W * lodge.fx - 31 * cam.u > 0 && W * lodge.fx + 44 * cam.u < W, `the lodge is all on the screen at ${W}×${H}`);
         // Every tree in the town is an evergreen (the frosted maples read pink: the owner, "really should be evergreens").
         assert.ok(L.things.every(t => t.kind !== 'frostTree'), `only evergreens at ${W}×${H}`);
         // What the eye goes to is on the screen, with its foot above the inset.

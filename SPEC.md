@@ -6559,9 +6559,14 @@ one bake (smoke-checked).
     a snowy roof hipped at its outer end, a dormer and a stone chimney
     (both smoke); 21 lit windows in all. Its clearing and its opening in
     the woods are wider to match, and on a phone it stands a little
-    further left (`fx` 0.70) so that the whole of it, 61 design px left of
-    its door and 88 right, is on the screen (unit-tested on every
-    screen). A **deck** out over the slope on posts beyond the right wing, split logs
+    further left (`fx` 0.70) so that the whole of it is on the screen
+    (unit-tested on every screen). It was still drawn too big for where
+    it stands (the owner, 2026-11-30: "still looks too large and out of
+    place"): far up the mountain behind the whole town, it was wider than
+    the nearest houses. Its scale is now 2.1 design px a unit, half what
+    it was, so it reaches 31 design px left of its door and 44 right and
+    reads as a big house a long way off, a little bigger than one of the
+    far row's houses; its clearing and opening shrank with it. A **deck** out over the slope on posts beyond the right wing, split logs
     stacked under it, a rail with a gap in front of the **hot tub**: a
     cedar tub, its water lit turquoise after dark (its own group of
     lights, with a lantern on the corner post), steam coming off it.
