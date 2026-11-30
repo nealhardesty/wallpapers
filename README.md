@@ -218,7 +218,7 @@ Run `make` (that's `make help`) to list every target with its description.
 | Run it | `open` (opens `web/index.html`; `PAGE='?w=harvest'`), `serve-http` (:8000; `HOST=0.0.0.0` for the LAN), `serve-https` (:8443, self-signed; `make serve` is the same), `cert` |
 | Check | `lint`, `audit`, `audit-staged`, `audit-history`, `test`, `smoke` (screenshots in `dist/smoke/`), `smoke-clock`, `smoke-live` (against the deployed site), `ci` (everything CI runs) |
 | Performance | `bench` (every wallpaper, every tier, simulated phone; writes the ⚡ badges), `bench-clock`, `android-bench` (on a real phone), `wayfarer-sight`, `wayfarer-budget` (Wayfarer's triangles a frame, by tier and place) |
-| Generated, committed | `thumbnails`, `screenshots`, `icons`, `world-land`, `world-atlas`, `jellyfin-fixtures` (review the diffs) |
+| Generated, committed | `thumbnails`, `screenshots`, `icons`, `world-land`, `world-atlas`, `kotoba-data` (Kotoba's JLPT decks), `jellyfin-fixtures` (review the diffs) |
 | Build | `extension`, `site` (GitHub Pages copy), `bing-json`, `docker-build`, `docker-run`, `clean` |
 | Debug aids | `ski-filmstrip` (Fresh Tracks motion as frames and plots), `wayfarer-gait` (Wayfarer's animals walking, as frames), `wayfarer-models` (Wayfarer's trees and houses at each level of detail), `jellyfin-media`, `jellyfin-dev` (Docker Jellyfin at :8096, user and password `wallpapers`), `jellyfin-stop`, `jellyfin-mock` (fixture API at :8097) |
 | Android | `android-build`, `android-install`, `android-logcat`, `android-emulator` (`AVD=`), `android-keystore` (once, ever), `android-release` |
@@ -333,6 +333,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | ⛷️ [Fresh Tracks](https://nealhardesty.github.io/wallpapers/?w=ski-run) | 👆 | An endless ski run; ride it yourself (WebGL) |
 | 📚 [The Reading Room](https://nealhardesty.github.io/wallpapers/?w=reading-room) | 👆 | A grand university library, painted: the real sun's shafts across the floor, lamps lit at dusk, and cats |
 | 🎩 [Humbug Lane](https://nealhardesty.github.io/wallpapers/?w=humbug-lane) | 👆 | A Christmas street out of an old London that never ends, drawn four ways: painted, toy bricks, storybook, picture-book |
+| 🎴 [Kotoba](https://nealhardesty.github.io/wallpapers/?w=kotoba) | 👆 | Japanese flashcards: kana, words, sentences, sign and menu kanji, JLPT N5 to N1 |
 | 🖼️ [Bing Image of the Day](https://nealhardesty.github.io/wallpapers/?w=bing) | 📡 | Bing's photo of the day, with its credit |
 
 Each one's full story is in SPEC.md §2 and §10.

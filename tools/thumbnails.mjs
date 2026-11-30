@@ -76,6 +76,8 @@ SETTLE_MS['snow-globe'] = 6000;    // it paints itself, and the snow is still co
 SETTLE_MS['humbug-lane'] = 8000;   // the painted look brushes every sprite in view first
 PARAMS['humbug-lane'] = '&seed=7';
 OVERRIDES['snow-globe'] = { configVersion: 1, cat: 'harry', scene: 'cottage' };     // the same cat and scene whatever the date
+// One big hiragana card, held on its question, so the glyph reads in a tile.
+OVERRIDES.kotoba = { configVersion: 1, katakana: 0, words: 0, phrases: 0, signs: 0, kanaSets: ['basic'], cardSize: 1.6, textSize: 1.3, questionSeconds: 60, timer: false };
 
 const { chrome, profile, cdp } = await launch({ width: 1280, height: 800 });
 try {

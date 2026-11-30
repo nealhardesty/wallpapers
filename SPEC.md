@@ -173,6 +173,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `ski-run` | ski-logic.js, ski-models.js, ski-gl.js, ski-run.js | ~4.6k lines | The third on WebGL (§10.39), with instancing: an endless ski run stitched from twelve kinds of section, one `height(x, z)` for the riders and the mesh (`SkiLogic`), riders moved by the hill (gravity, drag, the scrub of their edges) and held as the forces on them ask (lean from edge force, legs solved to skis that stay on the snow, skid, toe-side and heel-side), tricks, wipeouts, a stop for a drink at a grand lodge, cameras and a ski school all pure and unit-tested; trees, figures and props modelled in code (`SkiModels`); a flat 2D fallback without WebGL; its own watch on the GPU; interactive (carve by keys or a drag, tap to jump; the riders take it back after 4 s); keys A, D, arrows, J, V, T, X, G |
 | `reading-room` | reading-logic.js, reading-art.js, reading-cast.js, reading-room.js (and Painted Village's painted-logic.js, painted-plates.js, painted-bake.js; Harvest's harvest-sky.js) | ~2.8k lines | A grand university reading room painted by Painted Village's method (§10.44): a fixed camera down a vaulted hall of three tiers of bookcases and galleries, books to the vault, tables under green lamps, a spine of low bookcases down the middle; the real sun as a vector through 81 panes (clerestory, skylights, the great window and the paned wall behind us), each shaft's patch on the floor and the bookcases worked out in metres and laid into the light before the sky's, the shafts in the air over the lit picture, dust in them; the camera, the sun, the windows, the beams, the light indoors, the layout, the cats' choices, and how people get about (routes round the furniture, walking with planted feet, keeping right and never through each other: `ReadingLogic`), unit-tested; follows `host.now()` (the sun, the lamps lit at dusk, the clock striking, Christmas); interactive (tap a table, a cat, the owl, the librarian, the clock, a shelf, the catalogue, a window, the fire, a chandelier, the tree, the dictionary, the armillary sphere, the glass case); keys A, P, O, L, B, M, R |
 | `humbug-lane` | humbug-logic.js, humbug-pens.js, humbug-bricks.js, humbug-art.js, humbug-cast.js, humbug-lane.js | ~2.6k lines | Interactive (tap a window, a door, a cat, a dog, a squirrel, the raccoon, the carollers, the tavern, the church's tower, the great tree, a walker, the sky; drag to push the street along); a Christmas street out of an old London that never was, passing for ever: terraces of houses, fourteen kinds of shop, taverns and works, with a square and its great tree, a church, a park and its pond and a tree seller's lot coming by now and then, a back street over the roofs, lit hills and mountains behind, each layer at its own pace; people, carollers, cabs, carts, a horse bus and a sleigh, cats, dogs, squirrels, a raccoon, rats and robins; one street drawn four ways (painted and brushed, toy bricks, storybook, picture-book) by four pens; the street, the frame for three framings and the far country (`HumbugLogic`), unit-tested with the art drawn by a pen that only measures; always dusk or night (only the church's clock reads `host.now()`) (§10.45) |
+| `kotoba` | kotoba-logic.js, kotoba-data.js, kotoba-art.js, kotoba.js (and data/n5.js … n1.js, loaded on demand) | ~1.7k lines, plus the decks | Japanese flashcards (§10.46): kana, kana words and sentences, sign and menu kanji drawn as the signs themselves, and JLPT N5 to N1 (off by default; generated, CC BY-SA 4.0); romaji derived from the kana; no network; idle between turns; interactive (a tap turns the card); positions kept in `host.storage`; keys N, B, H, R |
 
 About 1.7 MB of JavaScript in total. **Not imported:** links, weather, clocks,
 search/omniprompt, custom links, status bar, Docker/nginx, the homepage's
@@ -901,6 +902,7 @@ and the commits.
 | snow-globe | `refraction`, `glints` (medium) | The room and the night outside are painted once per layout (an underpainting, then brushwork in slices of 6 ms a frame, shown as it goes), at a size capped by tier (0.8, 1.4, 2.5 megapixels); the scene's textures and ball sprites are painted and brushed once too; the scene inside is redrawn into its own canvas only while the snow is in the water, the turntable turns, smoke rises or the lighthouse turns (each solid a few dozen affine blits and fills, the floor two rotated blits), and squeezed toward the rim by five annular redraws of it (`refraction`); flakes × density (700 at High), pooled, one sprite each (a few shapes, six turns of the star baked), glitter flashing only with `glints`; the room's bulbs a dot and a baked glow each. At rest it asks for a wait (never a deadline) of 1/14 s while anything flickers (the candle, a cat awake, snow outside, twinkling lights, smoke), 250 ms while the cat sleeps, and 1.5 s with nothing (`restWait`, idleUntil). 12.2% busy on Low, 18.5% on Medium, 24.3% on High at 4× throttle, the bake included (§10.43) |
 | reading-room | `shafts`, `dust` (medium) | Painted Village's method throughout: the hall baked once per layout into its plates (in slices), the hour a dozen blends when the light has moved; the sun's patches and shafts are two half-size greys redrawn only when the sun has moved a fifth of a degree (every half a minute or so, live), soft by scaling down and up, cut by the bands' masks, and laid into the light step and over the lit picture by the step itself; a frame is one blit, the cast (cats, readers walking and seated and up on the galleries, the librarian, the owl, planes, flying books; a walker is a dozen strokes, its tones kept until the light on it changes), dust motes as squares, the weather outside clipped to the glass, a few bulbs; the ways about the hall worked out once (14 ms), a route only when someone sets off. Capped at 0.8, 1.4 and 2.5 megapixels; 4, 5 and 6 passes. 20.4% busy on Low, 43.1% on Medium, 54.8% on High at 4× throttle, the bake included (§10.44) |
 | humbug-lane | — | Every lot, lamp and stretch of hill, mountain and ground is a sprite drawn once as it comes up to the edge of the picture (the painted look brushes each in slices of a third of a frame, its pixels read once) and dropped behind it; a lot has a second, lit sprite, and a lit window is its rectangle of that laid over the dark one, so a window changes with nothing drawn again; lamplight is painted into a sprite as it is made (the hour never turns); a frame is about 40 blits far to near, the lit windows and their halos, the cast (a dozen shapes each, straight onto the frame), smoke sprites, a few bulbs and the snow. Sprites are capped at 1.0, 1.8 and 3.2 megapixels of screen; 2, 3 and 4 brush passes. Snow × density, walkers × (0.45 + 0.55 density). 10.8% busy on Low, 18.4% on Medium, 38.2% on High at 4× throttle, the brushwork included (§10.45) |
+| kotoba | — | Each face of a card is baked once when it is dealt; a turn moves bitmaps for under a second, and between turns the stage is idle. The timer line is a CSS transition |
 | sky-island | — | The canvas is the picture's own pixels (2 CSS px each on a laptop or 1080p, 3 at 1440p, 4 at 4K, 1 on a phone), scaled up pixelated; the terrain (three tiers, their cliffs, the underside, the water) is one bake per season, the roots three sway frames, the sea of cloud two tileable strips and the ground one, rebaked with the light; everything that stands still (houses, trees, lamps, props, trimmings) is baked into one layer per street band, drawn in turn with whoever moves (trees are drawn live, swaying, only on High); the sky is a dithered bake redone as the light changes, the stars four baked twinkle frames; the night is one `source-atop` wash over the island's scratch, with the lit windows and lamps one glow layer redone only when the lit set changes; a passing island is one bake with a few live bits; 20 fps by default (a setting), 12 on Low, paced on a steady timeline through idleUntil; folk × (0.4 + 0.6 density), strays, wildlife, rain, snow, leaves, fireflies × density. Bench 2026-11-11 (v2): Low 21%, Medium 38%, High 46% |
 | ice-patrol | `shadows`, `sparkle` (medium) | WebGL: one grid drawn nine times (96, 64 or 48 cells a side by density), heights and slopes from two noise textures; shadows ten marched steps on High, six on Medium, compiled out when shed (after fading); flakes × density, wrapped in the vertex shader; the cockpit frame painted per light step, the gauges at 15 Hz (8 on Low) on a strip of their own, each instrument only when its reading changes; the terrain scan a 144² map (80² on Low) scrolled by cells, four rows (two) rescanned a tick; lamp halos one sprite a colour; a few dozen height lookups a frame on the main thread. The GPU is watched by the wallpaper itself (late frames give up shadows, then render scale to 0.4), since the governor only times callbacks; software renderers start there. No WebGL: 34 ridgelines a frame in 2D |
 | sumo | — | The hall is one cached canvas (rebuilt on resize, tier and at dusk); a frame draws it, three jointed figures and a few marks. The crowd's rows and the cushions thrown follow density |
@@ -7861,6 +7863,107 @@ for); sound.
 **Not verified** on a real phone or GPU, or in a real browser at speed;
 the thumbnail and the screenshots are headless Chrome's. Each look was
 judged by eye from those, at 1600 × 900 and at a phone's size.
+### 10.46 Kotoba (`kotoba`, owner request, 2026-11-30; **built 2026-11-30**)
+
+Japanese flashcards as a wallpaper (言葉, "words"): a card shows its
+question, turns over to its answer, and the next is dealt. The owner is
+learning to read: hiragana above all, then katakana, kana words and
+sentences, the kanji of signs and menus, and the JLPT levels for later.
+**Passive by design** (owner: "passive for now, no need for grading"): no
+scoring, no audio ("maybe someday"). Nothing in it stops either being added.
+
+**Decks.** Each has a mix setting from 0 to 10: 0 leaves it out, and the
+numbers are the odds a card comes from that deck (10 against 2 is five times
+as often). Defaults in brackets.
+
+| Deck | What it holds |
+|---|---|
+| `hiragana` (10), `katakana` (4) | The chart, by `kanaSets`: the 46, the 25 voiced, the 33 combined (きゃ), and for katakana 17 loanword sounds (ファ, ティ). Most carry an example word (あ: あめ, rain) |
+| `words` (3) | About 380 everyday words in hiragana and 120 loanwords in katakana, past the first lessons; `basics` adds 80 first words |
+| `phrases` (2) | About 100 short sentences in kana, a traveller's and a first textbook's |
+| `signs` (2) | 170 kanji words from exits, stations, roads, shop doors, price tags, menus and calendars |
+| `n5Words` … `n1Kanji` (0) | Ten decks, words and kanji for each JLPT level: about 7,700 words and 2,200 kanji. Off by default |
+
+**Where the cards come from.**
+- The first five decks are written by hand in `kotoba-data.js`, as
+  `'japanese|english'` lines (`'kanji|kana|english|sign'` for signs). In a
+  sentence a space parts words and `_` joins a particle to its word
+  (`えき_は どこ です_か`).
+- **No romaji is stored anywhere.** `KotobaLogic.romaji` derives it from the
+  kana (Hepburn), so a card's romaji can't disagree with what it shows. は,
+  へ and を read wa, e and o only where `_` marks them as particles. Long
+  vowels go under a macron (`hepburn`: tōkyō) or stay as written (`kana`:
+  toukyou). A verb (its English starts "to ") keeps a final う apart: おもう
+  is omou. Known limit: a long vowel that spans two kanji of one word
+  (場合, baai) is still written with a macron; "as written" avoids it.
+- The JLPT decks are **generated** by `make kotoba-data`
+  (`tools/kotoba-data.mjs`) into `data/n5.js` … `n1.js` from pinned commits
+  of two open lists (THIRD_PARTY.md): they are data under **CC BY-SA 4.0**,
+  not MIT, and say so in their headers. There has been no official JLPT
+  list since 2010, so the levels are those lists' estimates. Kanji are in
+  order of frequency.
+- **A level's file loads only when one of its two decks is above 0**: the
+  manager appends the script itself (about 420 KB for all five, none by
+  default). Until it arrives, and with every deck at 0, a card says so
+  rather than leaving a blank wall.
+
+**A card's faces** (`KotobaLogic.faces`, pure): the question, then the
+answer. Something written in kanji gives its kana reading first, then its
+meaning (`reveal: 'steps'`; `'once'` shows both together). `direction` can
+put the English or romaji first, or mix both ways. `romaji` shows with the
+answer, with the question too, or never; a kana card's answer *is* its
+romaji, so it always shows there. Sentences colour their particles
+(`particles`) and keep spaces between words (`spaces`). A single kanji's
+answer lists its on (音) and kun (訓) readings.
+
+**Time.** `questionSeconds` and `answerSeconds`, plus `lengthBonus` seconds
+for each character past the fourth (8 s at most), so a sentence stays up
+longer than a kana.
+
+**Order.** `shuffle` deals each deck like a pack: every card once before any
+again. `order` goes front to back. `focus` keeps a small hand (`focusSize`)
+going round, the least seen first, and swaps a card for the next in the deck
+once it has been shown `focusRepeats` times. The last two keep each deck's
+position in `host.storage` (`progress`); shuffle saves nothing.
+
+**Look.** Four themes (washi paper, indigo night, blackboard, sumi ink), a
+traditional pattern behind (seigaiha, asanoha, shippō), an accent colour,
+and the deck's seal in the card's corner. **The sign deck's questions are
+drawn as the sign itself** (`signArt`): a green exit plate, a station name
+board, the red stop triangle, a blue road sign, hazard stripes, a
+red-bordered prohibition, a hung wooden shop board, a metal door plate, a
+price tag, a wooden menu slat written top to bottom, a calendar page, an
+enamel plate. Each sign in the data names its painter (`KotobaArt.SIGNS`).
+
+**Fonts.** System stacks only (§7.3): gothic, mincho, rounded, and
+*textbook* (the kyōkasho faces, with the handwritten shapes of き, さ and り
+a learner should know), a different one each card (`mix`, to practise
+recognising the same kana in every face), or a typed family name, sanitised
+as the clock's is. English and romaji have their own stack and weight. A
+device with no Japanese font gets a toast saying so.
+
+**Cost.** Every face is baked to its own canvas when the card is dealt. A
+turn moves those bitmaps for under a second; between turns nothing is drawn
+and the stage sends no frames (`host.idleUntil`). The timer line under the
+card is one element shrunk by a CSS transition. Under 1% busy on every tier
+of `make bench`. Not `motion: 'slow'`: a flip at 10 fps would stutter, and
+it idles anyway.
+
+**Keys:** N or Space turns the card now or deals the next, B goes back one,
+H holds a card, R cycles romaji. A tap does what N does (`tapToFlip`).
+
+**Tests.** Unit (`tools/kotoba.test.mjs`, 16): the romaji table, particles,
+the charts, every hand-written and generated line well formed, every sign
+drawable, faces for every card of every deck both ways, the three orders,
+font names. Smoke: no frames while a card holds; it turns and the next is
+dealt; N, B and R; a level loads only when switched on; textbook order
+resumes after a reload; the card fits a phone above the gesture bar and a
+tap turns it.
+
+**Ideas for later:** audio (the browser's own Japanese voice), grading
+(missed cards come back sooner), stroke order, kanji with furigana in the
+sentences, a user's own deck pasted into the panel.
+
 
 ### 10.21 macOS: live desktop and screen saver (`mac/`, owner idea)
 

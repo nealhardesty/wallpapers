@@ -20,6 +20,7 @@ WP.costs = {
     'humbug-lane': 3,
     'jellyfin': 1,
     'koi-pond': 1,
+    'kotoba': 1,
     'lanterns': 1,
     'last-bulb': 1,
     'leaves': 1,
