@@ -9,13 +9,13 @@ import { join, resolve } from 'node:path';
 
 const WEB = resolve(import.meta.dirname, '../web');
 const read = file => readFileSync(join(WEB, 'wallpapers/humbug-lane', file), 'utf8');
-const { L, A } = new Function(`${read('humbug-logic.js')}; ${read('humbug-art.js')}; return { L: HumbugLogic, A: HumbugArt };`)();
+const { L, A, P } = new Function(`${read('humbug-logic.js')}; ${read('humbug-art.js')}; const HumbugCast = { draw: {} }; ${read('humbug-places.js')}; return { L: HumbugLogic, A: HumbugArt, P: HumbugPlaces };`)();
 let defaults = null, schema = null;
 new Function('WP', read('defaults.js'))({ defaults: (id, values) => { assert.equal(id, 'humbug-lane'); defaults = values; } });
 new Function('WP', read('settings.js'))({ schema: (id, controls) => { schema = controls; } });
 
 const SCREENS = [[1600, 900, 0], [1920, 1080, 0], [2560, 1080, 0], [412, 915, 48], [820, 1180, 0], [1280, 600, 0], [360, 640, 48], [1366, 768, 0]];
-const BUILT = ['house', 'shop', 'pub', 'works'], SET = ['square', 'church', 'park', 'treelot'];
+const BUILT = ['house', 'shop', 'pub', 'works'], SET = ['square', 'church', 'park', 'treelot', 'canal', 'market', 'almshouses', 'observatory', 'abbey'], CIVIC = ['musichall', 'station', 'firestation', 'icehouse', 'orphanage', 'library'], FAR = ['gasometer', 'wheel', 'viaduct'];
 const street = (seed, config = {}, to = 1500) => new L.Street(seed, { cheer: defaults.cheer, shops: 1, pubs: 1, works: 1, setPieces: 1, ...config }).ensure(to);
 
 // A pen that draws nothing and remembers how far out it was asked to draw.
@@ -69,7 +69,9 @@ test('street: the same for the same seed, without a gap, for ever; every kind of
         const s = street(seed, {}, 4000), kinds = new Set(s.lots.map(l => l.kind));
         assert.ok(s.x >= 4000 && s.lots.length > 300);
         for (let i = 1; i < s.lots.length; i++) { assert.ok(Math.abs(s.lots[i - 1].x + s.lots[i - 1].w - s.lots[i].x) < 1e-9, 'a gap in the street'); assert.equal(s.lots[i].i, s.lots[i - 1].i + 1); }
-        for (const k of [...BUILT, ...SET, 'alley', 'wall']) assert.ok(kinds.has(k), `seed ${seed}: no ${k} in 4 km`);
+        for (const k of [...BUILT, 'square', 'church', 'park', 'treelot', 'alley', 'wall']) assert.ok(kinds.has(k), `seed ${seed}: no ${k} in 4 km`);
+        const longer = new Set(street(seed, {}, 12000).lots.map(l => l.kind));
+        for (const k of [...SET, ...CIVIC, 'kiosk']) assert.ok(longer.has(k), `seed ${seed}: no ${k} in 12 km`);
         const places = s.lots.filter(l => SET.includes(l.kind)).map(l => l.kind);
         for (let i = 1; i < places.length; i++) assert.notEqual(places[i], places[i - 1], 'the same place twice running');
         const shops = s.lots.filter(l => l.kind === 'shop').map(l => l.shop.type);
@@ -150,7 +152,7 @@ test('art: every kind of lot draws in every mode, inside its own sprite, with it
         if (l.name) assert.ok(dark.calls.text.includes(l.name));
         seen.add(l.kind);
     }
-    assert.equal(seen.size, 10);
+    assert.equal(seen.size, 10 + SET.length - 4 + CIVIC.length + 1, `kinds drawn: ${[...seen]}`);
     for (const l of far.lots) { const g = draw(l, 'static', true), pad = A.lotPad(l, true); assert.ok(g.box[0] >= -pad[0] && g.box[2] <= l.w + pad[2] && g.box[3] <= l.top + pad[3] && g.box[1] >= -9.1, `far ${l.kind}: ${g.box.map(v => v.toFixed(1))} of ${l.w.toFixed(1)} × ${l.top.toFixed(1)}`); if (l.windows.some(w => w.lit)) assert.ok(g.calls.glow > 0, 'a lit window with no halo, far off'); }
     // A string of bulbs is remembered, for the twinkle; a chimney for its smoke.
     const trimmed = s.lots.find(l => l.trim && l.trim.lights && l.chimneys.length), g = draw(trimmed, 'dark');
@@ -233,4 +235,26 @@ test('settings: every look, framing and hour the panel offers is one the code kn
     assert.match(read('humbug-bricks.js'), /STYLES\.bricks = \{ id: 'bricks'/);
     assert.deepEqual(control('hour').options.map(o => o[0]), ['dusk', 'night']);
     assert.equal(defaults.style, 'painted'); assert.equal(defaults.framing, 'mid');
+});
+
+test('halls, stations and places: the settings say how many; bookshops of every sort, as many as Bookshops says; the library has its lions; every new place has its art', () => {
+    const count = (s, pred) => s.lots.filter(pred).length, isBook = l => l.kind === 'shop' && L.BOOKS.includes(l.shop.type);
+    assert.equal(count(street(7, { civic: 0 }, 6000), l => CIVIC.includes(l.kind)), 0, 'Halls and Stations at 0, and still a hall');
+    assert.ok(count(street(7, { civic: 2 }, 6000), l => CIVIC.includes(l.kind)) > count(street(7, { civic: 0.5 }, 6000), l => CIVIC.includes(l.kind)));
+    assert.equal(count(street(7, { books: 0 }, 6000), isBook), 0, 'Bookshops at 0, and still a bookshop');
+    const lots = street(7, { books: 2 }, 6000), few = street(7, { books: 0.5 }, 6000), shops = s => count(s, l => l.kind === 'shop');
+    assert.ok(count(lots, isBook) / shops(lots) > 0.4 && count(few, isBook) / shops(few) < 0.25, `bookshops: ${count(lots, isBook)} of ${shops(lots)} at 2, ${count(few, isBook)} of ${shops(few)} at 0.5`);
+    assert.equal(new Set(lots.lots.filter(isBook).map(l => l.shop.type)).size, L.BOOKS.length, 'every sort of bookshop at 2');
+    for (const t of L.BOOKS) assert.ok(L.SHOPS[t] && A.GOODS[t].length >= 3, `${t}: a bookshop with nothing in its window`);
+    const s = street(9, {}, 12000);
+    for (const l of s.lots.filter(l => l.kind === 'library')) { assert.ok(l.lions.length === 2 && l.lions[0] < l.door.x && l.lions[1] > l.door.x + l.door.w, 'a lion either side of the door'); assert.ok(l.columns.length >= 4 && l.windows.every(w => w.kind === 'shelves')); }
+    for (const l of s.lots.filter(l => l.kind === 'canal')) assert.ok(l.pond.x - l.pond.rx > 0 && l.pond.x + l.pond.rx < l.w && l.boats.length === 2, 'skaters on the ice, boats in it');
+    for (const l of s.lots.filter(l => l.kind === 'station' || l.kind === 'observatory')) assert.ok(l.clock && l.clock.r > 0.8, `${l.kind}: a clock`);
+    for (const l of s.lots.filter(l => l.kind === 'kiosk')) assert.ok(l.w < 4 && l.open, 'a kiosk the width of a door');
+    for (const k of [...SET, ...CIVIC, 'kiosk', ...FAR]) assert.equal(typeof A.LOTS[k], 'function', `${k}: no art`);
+    for (const k of CIVIC) assert.ok(s.lots.some(l => l.kind === k), `no ${k} in 12 km`);
+    // What moves and answers a tap is said for the places that have it, and for every shop that does something of its own.
+    for (const k of ['musichall', 'station', 'firestation', 'icehouse', 'library', 'observatory']) assert.equal(typeof P.LIVE[k], 'function', `${k}: nothing moves`);
+    for (const k of ['puppets', 'glass', 'cheese', 'printer', 'umbrellas', 'pawn', 'fish', 'lanterns', 'birds']) assert.equal(typeof P.LIVE_SHOP[k], 'function', `${k}: nothing moves in its window`);
+    for (const k of Object.keys(A.EXTRA)) assert.ok(L.SHOPS[k], `a sign for a shop that is not one: ${k}`);
 });

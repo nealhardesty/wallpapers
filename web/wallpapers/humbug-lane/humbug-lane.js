@@ -80,7 +80,7 @@ class HumbugLaneAnimationManager {
         if (!this.running) return;
         const changed = keys => keys.some(k => JSON.stringify(old[k]) !== JSON.stringify(config[k]));
         // Several may change at once (Reset sends everything): each is answered for what it needs.
-        if (changed(['cheer', 'shops', 'pubs', 'works', 'setPieces'])) this.newStreet();
+        if (changed(['cheer', 'shops', 'pubs', 'works', 'setPieces', 'civic', 'books'])) this.newStreet();
         if (changed(['framing'])) { this.view = null; this.resize(); }
         else if (changed(['style', 'hour', 'brush'])) this.repaint();
         if (changed(['moon', 'stars'])) this.newSky();
@@ -128,7 +128,7 @@ class HumbugLaneAnimationManager {
     // A new street from here on (the settings that say what is built).
     newStreet(first) {
         const L = HumbugLogic, c = this.config;
-        const o = { cheer: c.cheer, shops: c.shops, pubs: c.pubs, works: c.works, setPieces: c.setPieces };
+        const o = { cheer: c.cheer, shops: c.shops, pubs: c.pubs, works: c.works, setPieces: c.setPieces, civic: c.civic, books: c.books };
         this.street = new L.Street(this.seed, { ...o, start: this.cam - 12 });
         this.backStreet = new L.Street(this.seed + 1, { ...o, far: true, start: this.cam * L.LAYERS.back.p / L.LAYERS.back.s - 12 });
         this.items = {}; this.queue = []; this.kept = this.keptLamps = null;
@@ -437,6 +437,7 @@ class HumbugLaneAnimationManager {
         if (m) for (const it of m.values()) {
             const x = (px - this.sx('lot', it.x)) / l.ppm, y = (l.footY - py) / l.ppm, s = it.s;
             if (x < 0 || x > s.w || y < 0 || y > s.top) continue;
+            if (this.cast && this.cast.special(it, x, y)) return true;
             for (let i = 0; i < s.windows.length; i++) { if (s.windows[i].kind === 'belfry') continue; const [rx, ry, rw, rh] = it.rects[i]; if (x >= rx - 0.15 && x <= rx + rw + 0.15 && y >= ry - 0.15 && y <= ry + rh + 0.15) { it.on[i] = !it.on[i]; this.cast && this.cast.windowTapped(it, i); return true; } }
             if (this.cast && this.cast.lotTapped(it, x, y)) return true;
         }

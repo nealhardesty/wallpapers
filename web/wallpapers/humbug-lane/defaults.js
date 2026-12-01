@@ -10,6 +10,8 @@ WP.defaults('humbug-lane', {
     shops: 1,
     pubs: 1,
     works: 1,
+    civic: 1,                // halls and stations: the music hall, the station, the fire station, the ice works, the children's home, the library
+    books: 1,                // bookshops: rare books, children's, maps, second-hand, ghost stories, poetry, a stationer, a cat's
     setPieces: 1,            // how often a square, a church, a park or a tree lot comes by
     people: 1,
     carolers: true,

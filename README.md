@@ -332,7 +332,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🥾 [Wayfarer](https://nealhardesty.github.io/wallpapers/?w=wayfarer) | 👆 | An endless walk through a cosy fantasy world (WebGL) |
 | ⛷️ [Fresh Tracks](https://nealhardesty.github.io/wallpapers/?w=ski-run) | 👆 | An endless ski run; ride it yourself (WebGL) |
 | 📚 [The Reading Room](https://nealhardesty.github.io/wallpapers/?w=reading-room) | 👆 | A grand university library, painted: the real sun's shafts across the floor, lamps lit at dusk, and cats |
-| 🎩 [Humbug Lane](https://nealhardesty.github.io/wallpapers/?w=humbug-lane) | 👆 | A Christmas street out of an old London that never ends, drawn four ways: painted, toy bricks, storybook, picture-book |
+| 🎩 [Humbug Lane](https://nealhardesty.github.io/wallpapers/?w=humbug-lane) | 👆 | A Christmas street out of an old London that never ends, drawn four ways: painted, toy bricks, storybook, picture-book. Bookshops of every sort, a library with stone lions, a music hall, a station, a frozen canal and more |
 | 🎴 [Kotoba](https://nealhardesty.github.io/wallpapers/?w=kotoba) | 👆 | Japanese flashcards: kana, words, sentences, sign and menu kanji, JLPT N5 to N1 |
 | 🖼️ [Bing Image of the Day](https://nealhardesty.github.io/wallpapers/?w=bing) | 📡 | Bing's photo of the day, with its credit |
 

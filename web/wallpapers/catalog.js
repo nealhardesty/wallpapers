@@ -186,7 +186,7 @@
             ] },
         // A Christmas street that never ends, drawn four ways: painted, toy bricks, storybook, picture-book (SPEC §10.45).
         { id: 'humbug-lane', name: 'Humbug Lane', icon: '🎩', accent: '#ffb24a', background: '#141d4a',
-          scripts: ['humbug-lane/humbug-logic.js', 'humbug-lane/humbug-pens.js', 'humbug-lane/humbug-bricks.js', 'humbug-lane/humbug-art.js', 'humbug-lane/humbug-cast.js', 'humbug-lane/humbug-lane.js'],
+          scripts: ['humbug-lane/humbug-logic.js', 'humbug-lane/humbug-pens.js', 'humbug-lane/humbug-bricks.js', 'humbug-lane/humbug-art.js', 'humbug-lane/humbug-places.js', 'humbug-lane/humbug-cast.js', 'humbug-lane/humbug-lane.js'],
           make: host => new HumbugLaneAnimationManager(host), cost: 'medium', interactive: true,
           keys: [
               { keys: ['l'], label: 'The next look: painted, toy bricks, storybook, picture-book', run: lane => lane.nextLook() },
