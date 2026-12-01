@@ -3074,8 +3074,9 @@ const STAGE_CHECKS = {
             if (first.frames > 30 || first.lot < 4 || first.back < 5 || first.hill < 2 || first.mount < 2 || first.ground < 3 || first.lamp < 2 || first.fore < 2) record(`not a street on the first frames: ${JSON.stringify(first)}`);
             if (first.flakes < 100 || first.people < 4 || first.cars < 1) record(`nobody about on the first frames: ${JSON.stringify(first)}`);
             if (await evaluate(DRAWN) < 12) record('barely drawn');
-            if (!await waitFor(() => counts('m.queue.length === 0'), 40000)) return record('the brush never finished');
-            const done = await counts(`({ all: ['lot', 'back', 'hill', 'mount', 'ground', 'lamp', 'fore'].every(k => [...m.items[k].values()].every(it => it.spr.done && (!it.lit || it.lit.done))), lit: [...m.items.lot.values()].filter(it => it.lit).length })`);
+            // (Asked in one go with the queue: the street is passing, and the next lot to come up is brushed in its turn.)
+            const done = await waitFor(() => counts(`m.queue.length === 0 && ({ all: ['lot', 'back', 'hill', 'mount', 'ground', 'lamp', 'fore'].every(k => [...m.items[k].values()].every(it => it.spr.done && (!it.lit || it.lit.done))), lit: [...m.items.lot.values()].filter(it => it.lit).length })`), 40000);
+            if (!done) return record('the brush never finished');
             if (!done.all || done.lit < 3) record(`sprites left unbrushed: ${JSON.stringify(done)}`);
             await shoot('humbug-lane-painted');
             // Two seconds of passing: a metre a second, and the far layers slower.
@@ -3264,6 +3265,10 @@ const STAGE_CHECKS = {
             if (new Set(looks).size !== 4 || await counts('m.config.style') !== 'painted') record(`L: ${looks.join(', ')}`);
             const again = await counts(who);
             if (again.bound !== before.bound || again.on !== before.on) record(`drawn again four times: ${before.bound} at home became ${again.bound}; windows ${again.on === before.on ? 'kept' : 'changed'}`);
+            // And four more with no frame between them (a slow machine, a held key).
+            await counts('(m.nextLook(), m.nextLook(), m.nextLook(), m.nextLook(), 0)'); await sleep(400);
+            const fast = await counts(who);
+            if (fast.bound !== before.bound || fast.on !== before.on) record(`four looks in one frame: ${before.bound} at home became ${fast.bound}; windows ${fast.on === before.on ? 'kept' : 'changed'}`);
             return true;
         }],
         ['a resize: a wider window shows more of the same street with nothing drawn again; a taller one draws it again at its new size, and everybody is still on the pavement', async () => {

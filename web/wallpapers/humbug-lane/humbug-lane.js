@@ -131,16 +131,17 @@ class HumbugLaneAnimationManager {
         const o = { cheer: c.cheer, shops: c.shops, pubs: c.pubs, works: c.works, setPieces: c.setPieces };
         this.street = new L.Street(this.seed, { ...o, start: this.cam - 12 });
         this.backStreet = new L.Street(this.seed + 1, { ...o, far: true, start: this.cam * L.LAYERS.back.p / L.LAYERS.back.s - 12 });
-        this.items = {}; this.queue = [];
+        this.items = {}; this.queue = []; this.kept = this.keptLamps = null;
         if (this.cast) this.cast = new HumbugCast(this);
         if (!first) this.host.idleUntil?.(0);
     }
     // Throw every sprite away and draw the street again as it is (a new look, a new size).
     repaint() {
         // Which windows are lit is kept, and whoever lives at a lot stays as they are (the new sprites are the same lots).
-        this.kept = new Map();
+        // (Asked twice before a frame has drawn it again, what the first kept is still what there is to keep.)
+        this.kept = this.kept || new Map();
         if (this.items.lot) for (const [i, it] of this.items.lot) this.kept.set(i, it);
-        this.keptLamps = new Set(this.items.lamp ? this.items.lamp.keys() : []);
+        this.keptLamps = new Set([...(this.keptLamps || []), ...(this.items.lamp ? this.items.lamp.keys() : [])]);
         this.items = {}; this.queue = []; this.newSky(); this.bakes++;
     }
 
