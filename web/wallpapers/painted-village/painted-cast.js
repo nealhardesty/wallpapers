@@ -43,6 +43,9 @@ class PaintedCast {
         this.poolCanvas = PaintedPlates.canvas(8, 8); this.pc = this.poolCanvas.getContext('2d');
         this.pools = {};
         this.paintG = T.paint.getContext('2d'); this.litG = T.lit.getContext('2d');
+        // The look the town is drawn in (painted-looks.js): its line round everyone, and the toy bricks' yellow faces.
+        this.pen = PaintedCast.PENS[T.opts?.style] || null;
+        this.skin = this.pen?.skin || [0.93, 0.74, 0.62];
         this.random = WP.seededRandom(m.host.params?.seed ? 1234 : Math.floor(Math.random() * 1e9));
         this.build();
         // Look alive on frame one: the town already about its evening.
@@ -683,10 +686,10 @@ class PaintedCast {
                 else { ctx.fillStyle = `rgba(36,44,92,${0.2 * alpha})`; ctx.beginPath(); ctx.ellipse(px + 0.12 * s, py + 0.03 * s, 0.42 * s, 0.1 * s, 0, 0, 6.2832); ctx.fill(); }
                 if (a.lantern && dark > 0.2 && !a.far) this.pool(ctx, a.x + a.dir * 0.5, a.z, 5.5, [1, 0.72, 0.34], 0.9);
                 ctx.save(); ctx.translate(px, py - (a.kind === 'skater' ? Math.sin(Math.min(1, a.hop) * Math.PI) * 0.5 * s : 0)); ctx.scale(s * a.dir, -s);
-                this.person(ctx, a, false);
+                this.inked(ctx, s, () => this.person(ctx, a, false));
                 ctx.restore();
                 if (a.lantern && dark > 0.12) this.glow(ctx, px + a.dir * 0.52 * s, py - 1.5 * s, (a.far ? 2.2 : 0.9) * s, [1, 0.8, 0.45], 0.75 * dark * alpha);
-                if (a.dog) { const dx = px - a.dir * 1.0 * s; ctx.save(); ctx.translate(dx, py); ctx.scale(s * a.dir, -s); this.dog(ctx, a, a.dog.coat); ctx.restore(); ctx.strokeStyle = this.tone(a, [0.2, 0.16, 0.14]); ctx.lineWidth = Math.max(0.6, 0.02 * s); ctx.beginPath(); ctx.moveTo(px - a.dir * 0.3 * s, py - 0.95 * s); ctx.lineTo(dx + a.dir * 0.36 * s, py - 0.5 * s); ctx.stroke(); box = [px - 1.7 * s, box[1], 3.4 * s, box[3]]; }
+                if (a.dog) { const dx = px - a.dir * 1.0 * s; ctx.save(); ctx.translate(dx, py); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.dog(ctx, a, a.dog.coat)); ctx.restore(); ctx.strokeStyle = this.tone(a, [0.2, 0.16, 0.14]); ctx.lineWidth = Math.max(0.6, 0.02 * s); ctx.beginPath(); ctx.moveTo(px - a.dir * 0.3 * s, py - 0.95 * s); ctx.lineTo(dx + a.dir * 0.36 * s, py - 0.5 * s); ctx.stroke(); box = [px - 1.7 * s, box[1], 3.4 * s, box[3]]; }
                 if (a.kind === 'lighter') box = [px - 1.2 * s, py - 3.9 * s, 2.6 * s, 4.1 * s];
                 if (a.tree && a.wait <= 0) {        // a tree from the farm, going home
                     const tx = px - a.dir * 0.5 * s, ty = py - 0.12 * s;
@@ -701,13 +704,13 @@ class PaintedCast {
                 const at = a.down ? 0 : 1.05 * s;
                 ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 0.1 * s); ctx.beginPath(); ctx.moveTo(at - 0.55 * s, -0.07 * s); ctx.lineTo(at + 0.5 * s, -0.07 * s); ctx.quadraticCurveTo(at + 0.66 * s, -0.08 * s, at + 0.62 * s, -0.24 * s); ctx.stroke();
                 if (!a.down) { ctx.strokeStyle = this.tone(a, [0.2, 0.16, 0.14]); ctx.lineWidth = Math.max(0.6, 0.025 * s); ctx.beginPath(); ctx.moveTo(at - 0.5 * s, -0.1 * s); ctx.lineTo(-0.2 * s, -0.86 * s); ctx.stroke(); }
-                ctx.translate(0, a.down ? -0.09 * s : 0); ctx.scale(s * a.dir, -s); this.person(ctx, a, false);
+                ctx.translate(0, a.down ? -0.09 * s : 0); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.person(ctx, a, false));
                 ctx.restore();
                 box = [px - 1.9 * s, ly - 2.4 * s, 3.8 * s, 2.9 * s];
             } else if (a.kind === 'horse') {
                 if (dark > 0.2) this.pool(ctx, a.x + a.dir * 2.2, a.z, 7, [1, 0.74, 0.36], 0.85);
                 ctx.fillStyle = 'rgba(36,44,92,0.2)'; ctx.beginPath(); ctx.ellipse(px - a.dir * 1.6 * s, py + 0.03 * s, 3.2 * s, 0.16 * s, 0, 0, 6.2832); ctx.fill();
-                ctx.save(); ctx.translate(px, py); ctx.scale(s * a.dir, -s); this.horseAndSleigh(ctx, a); ctx.restore();
+                ctx.save(); ctx.translate(px, py); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.horseAndSleigh(ctx, a)); ctx.restore();
                 if (dark > 0.12) this.glow(ctx, px - a.dir * 2.25 * s, py - 1.25 * s, 0.8 * s, [1, 0.8, 0.45], 0.8 * dark);
                 box = [px - 5.2 * s, py - 2.6 * s, 10.4 * s, 2.8 * s];
             } else if (a.kind === 'train') {
@@ -716,7 +719,7 @@ class PaintedCast {
                     const ps = cam.sc(p.z), cx = cam.sx(p.x, p.z), cy = cam.sy(p.z);
                     if (p.kind === 'car') {
                         if (p.car.kind === 'engine' && dark > 0.2) this.pool(ctx, p.x - Math.sin(p.a) * 2.8, p.z + Math.cos(p.a) * 2.8 / cam.zm, 4.5, [1, 0.8, 0.45], 0.8);
-                        this.car(ctx, p);
+                        this.inked(ctx, 1, () => this.car(ctx, p));
                         if (a.near) this.restore(ctx, p.z, cx - 2.3 * ps, cy - 2.2 * ps, 4.6 * ps, 2.7 * ps);         // in front of the tree there is seldom anything nearer still
                         x0 = Math.min(x0, cx - 2.3 * ps); x1 = Math.max(x1, cx + 2.3 * ps); y0 = Math.min(y0, cy - 2.2 * ps); y1 = Math.max(y1, cy + 0.5 * ps);
                     } else {
@@ -732,7 +735,7 @@ class PaintedCast {
             else if (a.kind === 'face') { this.face(ctx, T.spots.snowman); continue; }
             else {
                 const up = (a.y || 0) * s0;
-                ctx.save(); ctx.translate(px, py - up); ctx.scale(s * a.dir, -s); this[a.kind](ctx, a); ctx.restore();
+                ctx.save(); ctx.translate(px, py - up); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this[a.kind](ctx, a)); ctx.restore();
                 box = a.kind === 'deer' || a.kind === 'bear' ? [px - 1.4 * s, py - 2.5 * s, 2.8 * s, 2.6 * s] : [px - 0.8 * s, py - up - 0.9 * s, 1.6 * s, 1.0 * s];
             }
             ctx.globalAlpha = 1;
@@ -774,11 +777,23 @@ class PaintedCast {
         }
     }
 
+    // Draw `fn` (whoever it is, in metres at `s` px to the metre) in the town's
+    // look: every shape filled is drawn round, every line laid over a wider
+    // one, in the look's ink. The painted look has no pen, and nothing changes.
+    inked(ctx, s, fn) {
+        const pen = this.pen;
+        if (!pen) return fn();
+        const w = pen.w * this.cam.u / s, P = CanvasRenderingContext2D.prototype, fill = P.fill, stroke = P.stroke;
+        ctx.fill = function (...a) { fill.apply(this, a); const ss = this.strokeStyle, lw = this.lineWidth; this.strokeStyle = pen.ink; this.lineWidth = w; stroke.call(this); this.strokeStyle = ss; this.lineWidth = lw; };
+        ctx.stroke = function (...a) { const ss = this.strokeStyle, lw = this.lineWidth; this.strokeStyle = pen.ink; this.lineWidth = lw + w * 2; stroke.apply(this, a); this.strokeStyle = ss; this.lineWidth = lw; stroke.apply(this, a); };
+        try { fn(); } finally { delete ctx.fill; delete ctx.stroke; }
+    }
+
     // ---- The dabs ---------------------------------------------------------------------
 
     // A person, in metres, feet at the origin, facing +x. `flat`: one colour, for the ice.
     person(ctx, a, flat) {
-        const c = flat ? null : (a.cols ||= { coat: this.tone(a, a.coat), legs: this.tone(a, [0.14, 0.12, 0.16]), skin: this.tone(a, [0.93, 0.74, 0.62]), hat: this.tone(a, a.hat), scarf: a.scarf ? this.tone(a, a.scarf) : null, rim: this.tone(a, a.coat.map(v => v * 0.6 + 0.4), 1.5), skirt: this.tone(a, a.coat, 0.85) });
+        const c = flat ? null : (a.cols ||= { coat: this.tone(a, a.coat), legs: this.tone(a, [0.14, 0.12, 0.16]), skin: this.tone(a, this.skin), hat: this.tone(a, a.hat), scarf: a.scarf ? this.tone(a, a.scarf) : null, rim: this.tone(a, a.coat.map(v => v * 0.6 + 0.4), 1.5), skirt: this.tone(a, a.coat, 0.85) });
         const col = k => flat ? 'rgba(30,34,70,1)' : c[k];
         const skate = a.kind === 'skater', down = a.down > 0, st = Math.sin(a.phase) * (skate ? 0.3 : 0.22) * (a.wait > 0 || (a.kind === 'caroller' && this.carol?.state === 'sing') ? 0 : 1), lean = skate ? 0.16 : 0.03;
         if (down) {            // sat down, suddenly
@@ -838,7 +853,7 @@ class PaintedCast {
         // Two riders, well wrapped up.
         for (const [x, coatC, hat] of [[-2.25, [0.2, 0.26, 0.42], [0.5, 0.14, 0.14]], [-2.8, [0.46, 0.2, 0.34], [0.86, 0.8, 0.66]]]) {
             ctx.strokeStyle = this.tone(a, coatC); ctx.lineWidth = 0.44; ctx.beginPath(); ctx.moveTo(x, 0.86); ctx.lineTo(x + 0.03, 1.3); ctx.stroke();
-            ctx.fillStyle = this.tone(a, [0.93, 0.74, 0.62]); ctx.beginPath(); ctx.arc(x + 0.06, 1.6, 0.125, 0, 6.2832); ctx.fill();
+            ctx.fillStyle = this.tone(a, this.skin); ctx.beginPath(); ctx.arc(x + 0.06, 1.6, 0.125, 0, 6.2832); ctx.fill();
             ctx.fillStyle = this.tone(a, hat); ctx.beginPath(); ctx.ellipse(x + 0.05, 1.69, 0.14, 0.095, 0, 0, 6.2832); ctx.fill();
         }
         ctx.fillStyle = '#ffe9a8'; ctx.fillRect(-2.3, 1.16, 0.12, 0.18);
@@ -1063,3 +1078,10 @@ PaintedCast.CATS = [{ c: [0.52, 0.46, 0.42], d: [0.3, 0.26, 0.26] }, { c: [0.84,
 // The toy train, front to back, each so many metres long.
 PaintedCast.TRAIN_PAINT = { black: [0.13, 0.13, 0.16], green: [0.12, 0.34, 0.25], red: [0.64, 0.13, 0.12], snowy: [0.56, 0.58, 0.66], brass: [0.84, 0.66, 0.24], wheel: [0.5, 0.1, 0.1], coal: [0.07, 0.07, 0.08], boxcar: [0.58, 0.25, 0.15], truck: [0.16, 0.32, 0.58], parcel: [0.2, 0.5, 0.3] };
 PaintedCast.TRAIN = [{ kind: 'engine', len: 2.9 }, { kind: 'tender', len: 1.7 }, { kind: 'box', len: 2.3 }, { kind: 'gifts', len: 2.3 }, { kind: 'caboose', len: 2.2 }];
+// The line each look draws round whoever moves, in CSS px at a 900-pixel-high
+// picture; the toy bricks' figures have yellow faces (painted-looks.js).
+PaintedCast.PENS = {
+    bricks: { ink: 'rgba(10,10,16,0.4)', w: 0.5, skin: [0.98, 0.8, 0.16] },
+    storybook: { ink: 'rgba(66,40,24,0.85)', w: 0.85 },
+    picturebook: { ink: 'rgba(22,18,38,0.95)', w: 1.3 },
+};

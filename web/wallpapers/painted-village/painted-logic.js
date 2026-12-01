@@ -339,5 +339,44 @@ const PaintedLogic = (() => {
         return l;
     }
 
-    return { clamp, lerp, smooth, mix, camera, light, lightKey, layout, bandOf, BANDS, HOUSES, SHOPS, knollAt, knollRim, knollRun, sled, CLS, clsOf, footByte, footOf, angByte, angOf, run };
+    // ---- The other looks (painted-looks.js) ----------------------------------------
+    // The picture-book's inks: few, and the first six (paper to navy) are the
+    // only ones snow and ice may take, so snow is never grey or green. The toy
+    // bricks' colours: a box of them; snow takes the first three. Nothing pink.
+    const INKS = [
+        [0.97, 0.97, 0.95], [0.86, 0.90, 0.97], [0.70, 0.78, 0.92], [0.48, 0.58, 0.80], [0.24, 0.32, 0.56], [0.12, 0.16, 0.32],
+        [0.78, 0.16, 0.14], [0.52, 0.13, 0.12], [0.95, 0.55, 0.16], [0.98, 0.80, 0.30], [0.92, 0.86, 0.62], [0.76, 0.62, 0.22],
+        [0.10, 0.30, 0.20], [0.22, 0.48, 0.30], [0.56, 0.78, 0.62], [0.20, 0.50, 0.56],
+        [0.60, 0.42, 0.26], [0.36, 0.24, 0.16], [0.80, 0.66, 0.46], [0.62, 0.62, 0.64], [0.38, 0.38, 0.42], [0.20, 0.19, 0.22],
+    ];
+    const BRICKS = [
+        [0.96, 0.96, 0.94], [0.84, 0.87, 0.92], [0.63, 0.65, 0.68],
+        [0.39, 0.41, 0.44], [0.11, 0.12, 0.13], [0.70, 0.10, 0.10], [0.45, 0.10, 0.10], [0.93, 0.47, 0.12], [0.96, 0.80, 0.12], [0.97, 0.92, 0.60],
+        [0.86, 0.76, 0.56], [0.58, 0.50, 0.35], [0.36, 0.20, 0.13], [0.21, 0.13, 0.09], [0.12, 0.48, 0.22], [0.10, 0.27, 0.17], [0.48, 0.62, 0.52],
+        [0.06, 0.33, 0.66], [0.06, 0.18, 0.34], [0.36, 0.56, 0.82], [0.42, 0.50, 0.62], [0.70, 0.86, 0.86],
+    ];
+    const SNOWY = { inks: 6, bricks: 3 };
+    // The nearest of a palette to colour c (0..1), by a distance that weighs
+    // green most, as the eye does; `snow` keeps to the first `SNOWY` of them.
+    function nearest(c, list, snow = 0) {
+        let best = list[0], d = 1e9;
+        for (let i = 0, n = snow || list.length; i < n; i++) {
+            const p = list[i], dr = c[0] - p[0], dg = c[1] - p[1], db = c[2] - p[2], e = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+            if (e < d) { d = e; best = p; }
+        }
+        return best;
+    }
+    // The size of a toy brick's stud on the screen at depth z, in design
+    // pixels: 0.7 m of a giant set, in steps of a quarter, never under 5 px.
+    const STUD = 0.7;
+    function studAt(cam, z) {
+        const px = STUD * cam.ppm / Math.max(0.5, z) / cam.u, k = Math.max(0, Math.round(Math.log(Math.max(5, px) / 5) / Math.log(1.25)));
+        return 5 * 1.25 ** Math.min(k, 7);
+    }
+    // How flat the ground looks at depth z: its depth is drawn this many times
+    // shorter than its width (a stud on it is an ellipse this squashed).
+    const flatAt = (cam, z) => clamp(cam.f / (Math.max(0.5, z) * cam.zm * cam.ppm), 0.06, 1);
+
+    return { clamp, lerp, smooth, mix, camera, light, lightKey, layout, bandOf, BANDS, HOUSES, SHOPS, knollAt, knollRim, knollRun, sled, CLS, clsOf, footByte, footOf, angByte, angOf, run,
+        INKS, BRICKS, SNOWY, nearest, studAt, flatAt, LOOKS: ['painted', 'bricks', 'storybook', 'picturebook'] };
 })();
