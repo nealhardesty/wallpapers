@@ -3126,8 +3126,9 @@ const STAGE_CHECKS = {
             if (new Set(styles.map(s => seen[s].pen)).size < 3) record(`the pens: ${styles.map(s => seen[s].pen)}`);
             return true;
         }],
+        // (Pinned to one tier: Auto on a slow runner would draw the street again mid-check, and a sprite drawn again forgets a tap.)
         ['the grand and the strange: every hall, station and place, and every sort of shop and bookshop, comes by, draws, has its company and answers a tap', async () => {
-            if (!await stageWith('humbug-lane', { configVersion: 1, style: 'storybook', speed: 0, snowfall: 0, smoke: false, windowsChange: false, books: 1.4, civic: 1.4, setPieces: 1.6 }, '&seed=7')) return record('not ready');
+            if (!await stageWith('humbug-lane', { configVersion: 1, style: 'storybook', speed: 0, snowfall: 0, smoke: false, windowsChange: false, books: 1.4, civic: 1.4, setPieces: 1.6 }, '&seed=7&tier=high')) return record('not ready');
             await sleep(400);
             const KINDS = ['musichall', 'station', 'firestation', 'icehouse', 'orphanage', 'library', 'kiosk', 'canal', 'market', 'almshouses', 'observatory', 'abbey'];
             const SHOPS = ['puppets', 'glass', 'cheese', 'printer', 'umbrellas', 'pawn', 'fish', 'lanterns', 'birds', 'antiquarian', 'childrens', 'maps', 'secondhand', 'tales', 'poetry', 'stationer', 'bookcat'];
@@ -3164,7 +3165,7 @@ const STAGE_CHECKS = {
             return true;
         }],
         ['taps: a window lights and somebody waves, a cat gets a heart, the carollers sing, the tavern cheers and its door opens, the bells ring, a tree sparkles, the sky gives a flurry; M makes merry; nothing saved', async () => {
-            if (!await stageWith('humbug-lane', { configVersion: 1, speed: 0, windowsChange: false, cats: 16 }, '&seed=7')) return record('not ready');
+            if (!await stageWith('humbug-lane', { configVersion: 1, speed: 0, windowsChange: false, cats: 16 }, '&seed=7&tier=high')) return record('not ready');
             await sleep(400);
             const tap = async (x, y) => { await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); await sleep(120); };
             // A window, with the real mouse: it changes, and one that comes on has somebody at it.
@@ -3272,7 +3273,7 @@ const STAGE_CHECKS = {
             return true;
         }],
         ['settings live: a new look or hour draws the same street again; trimmings build a new one; the weather and the company draw nothing again; L goes round the four looks', async () => {
-            if (!await stageWith('humbug-lane', null, '&seed=7')) return record('not ready');
+            if (!await stageWith('humbug-lane', null, '&seed=7&tier=high')) return record('not ready');
             await sleep(400);
             const state = `({ bakes: m.bakes, first: m.street.lots[0].seed, lots: m.street.lots.slice(0, 8).map(l => l.kind).join(), sprite: [...m.items.lot.values()][0].spr.cv.width, style: m.config.style, ents: m.cast.ents.length })`;
             // (A slow runner may not have laid the new street out yet: wait for its first lots.)
@@ -3312,7 +3313,7 @@ const STAGE_CHECKS = {
             return true;
         }],
         ['a resize: a wider window shows more of the same street with nothing drawn again; a taller one draws it again at its new size, and everybody is still on the pavement', async () => {
-            if (!await stageWith('humbug-lane', { configVersion: 1, style: 'storybook', speed: 0 }, '&seed=7')) return record('not ready');
+            if (!await stageWith('humbug-lane', { configVersion: 1, style: 'storybook', speed: 0 }, '&seed=7&tier=high')) return record('not ready');
             await sleep(400);
             const state = `({ bakes: m.bakes, W: m.F.W, ppm: m.F.ppm, lots: m.items.lot.size, canvas: m.canvas.width, walker: (() => { const e = m.cast.ents.find(e => e.kind === 'person' && e.moving && !e.skater); return e ? m.F.yb - m.F.y(e.z) : null; })(), flakes: m.flakes.every(f => f.x <= m.F.W + 8), reach: Math.max(...[...m.items.lot.values()].map(it => m.sx('lot', it.x + it.s.w))) })`;
             const a = await counts(state), height = await evaluate('innerHeight');
