@@ -3,7 +3,7 @@
 WP.defaults('bokeh-christmas', {
     configVersion: 1,
     palette: 'classic',     // the bulbs: a preset, or custom
-    myColors: ['#ff3a2a', '#26d65a', '#3a78ff', '#ffa020', '#ffe2b0'],   // one to five, for custom
+    myColors: ['#ff3c1e', '#26d65a', '#3a78ff', '#ffa020', '#ffe2b0'],   // one to five, for custom
     pattern: 'twinkle',     // the controller's function (BokehLogic.PATTERNS)
     speed: 1,               // × the controller's pace
     scene: 'any',           // the hidden picture: any, porch, tree, street, window, houses, mantel

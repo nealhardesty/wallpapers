@@ -15,7 +15,7 @@ const BokehLogic = (() => {
     // No pinks or magentas, by the owner's taste: reds stay on the orange
     // side of red. tools/bokeh-christmas.test.mjs checks every hue.
     const PALETTES = {
-        classic: { name: '🎄 Classic C9', colours: ['#ff3a2a', '#26d65a', '#3a78ff', '#ffa020', '#ffe2b0'] },
+        classic: { name: '🎄 Classic C9', colours: ['#ff3c1e', '#26d65a', '#3a78ff', '#ffa020', '#ffe2b0'] },
         warm: { name: '✨ Warm white', colours: ['#ffd49a', '#ffc886', '#ffe0b4', '#ffbe78'] },
         cool: { name: '❄️ Cool white', colours: ['#e6f0ff', '#d2e4ff', '#f2f7ff', '#c4dcff'] },
         vintage: { name: '🏺 Vintage ceramic', colours: ['#e8482a', '#2f9e58', '#2c62c6', '#f08a26', '#f2c43c'] },
@@ -23,7 +23,7 @@ const BokehLogic = (() => {
         candle: { name: '🕯️ Candlelight', colours: ['#ffb24e', '#ff9a38', '#ffc874'] },
         evergreen: { name: '🌲 Evergreen & gold', colours: ['#2bbf68', '#1c8f4c', '#ffc546', '#ffdc8c'] },
         'fire-ice': { name: '🔥 Fire & ice', colours: ['#ff6426', '#ffac36', '#64b4ff', '#d6ecff'] },
-        champagne: { name: '🥂 Champagne', colours: ['#ffe2a0', '#fff0d0', '#ffcf6e', '#fff8ea'], hidden: true },
+        champagne: { name: '🥂 Champagne', colours: ['#ffcf68', '#ffe6a8', '#ffbb48', '#fff0cc'], hidden: true },
     };
     const PICKABLE = Object.keys(PALETTES).filter(k => !PALETTES[k].hidden);
     const HEX = /^#[0-9a-f]{6}$/i;

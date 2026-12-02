@@ -3,6 +3,7 @@
 WP.costs = {
     'advent': 2,
     'bing': 1,
+    'bokeh-christmas': 1,
     'cat-ornament': 2,
     'cherry-blossoms': 1,
     'christmas-village': 2,

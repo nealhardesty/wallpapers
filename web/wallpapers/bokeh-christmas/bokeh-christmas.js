@@ -42,8 +42,8 @@ class BokehChristmasAnimationManager {
         this.stats = { frames: 0, drawn: 0, scenes: 0, rebakes: 0, minR: Infinity };
     }
 
-    density() { return this.host.quality?.density ?? 1; }
-    wants(name) { return this.host.quality?.effects?.includes(name) ?? true; }
+    density() { return (this.quality || this.host.quality)?.density ?? 1; }
+    wants(name) { return (this.quality || this.host.quality)?.effects?.includes(name) ?? true; }
 
     // ---- Lifecycle --------------------------------------------------------------------------
 
@@ -99,12 +99,13 @@ class BokehChristmasAnimationManager {
         if (changed(['scene', 'lights'])) this.buildScene();
         else if (changed(['palette', 'myColors', 'warmth'])) this.bakeBackground();
         if (changed(['aperture', 'bladeRotation', 'fringe', 'onion', 'bubble'])) this.makeBaker();
+        if (changed(['blur'])) this.crowd();
         if (changed(['foreground', 'foregroundAmount'])) this.seedForeground();
         if (changed(['almostMinutes'])) this.clock = 0;
         this.wake();
     }
 
-    onQuality() { this.wake(); }           // lights and the foreground follow density gradually, in the frame
+    onQuality(quality) { this.quality = quality; this.wake(); }     // lights and the foreground follow it gradually, in the frame
     onScroll(x) { this.scroll = x; this.wake(); }
     wake() { this.host.idleUntil(0); }
 
@@ -307,7 +308,7 @@ class BokehChristmasAnimationManager {
             const colours = this.colours();
             return { kind: k, x: R() * W, y: R() * H, z: 0.26 + R() * 0.14, vy: 0, slide: 20 + R() * 120, colour: colours[Math.floor(R() * colours.length)], a: 0.06 + R() * 0.07, born: anywhere ? 1 : 0 };
         }
-        if (k === 'bubbles') return { kind: k, x: R() * W, y: anywhere ? R() * H : H + 60, z: 0.3 + R() * 0.3, vy: -(30 + R() * 50), w: 1 + R() * 2, p: R() * 6, colour: R() < 0.5 ? '#ffd890' : '#fff2d6', a: 0.12 + R() * 0.12, born: 1 };
+        if (k === 'bubbles') return { kind: k, x: R() * W, y: anywhere ? R() * H : H + 60, z: 0.3 + R() * 0.3, vy: -(30 + R() * 50), w: 1 + R() * 2, p: R() * 6, colour: R() < 0.5 ? '#ffc860' : '#ffe8b8', a: 0.22 + R() * 0.16, born: 1 };
         const z = 0.24 + R() * 0.3;
         return { kind: 'snow', x: R() * W, y: anywhere ? R() * H : -0.2 * H, z, vy: (10 + R() * 9) / z * (H / 900), w: 0.3 + R() * 0.6, p: R() * 6, sway: (10 + R() * 22) / z * 0.12, colour: R() < 0.7 ? '#e4ecfa' : '#fff0dc', a: 0.1 + R() * 0.1, born: 1 };
     }

@@ -148,7 +148,7 @@
     const rgb = hex => { const n = parseInt(String(hex).slice(1), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
     const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
     const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${+a.toFixed(4)})`;
-    const WHITE = [255, 255, 255];
+    const WHITE = [255, 255, 255], HOT = [255, 236, 196];   // a filament's white is warm: a red's heart goes amber, never pink
     const AMBER = [255, 156, 48], TEAL = [64, 205, 214];
 
     // The rim's fringe for a colour: amber in front of focus, teal behind.
@@ -275,7 +275,7 @@
             // The light: profile across the disc, a touch whiter at the heart.
             const c = this.make(S, S), g = c.getContext('2d');
             const grad = g.createRadialGradient(C, C, 0, C, C, R);
-            for (const [t, a] of profile(o.bubble)) grad.addColorStop(t, css(mix(col, WHITE, 0.1 * (1 - t)), a));
+            for (const [t, a] of profile(o.bubble)) grad.addColorStop(t, css(mix(col, HOT, 0.08 * (1 - t)), a));
             g.fillStyle = grad;
             g.fillRect(0, 0, S, S);
             // The soap-bubble rim, along the aperture's own edge.
