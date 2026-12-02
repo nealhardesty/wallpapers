@@ -127,6 +127,18 @@
               { keys: ['d'], label: 'Someone draws in the frost', run: glass => glass.doodle() },
               { keys: ['t'], label: 'Thaw (or frost over again)', run: glass => glass.keyThaw() },
           ] },
+        // bokeh-optics.js is the shared lens: list it first in any wallpaper that wants lights out of focus.
+        { id: 'bokeh-christmas', name: 'Bokeh Christmas', icon: '🔆', accent: '#ffb347', background: '#060914',
+          scripts: ['bokeh-christmas/bokeh-optics.js', 'bokeh-christmas/bokeh-logic.js', 'bokeh-christmas/bokeh-christmas.js'],
+          make: host => new BokehChristmasAnimationManager(host), cost: 'medium', interactive: true,
+          effects: [['foreground', 'medium']],
+          keys: [
+              { keys: ['n'], label: 'Somewhere else (a new hidden scene)', run: lens => lens.newScene() },
+              { keys: ['p'], label: 'The controller’s next function', run: lens => lens.nextPattern() },
+              { keys: ['l'], label: 'The next colours', run: lens => lens.nextPalette() },
+              { keys: ['a'], label: 'The next aperture shape', run: lens => lens.nextAperture() },
+              { keys: ['r'], label: 'Almost: the focus creeps in now', run: lens => lens.rackFocus() },
+          ] },
         { id: 'small-christmas', name: 'A Very Small Christmas', icon: '🎄', accent: '#7fd36b', background: '#0b1026',
           scripts: ['small-christmas/small-christmas-logic.js', 'small-christmas/small-christmas-art.js', 'small-christmas/small-christmas.js'],
           make: host => new SmallChristmasAnimationManager(host), cost: 'low', interactive: true,
