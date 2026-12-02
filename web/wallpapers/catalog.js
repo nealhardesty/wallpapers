@@ -151,11 +151,11 @@
               { keys: ['d'], label: 'A dog gets loose', run: village => village.callDog() },
               { keys: ['m'], label: 'What time is it in Evergreen Hollow?', run: village => village.report() },
           ] },
-        // The same town from the same hill, as a painting. harvest-sky.js gives it the real sun and moon,
-        // village-logic.js the calendar and the windows' hours.
+        // The same town from the same hill, as a painting (or toy bricks, a storybook, a picture-book: painted-looks.js).
+        // harvest-sky.js gives it the real sun and moon, village-logic.js the calendar and the windows' hours.
         { id: 'painted-village', name: 'Painted Village', icon: '🖼️', accent: '#ffb86a', background: '#1a2148',
           scripts: ['harvest/harvest-sky.js', 'christmas-village/village-logic.js', 'painted-village/painted-logic.js', 'painted-village/painted-plates.js', 'painted-village/painted-art.js',
-              'painted-village/painted-buildings.js', 'painted-village/painted-bake.js', 'painted-village/painted-cast.js', 'painted-village/painted-village.js'],
+              'painted-village/painted-buildings.js', 'painted-village/painted-bake.js', 'painted-village/painted-looks.js', 'painted-village/painted-cast.js', 'painted-village/painted-village.js'],
           make: host => new PaintedVillageAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['reflections', 'medium'], ['moving-lights', 'medium'], ['aurora', 'medium']],
           keys: [
@@ -167,6 +167,7 @@
               { keys: ['a'], label: 'Northern lights', run: village => village.callAurora() },
               { keys: ['w'], label: 'A flurry', run: village => village.flurry() },
               { keys: ['p'], label: 'Paint it again', run: village => village.repaint() },
+              { keys: ['v'], label: 'The next look: painted, toy bricks, storybook, picture-book', run: village => village.nextLook() },
               { keys: ['m'], label: 'What time is it in the village?', run: village => village.report() },
           ] },
         // Painted Village's method on a mountain: its plates and bake, with the real sun and moon (harvest-sky.js) and the windows' hours (village-logic.js).

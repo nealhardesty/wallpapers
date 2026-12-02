@@ -301,7 +301,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🧊 [Frost on the Glass](https://nealhardesty.github.io/wallpapers/?w=frost) | 👆 | Frost creeping over a window onto a warm room |
 | 🎄 [A Very Small Christmas](https://nealhardesty.github.io/wallpapers/?w=small-christmas) | 👆 | A tiny pixel tree with a toy train |
 | ☃️ [Christmas Village](https://nealhardesty.github.io/wallpapers/?w=christmas-village) | 👆 | A New England town in the snow: skaters, a grand tree, cats |
-| 🖼️ [Painted Village](https://nealhardesty.github.io/wallpapers/?w=painted-village) | 👆 | The whole village from the hill, as a painting: lamplight on snow, a toy train, a sledding hill, bears in the woods |
+| 🖼️ [Painted Village](https://nealhardesty.github.io/wallpapers/?w=painted-village) | 👆 | The whole village from the hill, as a painting (or toy bricks, a storybook, a picture-book: press V): lamplight on snow, a toy train, a sledding hill, bears in the woods |
 | 🔥 [Torchlight Descent](https://nealhardesty.github.io/wallpapers/?w=torchlight) | 👆 | An alpine valley at nightfall, painted: skiers with torches snake down the mountain, a cat rides in a rucksack, and on New Year's Eve they spell the year |
 | 🔮 [Snow Globe](https://nealhardesty.github.io/wallpapers/?w=snow-globe) | 👆 | A painted snow globe on the windowsill (or alone on black): eleven scenes on a turntable, shake it, wind its music box, and the cat has a go too |
 | 🏝️ [Sky Island](https://nealhardesty.github.io/wallpapers/?w=sky-island) | 👆 | A pixel village on a floating island, new each load |

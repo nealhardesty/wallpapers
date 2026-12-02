@@ -246,3 +246,50 @@ test('a stroke runs until the colour under it changes or the surface is another 
     assert.equal(Logic.run(A, G, w, h, 35, 4, 1, 0, 100, 1), 4, 'stops at the edge of the picture');
     assert.equal(Logic.run(A, G, w, h, 15, 4, 0, 1, 100, 1), 3);
 });
+
+test('the other looks: the panel offers each, their palettes have no pink, snow keeps to the blues and whites', () => {
+    let schema = null;
+    new Function('WP', read('settings.js'))({ schema: (id, s) => { schema = s; } });
+    const style = schema.find(c => c.key === 'style');
+    assert.deepEqual(style.options.map(o => o[0]), Logic.LOOKS, 'Drawn As offers every look, in order');
+    assert.equal(defaults.style, 'painted', 'the painting is still the default');
+    assert.ok(schema.find(c => c.key === 'brush').when({ ...defaults, style: 'painted' }) && !schema.find(c => c.key === 'brush').when({ ...defaults, style: 'bricks' }), 'Brushwork is the painting’s alone');
+    // Pink, as Humbug Lane's test has it (the owner: "pink is an off color").
+    const hsl = ([r, g, b]) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)); const h = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h * 60, s, l]; };
+    const pink = c => { const [h, s, l] = hsl(c); return (h >= 285 && h <= 350 && s > 0.2 && l > 0.25) || ((h > 350 || h < 12) && s > 0.3 && l > 0.68); };
+    for (const [name, list] of [['inks', Logic.INKS], ['bricks', Logic.BRICKS]]) {
+        assert.ok(list.length >= 18, `${name}: a box of colours`);
+        for (const c of list) assert.ok(!pink(c) && c.every(v => v >= 0 && v <= 1), `${name}: ${c} is pink, or not a colour`);
+        for (const c of list.slice(0, Logic.SNOWY[name])) assert.ok(c[2] >= c[0] - 0.03 && Math.min(...c) > 0.1, `${name}: snow's ${c} is a white or a blue`);
+    }
+    const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];
+    for (const file of ['painted-looks.js']) for (const c of read(file).match(/#[0-9a-f]{6}\b/gi) || []) assert.ok(!pink(hex(c)), `${file}: ${c} is pink`);
+    // The nearest is always one of them; snow (even a pinkish dusk-lit snow, or a grey one) only ever a white or a blue.
+    const R = seeded(9);
+    for (let i = 0; i < 400; i++) {
+        const c = [R(), R(), R()];
+        assert.ok(Logic.INKS.includes(Logic.nearest(c, Logic.INKS)));
+        assert.ok(Logic.BRICKS.includes(Logic.nearest(c, Logic.BRICKS)));
+        assert.ok(Logic.INKS.indexOf(Logic.nearest(c, Logic.INKS, Logic.SNOWY.inks)) < Logic.SNOWY.inks);
+        assert.ok(Logic.BRICKS.indexOf(Logic.nearest(c, Logic.BRICKS, Logic.SNOWY.bricks)) < Logic.SNOWY.bricks);
+    }
+    assert.deepEqual(Logic.nearest([0.98, 0.9, 0.92], Logic.INKS, Logic.SNOWY.inks), Logic.INKS[0], 'warm-lit snow is paper white');
+    assert.deepEqual(Logic.nearest([0.7, 0.1, 0.1], Logic.BRICKS), Logic.BRICKS[5], 'a barn is the red brick');
+});
+
+test('toy bricks: a stud is never under 5 px, larger nearer, in steps of a quarter; the ground flatter the further it is', () => {
+    for (const [W, H, bottom] of SCREENS) {
+        const cam = Logic.camera(W, H, bottom, defaults.horizon);
+        let last = Infinity, flat = Infinity;
+        for (let z = 1; z < 40; z *= 1.07) {
+            const s = Logic.studAt(cam, z), k = Math.log(s / 5) / Math.log(1.25);
+            assert.ok(s >= 5 - 1e-9 && s <= last + 1e-9, `a stud at depth ${z.toFixed(2)} is ${s}`);
+            assert.ok(Math.abs(k - Math.round(k)) < 1e-9 && k <= 7, 'one of eight sizes');
+            const f = Logic.flatAt(cam, z);
+            assert.ok(f > 0 && f <= 1 && f <= flat + 1e-12, 'the ground flattens with distance');
+            last = s; flat = f;
+        }
+        assert.equal(Logic.studAt(cam, 30), 5, 'far off, the smallest');
+        assert.ok(Logic.studAt(cam, 1.1) >= 10, `at our feet, large: ${Logic.studAt(cam, 1.1)} at ${W}×${H}`);
+    }
+});

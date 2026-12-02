@@ -17,7 +17,8 @@ WP.defaults('painted-village', {
     flakeSize: 1,           // × the usual size
     wind: 0.6,              // × how far the snow slants and the smoke leans
     // The painting
-    brush: 1,               // × the width of every stroke: fine to bold
+    style: 'painted',       // painted, bricks (toy bricks), storybook (gouache and a thin line), picturebook (bold line, few inks)
+    brush: 1,               // × the width of every stroke: fine to bold (painted)
     // Village
     village: true,
     townName: 'Evergreen Hollow',   // on the sign by the green (empty: no sign)

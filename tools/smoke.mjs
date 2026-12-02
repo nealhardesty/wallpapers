@@ -3055,6 +3055,50 @@ const STAGE_CHECKS = {
             console.log(`    painted-village: upright at ${phone.pw}×${phone.ph} above a ${phone.inset} px bar; the bare valley is ${bare.strokes} strokes and ${bare.trees} trees`);
             return true;
         }],
+        ['four looks of one town: toy bricks, a storybook and a picture-book are baked from the plates the painting is, each its own picture, each still lit by its lamps; the cast takes the look; V goes round them, and the painting is as it was', async () => {
+            const looks = {};
+            const pool = `(m => { const T = m.scene, lamp = T.groups.find(g => g.kind === 'lamp' && !g.bridge), x = Math.round(m.cam.sx(lamp.x + 1.6, lamp.z - m.cam.dz(1.5)) * T.ps), y = Math.round(m.cam.sy(lamp.z - m.cam.dz(1.5)) * T.ps);
+                const d = T.lit.getContext('2d', { willReadFrequently: true }).getImageData(x - 30, y - 10, 60, 20).data; let r = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; b += d[i + 2]; }
+                return { r: Math.round(r / 1200), b: Math.round(b / 1200), level: +lamp.level.toFixed(2), bakes: m.bakes }; })(WP.stage.manager)`;
+            for (const style of ['painted', 'bricks', 'storybook', 'picturebook']) {
+                if (!await stageWith('painted-village', { configVersion: 1, sky: 'dusk', style }, '&seed=7&date=2026-12-20T16:55')) return record(`${style}: not ready`);
+                const first = await evaluate(`(m => ({ frames: WP.host.frames.count, progress: m.scene.progress }))(WP.stage.manager)`);
+                if (first.frames > 12) record(`${style}: no picture until frame ${first.frames}`);
+                if (!await waitFor(() => evaluate('WP.stage.manager.scene.done && !WP.stage.manager.next'), 30000)) return record(`${style}: never finished`);
+                looks[style] = await evaluate(`(m => { const T = m.scene, c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(T.lit, 0, 0, 64, 36);
+                    return { style: T.opts.style, d: Array.from(g.getImageData(0, 0, 64, 36).data), ms: Math.round(T.ms), groups: T.groups.length, patches: T.groups.filter(g => g.patch).length, glows: T.groups.filter(g => g.glow).length, masks: T.masks.filter(Boolean).length, bulbs: T.bulbs.length, marks: T.strokes, pen: m.cast.pen && m.cast.pen.ink, skin: m.cast.skin.join() }; })(WP.stage.manager)`);
+                if (style === 'painted') continue;
+                await shoot(`painted-village-${style}`);
+                // Its lamps still light it: the snow by one lamp, with every light out and then with that lamp alone.
+                await evaluate(`(m => { for (const g of m.scene.groups) { g.forced = false; g.lit = false; } })(WP.stage.manager)`);
+                await sleep(2600);
+                const out = await evaluate(pool);
+                await evaluate(`(m => { const lamp = m.scene.groups.find(g => g.kind === 'lamp' && !g.bridge); lamp.forced = true; lamp.lit = true; })(WP.stage.manager)`);
+                await sleep(2600);
+                const lit = await evaluate(pool);
+                if (lit.level !== 1 || out.level !== 0 || !(lit.r > out.r * 1.12) || !(lit.r - out.r > (lit.b - out.b)) || lit.bakes !== 1) record(`${style}: a lamp's pool, out ${JSON.stringify(out)}, lit ${JSON.stringify(lit)}`);
+                looks[style].pool = [out.r, lit.r];
+            }
+            const P = looks.painted, diff = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return s / (a.length / 4) / 3; };
+            for (const style of ['bricks', 'storybook', 'picturebook']) {
+                const L = looks[style];
+                if (L.style !== style) record(`${style}: baked as ${L.style}`);
+                if (L.groups !== P.groups || L.masks !== P.masks || L.patches < P.patches * 0.9 || L.glows < P.glows * 0.9 || L.bulbs < P.bulbs * 0.9) record(`${style}: not the painting's plates: ${JSON.stringify({ ...L, d: 0 })} against ${JSON.stringify({ ...P, d: 0 })}`);
+                if (!(diff(L.d, P.d) > 3)) record(`${style}: looks like the painting (${diff(L.d, P.d).toFixed(1)} apart)`);
+                if (!L.pen || L.marks < 1000) record(`${style}: no pen for the cast, or nothing laid: ${L.pen}, ${L.marks}`);
+                for (const other of ['bricks', 'storybook', 'picturebook']) if (other < style && !(diff(L.d, looks[other].d) > 2)) record(`${style} and ${other} are the same picture`);
+            }
+            if (P.pen || P.skin !== '0.93,0.74,0.62' || looks.bricks.skin === P.skin) record(`the cast: painted pen ${P.pen} and faces ${P.skin}; the bricks' faces ${looks.bricks.skin}`);
+            // V goes round them from the picture-book, back to the painting, and keeps it.
+            await press('v');
+            await sleep(400);
+            const said = await evaluate(`WP.stage.manager.config.style`), saved = await evaluate(`JSON.parse(localStorage.getItem('wp:painted-village') || '{}').style`);
+            if (!await waitFor(() => evaluate(`(m => m.scene.opts.style === 'painted' && m.scene.done && !m.next)(WP.stage.manager)`), 30000)) record(`V: still ${await evaluate('WP.stage.manager.scene.opts.style')} (config ${said})`);
+            else if (said !== 'painted' || !(saved === 'painted' || saved === undefined)) record(`V: the look is ${said}, saved as ${saved}`);
+            else { const back = await evaluate(`(m => m.scene.strokes)(WP.stage.manager)`); if (back < 120000) record(`V back to the painting: ${back} strokes`); }
+            console.log(`    painted-village: looks ${['bricks', 'storybook', 'picturebook'].map(s => `${s} ${looks[s].ms} ms, ${diff(looks[s].d, P.d).toFixed(0)} from the painting, a lamp ${looks[s].pool.join('→')}`).join('; ')}`);
+            return true;
+        }],
         ['a resize keeps everything on the picture: the old painting and all that moves on it cover the window together, a tap lands where it looks, and one new painting comes once the window settles', () => resizeCheck('painted-village', { configVersion: 1, sky: 'dusk' }, '&seed=7&date=2026-12-20T16:55',
             // The grand tree.
             'm => { const t = m.L.tree; return [m.cam.sx(t.x, t.z), m.cam.sy(t.z) - m.cam.sc(t.z) * t.h * 0.4]; }')],

@@ -95,7 +95,7 @@ class PaintedVillageAnimationManager {
         this.config = config;
         if (!this.running) return;
         const changed = keys => keys.some(k => JSON.stringify(old[k]) !== JSON.stringify(config[k]));
-        if (changed(['village', 'houses', 'church', 'bridge', 'pond', 'bonfire', 'cabin', 'horizon', 'townTree', 'townTreeSize', 'lights', 'decorate', 'snowman', 'lamps', 'candles', 'brush', 'mice', 'cardinal', 'rabbits', 'treeFarm', 'bandstand', 'cocoa',
+        if (changed(['village', 'houses', 'church', 'bridge', 'pond', 'bonfire', 'cabin', 'horizon', 'townTree', 'townTreeSize', 'lights', 'decorate', 'snowman', 'lamps', 'candles', 'style', 'brush', 'mice', 'cardinal', 'rabbits', 'treeFarm', 'bandstand', 'cocoa',
             'townName', 'townSign', 'houseStyles', 'housePaint', 'shops', 'store', 'inn', 'school', 'mill', 'trail', 'train', 'deer']) || !old.sledders !== !config.sledders || !old.bears !== !config.bears) { this.rebuildAt = performance.now() + 300; return; }      // once a slider has stopped moving
         if (changed(['sky', 'moonPhase', 'cycleMinutes'])) { this.pinKey = null; this.cycleBase = this.host.now().getTime() - this.time * 1000 * 86400 / (config.cycleMinutes * 60); }
         if (changed(['clouds'])) this.buildClouds();
@@ -152,7 +152,7 @@ class PaintedVillageAnimationManager {
         this.season = VillageLogic.season(this.host.now());
         P.share = config.decorate === 'advent' ? this.season.advent : 1;
         PaintedArt.compose(P, L, config);
-        const gen = PaintedBake.bake(P, { seed: Math.round(W + H * 3), brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low' });
+        const gen = PaintedBake.bake(P, { seed: Math.round(W + H * 3), style: PaintedLogic.LOOKS.includes(config.style) ? config.style : 'painted', brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low' });
         const T = gen.next().value;
         this.next = { gen, T, P, L, cam, W, H, bottom };
         this.day = this.host.now().toDateString();
@@ -587,6 +587,12 @@ class PaintedVillageAnimationManager {
     callLamplighter() { return this.cast ? this.cast.callLamplighter() : null; }
     callBears() { return this.cast ? this.cast.callBears() : null; }
     repaint() { this.scene = null; this.rebuild(); return '🖌️ Painting it again'; }
+    // The next look: the same town drawn another way. Saved, as the panel would.
+    nextLook() {
+        const looks = PaintedLogic.LOOKS, style = looks[(looks.indexOf(this.config.style) + 1) % looks.length], config = { ...this.config, style };
+        WP.settings.save(config); this.applySettings(config);
+        return { painted: '🎨 A painting', bricks: '🧱 Toy bricks', storybook: '📖 A storybook', picturebook: '✏️ A picture-book' }[style];
+    }
 
     report() {
         const d = this.sky, s = this.season, pad = n => String(n).padStart(2, '0');

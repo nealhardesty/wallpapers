@@ -310,8 +310,11 @@ const PaintedBake = (() => {
         const hzc = T.hz.getContext('2d'); hzc.setTransform(h, 0, 0, h, 0, 0); hzc.lineCap = 'round';
         const skc = T.skym.getContext('2d'); skc.setTransform(h, 0, 0, h, 0, 0); skc.lineCap = 'round';
         const grey = v => { const n = clamp(v) * 255 | 0; return `rgb(${n},${n},${n})`; };
-        const widths = [30, 15, 8, 4.4, 2.4, 1.4].slice(0, opts.passes || 6).map(w => w * U * (opts.brush || 1));
+        const look = opts.style && opts.style !== 'painted' && typeof PaintedLooks !== 'undefined' ? opts.style : null;
+        const widths = look ? [] : [30, 15, 8, 4.4, 2.4, 1.4].slice(0, opts.passes || 6).map(w => w * U * (opts.brush || 1));
         const ridge = opts.ridge !== false;
+        // Another look than the brush's (painted-looks.js): the same plates, finished another way.
+        if (look) yield* PaintedLooks.finish(look, { T, P, A, G, M, place, acc, touched, lg, hzc, skc, R, grey, U, HOR, F, WARM_MAX, air: opts.air || ZH });
 
         for (let pass = 0; pass < widths.length; pass++) {
             const w = widths[pass], stepG = w * 0.6, cols = Math.ceil(W / stepG) + 1, rows = Math.ceil(H / stepG) + 1;
@@ -443,7 +446,7 @@ const PaintedBake = (() => {
             g.translate(t.x * ps, t.y * ps); g.scale(t.squeeze || 1, 1); g.fillText(t.str, 0, 0); g.restore();
         }
         // The weave of the canvas, once, into the painting.
-        if (opts.weave !== false) {
+        if (opts.weave !== false && !look) {
             const t = canvas(128, 128), tc = t.getContext('2d'), id = tc.createImageData(128, 128);
             for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const v = 128 + 26 * Math.sin(x * Math.PI / 1.5) * Math.sin(y * Math.PI / 1.5) + rr(-22, 22), q = (y * 128 + x) * 4; id.data[q] = id.data[q + 1] = id.data[q + 2] = v; id.data[q + 3] = 255; }
             tc.putImageData(id, 0, 0);
