@@ -109,7 +109,7 @@ const LoneArt = (() => {
     // few clumps hanging from its tips, on a short trunk. In its own px:
     // foot at (0, 0), up is −y. Returns Path2Ds.
     function firShapes(R, hp, wp, o = {}) {
-        const n = clamp(Math.round(hp / (o.hero ? 5 : 7)), 4, o.hero ? 22 : 15);
+        const n = clamp(Math.round(hp / (o.hero ? 5 : 7)), 4, o.hero ? 22 : hp > 300 ? 28 : 15);
         const trunkH = hp * (o.hero ? 0.05 : 0.07), crown = hp - trunkH;
         const body = new Path2D(), snow = new Path2D(), trunk = new Path2D();
         trunk.rect(-wp * 0.045, -trunkH * 1.6, wp * 0.09, trunkH * 1.7);
@@ -132,7 +132,7 @@ const LoneArt = (() => {
             const k = 4 + Math.floor(hw / 12);
             for (let j = 1; j <= k; j++) {
                 const t = j / k, x = mix(lx, rx, t), base = mix(ly, ry, t) - droop * 0.55 * Math.sin(t * Math.PI);
-                const seg = (rx - lx) / k, hang = (0.2 + Math.pow(R(), 1.4) * 0.5) * span * 0.28, mid = x - seg * (0.35 + R() * 0.3);
+                const seg = (rx - lx) / k, hang = Math.min(seg * 0.8, (0.2 + Math.pow(R(), 1.4) * 0.5) * span * 0.28), mid = x - seg * (0.35 + R() * 0.3);
                 body.lineTo(mid - seg * 0.32, base + hang * 0.5);
                 body.lineTo(mid - seg * 0.1, base + hang);
                 body.lineTo(mid + seg * 0.12, base + hang * 0.85);

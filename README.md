@@ -300,6 +300,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 💡 [The Last Bulb on the Strand](https://nealhardesty.github.io/wallpapers/?w=last-bulb) | 👆 | Old C9 lights, and the loose last bulb |
 | 🧊 [Frost on the Glass](https://nealhardesty.github.io/wallpapers/?w=frost) | 👆 | Frost creeping over a window onto a warm room |
 | 🔆 [Bokeh Christmas](https://nealhardesty.github.io/wallpapers/?w=bokeh-christmas) | 👆 | Christmas lights, all out of focus: a hidden porch, tree or street you never quite see; now and then the focus almost gets there |
+| 🌲 [Lone Tree](https://nealhardesty.github.io/wallpapers/?w=lone-tree) | 👆 | One fir on a snowy hillside at night, brightly lit, its light warm on the snow; painted, and photographed: focus on the tree, the foreground, or tap to focus; a deer or a fox now and then |
 | 🎄 [A Very Small Christmas](https://nealhardesty.github.io/wallpapers/?w=small-christmas) | 👆 | A tiny pixel tree with a toy train |
 | ☃️ [Christmas Village](https://nealhardesty.github.io/wallpapers/?w=christmas-village) | 👆 | A New England town in the snow: skaters, a grand tree, cats |
 | 🖼️ [Painted Village](https://nealhardesty.github.io/wallpapers/?w=painted-village) | 👆 | The whole village from the hill, as a painting (or toy bricks, a storybook, a picture-book: press V): lamplight on snow, a toy train, a sledding hill, bears in the woods |
