@@ -3182,7 +3182,8 @@ const STAGE_CHECKS = {
             if (!cat) record('no cat in sight, with sixteen asked for'); else { await tap(cat.x, cat.y); if (!await counts(`m.cast.fx.some(f => f.kind === 'heart')`)) record('a tapped cat: no heart'); }
             // Carollers: put a choir in the middle and tap one of them.
             await counts('(m.cast.choir(m.camNow() + m.F.view / 2), 0)');
-            const singer = await counts(`${place}(m.cast.ents.filter(e => e.choir).at(-1))`);
+            // (Nobody else in the choir's way: a cat, a dog or a child passing would take the tap.)
+            const singer = await counts(`(() => { const s = m.cast.ents.filter(e => e.choir).at(-1); m.cast.ents = m.cast.ents.filter(e => e.choir || Math.abs(e.x - s.x) > 2.5); return ${place}(s); })()`);
             await counts('(m.cast.fx.length = 0, 0)');
             await tap(singer.x, singer.y);
             const sung = await counts(`({ loud: m.cast.ents.filter(e => e.choir && e.loud > 0.5).length })`);
@@ -3313,12 +3314,13 @@ const STAGE_CHECKS = {
         ['a resize: a wider window shows more of the same street with nothing drawn again; a taller one draws it again at its new size, and everybody is still on the pavement', async () => {
             if (!await stageWith('humbug-lane', { configVersion: 1, style: 'storybook', speed: 0 }, '&seed=7')) return record('not ready');
             await sleep(400);
-            const state = `({ bakes: m.bakes, W: m.F.W, ppm: m.F.ppm, lots: m.items.lot.size, canvas: m.canvas.width, walker: (() => { const e = m.cast.ents.find(e => e.kind === 'person' && e.moving && !e.skater); return e ? m.F.yb - m.F.y(e.z) : null; })(), flakes: m.flakes.every(f => f.x <= m.F.W + 8) })`;
+            const state = `({ bakes: m.bakes, W: m.F.W, ppm: m.F.ppm, lots: m.items.lot.size, canvas: m.canvas.width, walker: (() => { const e = m.cast.ents.find(e => e.kind === 'person' && e.moving && !e.skater); return e ? m.F.yb - m.F.y(e.z) : null; })(), flakes: m.flakes.every(f => f.x <= m.F.W + 8), reach: Math.max(...[...m.items.lot.values()].map(it => m.sx('lot', it.x + it.s.w))) })`;
             const a = await counts(state), height = await evaluate('innerHeight');
             await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1900, height, deviceScaleFactor: 1, mobile: false }); await sleep(500);
-            await waitFor(() => counts(`m.items.lot.size > ${a.lots}`), 8000);      // (a slow runner takes a few frames to lay out the new width)
+            await waitFor(() => counts(`m.items.lot.size && Math.max(...[...m.items.lot.values()].map(it => m.sx('lot', it.x + it.s.w))) >= 1900`), 8000);      // (a slow runner takes a few frames to lay out the new width)
             const b = await counts(state);
-            if (b.W !== 1900 || b.bakes !== a.bakes || Math.abs(b.ppm - a.ppm) > 1e-9 || b.lots <= a.lots) record(`wider: ${JSON.stringify({ a, b })}`);
+            // (The street reaches the new edge: one wide hall or station may fill the extra width alone.)
+            if (b.W !== 1900 || b.bakes !== a.bakes || Math.abs(b.ppm - a.ppm) > 1e-9 || b.lots < a.lots || b.reach < 1900) record(`wider: ${JSON.stringify({ a, b })}`);
             await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 1100, deviceScaleFactor: 1, mobile: false }); await sleep(600);
             const c = await counts(state);
             await shoot('humbug-lane-resized');
