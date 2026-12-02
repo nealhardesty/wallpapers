@@ -78,6 +78,10 @@ PARAMS['humbug-lane'] = '&seed=7';
 OVERRIDES['snow-globe'] = { configVersion: 1, cat: 'harry', scene: 'cottage' };     // the same cat and scene whatever the date
 // The mantel's garlands and the tree beside them, as a photo of them would be: out of focus.
 OVERRIDES['bokeh-christmas'] = { configVersion: 1, scene: 'mantel' };
+// The lit tree on its hillside at night, once it has painted itself.
+OVERRIDES['lone-tree'] = { configVersion: 1, sky: 'night' };
+PARAMS['lone-tree'] = '&date=2026-12-20T20:00&seed=7';
+SETTLE_MS['lone-tree'] = 9000;
 // One big hiragana card, held on its question, so the glyph reads in a tile.
 OVERRIDES.kotoba = { configVersion: 1, katakana: 0, words: 0, phrases: 0, signs: 0, kanaSets: ['basic'], cardSize: 1.6, textSize: 1.3, questionSeconds: 60, timer: false };
 
