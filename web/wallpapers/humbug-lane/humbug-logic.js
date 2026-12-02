@@ -99,7 +99,26 @@ const HumbugLogic = (() => {
         post: { names: ['PENNY POST', 'THE ROBIN’S LETTER'], word: 'POST OFFICE' },
         tea: { names: ['THE COPPER KETTLE', 'CRUMPET & CUP'], word: 'TEA ROOMS' },
         pies: { names: ['THE PIE WINDOW', 'GRAVY & CRUST'], word: 'HOT PIES' },
+        puppets: { names: ['THE TOY THEATRE', 'PUNCH & PANTOMIME', 'STRINGS & SCENERY'], word: 'PUPPETS' },
+        glass: { names: ['THE GLASS BAUBLE', 'FURNACE & FLAME'], word: 'GLASSBLOWER' },
+        cheese: { names: ['WHEEL & WEDGE', 'THE SNOOZING MOUSER'], word: 'CHEESEMONGER' },
+        printer: { names: ['INK & IMPRESSION', 'THE BROADSHEET PRESS'], word: 'PRINTER & BINDER' },
+        umbrellas: { names: ['BROLLY & CANE', 'THE RAINY DAY'], word: 'UMBRELLAS' },
+        pawn: { names: ['THREE BALLS · LOANS', 'ODDS & SODS'], word: 'PAWNBROKER' },
+        fish: { names: ['THE SILVER HERRING', 'KIPPER & COD'], word: 'FISHMONGER' },
+        lanterns: { names: ['GLOW & GLIMMER', 'THE LANTERN MAKER'], word: 'LAMPS & LANTERNS' },
+        birds: { names: ['THE SINGING CAGE', 'FINCH & LINNET'], word: 'SONGBIRDS' },
+        // Bookshops, of every sort (BOOKS): how many come by is a setting of its own.
+        antiquarian: { names: ['MOTH & VELLUM', 'THE DUSTY FOLIO', 'OLD QUIRE BOOKS'], word: 'RARE BOOKS' },
+        childrens: { names: ['THE STORYBOOK NOOK', 'ONCE UPON A SHELF', 'THE NURSERY RHYME'], word: 'BOOKS FOR CHILDREN' },
+        maps: { names: ['GLOBE & COMPASS', 'THE CARTOGRAPHER'], word: 'MAPS & CHARTS' },
+        secondhand: { names: ['TWICE-TOLD TALES', 'THE BOOK BARROW', 'PENNY DREADFUL'], word: 'SECOND-HAND BOOKS' },
+        tales: { names: ['MIDNIGHT TALES', 'THE CANDLELIT PAGE'], word: 'GHOST STORIES' },
+        poetry: { names: ['VERSE & QUILL', 'THE RHYMING COUPLET'], word: 'POETRY' },
+        stationer: { names: ['NIB & SEALING WAX', 'THE INKPOT'], word: 'STATIONER' },
+        bookcat: { names: ['THE SLEEPING CAT', 'PURR & PAGE'], word: 'BOOKS & TEA' },
     };
+    const BOOKS = ['books', 'antiquarian', 'childrens', 'maps', 'secondhand', 'tales', 'poetry', 'stationer', 'bookcat'];
     const PUBS = ['THE GOOSE & GARLAND', 'THE MERRY FIDDLER', 'THE HOLLY BUSH', 'THE PLUM PUDDING', 'THE JOLLY LAMPLIGHTER', 'THE CAT & CHESTNUT', 'THE THREE BELLS', 'THE SNOWED INN', 'THE WASSAIL BOWL'];
     const WORKS = ['COUNTING HOUSE', 'TEA WAREHOUSE', 'BISCUIT WORKS', 'TOY MANUFACTORY', 'WOOL & WORSTED', 'PUDDING WORKS', 'BELL FOUNDRY', 'CRACKER & BON-BON WORKS', 'CANDLE WORKS'];
 
@@ -289,7 +308,160 @@ const HumbugLogic = (() => {
         for (let x = 0.8; x < w - 0.6; x += r.range(1.6, 2.8)) if (s.gate === null || Math.abs(x - s.gate - 0.6) > 1.1) s.perches.push({ x, y: h + 0.12, kind: 'wall' });
         return s;
     }
-    const SET = { square, church, park, treelot };
+    // ---- Halls and stations: bigger than a house, in the terrace -------------------------
+    const base = (kind, w, top, o = {}) => ({ kind, w, top, windows: [], chimneys: [], perches: [], lights: [], props: [], ...o });
+    const win = (s, kind, x, y, w, h, lit = true, o = {}) => { s.windows.push({ kind, x, y, w, h, lit, f: y > 4 ? 1 : 0, i: s.windows.length, ...o }); return s.windows[s.windows.length - 1]; };
+    const stone = r => ({ mat: 'stone', col: r.pick(WALLS.stone), trim: '#e9e2d0' });
+    // A variety theatre: a canopy of chasing bulbs, playbills, a queue in top hats.
+    function musichall(r) {
+        const w = r.range(14, 17), s = base('musichall', w, 15.2, { wall: { mat: 'stucco', col: r.pick(['#d8c07a', '#c8b89a', '#a9b7c4']), trim: '#f1ead6' }, name: r.pick(['THE GAIETY PALACE', 'THE JOLLY VARIETIES', 'THE STARLIGHT HALL', 'THE CRYSTAL VARIETIES']), h: 11.5 });
+        s.canopy = { x0: 2.2, x1: w - 2.2, y: 3.5 };
+        s.doors = [0, 1, 2].map(i => ({ x: w / 2 - 2.55 + i * 1.75, w: 1.35, h: 2.7 }));
+        s.door = { x: s.doors[0].x, w: s.doors[2].x + s.doors[2].w - s.doors[0].x, h: 2.7, kind: 'none' };
+        s.bills = [0.55, w - 2.05];
+        for (let i = 0; i < 3; i++) win(s, 'arch', w / 2 - 4.2 + i * 3.4 - 0.75, 5.0, 1.5, 3.6);
+        win(s, 'round', w / 2 - 0.6, 12.0, 1.2, 1.2);
+        s.lights.push({ x: w / 2, y: 3, r: 7, k: 1.2 });
+        s.perches.push({ x: 1.3, y: 0, kind: 'step' }, { x: w - 1.3, y: 0, kind: 'step' }, { x: w * 0.3, y: s.h, kind: 'eave' });
+        s.queue = r.int(3, 5);
+        return s;
+    }
+    // A railway station's front: a booking hall under a fan of glass, a clock, steam behind.
+    function station(r) {
+        const w = r.range(22, 26), s = base('station', w, 17.5, { wall: { mat: 'brick', col: r.pick(WALLS.brick), trim: '#e9e2d0' }, name: r.pick(['FROSTWICK STATION', 'MISTLETOE ROAD', 'HOLLY JUNCTION', 'CHESTNUT CROSS']), h: 9 });
+        s.hall = { x: w / 2 - 4.5, w: 9, h: 12.5 };
+        win(s, 'fan', s.hall.x + 1.2, 3.4, 6.6, 6.4);
+        for (const side of [0, 1]) for (let i = 0; i < 2; i++) for (let f = 0; f < 2; f++) win(s, 'sash', (side ? s.hall.x + s.hall.w + 1 : 1.2) + i * 2.6, 1.2 + f * 3.8, 1.2, 1.9, r.chance(0.8));
+        s.clock = { x: w / 2, y: 14.3, r: 1.3 };
+        s.door = { x: w / 2 - 1.5, w: 3, h: 2.9, kind: 'glazed', col: '#1f3f6a', wreath: true, lantern: true };
+        s.lights.push({ x: w / 2, y: 2.5, r: 8, k: 1.1 });
+        s.perches.push({ x: s.hall.x - 0.6, y: 0, kind: 'step' }, { x: s.hall.x + s.hall.w + 0.6, y: 0, kind: 'step' }, { x: 3, y: s.h, kind: 'eave' }, { x: w - 3, y: s.h, kind: 'eave' });
+        return s;
+    }
+    // The fire station: two great red doors, the pump and its horses inside, a bell on the roof.
+    function firestation(r) {
+        const w = r.range(9.5, 11), s = base('firestation', w, 14.6, { wall: { mat: 'brick', col: r.pick(['#8a4a38', '#9c5a3c']), trim: '#e9e2d0' }, name: `FIRE BRIGADE · No. ${r.int(2, 9)}`, h: 10.4 });
+        s.bays = [0, 1].map(i => ({ x: 0.7 + i * (w / 2 - 0.35), w: w / 2 - 1.05, h: 3.9 }));
+        s.door = { x: s.bays[0].x, w: s.bays[1].x + s.bays[1].w - s.bays[0].x, h: 3.9, kind: 'none' };
+        for (let i = 0; i < 3; i++) for (let f = 0; f < 2; f++) win(s, 'sash', w * (i + 0.5) / 3 - 0.6, 5.2 + f * 2.7, 1.2, 1.8, r.chance(0.75));
+        s.bell = { x: w / 2, y: 12.4 };
+        s.lights.push({ x: w / 2, y: 2.4, r: 5, k: 0.9 });
+        s.perches.push({ x: w / 2, y: 0, kind: 'step' }, { x: w * 0.25, y: s.h, kind: 'eave' });
+        s.dalmatian = r.chance(0.85);
+        return s;
+    }
+    // Ice from the lake: frost on the brick, a block on the hoist, a chute to the cart.
+    function icehouse(r) {
+        const w = r.range(10, 12), s = base('icehouse', w, 12.2, { wall: { mat: 'brick', col: r.pick(['#74402f', '#6a4a3c', '#7f7c76']), trim: '#dfeaff' }, name: r.pick(['ICE WORKS', 'PURE LAKE ICE', 'THE ICE HOUSE']), h: 9.2 });
+        for (let i = 0; i < 2; i++) win(s, 'sash', 1 + i * 2.4, 5.6, 1.2, 1.9, r.chance(0.6));
+        s.loft = { x: w - 3.6, y: 5.2, w: 2, h: 2.6 };
+        s.door = { x: 1.2, w: 2.2, h: 3.1, kind: 'double', col: '#4a3626' };
+        s.chute = { x0: w - 3.4, y0: 5.2, x1: w - 1.0, y1: 1.0 };
+        s.lights.push({ x: w - 2, y: 2, r: 3.4, k: 0.6 });
+        s.perches.push({ x: 4.6, y: 0.9, kind: 'barrel' }, { x: w * 0.4, y: s.h, kind: 'eave' });
+        return s;
+    }
+    // A children's home, lit in every window for Christmas: paper chains, cut snowflakes, faces at the glass.
+    function orphanage(r) {
+        const w = r.range(14, 16), s = base('orphanage', w, 15, { wall: stone(r), name: r.pick(['THE HOLLYOAK CHILDREN’S HOME', 'THE MERRYWEATHER HOME']), h: 11.2 });
+        const bays = 5;
+        for (let f = 0; f < 3; f++) for (let i = 0; i < bays; i++) { if (f === 0 && i === 2) continue; win(s, 'sash', 0.6 + w / bays * (i + 0.5) - 0.65 - 0.3, 1.1 + f * 3.4, 1.3, 2, true, { chains: true, face: r.chance(0.5), flake: r.chance(0.5) }); }
+        s.door = { x: w / 2 - 0.7, w: 1.4, h: 2.5, kind: 'arch', col: '#1f5a3a', wreath: true, lantern: true, steps: 2 };
+        s.lights.push({ x: w / 2, y: 2, r: 6, k: 0.9 });
+        s.perches.push({ x: s.door.x + 0.7, y: 0.36, kind: 'step' });
+        for (const wn of s.windows) if (wn.f === 0) s.perches.push({ x: wn.x + wn.w / 2, y: wn.y, kind: 'sill', w: wn.i });
+        s.kids = r.int(2, 3);
+        return s;
+    }
+    // The public library: a portico, two stone lions in scarves, shelves to the ceiling behind the glass.
+    function library(r) {
+        const w = r.range(18, 22), s = base('library', w, 19.5, { wall: stone(r), name: r.pick(['THE LAMPLIGHT LIBRARY', 'THE FREE LIBRARY', 'THE ATHENAEUM']), h: 10.6 });
+        const cols = 6;
+        s.columns = []; for (let i = 0; i < cols; i++) s.columns.push(2.6 + (w - 5.2) * i / (cols - 1));
+        for (let i = 0; i < cols - 1; i++) if (i !== 2) win(s, 'shelves', (s.columns[i] + s.columns[i + 1]) / 2 - 0.85, 2.4, 1.7, 4.6);
+        s.door = { x: w / 2 - 0.9, w: 1.8, h: 3.4, kind: 'arch', col: '#4a2e1e', wreath: true, steps: 0 };
+        s.steps = 4;
+        s.lions = [1.1, w - 1.1];
+        s.dome = { x: w / 2, y: 14.4, r: 3 };
+        s.motto = r.pick(['READ · DREAM · WONDER', 'ALL ARE WELCOME', 'A BOOK FOR EVERY FIRESIDE']);
+        s.lights.push({ x: w / 2, y: 3, r: 7, k: 1 });
+        s.perches.push({ x: 2, y: 0.8, kind: 'step' }, { x: w - 2, y: 0.8, kind: 'step' }, { x: w * 0.35, y: s.h + 1.5, kind: 'eave' });
+        return s;
+    }
+    // A booth the width of a door: hot chestnuts and muffins, a brazier, steam.
+    function kiosk(r) {
+        const w = r.range(2.8, 3.4);
+        const s = base('kiosk', w, 4.6, { open: true, sells: r.pick(['HOT CHESTNUTS', 'MUFFINS & CRUMPETS', 'BAKED POTATOES', 'ROAST CHESTNUTS']), col: r.pick(['#6e1f1f', '#1f4a38', '#22335a', '#a8802a']) });
+        s.lights.push({ x: w / 2, y: 1.4, r: 3.2, k: 0.9 });
+        s.perches.push({ x: 0.3, y: 0, kind: 'step' });
+        return s;
+    }
+
+    // ---- More places, as rare as the square ----------------------------------------------
+    // The canal: the street goes over it on a hump of a bridge, and we look down it: ice, narrowboats, warehouses.
+    function canal(r) {
+        const w = r.range(22, 27), s = base('canal', w, 12, { open: true });
+        s.vp = { x: w * r.range(0.42, 0.58), y: 5.6 };
+        s.boats = [{ side: -1, d: r.range(0.25, 0.45) }, { side: 1, d: r.range(0.5, 0.75) }];
+        s.pond = { x: s.vp.x, y: 1.1, rx: w * 0.2, ry: 0.35 };
+        s.skaters = r.int(2, 4);
+        s.lights.push({ x: w * 0.2, y: 2.4, r: 4, k: 0.9 }, { x: w * 0.8, y: 2.4, r: 4, k: 0.9 });
+        for (let x = 1; x < w - 1; x += r.range(2.2, 3.6)) s.perches.push({ x, y: 1.25, kind: 'wall' });
+        return s;
+    }
+    // A covered market: iron and glass, stalls under hanging lanterns.
+    function market(r) {
+        const w = r.range(20, 25), s = base('market', w, 12.5, { open: true, name: r.pick(['THE HOLLY MARKET', 'WINTERGATE MARKET', 'THE GOOSE MARKET']) });
+        s.bays = Math.round(w / 4.2);
+        const kinds = ['geese', 'holly', 'oranges', 'toys', 'sweets', 'lanterns', 'puddings'];
+        s.stalls = [];
+        for (let i = 0; i < s.bays; i++) s.stalls.push({ x: w * (i + 0.5) / s.bays, kind: kinds.splice(r.int(0, kinds.length - 1), 1)[0] || 'holly', awning: r.pick(AWNINGS) });
+        for (const st of s.stalls) { s.lights.push({ x: st.x, y: 2, r: 3.6, k: 0.9 }); s.perches.push({ x: st.x + 1, y: 0, kind: 'step' }); }
+        s.shoppers = r.int(3, 6);
+        return s;
+    }
+    // Almshouses round a courtyard: little doors, tall chimneys, a pump, a tree they share.
+    function almshouses(r) {
+        const w = r.range(18, 22), s = base('almshouses', w, 10.5, { open: true, wall: { mat: 'brick', col: r.pick(WALLS.brick), trim: '#e9e2d0' }, name: r.pick(['THE GOODWILL ALMSHOUSES', 'THE CHARITY OF ST. HOLLY']) });
+        s.homes = [];
+        const n = 3;
+        for (const side of [0, 1]) for (let i = 0; i < n; i++) { const x = side ? w - 1 - (i + 1) * 2.4 : 1 + i * 2.4; s.homes.push({ x, w: 2.3, side }); win(s, 'sash', x + 1.3, 1.1, 0.75, 1.1, r.chance(0.85)); s.chimneys.push({ x: x + 0.8, w: 0.6, y: 3.6, h: 2.2, pots: 2, smoke: true }); }
+        s.tree = { x: w / 2, h: r.range(5, 6.5), bulbs: r.pick(['warm', 'classic']) };
+        s.pump = { x: w / 2 + 2 };
+        s.lights.push({ x: w / 2, y: 2, r: 6, k: 0.9 });
+        for (const h of s.homes) s.perches.push({ x: h.x + 0.5, y: 0, kind: 'step' });
+        s.elders = r.int(2, 4);
+        return s;
+    }
+    // An observatory: a round tower, a dome with a slot and a telescope in it, a clock that lights on the hour.
+    function observatory(r) {
+        const w = r.range(10, 12), s = base('observatory', w, 21, { open: true, wall: stone(r), name: r.pick(['THE STARGAZERS’ SOCIETY', 'THE COMET CLUB']), h: 13 });
+        s.tower = { x: w / 2 - 2.6, w: 5.2, h: 13 };
+        s.dome = { x: w / 2, y: 13, r: 3.1 };
+        s.clock = { x: w / 2, y: 9.4, r: 1.05 };
+        win(s, 'arch', w / 2 - 0.55, 4.6, 1.1, 2.4); win(s, 'round', w / 2 - 0.5, 11.2, 1, 1);
+        s.door = { x: w / 2 - 0.7, w: 1.4, h: 2.4, kind: 'arch', col: '#22335a', wreath: true, steps: 1 };
+        s.lights.push({ x: w / 2, y: 2, r: 4, k: 0.8 });
+        s.perches.push({ x: s.tower.x - 0.4, y: 0, kind: 'step' }, { x: s.tower.x + 0.6, y: s.tower.h, kind: 'eave' });
+        return s;
+    }
+    // A ruined abbey's arch in a snowy churchyard: candles in the tracery, carollers in its shelter.
+    function abbey(r) {
+        const w = r.range(14, 18), s = base('abbey', w, 14.5, { open: true, wall: stone(r) });
+        s.arch = { x: w / 2, w: 6.4, h: 11 };
+        s.stones = []; for (let x = 0.8; x < w - 0.6; x += r.range(1.4, 2.4)) if (Math.abs(x - w / 2) > 3.8) s.stones.push({ x, h: r.range(0.7, 1.2), kind: r.pick(['round', 'cross', 'slab']) });
+        s.carols = { x: w / 2 };
+        s.lights.push({ x: w / 2, y: 3, r: 6, k: 0.8 });
+        for (const st of s.stones) s.perches.push({ x: st.x, y: st.h, kind: 'wall' });
+        return s;
+    }
+    // Behind the roofs only: a gasholder hung with bulbs, a winter fair's wheel, a viaduct and its train.
+    function gasometer(r) { const w = r.range(12, 15); return base('gasometer', w, 14, { open: true, rings: r.int(3, 4), bulbs: r.pick(['classic', 'warm']) }); }
+    function wheel(r) { const w = r.range(14, 17); return base('wheel', w, 17, { open: true, R: 7, spokes: 12, bulbs: r.pick(['classic', 'candy', 'warm']) }); }
+    function viaduct(r) { const w = r.range(24, 30); return base('viaduct', w, 12, { open: true, arches: Math.round(w / 5), train: r.chance(0.7) ? r.range(0.15, 0.5) : null }); }
+    const SET = { square, church, park, treelot, canal, market, almshouses, observatory, abbey, gasometer, wheel, viaduct };
+    const CIVIC = { musichall, station, firestation, icehouse, orphanage, library };
+    const PLACES = { front: ['square', 'church', 'park', 'treelot', 'square', 'canal', 'market', 'almshouses', 'observatory', 'abbey'], far: ['church', 'church', 'gasometer', 'wheel', 'viaduct'] };
 
     // ---- The street ------------------------------------------------------------------
     // Lots in order, made as they are needed and never changed afterwards.
@@ -299,7 +471,7 @@ const HumbugLogic = (() => {
         constructor(seed, config = {}) {
             this.seed = seed >>> 0; this.config = config; this.r = rng(this.seed);
             this.lots = []; this.x = config.start ?? -30; this.i = 0;
-            this.run = 0; this.sinceSet = 2; this.sincePub = 1; this.sinceWorks = 0; this.lastSet = null; this.lastShop = null;
+            this.run = 0; this.sinceSet = 2; this.sincePub = 1; this.sinceWorks = 0; this.sinceCivic = 3; this.lastSet = null; this.lastShop = null; this.lastCivic = null;
         }
         // Make lots until the street reaches x.
         ensure(x) { while (this.x < x) this.add(); return this; }
@@ -311,23 +483,36 @@ const HumbugLogic = (() => {
                 // The end of a terrace: a gap, or a place.
                 const wantSet = (c.setPieces ?? 1) > 0 && this.sinceSet >= setEvery && r.chance(0.7);
                 if (wantSet) {
-                    const kinds = (far ? ['church'] : ['square', 'church', 'park', 'treelot', 'square']).filter(k => k !== this.lastSet);
+                    const kinds = PLACES[far ? 'far' : 'front'].filter(k => k !== this.lastSet);
                     const kind = r.pick(kinds.length ? kinds : ['church']);
                     lot = SET[kind](r, cheer); this.lastSet = kind; this.sinceSet = 0;
-                } else lot = far ? wall(r, cheer) : r.chance(0.5) ? alley(r) : wall(r, cheer);
+                } else lot = far ? wall(r, cheer) : r.chance(0.18 * Math.min(1.5, c.shops ?? 1)) ? kiosk(r) : r.chance(0.5) ? alley(r) : wall(r, cheer);
                 this.run = r.int(2, 5);
             } else {
                 const p = r();
-                const pubs = c.pubs ?? 1, works = c.works ?? 1, shops = c.shops ?? 1;
+                const pubs = c.pubs ?? 1, works = c.works ?? 1, shops = c.shops ?? 1, civic = c.civic ?? 1;
                 let kind = 'house';
+                if (!far && civic > 0 && this.sinceCivic > 9 / civic && r.chance(0.35)) {
+                    // A hall or a station: standing in the terrace like a house, only grander.
+                    const kinds = Object.keys(CIVIC).filter(k => k !== this.lastCivic), ck = r.pick(kinds);
+                    lot = CIVIC[ck](r); this.lastCivic = ck; this.sinceCivic = 0;
+                    this.run--; this.sinceSet++; this.sincePub++; this.sinceWorks++;
+                    lot.i = this.i++; lot.x = this.x; lot.seed = hash(this.seed, lot.i + 101);
+                    this.x += lot.w; this.lots.push(lot);
+                    return lot;
+                }
                 if (works > 0 && this.sinceWorks > 7 / works && this.run >= 2 && r.chance(0.5)) kind = 'works';
                 else if (pubs > 0 && this.sincePub > 5 / pubs && r.chance(0.55)) kind = 'pub';
                 else if (p < 0.5 * Math.min(1.6, shops)) kind = 'shop';
                 if (far && kind !== 'works') kind = r.chance(0.25) ? 'shop' : 'house';
                 const o = { cheer, far };
-                if (kind === 'shop') { const types = Object.keys(SHOPS).filter(t => t !== this.lastShop); o.shop = r.pick(types); this.lastShop = o.shop; }
+                if (kind === 'shop') {
+                    // A bookshop as often as the setting says (a share of the shops), of whichever sort; never the same shop twice running.
+                    const books = r.chance(clamp(0.26 * (c.books ?? 1), 0, 0.8)), pool = Object.keys(SHOPS).filter(t => BOOKS.includes(t) === books && t !== this.lastShop);
+                    o.shop = r.pick(pool.length ? pool : Object.keys(SHOPS).filter(t => t !== this.lastShop)); this.lastShop = o.shop;
+                }
                 lot = building(r, kind, o);
-                this.run--; this.sinceSet++;
+                this.run--; this.sinceSet++; this.sinceCivic++;
                 this.sincePub = kind === 'pub' ? 0 : this.sincePub + 1; this.sinceWorks = kind === 'works' ? 0 : this.sinceWorks + 1;
             }
             lot.i = this.i++; lot.x = this.x; lot.seed = hash(this.seed, lot.i + 101);
@@ -390,6 +575,6 @@ const HumbugLogic = (() => {
     // A walk cycle: 0 to 1 over a stride, to the swing of a leg (−1 to 1).
     const stride = phase => Math.sin(phase * TAU);
 
-    return { TAU, clamp, lerp, smooth, rng, hash, noise, ridge, FRAMINGS, GROUND, LAYERS, frame, laneScale, WALLS, PAINTS, DOORS, ROOFS, AWNINGS, BULBS, PRESENTS, SHOPS, PUBS, WORKS,
-        building, square, church, park, treelot, alley, wall, Street, HILL_TILE, MOUNT_TILE, hillY, hillTile, mountY, LAMP_GAP, lampsBetween, swag, hands, stride };
+    return { TAU, clamp, lerp, smooth, rng, hash, noise, ridge, FRAMINGS, GROUND, LAYERS, frame, laneScale, WALLS, PAINTS, DOORS, ROOFS, AWNINGS, BULBS, PRESENTS, SHOPS, BOOKS, PUBS, WORKS,
+        building, square, church, park, treelot, alley, wall, kiosk, SET, CIVIC, PLACES, Street, HILL_TILE, MOUNT_TILE, hillY, hillTile, mountY, LAMP_GAP, lampsBetween, swag, hands, stride };
 })();

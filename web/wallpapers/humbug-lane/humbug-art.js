@@ -113,7 +113,14 @@ const HumbugArt = (() => {
         clocks: ['clock', 'tallclock', 'clock', 'clock'], hats: ['tophat', 'bonnet', 'tophat', 'bonnet'], grocer: ['oranges', 'crate', 'apples', 'jar'],
         apothecary: ['bottle', 'bottle', 'bottle', 'jar', 'bottle'], music: ['fiddle', 'horn', 'drum', 'fiddle'], post: ['parcel', 'parcel', 'letters', 'parcel'],
         tea: ['teapot', 'cake', 'cup', 'teapot', 'bun'], pies: ['pie', 'pie', 'pudding', 'pie'], pub: [],
+        puppets: ['theatre', 'puppet', 'marionette', 'theatre'], glass: ['bauble', 'vase', 'bauble', 'bauble'], cheese: ['wheel', 'wedge', 'wheel', 'wheel'],
+        printer: ['press', 'sheets', 'books', 'sheets'], umbrellas: ['brolly', 'walkingcane', 'brolly', 'brolly'], pawn: ['clock', 'fiddle', 'ring', 'teapot', 'lamp'],
+        fish: ['fish', 'fish', 'crab', 'fish'], lanterns: ['lantern', 'lantern', 'lantern'], birds: ['cage', 'cage', 'cage'],
+        antiquarian: ['folio', 'books', 'hourglass', 'folio'], childrens: ['picturebook', 'rocking', 'picturebook', 'kite'], maps: ['globe', 'chart', 'compass', 'chart'],
+        secondhand: ['stack', 'books', 'stack', 'books'], tales: ['folio', 'raven', 'candle', 'crystal'], poetry: ['quill', 'scroll', 'books', 'quill'],
+        stationer: ['inkpot', 'quill', 'letters', 'sealwax'], bookcat: ['stack', 'catbook', 'teapot', 'stack'],
     };
+    const SPINES = [RED, '#1f5a3a', '#22438a', '#8a5a34', '#c89a1f', '#3a2a5a', '#1f5560'];
     function goods(g, kind, x, y, s, r) {
         const D = { emit: true, edge: false }, c = (col, k = 0.9) => ({ ...D, l: k });        // behind lit glass: its own colour, a little dimmed
         switch (kind) {
@@ -149,6 +156,38 @@ const HumbugArt = (() => {
             case 'teapot': g.ell(x, y + 0.14 * s, 0.16 * s, 0.13 * s, '#b06a3a', c(1.1)); g.line([[x + 0.14 * s, y + 0.14 * s], [x + 0.26 * s, y + 0.24 * s]], 0.045 * s, '#b06a3a', D); g.dot(x, y + 0.29 * s, 0.035 * s, '#b06a3a', D); break;
             case 'cup': g.rect(x - 0.07 * s, y, 0.14 * s, 0.11 * s, '#f6f0e0', c()); g.rect(x - 0.11 * s, y - 0.02 * s, 0.22 * s, 0.025 * s, '#f6f0e0', D); break;
             case 'pie': g.ell(x, y + 0.08 * s, 0.2 * s, 0.09 * s, '#c88a3a', c()); g.ell(x, y + 0.11 * s, 0.15 * s, 0.05 * s, '#e0a85a', D); g.line([[x - 0.04 * s, y + 0.2 * s], [x - 0.01 * s, y + 0.28 * s], [x - 0.05 * s, y + 0.36 * s]], 0.02 * s, '#fff6dc', { ...D, a: 0.6 }); break;
+            // The toy theatre: a proscenium, red curtains drawn back, a painted backcloth.
+            case 'theatre': g.rect(x - 0.24 * s, y, 0.48 * s, 0.5 * s, '#8a2a1e', c()); g.rect(x - 0.18 * s, y + 0.06 * s, 0.36 * s, 0.32 * s, '#2a5a8a', c(1.1)); g.ell(x, y + 0.1 * s, 0.16 * s, 0.05 * s, '#f1ead6', D); g.poly([[x - 0.18 * s, y + 0.38 * s], [x - 0.08 * s, y + 0.38 * s], [x - 0.18 * s, y + 0.12 * s]], RED, D); g.poly([[x + 0.18 * s, y + 0.38 * s], [x + 0.08 * s, y + 0.38 * s], [x + 0.18 * s, y + 0.12 * s]], RED, D); g.poly([[x - 0.26 * s, y + 0.5 * s], [x + 0.26 * s, y + 0.5 * s], [x, y + 0.66 * s]], GOLD, D); break;
+            case 'puppet': g.line([[x, y + 0.7 * s], [x, y + 0.42 * s]], 0.012 * s, '#3a2a20', D); g.line([[x - 0.12 * s, y + 0.7 * s], [x + 0.12 * s, y + 0.7 * s]], 0.03 * s, '#6a4a2a', D); g.poly([[x - 0.1 * s, y + 0.06 * s], [x + 0.1 * s, y + 0.06 * s], [x + 0.06 * s, y + 0.3 * s], [x - 0.06 * s, y + 0.3 * s]], r.pick([RED, '#22438a', '#1f5a3a']), c()); g.dot(x, y + 0.36 * s, 0.065 * s, '#f0c8a0', D); g.poly([[x - 0.07 * s, y + 0.4 * s], [x + 0.07 * s, y + 0.4 * s], [x + 0.1 * s, y + 0.5 * s]], '#c89a1f', D); break;
+            case 'marionette': for (const dx of [-0.1, 0, 0.1]) g.line([[x + dx * s, y + 0.72 * s], [x + dx * 0.6 * s, y + 0.3 * s]], 0.01 * s, '#3a2a20', D); g.ell(x, y + 0.2 * s, 0.07 * s, 0.12 * s, '#e9e2d0', c()); g.dot(x, y + 0.38 * s, 0.06 * s, '#f0c8a0', D); g.line([[x - 0.05 * s, y + 0.08 * s], [x - 0.08 * s, y - 0.06 * s]], 0.03 * s, '#22335a', D); g.line([[x + 0.05 * s, y + 0.08 * s], [x + 0.1 * s, y - 0.04 * s]], 0.03 * s, '#22335a', D); break;
+            case 'bauble': { const col = r.pick(['#d83a2a', '#2aa0d8', '#e0a020', '#3ac06a', '#c0c8d8']); g.line([[x, y + 0.7 * s], [x, y + 0.42 * s]], 0.012 * s, '#c89a1f', D); g.dot(x, y + 0.3 * s, 0.12 * s, col, { ...D, l: 1.15 }); g.dot(x - 0.04 * s, y + 0.34 * s, 0.035 * s, '#ffffff', { ...D, a: 0.7 }); g.rect(x - 0.03 * s, y + 0.41 * s, 0.06 * s, 0.04 * s, GOLD, D); break; }
+            case 'vase': { const col = r.pick(['#2aa0d8', '#3ac06a', '#e0a020']); g.poly([[x - 0.07 * s, y], [x + 0.07 * s, y], [x + 0.13 * s, y + 0.22 * s], [x + 0.05 * s, y + 0.4 * s], [x + 0.08 * s, y + 0.46 * s], [x - 0.08 * s, y + 0.46 * s], [x - 0.05 * s, y + 0.4 * s], [x - 0.13 * s, y + 0.22 * s]], col, { ...D, a: 0.8, l: 1.15 }); g.glow(x, y + 0.2 * s, 0.3 * s, col, 0.4); break; }
+            case 'wheel': g.rect(x - 0.24 * s, y, 0.48 * s, 0.2 * s, '#e8c14a', c()); g.ell(x, y + 0.2 * s, 0.24 * s, 0.05 * s, '#f0d070', D); g.ell(x, y, 0.24 * s, 0.05 * s, '#c8a03a', D); g.rect(x - 0.24 * s, y + 0.06 * s, 0.48 * s, 0.04 * s, '#c8a03a', D); break;
+            case 'wedge': g.poly([[x - 0.18 * s, y], [x + 0.2 * s, y], [x + 0.2 * s, y + 0.22 * s]], '#f0d070', c()); for (const [dx, dy] of [[0.06, 0.05], [0.12, 0.1], [0.02, 0.03]]) g.dot(x + dx * s, y + dy * s, 0.018 * s, '#c8a03a', D); break;
+            case 'press': g.rect(x - 0.2 * s, y, 0.4 * s, 0.1 * s, '#3a3a44', c()); g.rect(x - 0.16 * s, y + 0.1 * s, 0.05 * s, 0.4 * s, '#3a3a44', D); g.rect(x + 0.11 * s, y + 0.1 * s, 0.05 * s, 0.4 * s, '#3a3a44', D); g.rect(x - 0.18 * s, y + 0.46 * s, 0.36 * s, 0.07 * s, '#3a3a44', D); g.rect(x - 0.12 * s, y + 0.12 * s, 0.24 * s, 0.03 * s, '#f6f0e0', D); break;
+            case 'sheets': for (let i = 0; i < 2; i++) { const sx = x - 0.13 * s + i * 0.15 * s; g.rect(sx - 0.06 * s, y + 0.2 * s, 0.13 * s, 0.4 * s, '#f6f0e0', c(1 - i * 0.05)); for (let j = 0; j < 4; j++) g.rect(sx - 0.04 * s, y + (0.48 - j * 0.07) * s, 0.09 * s, 0.015 * s, '#2a2420', D); } g.line([[x - 0.28 * s, y + 0.62 * s], [x + 0.28 * s, y + 0.62 * s]], 0.012 * s, '#6a4a2a', D); break;
+            case 'brolly': { const col = r.pick([RED, '#1f5a3a', '#22335a', '#1c1f24']); g.line([[x, y], [x, y + 0.5 * s]], 0.025 * s, '#3a2a20', D); g.line([[x, y], [x + 0.05 * s, y - 0.04 * s], [x + 0.09 * s, y]], 0.025 * s, '#3a2a20', D); g.poly([[x - 0.06 * s, y + 0.18 * s], [x + 0.06 * s, y + 0.18 * s], [x + 0.03 * s, y + 0.56 * s], [x - 0.03 * s, y + 0.56 * s]], col, c()); break; }
+            case 'walkingcane': g.line([[x, y], [x, y + 0.5 * s], [x + 0.04 * s, y + 0.58 * s], [x + 0.1 * s, y + 0.55 * s]], 0.035 * s, '#6a3f24', D); g.rect(x - 0.025 * s, y + 0.44 * s, 0.05 * s, 0.03 * s, GOLD, D); break;
+            case 'ring': g.rect(x - 0.12 * s, y, 0.24 * s, 0.14 * s, '#22335a', c()); g.dot(x, y + 0.2 * s, 0.07 * s, GOLD, D); g.dot(x, y + 0.2 * s, 0.04 * s, '#22335a', D); g.dot(x, y + 0.28 * s, 0.03 * s, '#bfe4ff', { ...D, l: 1.3 }); break;
+            case 'fish': g.ell(x, y + 0.1 * s, 0.2 * s, 0.07 * s, '#a8b4c8', c(1.1)); g.poly([[x + 0.18 * s, y + 0.1 * s], [x + 0.3 * s, y + 0.18 * s], [x + 0.3 * s, y + 0.02 * s]], '#a8b4c8', D); g.dot(x - 0.13 * s, y + 0.12 * s, 0.018 * s, '#1c1f24', D); g.ell(x, y + 0.02 * s, 0.26 * s, 0.03 * s, '#dfeaff', { ...D, a: 0.7 }); break;
+            case 'crab': g.ell(x, y + 0.08 * s, 0.14 * s, 0.08 * s, '#d8502a', c()); for (const sd of [-1, 1]) { g.line([[x + sd * 0.12 * s, y + 0.1 * s], [x + sd * 0.22 * s, y + 0.2 * s]], 0.025 * s, '#d8502a', D); g.dot(x + sd * 0.23 * s, y + 0.22 * s, 0.035 * s, '#d8502a', D); } break;
+            case 'lantern': { const col = r.pick(['#ffd27a', '#ff8a5a', '#8ae0ff', '#a0ff9a', '#ffe9a0']); g.line([[x, y + 0.7 * s], [x, y + 0.5 * s]], 0.012 * s, IRON, D); g.rect(x - 0.08 * s, y + 0.2 * s, 0.16 * s, 0.26 * s, col, { ...D, l: 1.2 }); g.poly([[x - 0.11 * s, y + 0.46 * s], [x + 0.11 * s, y + 0.46 * s], [x, y + 0.54 * s]], IRON, D); g.rect(x - 0.09 * s, y + 0.16 * s, 0.18 * s, 0.04 * s, IRON, D); g.glow(x, y + 0.33 * s, 0.45 * s, col, 0.6); break; }
+            case 'cage': g.line([[x, y + 0.7 * s], [x, y + 0.52 * s]], 0.012 * s, IRON, D); g.ell(x, y + 0.42 * s, 0.14 * s, 0.1 * s, GOLD, { ...D, a: 0.9 }); for (const dx of [-0.12, -0.06, 0, 0.06, 0.12]) g.line([[x + dx * s, y + 0.1 * s], [x + dx * 0.9 * s, y + 0.45 * s]], 0.008 * s, GOLD, D); g.rect(x - 0.14 * s, y + 0.08 * s, 0.28 * s, 0.03 * s, GOLD, D); g.dot(x + 0.02 * s, y + 0.2 * s, 0.05 * s, r.pick(['#ffd23a', '#e0562a', '#5ac06a']), D); break;
+            case 'folio': g.rect(x - 0.2 * s, y, 0.4 * s, 0.07 * s, '#5a2a1c', c()); g.rect(x - 0.17 * s, y + 0.07 * s, 0.34 * s, 0.06 * s, '#3a2a1c', c()); g.poly([[x - 0.2 * s, y + 0.15 * s], [x, y + 0.2 * s], [x + 0.2 * s, y + 0.15 * s], [x + 0.2 * s, y + 0.35 * s], [x, y + 0.4 * s], [x - 0.2 * s, y + 0.35 * s]], '#efe0b8', c()); g.line([[x, y + 0.2 * s], [x, y + 0.4 * s]], 0.012 * s, '#8a6a3a', D); break;
+            case 'hourglass': g.rect(x - 0.1 * s, y, 0.2 * s, 0.04 * s, '#6a3f24', D); g.rect(x - 0.1 * s, y + 0.42 * s, 0.2 * s, 0.04 * s, '#6a3f24', D); g.poly([[x - 0.08 * s, y + 0.04 * s], [x + 0.08 * s, y + 0.04 * s], [x, y + 0.23 * s], [x + 0.08 * s, y + 0.42 * s], [x - 0.08 * s, y + 0.42 * s], [x, y + 0.23 * s]], '#fff6dc', { ...D, a: 0.6 }); g.poly([[x - 0.06 * s, y + 0.04 * s], [x + 0.06 * s, y + 0.04 * s], [x, y + 0.14 * s]], '#e0b060', D); break;
+            case 'picturebook': g.poly([[x - 0.2 * s, y], [x + 0.2 * s, y], [x + 0.17 * s, y + 0.36 * s], [x - 0.17 * s, y + 0.36 * s]], r.pick(['#e0a020', '#2a8ad0', '#d83a2a', '#3ac06a']), c(1.1)); g.dot(x, y + 0.2 * s, 0.08 * s, '#f6f0e0', D); g.dot(x - 0.02 * s, y + 0.22 * s, 0.035 * s, r.pick(['#8a5a34', '#1c1f24', '#d8842a']), D); g.rect(x - 0.1 * s, y + 0.05 * s, 0.2 * s, 0.03 * s, '#f6f0e0', D); break;
+            case 'rocking': g.line([[x - 0.24 * s, y + 0.04 * s], [x, y], [x + 0.24 * s, y + 0.04 * s]], 0.035 * s, RED, D); g.ell(x, y + 0.2 * s, 0.17 * s, 0.08 * s, '#d8b07a', c()); g.ell(x + 0.17 * s, y + 0.32 * s, 0.07 * s, 0.09 * s, '#d8b07a', c()); g.line([[x - 0.1 * s, y + 0.15 * s], [x - 0.12 * s, y + 0.03 * s]], 0.03 * s, '#d8b07a', D); g.line([[x + 0.1 * s, y + 0.15 * s], [x + 0.12 * s, y + 0.03 * s]], 0.03 * s, '#d8b07a', D); g.line([[x + 0.12 * s, y + 0.36 * s], [x + 0.06 * s, y + 0.26 * s]], 0.03 * s, '#5a3a24', D); break;
+            case 'kite': g.poly([[x, y + 0.66 * s], [x + 0.14 * s, y + 0.44 * s], [x, y + 0.2 * s], [x - 0.14 * s, y + 0.44 * s]], r.pick(['#d83a2a', '#e0a020', '#2a8ad0']), c(1.1)); g.line([[x, y + 0.2 * s], [x - 0.04 * s, y + 0.08 * s], [x + 0.03 * s, y]], 0.012 * s, '#3a2a20', D); for (const dy of [0.12, 0.04]) bow(g, x, y + dy * s, 0.04 * s, GOLD); break;
+            case 'chart': g.rect(x - 0.22 * s, y + 0.06 * s, 0.44 * s, 0.38 * s, '#efe0b8', c()); g.poly([[x - 0.12 * s, y + 0.12 * s], [x - 0.02 * s, y + 0.3 * s], [x + 0.1 * s, y + 0.26 * s], [x + 0.14 * s, y + 0.12 * s]], '#7aa05a', D); g.line([[x - 0.2 * s, y + 0.38 * s], [x + 0.2 * s, y + 0.14 * s]], 0.01 * s, '#8a2a1e', D); g.dot(x + 0.15 * s, y + 0.36 * s, 0.03 * s, '#22438a', D); break;
+            case 'compass': g.dot(x, y + 0.18 * s, 0.15 * s, '#c89a1f', c()); g.dot(x, y + 0.18 * s, 0.12 * s, '#f6f0e0', D); g.poly([[x, y + 0.29 * s], [x + 0.03 * s, y + 0.18 * s], [x, y + 0.07 * s], [x - 0.03 * s, y + 0.18 * s]], RED, D); break;
+            case 'stack': { let yy = y; for (let i = 0; i < 6; i++) { const w = (0.26 + r() * 0.16) * s, h = (0.05 + r() * 0.04) * s; g.rect(x - w / 2 + (r() - 0.5) * 0.08 * s, yy, w, h, r.pick(SPINES), c()); yy += h; } break; }
+            case 'raven': g.ell(x, y + 0.16 * s, 0.11 * s, 0.14 * s, '#1c1a24', c(1.4)); g.dot(x + 0.06 * s, y + 0.33 * s, 0.07 * s, '#1c1a24', c(1.4)); g.poly([[x + 0.11 * s, y + 0.34 * s], [x + 0.2 * s, y + 0.32 * s], [x + 0.11 * s, y + 0.3 * s]], '#3a3a44', D); g.dot(x + 0.08 * s, y + 0.35 * s, 0.015 * s, '#e8d84a', D); g.line([[x - 0.08 * s, y + 0.04 * s], [x - 0.2 * s, y]], 0.04 * s, '#1c1a24', D); break;
+            case 'crystal': g.rect(x - 0.08 * s, y, 0.16 * s, 0.06 * s, '#6a3f24', D); g.dot(x, y + 0.17 * s, 0.12 * s, '#a8c0f0', { ...D, a: 0.75, l: 1.2 }); g.glow(x, y + 0.17 * s, 0.35 * s, '#a0b8ff', 0.5); break;
+            case 'quill': g.poly([[x - 0.02 * s, y], [x + 0.02 * s, y], [x + 0.16 * s, y + 0.5 * s], [x + 0.06 * s, y + 0.56 * s]], '#f6f0e0', c()); g.line([[x, y], [x + 0.11 * s, y + 0.52 * s]], 0.01 * s, '#c8b89a', D); g.rect(x - 0.08 * s, y - 0.02 * s, 0.16 * s, 0.1 * s, '#1c1f24', D); break;
+            case 'scroll': g.rect(x - 0.18 * s, y + 0.08 * s, 0.36 * s, 0.36 * s, '#efe0b8', c()); for (const yy of [0.08, 0.44]) g.ell(x, y + yy * s, 0.2 * s, 0.035 * s, '#d8c08a', D); for (let j = 0; j < 4; j++) g.rect(x - 0.12 * s, y + (0.36 - j * 0.07) * s, 0.24 * s, 0.012 * s, '#5a3a24', D); bow(g, x, y + 0.08 * s, 0.05 * s, RED); break;
+            case 'inkpot': g.poly([[x - 0.09 * s, y], [x + 0.09 * s, y], [x + 0.07 * s, y + 0.14 * s], [x - 0.07 * s, y + 0.14 * s]], '#1c2440', c(1.3)); g.rect(x - 0.04 * s, y + 0.14 * s, 0.08 * s, 0.04 * s, '#1c2440', D); g.line([[x, y + 0.16 * s], [x + 0.14 * s, y + 0.5 * s]], 0.02 * s, '#f6f0e0', D); break;
+            case 'sealwax': for (let i = 0; i < 3; i++) g.rect(x - 0.16 * s + i * 0.1 * s, y, 0.06 * s, 0.32 * s, [RED, '#22438a', '#1f5a3a'][i], c()); g.dot(x + 0.16 * s, y + 0.06 * s, 0.06 * s, RED, D); break;
+            case 'catbook': goods(g, 'stack', x, y, s, r); g.ell(x, y + 0.42 * s, 0.17 * s, 0.07 * s, '#d8842a', c(1.1)); g.dot(x + 0.13 * s, y + 0.46 * s, 0.06 * s, '#d8842a', c(1.1)); g.poly([[x + 0.1 * s, y + 0.5 * s], [x + 0.12 * s, y + 0.56 * s], [x + 0.15 * s, y + 0.51 * s]], '#d8842a', D); g.line([[x - 0.15 * s, y + 0.4 * s], [x - 0.2 * s, y + 0.3 * s]], 0.03 * s, '#d8842a', D); break;
         }
     }
     function flame(g, x, y, s) {
@@ -369,6 +408,7 @@ const HumbugArt = (() => {
             }
             if (b.sign && !far) hanging(g, b, r);
             if (T.banner && !far) { const by = b.floors[1].y + 0.12; g.rect(w * 0.14, by, w * 0.72, 0.5, '#f1ead6', { mat: 'cloth' }); g.text('MERRY CHRISTMAS', w / 2, by + 0.13, 0.3, RED, { maxW: w * 0.64 }); }
+            if (EXTRA[S.type] && !far) EXTRA[S.type](g, b, r, mode);          // what a shop of its sort has outside (humbug-places.js)
         }
         door(g, b.door, b, r, far, mode === 'static' || lit);
         // Trimmings.
@@ -548,7 +588,7 @@ const HumbugArt = (() => {
     }
 
     // ---- A lot, whichever it is -------------------------------------------------------
-    const LOTS = { house: building, shop: building, pub: building, works: building, square, church, park, treelot, alley, wall };
+    const LOTS = { house: building, shop: building, pub: building, works: building, square, church, park, treelot, alley, wall };       // humbug-places.js adds the rest
     function lot(g, s, mode) {
         // Behind the back street: the bank it stands on, down to the front street's roofs.
         if (g.far) { g.rect(-0.1, -9, s.w + 0.2, 9.05, '#dfe6f6', { mat: 'snow', grad: 0.1, edge: false }); for (let x = 1.2; x < s.w - 0.5; x += 1.7 + (hash(s.seed || 1, Math.round(x * 3)) % 100) / 80) fir(g, x, -1.4 - (hash(s.seed || 1, Math.round(x * 7)) % 100) / 60, 2.2 + (hash(s.seed || 1, Math.round(x)) % 100) / 50, { seed: s.seed, far: true, slim: true }); }
@@ -559,6 +599,7 @@ const HumbugArt = (() => {
     // The room a lot's sprite needs round it, in metres: [left, below, right, above].
     function lotPad(s, far) {
         let l = s.kind === 'pub' ? 1.9 : 1.2, r = s.kind === 'pub' ? 1.9 : 1.4;
+        if (s.shop && EXTRA[s.shop.type]) { l = Math.max(l, 1.5); r = Math.max(r, 1.5); }      // a sign of its sort hangs out over the pavement
         // A fir by the edge of a lot spreads over the next.
         for (const f of s.firs || []) if (f.h) { const hw = f.h * 0.5 + 0.2; l = Math.max(l, hw - f.x); r = Math.max(r, f.x + hw - s.w); }
         return [l, far ? 8 : 0.5, r, 1.2];
@@ -712,6 +753,8 @@ const HumbugArt = (() => {
         return { i, x: i * FORE_TILE, w: FORE_TILE, things, seed: hash(seed, i + 77) };
     }
 
+    const EXTRA = {};
     return { snowCap, icicles, bow, wreath, garland, string, bulb, fir, star, present, presents, lantern, barrel, goods, flame, window, building, lot, lotPad, litRects, windowRect, lamp, lampPost, ground, GROUND_TILE, hills, mountains, fore, FORE_TILE, foreTile, snowman, bin, GOODS,
-        LIT, HOT, AMBER, SNOW, FIR, RED, GOLD, IRON, WOOD, CREAM, HOLLY };
+        LOTS, EXTRA, stall, drift, wallFace, roof, door, trimLine, chimney, timbers, shopWindow,
+        LIT, HOT, AMBER, SNOW, FIR, RED, GOLD, IRON, WOOD, CREAM, HOLLY, GLASS, SHADE, FIRD };
 })();

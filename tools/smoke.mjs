@@ -3170,12 +3170,50 @@ const STAGE_CHECKS = {
             if (new Set(styles.map(s => seen[s].pen)).size < 3) record(`the pens: ${styles.map(s => seen[s].pen)}`);
             return true;
         }],
+        // (Pinned to one tier: Auto on a slow runner would draw the street again mid-check, and a sprite drawn again forgets a tap.)
+        ['the grand and the strange: every hall, station and place, and every sort of shop and bookshop, comes by, draws, has its company and answers a tap', async () => {
+            if (!await stageWith('humbug-lane', { configVersion: 1, style: 'storybook', speed: 0, snowfall: 0, smoke: false, windowsChange: false, books: 1.4, civic: 1.4, setPieces: 1.6 }, '&seed=7&tier=high')) return record('not ready');
+            await sleep(400);
+            const KINDS = ['musichall', 'station', 'firestation', 'icehouse', 'orphanage', 'library', 'kiosk', 'canal', 'market', 'almshouses', 'observatory', 'abbey'];
+            const SHOPS = ['puppets', 'glass', 'cheese', 'printer', 'umbrellas', 'pawn', 'fish', 'lanterns', 'birds', 'antiquarian', 'childrens', 'maps', 'secondhand', 'tales', 'poetry', 'stationer', 'bookcat'];
+            const where = await counts(`(() => { m.street.ensure(m.cam + 16000); m.backStreet.ensure(m.cam + 16000); const at = {}; for (const l of m.street.lots) { const k = l.shop ? l.shop.type : l.kind; if (at[k] === undefined && l.x > m.cam + 40) at[k] = l.i; } return { at, far: [...new Set(m.backStreet.lots.map(l => l.kind))] }; })()`);
+            for (const k of [...KINDS, ...SHOPS]) if (where.at[k] === undefined) record(`no ${k} in 16 km`);
+            for (const k of ['gasometer', 'wheel', 'viaduct']) if (!where.far.includes(k)) record(`no ${k} behind the roofs in 16 km`);
+            // Each: brought into view, drawn, peopled; then tapped where it answers.
+            const POINT = { musichall: 's => [s.w / 2, 2]', station: 's => [s.hall.x + s.hall.w / 2, 6]', firestation: 's => [s.w / 2, 1]', icehouse: 's => [2, 2]', orphanage: 's => [0.6, 0.5]', library: 's => [s.lions[0], 1.8]', kiosk: 's => [s.w / 2, 1]', canal: 's => [s.w / 2, 3]', market: 's => [s.w / 2, 2]', almshouses: 's => [s.w / 2, 2]', observatory: 's => [s.dome.x, s.dome.y + 1]', abbey: 's => [s.arch.x, 3]' };
+            const SHOP = 's => { const w = s.windows.find(w => w.kind === "shop"); return [w.x + w.w / 2, w.y + w.h / 2]; }';
+            const answered = [], silent = [];
+            // (In the street's order: what is passed is forgotten.)
+            for (const k of [...KINDS, ...SHOPS].filter(k => where.at[k] !== undefined).sort((a, b) => where.at[a] - where.at[b])) {
+                const i = where.at[k];
+                await counts(`(() => { const l = m.street.lots.find(l => l.i === ${i}); m.cam = l.x + l.w / 2 - m.F.view / 2; })()`);
+                if (!await waitFor(() => counts(`m.items.lot.has(${i}) && m.items.lot.get(${i}).peopled && m.queue.length === 0`), 20000)) { record(`${k}: never drawn`); continue; }
+                const r = await counts(`(() => { const it = m.items.lot.get(${i}), s = it.s, [x, y] = (${POINT[k] || SHOP})(s), fx = m.cast.fx.length, said = m.cast.special(it, x, y);
+                    return { said, fx: m.cast.fx.length - fx, state: ['open', 'ring', 'toot', 'slide', 'yawn', 'aim', 'curtain', 'baubles', 'grumble', 'pop', 'leap', 'dark', 'spark'].filter(n => it[n] !== undefined && it[n] !== null && it[n] !== 0),
+                        company: m.cast.ents.filter(e => e.lot === s.i).length, live: !!(HumbugPlaces.LIVE[s.kind] || (s.shop && HumbugPlaces.LIVE_SHOP[s.shop.type])) }; })()`);
+                if (!r.said || !(r.fx > 0 || r.state.length)) silent.push(`${k} ${JSON.stringify(r)}`); else answered.push(k);
+                if (['musichall', 'orphanage', 'almshouses', 'market', 'library'].includes(k) && r.company < 1) record(`${k}: nobody there`);
+                if (k === 'library' || k === 'canal' || k === 'secondhand') { await sleep(500); await shoot(`humbug-lane-${k}`); }
+            }
+            if (silent.length) record(`no answer to a tap: ${silent.join('; ')}`);
+            // And with the real mouse: the music hall's name in lights chases faster, and its doors open.
+            const hall = await counts(`(() => { m.street.ensure(m.cam + 2000); const l = m.street.lots.find(l => l.kind === 'musichall' && l.x > m.cam + 30); return l ? l.i : undefined; })()`);
+            if (hall !== undefined) {
+                await counts(`(() => { const l = m.street.lots.find(l => l.i === ${hall}); m.cam = l.x + l.w / 2 - m.F.view / 2; })()`);
+                await waitFor(() => counts(`m.items.lot.has(${hall}) && m.queue.length === 0`), 20000);
+                const p = await counts(`(() => { const it = m.items.lot.get(${hall}), l = m.F.layers.lot; it.open = 0; return { x: m.sx('lot', it.x) + it.s.w / 2 * l.ppm, y: l.footY - 9.6 * l.ppm }; })()`);
+                await mouse('mousePressed', p.x, p.y); await mouse('mouseReleased', p.x, p.y); await sleep(300);
+                if (!await counts(`m.items.lot.get(${hall}).open > m.cast.t`)) record('a tap on the music hall’s name: the doors stayed shut');
+            }
+            console.log(`    humbug-lane: ${answered.length} places and shops answered a tap (${answered.join(', ')})`);
+            return true;
+        }],
         ['taps: a window lights and somebody waves, a cat gets a heart, the carollers sing, the tavern cheers and its door opens, the bells ring, a tree sparkles, the sky gives a flurry; M makes merry; nothing saved', async () => {
-            if (!await stageWith('humbug-lane', { configVersion: 1, speed: 0, windowsChange: false, cats: 16 }, '&seed=7')) return record('not ready');
+            if (!await stageWith('humbug-lane', { configVersion: 1, speed: 0, windowsChange: false, cats: 16 }, '&seed=7&tier=high')) return record('not ready');
             await sleep(400);
             const tap = async (x, y) => { await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); await sleep(120); };
             // A window, with the real mouse: it changes, and one that comes on has somebody at it.
-            const win = await counts(`(() => { for (const it of m.items.lot.values()) for (let i = 0; i < it.s.windows.length; i++) { const w = it.s.windows[i], [x, y, rw, rh] = it.rects[i], px = m.sx('lot', it.x) + (x + rw / 2) * m.F.ppm, py = m.F.layers.lot.footY - (y + rh / 2) * m.F.ppm; if (w.kind === 'sash' && !it.on[i] && w.f > 0 && px > 60 && px < innerWidth - 60 && py > 40) return { lot: it.s.i, i, px, py }; } return null; })()`);
+            const win = await counts(`(() => { for (const it of m.items.lot.values()) for (let i = 0; i < it.s.windows.length; i++) { const w = it.s.windows[i], [x, y, rw, rh] = it.rects[i], px = m.sx('lot', it.x) + (x + rw / 2) * m.F.ppm, py = m.F.layers.lot.footY - (y + rh / 2) * m.F.ppm; if (w.kind === 'sash' && !it.on[i] && w.f > 0 && px > 60 && px < innerWidth - 60 && py > 40) { const wx = it.x + x + rw / 2; m.cast.ents = m.cast.ents.filter(e => Math.abs(e.x - wx) > 1.6); return { lot: it.s.i, i, px, py }; } } return null; })()`);      // (nobody left sitting in front of it: a cat on the sill would take the tap)
             if (!win) return record('no dark window in sight');
             await tap(win.px, win.py);
             await sleep(600);
@@ -3189,7 +3227,8 @@ const STAGE_CHECKS = {
             if (!cat) record('no cat in sight, with sixteen asked for'); else { await tap(cat.x, cat.y); if (!await counts(`m.cast.fx.some(f => f.kind === 'heart')`)) record('a tapped cat: no heart'); }
             // Carollers: put a choir in the middle and tap one of them.
             await counts('(m.cast.choir(m.camNow() + m.F.view / 2), 0)');
-            const singer = await counts(`${place}(m.cast.ents.filter(e => e.choir).at(-1))`);
+            // (Nobody else in the choir's way: a cat, a dog or a child passing would take the tap.)
+            const singer = await counts(`(() => { const s = m.cast.ents.filter(e => e.choir).at(-1); m.cast.ents = m.cast.ents.filter(e => e.choir || Math.abs(e.x - s.x) > 2.5); return ${place}(s); })()`);
             await counts('(m.cast.fx.length = 0, 0)');
             await tap(singer.x, singer.y);
             const sung = await counts(`({ loud: m.cast.ents.filter(e => e.choir && e.loud > 0.5).length })`);
@@ -3197,10 +3236,11 @@ const STAGE_CHECKS = {
             if (sung.loud < 3 || !await counts(`m.cast.fx.filter(f => f.kind === 'note').length >= 2`)) record(`the carollers: ${JSON.stringify(sung)}, and too few notes`);
             await shoot('humbug-lane-carols');
             // The tavern, the church and the square, wherever they are down the street.
-            const goTo = async kind => { const ok = await counts(`(() => { m.street.ensure(m.cam + 4000); const l = m.street.lots.find(l => l.kind === '${kind}' && l.x > m.cam + 60); if (!l) return false; m.cam = l.x + l.w / 2 - m.F.view / 2; return true; })()`); await sleep(700); return ok; };
-            const onLot = (kind, expr) => counts(`(() => { const it = [...m.items.lot.values()].find(it => it.s.kind === '${kind}' && m.sx('lot', it.x) > -40); const s = it.s, at = (x, y) => ({ x: m.sx('lot', it.x) + x * m.F.ppm, y: m.F.layers.lot.footY - y * m.F.ppm }); return (${expr}); })()`);
+            const goTo = async kind => { const ok = await counts(`(() => { m.street.ensure(m.cam + 4000); const l = m.street.lots.find(l => l.kind === '${kind}' && l.x > m.cam + 60); if (!l) return false; m.cam = l.x + l.w / 2 - m.F.view / 2; return true; })()`); await sleep(700); await waitFor(() => counts('m.queue.length === 0'), 20000); return ok; };      // (drawn before the tap: a sprite brushed afterwards is a new one, and forgets the tap)
+            // (The one goTo brought to the middle, not one half off the edge.)
+            const onLot = (kind, expr) => counts(`(() => { const it = [...m.items.lot.values()].filter(it => it.s.kind === '${kind}').sort((a, b) => Math.abs(m.sx('lot', a.x + a.s.w / 2) - innerWidth / 2) - Math.abs(m.sx('lot', b.x + b.s.w / 2) - innerWidth / 2))[0]; const s = it.s, at = (x, y) => ({ x: m.sx('lot', it.x) + x * m.F.ppm, y: m.F.layers.lot.footY - y * m.F.ppm }); return (${expr}); })()`);
             if (!await goTo('pub')) return record('no tavern in 4 km');
-            const pub = await onLot('pub', `({ ...at(s.w / 2, s.shop.fasciaY + 0.3), i: s.i })`);        // its board: a cat may be sitting on the step
+            const pub = await onLot('pub', `(m.cast.ents = m.cast.ents.filter(e => e.lot !== s.i && !(e.x > s.x - 1 && e.x < s.x + s.w + 1)), { ...at(s.w / 2, s.shop.fasciaY + 0.3), i: s.i })`);      // (nobody in front of it: the fiddler or a cat on the barrels would take the tap)        // its board: a cat may be sitting on the step
             await tap(pub.x, pub.y);
             const cheer = await counts(`({ cheer: m.cast.pub.get(${pub.i})?.cheer, open: m.items.lot.get(${pub.i}).open > m.cast.t })`);
             if (!(cheer.cheer > 0.5) || !cheer.open) record(`a tap on the tavern: ${JSON.stringify(cheer)}`);
@@ -3208,7 +3248,7 @@ const STAGE_CHECKS = {
             if (!await goTo('church')) return record('no church in 4 km');
             const tower = await onLot('church', `({ ...at(s.bell.x, s.tower.h * 0.9), i: s.i })`);
             await tap(tower.x, tower.y);
-            const rung = await counts(`({ ring: m.items.lot.get(${tower.i}).ring, rings: m.cast.rings.length })`);
+            const rung = await counts(`({ ring: m.items.lot.get(${tower.i}).ring, rings: m.cast.rings.length, rang: [...m.items.lot.values()].filter(it => it.ring > 0).map(it => it.s.kind + ' ' + it.s.i), aimed: ${tower.i}, at: [${tower.x}, ${tower.y}], view: innerWidth })`);
             if (!(rung.ring > 0.5) || rung.rings < 1) record(`a tap on the tower: ${JSON.stringify(rung)}`);
             if (await counts('m.bells()') !== undefined) record('B said there was no church, at the church');
             await shoot('humbug-lane-church');
@@ -3277,10 +3317,11 @@ const STAGE_CHECKS = {
             return true;
         }],
         ['settings live: a new look or hour draws the same street again; trimmings build a new one; the weather and the company draw nothing again; L goes round the four looks', async () => {
-            if (!await stageWith('humbug-lane', null, '&seed=7')) return record('not ready');
+            if (!await stageWith('humbug-lane', null, '&seed=7&tier=high')) return record('not ready');
             await sleep(400);
             const state = `({ bakes: m.bakes, first: m.street.lots[0].seed, lots: m.street.lots.slice(0, 8).map(l => l.kind).join(), sprite: [...m.items.lot.values()][0].spr.cv.width, style: m.config.style, ents: m.cast.ents.length })`;
-            const set = change => counts(`(m.applySettings({ ...m.config, ...${JSON.stringify(change)} }), 0)`);
+            // (A slow runner may not have laid the new street out yet: wait for its first lots.)
+            const set = async change => { await counts(`(m.applySettings({ ...m.config, ...${JSON.stringify(change)} }), 0)`); await waitFor(() => counts('!!(m.items.lot && m.items.lot.size)'), 8000); };
             const a = await counts(state);
             await set({ snowfall: 2, wind: 1.5, people: 2, cats: 12, speed: 2 }); await sleep(200);
             const b = await counts(state);
@@ -3305,24 +3346,26 @@ const STAGE_CHECKS = {
             await counts(`(it => { it.on[0] = !it.on[0]; })([...m.items.lot.values()].find(it => it.on.length))`);
             const before = await counts(who);
             const looks = [];
-            for (let i = 0; i < 4; i++) { looks.push(await counts('m.nextLook()')); await sleep(250); if (await evaluate(DRAWN) < 10) record(`after L (${looks.at(-1)}): barely drawn`); }
+            for (let i = 0; i < 4; i++) { looks.push(await counts('m.nextLook()')); await sleep(250); await waitFor(() => counts('!!(m.items.lot && m.items.lot.size)'), 8000); if (await evaluate(DRAWN) < 10) record(`after L (${looks.at(-1)}): barely drawn`); }
             if (new Set(looks).size !== 4 || await counts('m.config.style') !== 'painted') record(`L: ${looks.join(', ')}`);
             const again = await counts(who);
             if (again.bound !== before.bound || again.on !== before.on) record(`drawn again four times: ${before.bound} at home became ${again.bound}; windows ${again.on === before.on ? 'kept' : 'changed'}`);
             // And four more with no frame between them (a slow machine, a held key).
-            await counts('(m.nextLook(), m.nextLook(), m.nextLook(), m.nextLook(), 0)'); await sleep(400);
+            await counts('(m.nextLook(), m.nextLook(), m.nextLook(), m.nextLook(), 0)'); await sleep(400); await waitFor(() => counts('!!(m.items.lot && m.items.lot.size)'), 8000);
             const fast = await counts(who);
             if (fast.bound !== before.bound || fast.on !== before.on) record(`four looks in one frame: ${before.bound} at home became ${fast.bound}; windows ${fast.on === before.on ? 'kept' : 'changed'}`);
             return true;
         }],
         ['a resize: a wider window shows more of the same street with nothing drawn again; a taller one draws it again at its new size, and everybody is still on the pavement', async () => {
-            if (!await stageWith('humbug-lane', { configVersion: 1, style: 'storybook', speed: 0 }, '&seed=7')) return record('not ready');
+            if (!await stageWith('humbug-lane', { configVersion: 1, style: 'storybook', speed: 0 }, '&seed=7&tier=high')) return record('not ready');
             await sleep(400);
-            const state = `({ bakes: m.bakes, W: m.F.W, ppm: m.F.ppm, lots: m.items.lot.size, canvas: m.canvas.width, walker: (() => { const e = m.cast.ents.find(e => e.kind === 'person' && e.moving && !e.skater); return e ? m.F.yb - m.F.y(e.z) : null; })(), flakes: m.flakes.every(f => f.x <= m.F.W + 8) })`;
+            const state = `({ bakes: m.bakes, W: m.F.W, ppm: m.F.ppm, lots: m.items.lot.size, canvas: m.canvas.width, walker: (() => { const e = m.cast.ents.find(e => e.kind === 'person' && e.moving && !e.skater); return e ? m.F.yb - m.F.y(e.z) : null; })(), flakes: m.flakes.every(f => f.x <= m.F.W + 8), reach: Math.max(...[...m.items.lot.values()].map(it => m.sx('lot', it.x + it.s.w))) })`;
             const a = await counts(state), height = await evaluate('innerHeight');
             await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1900, height, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+            await waitFor(() => counts(`m.items.lot.size && Math.max(...[...m.items.lot.values()].map(it => m.sx('lot', it.x + it.s.w))) >= 1900`), 8000);      // (a slow runner takes a few frames to lay out the new width)
             const b = await counts(state);
-            if (b.W !== 1900 || b.bakes !== a.bakes || Math.abs(b.ppm - a.ppm) > 1e-9 || b.lots <= a.lots) record(`wider: ${JSON.stringify({ a, b })}`);
+            // (The street reaches the new edge: one wide hall or station may fill the extra width alone.)
+            if (b.W !== 1900 || b.bakes !== a.bakes || Math.abs(b.ppm - a.ppm) > 1e-9 || b.lots < a.lots || b.reach < 1900) record(`wider: ${JSON.stringify({ a, b })}`);
             await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 1100, deviceScaleFactor: 1, mobile: false }); await sleep(600);
             const c = await counts(state);
             await shoot('humbug-lane-resized');

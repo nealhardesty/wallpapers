@@ -172,7 +172,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `wayfarer` | way-logic.js, way-models.js, way-detail.js, way-actors.js, way-people.js, way-companions.js, way-gl.js, wayfarer.js | ~6.6k lines | The second on WebGL (§10.38): an endless road through nine kinds of country (which of them is a setting) with villages, walled cities, grand cities under a castle and landmarks along it, all a pure function of a seed (`WayLogic`), unit-tested; every shape modelled in code as triangles (`WayModels`, `WayActors`); built a 64 m square at a time as the walk reaches it, finer near the traveller; four cameras, one of them an orbit a drag turns; nine travellers (one changes shape, one goes unseen) and 46 companions, six at once, the named cats among them; wildlife from bears to field mice and frogs, and mice, rats and sparrows in the towns, from none to teeming; day, night, weather and seasons; a flat 2D fallback without WebGL; its own watch on the GPU; interactive (drag to look around, or to turn the orbit); keys V, T, X, N, G |
 | `ski-run` | ski-logic.js, ski-models.js, ski-gl.js, ski-run.js | ~4.6k lines | The third on WebGL (§10.39), with instancing: an endless ski run stitched from twelve kinds of section, one `height(x, z)` for the riders and the mesh (`SkiLogic`), riders moved by the hill (gravity, drag, the scrub of their edges) and held as the forces on them ask (lean from edge force, legs solved to skis that stay on the snow, skid, toe-side and heel-side), tricks, wipeouts, a stop for a drink at a grand lodge, cameras and a ski school all pure and unit-tested; trees, figures and props modelled in code (`SkiModels`); a flat 2D fallback without WebGL; its own watch on the GPU; interactive (carve by keys or a drag, tap to jump; the riders take it back after 4 s); keys A, D, arrows, J, V, T, X, G |
 | `reading-room` | reading-logic.js, reading-art.js, reading-cast.js, reading-room.js (and Painted Village's painted-logic.js, painted-plates.js, painted-bake.js; Harvest's harvest-sky.js) | ~2.8k lines | A grand university reading room painted by Painted Village's method (§10.44): a fixed camera down a vaulted hall of three tiers of bookcases and galleries, books to the vault, tables under green lamps, a spine of low bookcases down the middle; the real sun as a vector through 81 panes (clerestory, skylights, the great window and the paned wall behind us), each shaft's patch on the floor and the bookcases worked out in metres and laid into the light before the sky's, the shafts in the air over the lit picture, dust in them; the camera, the sun, the windows, the beams, the light indoors, the layout, the cats' choices, and how people get about (routes round the furniture, walking with planted feet, keeping right and never through each other: `ReadingLogic`), unit-tested; follows `host.now()` (the sun, the lamps lit at dusk, the clock striking, Christmas); interactive (tap a table, a cat, the owl, the librarian, the clock, a shelf, the catalogue, a window, the fire, a chandelier, the tree, the dictionary, the armillary sphere, the glass case); keys A, P, O, L, B, M, R |
-| `humbug-lane` | humbug-logic.js, humbug-pens.js, humbug-bricks.js, humbug-art.js, humbug-cast.js, humbug-lane.js | ~2.6k lines | Interactive (tap a window, a door, a cat, a dog, a squirrel, the raccoon, the carollers, the tavern, the church's tower, the great tree, a walker, the sky; drag to push the street along); a Christmas street out of an old London that never was, passing for ever: terraces of houses, fourteen kinds of shop, taverns and works, with a square and its great tree, a church, a park and its pond and a tree seller's lot coming by now and then, a back street over the roofs, lit hills and mountains behind, each layer at its own pace; people, carollers, cabs, carts, a horse bus and a sleigh, cats, dogs, squirrels, a raccoon, rats and robins; one street drawn four ways (painted and brushed, toy bricks, storybook, picture-book) by four pens; the street, the frame for three framings and the far country (`HumbugLogic`), unit-tested with the art drawn by a pen that only measures; always dusk or night (only the church's clock reads `host.now()`) (§10.45) |
+| `humbug-lane` | humbug-logic.js, humbug-pens.js, humbug-bricks.js, humbug-art.js, humbug-places.js, humbug-cast.js, humbug-lane.js | ~2.6k lines | Interactive (tap a window, a door, a cat, a dog, a squirrel, the raccoon, the carollers, the tavern, the church's tower, the great tree, a walker, the sky; drag to push the street along); a Christmas street out of an old London that never was, passing for ever: terraces of houses, fourteen kinds of shop, taverns and works, bookshops of nine sorts, a music hall, a station, a fire station, an ice works, a children's home, a library with its lions and chestnut kiosks, with a square and its great tree, a church, a park, a tree seller's lot, a frozen canal, a covered market, almshouses, an observatory and an abbey's ruined arch coming by now and then (§10.45.8), a back street over the roofs, lit hills and mountains behind, each layer at its own pace; people, carollers, cabs, carts, a horse bus and a sleigh, cats, dogs, squirrels, a raccoon, rats and robins; one street drawn four ways (painted and brushed, toy bricks, storybook, picture-book) by four pens; the street, the frame for three framings and the far country (`HumbugLogic`), unit-tested with the art drawn by a pen that only measures; always dusk or night (only the church's clock reads `host.now()`) (§10.45) |
 | `kotoba` | kotoba-logic.js, kotoba-data.js, kotoba-art.js, kotoba.js (and data/n5.js … n1.js, loaded on demand) | ~1.7k lines, plus the decks | Japanese flashcards (§10.46): kana, kana words and sentences, sign and menu kanji drawn as the signs themselves, and JLPT N5 to N1 (off by default; generated, CC BY-SA 4.0); romaji derived from the kana; no network; idle between turns; interactive (a tap turns the card); positions kept in `host.storage`; keys N, B, H, R |
 
 About 1.7 MB of JavaScript in total. **Not imported:** links, weather, clocks,
@@ -8060,6 +8060,91 @@ tap turns it.
 (missed cards come back sooner), stroke order, kanji with furigana in the
 sentences, a user's own deck pasted into the panel.
 
+
+#### 10.45.8 Twenty more places, and bookshops (`humbug-places.js`, owner request, 2026-12-01)
+
+The owner, from a list of twenty proposed: "build all 20… Also bookstores,
+lots of different bookstores (and maybe a library). Be creative and fun!
+go above and beyond." Every name is invented; nothing out of the book.
+
+- **Shops** (`kind: 'shop'`, new `SHOPS` types, each with its own goods in
+  the window and a sign of its sort on a bracket, `HumbugArt.EXTRA`): a
+  **toy theatre** (puppets bob on a little stage; a tap drops the curtain
+  and it rises on another scene), a **glassblower** (the furnace breathes;
+  a tap blows another bauble, up to seven), a **cheesemonger** (a ginger cat
+  loafs on the wheels; a tap and she sits up crossly), a **printer and
+  binder** (the press works; a tap sends a broadsheet fluttering into the
+  street), **umbrellas** (a tap and every one in the window snaps open), a
+  **pawnbroker** (three brass balls; a lamp that gutters, and flares at a
+  tap), a **fishmonger** (a tap and a herring leaps), **lamps and lanterns**
+  (a tap and they go dark, then come back one at a time), **songbirds**
+  (they hop; a tap lets one out for a lap of the street).
+- **Bookshops, of every sort** (`BOOKS`): the old general one and eight
+  more: **rare books** (folios, an hourglass, a green reading lamp),
+  **children's books** (picture books, a rocking horse, a kite), **maps and
+  charts** (a globe on the bracket), **second-hand** (a trestle of penny
+  books on the pavement), **ghost stories** (a raven on the sign, a candle
+  that flickers, a crystal ball), **poetry**, a **stationer** (inkpots,
+  quills, sealing wax) and **the sleeping cat** (books and tea; a cat on
+  the stack, its tail going). A tap on any bookshop's window lets a book
+  out: it flaps round a loop like a bird and goes home. A **Bookshops**
+  setting (0 to 2) says what share of the shops sell books: about a quarter
+  at 1, half at 2, none at 0.
+- **Halls and stations** in the terrace, a house's place but grander (a
+  **Halls and Stations** setting, 0 to 2; never two of a kind running):
+  - the **music hall**: its name in lights, a canopy of bulbs that chase
+    (faster after a tap), playbills, a queue in top hats and bonnets; a tap
+    on the doors or the name opens them on the light and the queue cheers;
+  - the **railway station**: a booking hall under a fan of glass with
+    travellers in it, a clock that keeps the real time (the church's
+    hands), a glazed train shed behind whose steam is the chimney smoke's;
+    a tap on the hall and it whistles;
+  - the **fire station**: two red doors, a bell in a turret, a dalmatian at
+    the door; a tap opens the doors on the pump and the horses, and rings
+    the bell;
+  - the **ice works**: frost on the brick, a block swaying on the hoist; a
+    tap sends it down the chute to the cart;
+  - the **children's home**: every window lit, paper chains, cut-out
+    snowflakes and faces at the glass, children at the railings who cannot
+    keep still; a tap and they jump and wave;
+  - the **public library**: steps, six columns, a pediment with its motto,
+    a copper dome with a lantern and a star; tall windows of shelves, a
+    green lamp and a ladder in each, readers turning pages; **two stone
+    lions in red scarves and wreaths**, who yawn when tapped. A tap on a
+    window lets a book out.
+  - a **kiosk** the width of a door between terraces: chestnuts, muffins,
+    potatoes, the seller warm in the hatch, a brazier smoking.
+- **Places**, as rare as the square (`PLACES.front`): the **frozen canal**
+  (the street crosses it on a humped bridge and we look down the cut:
+  warehouses going away, narrowboats frozen in with their stovepipes
+  going, a lit bridge at the vanishing point, skaters), the **covered
+  market** (iron and glass, stalls of geese, holly, oranges, toys, sweets,
+  lanterns and puddings, shoppers), the **almshouses** (little homes round
+  a courtyard, a pump, the tree they share, old folk at their doors with
+  lanterns), the **observatory** (a round tower, a lit clock, a copper dome
+  whose telescope a tap turns, and a shooting star) and the **abbey's
+  ruined arch** (open to the sky, tracery with candles in it, ivy, a
+  churchyard, carollers in its shelter; a tap and they sing out).
+- **Behind the roofs** (`PLACES.far`): a **gasholder** hung with rings of
+  bulbs, a winter fair's **wheel** of lit gondolas, and a **viaduct** with
+  a train of lit carriages, its engine smoking.
+- **How it is said** (`humbug-places.js`): each place's art is registered
+  with `HumbugArt.LOTS` and drawn by any pen, once, into the lot's sprite;
+  `LIVE` and `LIVE_SHOP` draw what moves over it each frame; `POP` gives it
+  its company; `tap` answers first (before the windows, which keep their
+  own taps: a window that can go on or off still does); `FX` are effects
+  that fly their own way (a book, a bird, a broadsheet, a shooting star).
+  The street's random sequence changed with them, so seed 7 is another
+  street: two of the stage checks' taps were made to find their window and
+  their tavern for themselves.
+- **Cost**: unchanged within the noise (bench 2026-12-01: 8.0, 20.6, 34.7%
+  busy on Low, Medium, High at 4× throttle); what moves in a place is a
+  few shapes, and only for the lots in sight.
+- **Tests**: unit, every new kind drawn in every mode by the measuring pen
+  inside its own sprite, every place in 12 km, every sort of bookshop at 2,
+  the two settings, the library's lions, nothing pink; stage, every hall,
+  place and sort of shop brought into view, drawn, peopled and tapped, and
+  the music hall's doors with the real mouse.
 
 ### 10.21 macOS: live desktop and screen saver (`mac/`, owner idea)
 

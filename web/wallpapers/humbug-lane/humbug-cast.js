@@ -108,6 +108,7 @@ const HumbugCast = (() => {
         g.poly([[0.3 * k, 0.7 * k + up], [0.36 * k, 0.5 * k + up], [0.24 * k, 0.52 * k + up]], d.coat.ear, {});
         g.dot(0.61 * k, 0.58 * k + up, 0.025 * k, '#0c0a0c', { edge: false, emit: true }); g.dot(0.44 * k, 0.64 * k + up, 0.02 * k, '#0c0a0c', { edge: false, emit: true });
         if (d.collar) g.rect(0.25 * k, 0.48 * k + up, 0.06 * k, 0.17 * k, d.collar, { edge: false });
+        if (d.coat.spots) for (const [sx, sy, sr] of [[-0.2, 0.46, 0.05], [-0.04, 0.38, 0.04], [0.12, 0.48, 0.045], [-0.28, 0.36, 0.035], [0.44, 0.66, 0.03]]) g.dot(sx * k, sy * k + up, sr * k, '#1c1816', { edge: false });
     }
     function squirrel(g, q, t) {
         const k = q.size, col = q.red ? '#a8502a' : '#7a7068', run = q.moving, sw = Math.sin(q.phase * TAU), fl = Math.sin(t * 5 + q.seed) * 0.03;
@@ -299,6 +300,7 @@ const HumbugCast = (() => {
             if (s.carols && c.carolers) this.choir(s.x + s.carols.x, { lot: s.i });
             if (s.pond) for (let i = 0; i < s.skaters; i++) { const e = newPerson(r, i === 0 ? 'child' : 'walker'); Object.assign(e, { skater: true, lot: s.i, pond: { x: s.x + s.pond.x, y: s.pond.y, rx: s.pond.rx * 0.82, ry: s.pond.ry * 0.6 }, a: r() * TAU, w: r.range(0.25, 0.5) * (r.chance(0.5) ? 1 : -1), carry: null, moving: true, z: base, size: e.size * 0.82 }); this.ents.push(e); }
             if (s.kind === 'pub') { this.pub.set(s.i, { cheer: 0 }); if (r.chance(0.6)) { const e = newPerson(r, 'walker'); Object.assign(e, { x: s.x + s.door.x + s.door.w + 1.1, z: G.pave1 - 0.05, dir: -1, moving: false, carry: 'fiddle', skirt: false, bonnet: false, hat: 'cap', fiddler: true, lot: s.i, sing: true }); this.ents.push(e); } }
+            if (typeof HumbugPlaces !== 'undefined' && HumbugPlaces.POP[s.kind]) HumbugPlaces.POP[s.kind](this, s);
             if (s.kind === 'square' && r.chance(0.9)) for (let i = 0; i < 2; i++) { const e = newPerson(r, 'walker'); Object.assign(e, { x: s.x + s.tree.x + (i ? 2.6 : -2.9) + r.range(-0.4, 0.4), z: G.pave1 - 0.02, dir: i ? -1 : 1, moving: false, carry: i ? 'mug' : null, lot: s.i, idle: true }); this.ents.push(e); }
         }
         lampLife(it) { const r = this.r, c = this.m.config; if (c.robins && r.chance(0.3)) this.ents.push({ kind: 'robin', x: it.x + r.range(-0.2, 0.2), y: 4.12, z: G.kerb, lamp: it.s.i, size: 1.25, seed: r.int(1, 1e6), next: r.range(2, 6), dir: r.chance(0.5) ? 1 : -1, h: 0.25 }); if (c.carolers && it.s.i % 5 === 0 && !this.ents.some(e => e.choir && Math.abs(e.x - it.x) < 30)) this.choir(it.x + 1.4, { lamp: it.s.i }); }
@@ -333,11 +335,13 @@ const HumbugCast = (() => {
             if (e.choir) { e.loud = Math.max(0, (e.loud || 0) - dt * 0.2); if (this.r.chance(dt * (0.25 + e.loud * 2.5))) this.fx.push({ kind: 'note', x: e.x + this.r.range(-0.3, 0.3), z: e.z, y: 1.9, age: 0, life: 2.6, sway: this.r() * 6, col: this.r.pick(['#fff2c8', '#ffd27a', '#ffffff']) }); return; }
             if (e.fiddler && this.r.chance(dt * 0.5)) this.fx.push({ kind: 'note', x: e.x, z: e.z, y: 1.8, age: 0, life: 2.4, sway: this.r() * 6, col: '#ffd27a' });
             if (e.wave) e.wave = Math.max(0, e.wave - dt);
+            if (e.hop && e.jumpV === undefined && this.r.chance(dt * 0.35)) e.jumpV = 2.2;          // children who cannot keep still
             if (!e.moving) return;
             if (e.stop > 0) { e.stop -= dt; return; }
             e.x += e.dir * e.v * dt; e.phase += dt * e.v * 0.85 / e.size;
         }
         dog(e, dt) {
+            if (e.sit) { e.moving = false; if (e.happy) e.happy = Math.max(0, e.happy - dt); return; }
             if (e.lead) { const want = e.lead.x + e.lead.dir * (0.95 + Math.sin(this.t * 0.7 + e.seed) * 0.25); e.x += clamp(want - e.x, -3 * dt, 3 * dt); e.dir = e.lead.dir; e.moving = e.lead.moving && !(e.lead.stop > 0); if (!this.ents.includes(e.lead)) e.lead = null; }
             else { e.x += e.dir * (e.v || 1.6) * dt; e.moving = true; }
             if (e.moving) e.phase += dt * 2.6;
@@ -409,7 +413,9 @@ const HumbugCast = (() => {
                 if (s.kind === 'pub') this.place(ctx, g, at, () => { const p = this.pub.get(s.i) || { cheer: 0 }; s.windows.forEach((w, i) => { if (w.kind !== 'bow' || it.fade[i] < 0.5) return; for (let k = 0; k < 2; k++) { const up = Math.max(0, Math.sin(t * (1.1 + k * 0.4) + i * 2 + k)) * (0.25 + p.cheer), x = w.x + w.w * (0.3 + k * 0.4), y = w.y + 0.05; g.rect(x - 0.2, y, 0.4, 0.62, '#3a2418', { edge: false, emit: true }); g.dot(x, y + 0.76, 0.15, '#3a2418', { edge: false, emit: true }); g.line([[x + 0.12, y + 0.5], [x + 0.32, y + 0.55 + up * 0.5]], 0.09, '#3a2418', { edge: false, emit: true }); g.rect(x + 0.27, y + 0.55 + up * 0.5, 0.12, 0.15, '#5a3418', { edge: false, emit: true }); } }); });
                 if (s.clock) this.place(ctx, g, at, () => { const h = L.hands(m.host.now()), c = s.clock; g.line([[c.x, c.y], [c.x + Math.sin(h.hour) * c.r * 0.5, c.y + Math.cos(h.hour) * c.r * 0.5]], 0.11, '#1c1816', { edge: false, emit: true, wob: 0 }); g.line([[c.x, c.y], [c.x + Math.sin(h.minute) * c.r * 0.78, c.y + Math.cos(h.minute) * c.r * 0.78]], 0.07, '#1c1816', { edge: false, emit: true, wob: 0 }); g.dot(c.x, c.y, 0.08, '#1c1816', { edge: false, emit: true }); const sw = Math.sin(t * 5) * (it.ring || 0) * 0.5; if (it.ring) { g.ctx.save(); g.ctx.translate(s.bell.x, s.bell.y + 0.9); g.ctx.rotate(sw); g.poly([[-0.34, -0.8], [0.34, -0.8], [0.22, -0.2], [-0.22, -0.2]], '#c89a1f', { emit: true }); g.dot(0, -0.86, 0.08, '#8a6a1a', { emit: true, edge: false }); g.ctx.restore(); } });
                 if (it.wave) for (const [i, until] of it.wave) { if (t > until) { it.wave.delete(i); continue; } const w = s.windows[i]; if (w && it.fade[i] > 0.5) this.place(ctx, g, at, () => { const x = w.x + w.w / 2, y = w.y; g.rect(x - 0.2, y, 0.4, 0.5, '#3a2a30', { edge: false, emit: true }); g.dot(x, y + 0.64, 0.15, '#3a2a30', { edge: false, emit: true }); g.line([[x + 0.15, y + 0.4], [x + 0.36, y + 0.72 + Math.sin(t * 10) * 0.08]], 0.08, '#3a2a30', { edge: false, emit: true }); }); }
-                if (it.open > t) this.place(ctx, g, at, () => { const d = s.door, y = (d.steps || 0) * 0.18; g.rect(d.x + 0.04, y, d.w * 0.86, d.h - 0.04, '#ffd27a', { emit: true, edge: false }); g.rect(d.x + d.w * 0.82, y, d.w * 0.22, d.h, d.col, { l: 0.8 }); g.glow(d.x + d.w / 2, y + 1, 2.6, '#ffc070', 0.8); });
+                const P = typeof HumbugPlaces !== 'undefined' ? HumbugPlaces : null, live = P && (P.LIVE[s.kind] || (s.shop && P.LIVE_SHOP[s.shop.type]));
+                if (live) this.place(ctx, g, at, () => live(g, s, it, t));
+                if (it.open > t && s.door && s.door.kind !== 'none') this.place(ctx, g, at, () => { const d = s.door, y = (d.steps || 0) * 0.18; g.rect(d.x + 0.04, y, d.w * 0.86, d.h - 0.04, '#ffd27a', { emit: true, edge: false }); g.rect(d.x + d.w * 0.82, y, d.w * 0.22, d.h, d.col, { l: 0.8 }); g.glow(d.x + d.w / 2, y + 1, 2.6, '#ffc070', 0.8); });
             }
             for (const r of this.rings) this.place(ctx, g, { x: r.x, z: G.base, y: r.y, dir: 1 }, () => { const k = r.age / 2.2; g.glow(0, 0, 1 + k * 7, '#ffe9b0', (1 - k) * 0.5); });
             for (const e of this.ents) if (e.z >= G.base) this.one(ctx, g, e);
@@ -420,7 +426,9 @@ const HumbugCast = (() => {
             if (lamps) for (const it of lamps.values()) list.push({ lampItem: it, z: G.kerb });
             list.sort((p, q) => q.z - p.z);
             for (const e of list) if (e.lampItem) m.lamp(ctx, e.lampItem); else this.one(ctx, g, e);
-            for (const f of this.fx) this.place(ctx, g, { kind: 'fx', x: f.x, z: f.z, y: f.y + f.age * (f.kind === 'heart' ? 0.5 : 0.42), dir: 1, seed: 5 }, () => { const a = Math.sin(Math.min(1, f.age / f.life * 5) * 1.57) * (1 - (f.age / f.life) ** 2); ctx.globalAlpha = clamp(a); const sx = Math.sin(f.age * 2.2 + (f.sway || 0)) * 0.14; if (f.kind === 'note') note(g, sx, 0, 1.25, f.col); else if (f.kind === 'heart') heart(g, sx * 0.5, 0, 1.5); else if (f.kind === 'zap') { for (let i = 0; i < 3; i++) g.line([[0.15 + i * 0.12, 0.1 + i * 0.05], [0.3 + i * 0.16, 0.2 + i * 0.12]], 0.035, '#fff2c8', { edge: false, emit: true, wob: 0 }); } else if (f.kind === 'puff') { g.glow(0, 0, 0.3 + f.age * 0.8, '#ffffff', 0.8); } ctx.globalAlpha = 1; });
+            const FX = typeof HumbugPlaces !== 'undefined' ? HumbugPlaces.FX : {};
+            for (const f of this.fx) if (FX[f.kind] && f.age >= 0) this.place(ctx, g, { kind: 'fx', x: f.x, z: f.z, y: f.y, dir: 1, seed: 5 }, () => FX[f.kind](g, f, this.t));
+            for (const f of this.fx) if (!FX[f.kind]) this.place(ctx, g, { kind: 'fx', x: f.x, z: f.z, y: f.y + f.age * (f.kind === 'heart' ? 0.5 : 0.42), dir: 1, seed: 5 }, () => { const a = Math.sin(Math.min(1, f.age / f.life * 5) * 1.57) * (1 - (f.age / f.life) ** 2); ctx.globalAlpha = clamp(a); const sx = Math.sin(f.age * 2.2 + (f.sway || 0)) * 0.14; if (f.kind === 'note') note(g, sx, 0, 1.25, f.col); else if (f.kind === 'heart') heart(g, sx * 0.5, 0, 1.5); else if (f.kind === 'zap') { for (let i = 0; i < 3; i++) g.line([[0.15 + i * 0.12, 0.1 + i * 0.05], [0.3 + i * 0.16, 0.2 + i * 0.12]], 0.035, '#fff2c8', { edge: false, emit: true, wob: 0 }); } else if (f.kind === 'puff') { g.glow(0, 0, 0.3 + f.age * 0.8, '#ffffff', 0.8); } ctx.globalAlpha = 1; });
         }
 
         // ---- Hands ------------------------------------------------------------------
@@ -455,10 +463,12 @@ const HumbugCast = (() => {
         windowTapped(it, i) { if (it.on[i]) { (it.wave || (it.wave = new Map())).set(i, this.t + 3.5); } if (it.s.kind === 'pub' && it.s.windows[i].kind === 'bow') this.cheer(it); }
         cheer(it) { const p = this.pub.get(it.s.i); if (p) p.cheer = 1; for (let i = 0; i < 4; i++) this.fx.push({ kind: 'note', x: it.s.x + it.s.w * this.r.range(0.2, 0.8), z: G.base - 0.02, y: 2 + i * 0.3, age: -i * 0.2, life: 2.6, sway: this.r() * 6, col: '#ffd27a' }); it.open = this.t + 3; }
         ring(it) { it.ring = 1; this.rings.push({ x: it.s.x + it.s.bell.x, y: it.s.bell.y, age: 0 }); }
+        // A tap a place of its own sort answers first (humbug-places.js): a shop's window, a lion, the music hall's doors.
+        special(it, x, y) { return typeof HumbugPlaces !== 'undefined' && HumbugPlaces.tap(this, it, x, y); }
         // A tap on a lot that was not on a window: the door, the bell, the tavern, the tree.
         lotTapped(it, x, y) {
             const s = it.s, d = s.door;
-            if (s.bell && y > s.tower.h * 0.45 && Math.abs(x - s.bell.x) < s.tower.w / 2) { this.ring(it); return true; }
+            if (s.bell && s.tower && y > s.tower.h * 0.45 && Math.abs(x - s.bell.x) < s.tower.w / 2) { this.ring(it); return true; }
             if (s.kind === 'pub' && y < s.floors[0].h) { this.cheer(it); return true; }
             if (d && x > d.x - 0.2 && x < d.x + d.w + 0.2 && y < d.h + 0.6) { it.open = this.t + 3.2; if (this.r.chance(0.5) && this.m.config.cats > 0) this.ents.push({ kind: 'cat', x: s.x + d.x + d.w / 2, y: 0, z: G.base - 0.05, lot: s.i, pose: 'walk', target: { x: s.x + (s.perches[0]?.x ?? 1) + 1.5, y: 0 }, dir: 1, size: (this.m.config.catSize || 1) * 1.05, coat: this.r.pick(CATS), seed: this.r.int(1, 1e6), phase: 0, next: 9, h: 0.5 }); return true; }
             if (s.tree && Math.abs(x - s.tree.x) < s.tree.h * 0.3) { it.spark = this.m.time + 4; return true; }
