@@ -18,9 +18,9 @@
 // in front, out of focus too. The pure parts are bokeh-logic.js.
 
 const BOKEH_FOCAL = 0.05;        // a 50 mm lens
-const BOKEH_FNUMBER = 1.0;       // wide open, at blur 1 (a fast fifty)
-const BOKEH_REST = 0.6;          // where it's focused at rest, m: an arm's length away, on nothing
-const BOKEH_FLOOR = 0.036;       // the smallest disc, as a share of the screen's diagonal: big enough that nothing reads
+const BOKEH_FNUMBER = 0.7;       // wide open, at blur 1 (a very fast fifty)
+const BOKEH_REST = 2;            // where it's focused at rest, m, unless the scene says (on nothing: between us and the lights)
+const BOKEH_FLOOR = 0.016;       // the smallest disc, as a share of the screen's diagonal
 
 class BokehChristmasAnimationManager {
     constructor(host) {
@@ -54,6 +54,7 @@ class BokehChristmasAnimationManager {
         Object.assign(this.canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '-1', pointerEvents: 'none' });
         document.body.appendChild(this.canvas);
         this.ctx = this.canvas.getContext('2d');
+        this.grainPattern = null;
         this.checkOccasion(true);
         this.resize();
         this.seedForeground();
@@ -153,7 +154,8 @@ class BokehChristmasAnimationManager {
         this.wake();
     }
 
-    lens(focus = this.focus ?? BOKEH_REST) {
+    rest() { return this.scene?.rest || BOKEH_REST; }
+    lens(focus = this.focus ?? this.rest()) {
         return { focus, focal: BOKEH_FOCAL, fnumber: BOKEH_FNUMBER / Math.max(0.2, this.config.blur) };
     }
 
@@ -168,7 +170,7 @@ class BokehChristmasAnimationManager {
     // screen's shape. keep: a resize, so the lights keep their warmth.
     buildScene(keep) {
         const c = this.config, area = Math.sqrt(this.W * this.H) / Math.sqrt(1280 * 800);
-        const count = Math.round(260 * c.lights * Math.max(0.6, Math.min(1.5, area)));
+        const count = Math.round(170 * c.lights * (['star', 'snowflake', 'tree'].includes(c.aperture) ? 0.7 : 1) * Math.max(0.6, Math.min(1.5, area)));
         const old = keep ? this.lights : null;
         this.scene = BokehLogic.scene(this.seed, { aspect: this.W / this.H, kind: c.scene === 'any' ? null : c.scene, count, focal: BOKEH_FOCAL });
         this.lights = this.scene.lights;
@@ -187,7 +189,7 @@ class BokehChristmasAnimationManager {
     // white blot (a sensor does; a photographer exposes for it). Each light
     // is dimmed by how many others its disc covers at rest.
     crowd() {
-        const lens = this.lens(BOKEH_REST), W = this.W, H = this.H, cx = W / 2, cy = H / 2;
+        const lens = this.lens(this.rest()), W = this.W, H = this.H, cx = W / 2, cy = H / 2;
         const pts = this.lights.map(l => ({ x: cx + this.fpx * l.x / l.z, y: cy - this.fpx * l.y / l.z, r: BokehOptics.discRadius(l.z, lens, W, H, this.floor) }));
         for (let i = 0; i < pts.length; i++) {
             let n = 0;
@@ -197,7 +199,7 @@ class BokehChristmasAnimationManager {
                 const q = pts[j], d = Math.hypot(p.x - q.x, p.y - q.y), reach = (p.r + q.r) * 0.85;
                 if (d < reach) n += 1 - d / reach;
             }
-            this.lights[i].gain = this.lights[i].base * Math.min(1, 2 / (1 + 0.55 * n));
+            this.lights[i].gain = this.lights[i].base * Math.min(1, 2.2 / (1 + 0.45 * n));
         }
     }
 
@@ -232,10 +234,10 @@ class BokehChristmasAnimationManager {
             s.fillStyle = css(mix([18, 13, 12], [48, 30, 20], warmth), 0.9);                        // the room's wall round the glass
             s.fillRect(0, 0, W, H * 0.06); s.fillRect(0, H * 0.92, W, H); s.fillRect(0, 0, W * 0.05, H); s.fillRect(W * 0.95, 0, W, H);
         } else if (kind === 'mantel') {
-            s.fillStyle = css(mix([20, 14, 12], [58, 36, 22], warmth), 0.85); s.fillRect(0, 0, W, H);    // a warm room
+            s.fillStyle = css(mix([9, 7, 8], [30, 18, 11], warmth), 0.9); s.fillRect(0, 0, W, H);       // a warm room, in the dark
             s.fillStyle = shade(0.6, 0.3); s.fillRect(0, H * 0.62, W, H * 0.06);                    // the shelf
             const fire = s.createRadialGradient(W * 0.5, H, 0, W * 0.5, H, H * 0.45);
-            fire.addColorStop(0, `rgba(255,120,40,${0.18 + 0.2 * warmth})`); fire.addColorStop(1, 'rgba(255,120,40,0)');
+            fire.addColorStop(0, `rgba(255,120,40,${0.08 + 0.12 * warmth})`); fire.addColorStop(1, 'rgba(255,120,40,0)');
             s.fillStyle = fire; s.fillRect(0, 0, W, H);
         } else {
             s.fillStyle = shade(0.35); s.fillRect(0, H * 0.84, W, H * 0.16);                        // the ground
@@ -276,7 +278,7 @@ class BokehChristmasAnimationManager {
         const n = 128, c = document.createElement('canvas');
         c.width = c.height = n;
         const g = c.getContext('2d'), img = g.createImageData(n, n), random = WP.seededRandom(1225);
-        for (let i = 0; i < img.data.length; i += 4) { const v = Math.floor(random() * 4); img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+        for (let i = 0; i < img.data.length; i += 4) { const v = Math.floor(random() * random() * 9); img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
         g.putImageData(img, 0, 0);
         return (this.grainTile = c);
     }
@@ -299,7 +301,7 @@ class BokehChristmasAnimationManager {
     foreWant() {
         const k = this.foreKind();
         if (k === 'none' || this.host.reducedMotion && k !== 'drops') return 0;
-        const base = k === 'bubbles' ? 40 : k === 'drops' ? 22 : 30;
+        const base = k === 'bubbles' ? 40 : k === 'drops' ? 18 : 22;
         return Math.round(base * (k === 'bubbles' ? 1 : this.config.foregroundAmount) * this.density() * Math.sqrt(this.W * this.H / (1280 * 800)));
     }
     particle(anywhere) {
@@ -310,7 +312,7 @@ class BokehChristmasAnimationManager {
         }
         if (k === 'bubbles') return { kind: k, x: R() * W, y: anywhere ? R() * H : H + 60, z: 0.3 + R() * 0.3, vy: -(30 + R() * 50), w: 1 + R() * 2, p: R() * 6, colour: R() < 0.5 ? '#ffc860' : '#ffe8b8', a: 0.22 + R() * 0.16, born: 1 };
         const z = 0.24 + R() * 0.3;
-        return { kind: 'snow', x: R() * W, y: anywhere ? R() * H : -0.2 * H, z, vy: (10 + R() * 9) / z * (H / 900), w: 0.3 + R() * 0.6, p: R() * 6, sway: (10 + R() * 22) / z * 0.12, colour: R() < 0.7 ? '#e4ecfa' : '#fff0dc', a: 0.1 + R() * 0.1, born: 1 };
+        return { kind: 'snow', x: R() * W, y: anywhere ? R() * H : -0.2 * H, z, vy: (10 + R() * 9) / z * (H / 900), w: 0.3 + R() * 0.6, p: R() * 6, sway: (10 + R() * 22) / z * 0.12, colour: R() < 0.7 ? '#dfe8f8' : '#fff0dc', a: 0.035 + R() * 0.05, born: 1 };
     }
 
     stepForeground(dt) {
@@ -360,7 +362,8 @@ class BokehChristmasAnimationManager {
             else if (tk * 0.6 > k) { k = 0.6 * tk * tk * (3 - 2 * tk); target = this.tap.depth; }
         }
         this.almostK = k;
-        return BokehLogic.focusAt(BOKEH_REST, Math.max(BOKEH_REST * 1.2, target), k);
+        const rest = this.rest();
+        return BokehLogic.focusAt(rest, Math.max(rest * 1.2, target), k);
     }
 
     tapAt(x, y) {
@@ -483,7 +486,7 @@ class BokehChristmasAnimationManager {
         const colours = this.colours(), pattern = this.pattern(), occ = this.occasion?.name;
         const cx = W / 2, cy = H / 2, fpx = this.fpx;
         const cr = Math.cos(cam.roll), sr = Math.sin(cam.roll);
-        const floor = this.floor, rRef = floor * 1.15, eye = c.catsEye;
+        const floor = this.floor, rRef = floor * 2.2, eye = c.catsEye;
         const grow = 1 + 1.3 * tr, master = c.brightness * (1 - 0.88 * tr);
         const density = this.density();
         const cd = occ === 'countdown' ? BokehLogic.countdownLevel(this.occasion.left) : null;
@@ -491,7 +494,9 @@ class BokehChristmasAnimationManager {
         g.globalAlpha = 1;
         g.globalCompositeOperation = 'copy';
         g.drawImage(this.bg, 0, 0);
-        g.globalCompositeOperation = 'lighter';
+        // 'screen': a soft shoulder, so where discs pile up they bloom toward
+        // a warm white instead of clipping (a photo's highlights roll off).
+        g.globalCompositeOperation = 'screen';
         let unsettled = false, drawn = 0, minR = Infinity;
         for (const l of this.lights) {
             // Density in or out, over a second and a half.
@@ -502,6 +507,7 @@ class BokehChristmasAnimationManager {
             if (cd !== null) power = cd;
             else if (l.kind === 'candle') power = BokehLogic.candle(this.t, l);
             else power = BokehLogic.level(BokehLogic.patternFor(pattern, this.t, l.strand), this.t, l);
+            if (occ === 'silent-night') power = 0.55 + 0.45 * power;     // breathing, never dark
             l.f = BokehLogic.filament(l.f, power, dt);
             if (Math.abs(l.f - power) > 0.004) unsettled = true;
             if (!l.vis) { l.sx = undefined; continue; }
@@ -512,7 +518,7 @@ class BokehChristmasAnimationManager {
             l.sx = x; l.sy = y; l.r = r;
             if (x < -r || x > W + r || y < -r || y > H + r) continue;
             if (r < minR) minR = r;
-            const a = master * l.gain * l.vis * BokehLogic.glow(l.f) * BokehOptics.energy(r, rRef) * BokehOptics.falloff(x, y, W, H);
+            const a = master * l.gain * l.vis * BokehLogic.glow(l.f) * BokehOptics.energy(r, rRef, 0.9, 0.12) * BokehOptics.falloff(x, y, W, H);
             this.baker.draw(g, this.colourOf(l, colours), x * dpr, y * dpr, r * dpr, a, BokehOptics.side(z, lens.focus), eye > 0 ? BokehOptics.catsEye(x, y, W, H, eye) : null);
             drawn++;
         }
@@ -527,6 +533,11 @@ class BokehChristmasAnimationManager {
                 this.baker.draw(g, f.colour, x * dpr, y * dpr, r * dpr, a, -1, eye > 0 ? BokehOptics.catsEye(x, y, W, H, eye) : null);
             }
         }
+        // Grain over everything, as film or a sensor at night has it.
+        g.globalAlpha = 0.9;
+        g.globalCompositeOperation = 'lighter';
+        g.fillStyle = this.grainPattern || (this.grainPattern = g.createPattern(this.grain(), 'repeat'));
+        g.fillRect(0, 0, this.canvas.width, this.canvas.height);
         g.globalAlpha = 1;
         g.globalCompositeOperation = 'source-over';
         this.stats.drawn = drawn;

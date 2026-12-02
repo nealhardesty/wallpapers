@@ -161,7 +161,7 @@
     // spherical aberration), the brightest just inside the edge.
     function profile(bubble = 0.4) {
         const b = clamp(bubble, 0, 1);
-        return [[0, 0.46 - 0.12 * b], [0.55, 0.5 - 0.06 * b], [0.82, 0.55 + 0.1 * b], [0.94, 0.62 + 0.3 * b], [1, 0.6 + 0.35 * b]];
+        return [[0, 0.82 - 0.32 * b], [0.6, 0.84 - 0.28 * b], [0.85, 0.86 - 0.12 * b], [0.95, 0.95], [1, 1]];
     }
 
     // Onion rings (from a moulded aspheric element): faint concentric
@@ -182,13 +182,15 @@
     // baked yet is stood in for by the nearest size that is, and queued:
     // pump(ms) bakes from the queue within a budget, so a focus pull across
     // many sizes never stalls a frame. Draw with ctx.globalCompositeOperation
-    // = 'lighter' for light adding up as it does on a sensor.
+    // = 'screen' (a soft shoulder: piled-up discs bloom toward white rather
+    // than clip) or 'lighter' (light simply adding, as on a sensor).
     //
     // o = { shape, rotation (rad), roundness, bubble 0..1, onion 0..1,
-    //       fringe 0..1, make(w, h) → canvas (default: a DOM canvas) }
+    //       fringe 0..1, halo 0..1 (glow past the edge, default 0.5),
+    //       make(w, h) → canvas (default: a DOM canvas) }
     class Baker {
         constructor(o = {}) {
-            this.o = { shape: 'round', rotation: 0, bubble: 0.4, onion: 0.3, fringe: 0.5, ...o };
+            this.o = { shape: 'round', rotation: 0, bubble: 0.4, onion: 0.3, fringe: 0.5, halo: 0.5, ...o };
             this.make = o.make || ((w, h) => { const c = root.document.createElement('canvas'); c.width = w; c.height = h; return c; });
             this.outline = aperture(this.o.shape, { rotation: this.o.rotation, roundness: this.o.roundness });
             this.round = this.o.shape === 'round';
@@ -264,59 +266,91 @@
             }
         }
 
-        // One sprite: the aperture filled with the disc's light, its rim and
-        // fringe stroked along the outline, onion rings over it, all cut to
-        // the outline with a soft edge and, off axis, to the cat's eye.
+        // One sprite. Every band of brightness follows the aperture's own
+        // outline (a circular gradient on a hexagon lights its corners and
+        // not its sides, which reads as the facets of a cube), built from
+        // fills of the outline at shrinking scales:
+        //  - the disc: full at the rim, dimming inward to an even heart
+        //    (`profile`), its very edge anti-aliased over a pixel or two;
+        //  - a band of fringe colour just inside the edge;
+        //  - faint onion rings (circles: they come from the glass);
+        //  - halation: a soft glow past the edge, as bright light blooms in a lens;
+        //  - off axis, the cat's eye: a soft-edged circle cuts it to a lemon.
         bake(colour, R, sideOf, level, dir) {
             this.stats.baked++;
-            const pad = 2, S = Math.ceil(2 * (R + pad)), C = S / 2;
             const o = this.o, col = rgb(colour), pts = this.outline;
+            const haloK = 1 + 0.3 * (o.halo ?? 0.5);
+            const pad = Math.ceil(R * (haloK - 1)) + 2, S = Math.ceil(2 * (R + pad)), C = S / 2;
             const trace = (g, k) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(C + x * R * k, C + y * R * k) : g.moveTo(C + x * R * k, C + y * R * k)); g.closePath(); };
-            // The light: profile across the disc, a touch whiter at the heart.
-            const c = this.make(S, S), g = c.getContext('2d');
-            const grad = g.createRadialGradient(C, C, 0, C, C, R);
-            for (const [t, a] of profile(o.bubble)) grad.addColorStop(t, css(mix(col, HOT, 0.08 * (1 - t)), a));
-            g.fillStyle = grad;
-            g.fillRect(0, 0, S, S);
-            // The soap-bubble rim, along the aperture's own edge.
-            g.lineJoin = 'round';
-            if (o.bubble > 0) {
-                g.strokeStyle = css(mix(col, WHITE, 0.25), 0.32 * o.bubble);
-                g.lineWidth = Math.max(1, R * 0.07);
-                trace(g, 0.955); g.stroke();
-            }
-            // The fringe, at the very edge.
-            if (o.fringe > 0) {
-                g.strokeStyle = css(fringe(colour, sideOf), 0.75 * o.fringe);
-                g.lineWidth = Math.max(1, R * 0.055);
-                trace(g, 0.985); g.stroke();
-            }
-            // Onion rings: circles, whatever the blades (they come from the glass).
-            if (o.onion > 0 && R >= 14) {
-                for (const [t, a] of onionRings(o.onion)) {
-                    g.globalCompositeOperation = a > 0 ? 'lighter' : 'destination-out';
-                    g.strokeStyle = a > 0 ? css(col, a) : `rgba(0,0,0,${-a})`;
-                    g.lineWidth = Math.max(1, R * 0.045);
-                    g.beginPath(); g.arc(C, C, R * t, 0, TAU); g.stroke();
-                }
-                g.globalCompositeOperation = 'source-over';
-            }
-            // The outline, soft-edged: four slightly smaller fills added up.
+            const soft = Math.min(0.1, Math.max(1.2 / R, this.round ? 0.012 : 0.06));   // a card cut-out's edge is softer than blades'
+            // The mask: the outline at full, softened over its last `soft`.
             const m = this.make(S, S), mg = m.getContext('2d');
             mg.fillStyle = '#fff';
             mg.globalCompositeOperation = 'lighter';
-            const soft = Math.min(0.06, 2.2 / R);
-            for (let i = 0; i < 4; i++) { mg.globalAlpha = 0.25; trace(mg, 1 - soft * i / 3); mg.fill(); }
+            for (let i = 0; i < 4; i++) { mg.globalAlpha = 0.25; trace(mg, 1 - soft * (i + 0.5) / 4); mg.fill(); }
+            // …dimmed inward along the outline: each smaller fill takes off
+            // the step from one level of the profile to the next.
+            const stops = profile(o.bubble), level01 = t => { for (let i = 1; i < stops.length; i++) if (t <= stops[i][0]) { const [t0, a0] = stops[i - 1], [t1, a1] = stops[i]; return a0 + (a1 - a0) * (t - t0) / (t1 - t0); } return stops[stops.length - 1][1]; };
+            const top = level01(1 - soft);
+            mg.globalCompositeOperation = 'destination-out';
+            let prev = 1;
+            for (let k = 1 - soft; k > 0.02; k -= 0.025) {
+                const next = level01(Math.max(0, k - 0.025)) / top;
+                const cut = 1 - next / prev;
+                if (cut > 0.0005) { mg.globalAlpha = Math.min(1, cut); trace(mg, k - 0.0125); mg.fill(); }
+                prev = next;
+            }
+            // Onion rings: faint, alternating.
+            if (o.onion > 0 && R >= 14) {
+                for (const [t, a] of onionRings(o.onion)) {
+                    mg.globalCompositeOperation = a > 0 ? 'lighter' : 'destination-out';
+                    mg.globalAlpha = Math.abs(a) * 0.8;
+                    mg.lineWidth = Math.max(1, R * 0.05);
+                    mg.strokeStyle = '#fff';
+                    mg.beginPath(); mg.arc(C, C, R * t, 0, TAU); mg.stroke();
+                }
+            }
+            mg.globalAlpha = 1;
+            mg.globalCompositeOperation = 'source-over';
+            // The colour: saturated, a touch of warm white at the heart, and
+            // the fringe as a band of fills just inside the edge.
+            const c = this.make(S, S), g = c.getContext('2d');
+            const grad = g.createRadialGradient(C, C, 0, C, C, R);
+            grad.addColorStop(0, css(mix(col, HOT, 0.14), 1)); grad.addColorStop(0.6, css(mix(col, HOT, 0.04), 1)); grad.addColorStop(1, css(col, 1));
+            g.fillStyle = grad;
+            g.fillRect(0, 0, S, S);
+            if (o.fringe > 0) {
+                const band = this.make(S, S), bg = band.getContext('2d');
+                bg.fillStyle = css(fringe(colour, sideOf), 1);
+                trace(bg, 1.02); bg.fill();
+                bg.globalCompositeOperation = 'destination-out';
+                for (let i = 0; i < 3; i++) { bg.globalAlpha = 0.34; trace(bg, 0.955 - i * 0.012); bg.fill(); }
+                g.globalAlpha = 0.8 * o.fringe;
+                g.drawImage(band, 0, 0);
+                g.globalAlpha = 1;
+            }
             g.globalCompositeOperation = 'destination-in';
             g.drawImage(m, 0, 0);
+            // Halation behind the disc: the outline swelling past the edge, faint.
+            if (haloK > 1.001) {
+                const h = this.make(S, S), hg = h.getContext('2d');
+                hg.fillStyle = css(mix(col, HOT, 0.1), 1);
+                hg.globalCompositeOperation = 'lighter';
+                const n = 8;
+                for (let i = 0; i < n; i++) { hg.globalAlpha = 0.022 * (o.halo ?? 0.5) * 2; trace(hg, 1 + (haloK - 1) * (i + 1) / n); hg.fill(); }
+                g.globalCompositeOperation = 'destination-over';
+                g.drawImage(h, 0, 0);
+            }
             // The cat's eye: a second circle, offset toward the frame's centre
             // (along +x for a round disc, turned when drawn; else baked in its
-            // direction, `dir` of twelve, the angle measured as catsEye's).
+            // direction, `dir` of twelve, the angle measured as catsEye's),
+            // its edge soft so the lemon is smooth.
             if (level) {
                 const off = EYE_STEPS[level] * R, a = this.round ? 0 : dir / EYE_ANGLES * TAU;
                 const ex = C + Math.cos(a) * off, ey = C + Math.sin(a) * off;
-                const eg = g.createRadialGradient(ex, ey, 0, ex, ey, R * 1.02);
-                eg.addColorStop(0, '#fff'); eg.addColorStop(Math.max(0, 1 - soft * 1.5), '#fff'); eg.addColorStop(1, 'rgba(255,255,255,0)');
+                const eg = g.createRadialGradient(ex, ey, 0, ex, ey, R * 1.06);
+                eg.addColorStop(0, '#fff'); eg.addColorStop(0.93, '#fff'); eg.addColorStop(1, 'rgba(255,255,255,0)');
+                g.globalCompositeOperation = 'destination-in';
                 g.fillStyle = eg;
                 g.fillRect(0, 0, S, S);
             }

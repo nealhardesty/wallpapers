@@ -1151,7 +1151,7 @@ const STAGE_CHECKS = {
         const quiet = { configVersion: 1, foreground: 'none', sceneMinutes: 0 };
         if (!await stageWith('bokeh-christmas', { ...quiet, scene: 'porch', drift: 0 }, '&seed=7&date=2026-12-10T20:00')) return record('no boot');
         let s = await st();
-        if (s.kind !== 'porch' || s.lights < 150 || s.drawn < 80 || Object.keys(s.strands).length < 3) record(`frame one: ${JSON.stringify(s)}`);
+        if (s.kind !== 'porch' || s.lights < 100 || s.drawn < 60 || Object.keys(s.strands).length < 3) record(`frame one: ${JSON.stringify(s)}`);
         if (!(s.minR >= s.floor)) record(`a disc under the floor at rest: ${s.minR} < ${s.floor}`);
         const rest = s.minR;
         // Almost, at its closest (14 s into a pull): focus far out, discs smaller, still not under the floor.

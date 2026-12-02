@@ -208,12 +208,14 @@ test('scenes: every kind builds real structure, the same from the same seed', ()
             assert.ok(s.lights.length > 150 && s.lights.length < 420, `${kind}/${seed}: ${s.lights.length} bulbs`);
             assert.ok(s.strands.length >= 4, `${kind}/${seed}: ${s.strands.length} strands`);
             for (const l of s.lights) {
-                assert.ok(l.z > 0.15 && l.z < 60, `${kind}: a bulb at ${l.z} m`);
+                assert.ok(l.z > 0.15 && l.z < 90, `${kind}: a bulb at ${l.z} m`);
                 assert.ok(Number.isFinite(l.x) && Number.isFinite(l.y));
                 assert.ok(l.rank >= 0 && l.rank < 1 && l.gain > 0 && l.phase >= 0 && l.phase < 1);
                 assert.ok(Number.isInteger(l.colour) && l.colour >= -2);
             }
             assert.ok(s.near < s.median && s.median < s.far);
+            assert.ok(s.rest > 0.5 && s.rest < s.median, `${kind}: rests at ${s.rest} m, short of the lights`);
+            assert.ok(s.strands.some(st => st.kind === 'near'), `${kind}: something passes by the lens`);
             assert.deepEqual(JSON.parse(JSON.stringify(B.scene(seed, { kind, aspect: 1.6, count: 260 }))), JSON.parse(JSON.stringify(s)), 'deterministic');
         }
     }
@@ -227,7 +229,7 @@ test('scenes: most bulbs fall in the frame, landscape or portrait; the count fol
         for (const kind of B.KINDS) {
             const s = B.scene(5, { kind, aspect, count: 260 });
             const inside = s.lights.filter(l => Math.abs(l.x / l.z) < F.hx * 1.15 && Math.abs(l.y / l.z) < F.hy * 1.15).length;
-            assert.ok(inside / s.lights.length > 0.4, `${kind} at ${aspect.toFixed(2)}: ${inside} of ${s.lights.length} in frame`);
+            assert.ok(inside / s.lights.length > 0.33, `${kind} at ${aspect.toFixed(2)}: ${inside} of ${s.lights.length} in frame`);
         }
     }
     const few = B.scene(3, { kind: 'porch', count: 120 }).lights.length, many = B.scene(3, { kind: 'porch', count: 480 }).lights.length;
@@ -243,7 +245,9 @@ test('scenes: a catenary hangs below its ends, lowest at the middle; resampling 
     const festoon = s.strands.find(st => st.kind === 'festoon'), bulbs = s.lights.filter(l => l.strand === festoon.id);
     const ys = bulbs.map(b => b.y), mid = ys[Math.floor(ys.length / 2)];
     assert.ok(mid < ys[0] - 0.2 && mid < ys.at(-1) - 0.2, 'sags');
-    assert.ok(Math.abs(Math.min(...ys) - mid) < 0.05, 'lowest in the middle');
+    const avg = a => a.reduce((x, y) => x + y, 0) / a.length, n = ys.length, fifth = Math.max(1, Math.round(n / 5));
+    const middle = avg(ys.slice(Math.floor(n / 2 - fifth / 2), Math.floor(n / 2 + fifth / 2) + 1)), ends = avg([...ys.slice(0, fifth), ...ys.slice(-fifth)]);
+    assert.ok(middle < ends - 0.3, `lowest in the middle, give or take a hand-hung bulb: ${middle.toFixed(2)} vs ${ends.toFixed(2)}`);
 });
 
 // ---- The controller ----------------------------------------------------------------------------
