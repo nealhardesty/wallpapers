@@ -105,74 +105,87 @@ const LoneArt = (() => {
     function both(L, fn) { fn(L.gA, false); if (L.gW) fn(L.gW, true); }
 
     // ---- A snow-laden fir ----------------------------------------------------------------------
-    // Tiers of drooping boughs, each with snow lying along its top and a
-    // few clumps hanging from its tips, on a short trunk. In its own px:
-    // foot at (0, 0), up is −y. Returns Path2Ds.
+    // Tiers of drooping boughs, each with snow loaded along its top in
+    // broken pads and a few clumps hanging from its tips, on a short trunk.
+    // In its own px: foot at (0, 0), up is −y. Returns each tier's shapes
+    // (painted bottom to top, so each skirt hangs over the tier below and
+    // shades it), the needle tufts along its edge, and the whole as
+    // Path2Ds (for the warm plate and the masks).
     function firShapes(R, hp, wp, o = {}) {
         const n = clamp(Math.round(hp / (o.hero ? 5 : 7)), 4, o.hero ? 22 : hp > 300 ? 28 : 15);
         const trunkH = hp * (o.hero ? 0.05 : 0.07), crown = hp - trunkH;
-        const body = new Path2D(), snow = new Path2D(), trunk = new Path2D();
+        const body = new Path2D(), snow = new Path2D(), trunk = new Path2D(), tiers = [];
         trunk.rect(-wp * 0.045, -trunkH * 1.6, wp * 0.09, trunkH * 1.7);
-        const snowy = o.snow ?? 0.8;
+        const snowy = o.snow ?? 0.8, fine = hp > 70;
         for (let i = 0; i < n; i++) {
             const s = (i + 1) / n;
             const yB = -trunkH - crown * (1 - s) * (0.96 + R() * 0.04);
             const span = crown / n * (o.hero ? 2.0 : 2.3);
             const apexY = i === 0 ? -hp : yB - span, apexX = (R() - 0.5) * wp * 0.03;
-            const hw = wp / 2 * Math.pow(s, o.hero ? 0.8 : 0.9) * (0.86 + R() * 0.28);
-            const droop = span * (0.2 + R() * 0.12);
-            const lx = -hw * (0.95 + R() * 0.1), rx = hw * (0.95 + R() * 0.1);
-            const ly = yB + droop * (0.8 + R() * 0.4), ry = yB + droop * (0.8 + R() * 0.4);
-            // The upper edges: apex to each tip, bowed.
-            const cl = [apexX - hw * 0.35, apexY + span * 0.55], cr = [apexX + hw * 0.35, apexY + span * 0.55];
-            body.moveTo(apexX, apexY);
-            body.quadraticCurveTo(cl[0], cl[1], lx, ly);
-            // The ragged lower edge: tufts of the boughs hanging at their
-            // own lengths, never in a row.
-            const k = 4 + Math.floor(hw / 12);
+            const hw = wp / 2 * Math.pow(s, o.hero ? 0.8 : 0.9) * (0.82 + R() * 0.36);
+            const droop = span * (0.2 + R() * 0.16);
+            const lx = -hw * (0.9 + R() * 0.2), rx = hw * (0.9 + R() * 0.2);
+            const ly = yB + droop * (0.7 + R() * 0.6), ry = yB + droop * (0.7 + R() * 0.6);
+            const cl = [apexX - hw * (0.25 + R() * 0.2), apexY + span * (0.45 + R() * 0.2)], cr = [apexX + hw * (0.25 + R() * 0.2), apexY + span * (0.45 + R() * 0.2)];
+            const T = { body: new Path2D(), pads: [], tufts: [], apexY, yB: Math.max(ly, ry), span, hw };
+            const draw = p => {
+                p.moveTo(apexX, apexY);
+                p.quadraticCurveTo(cl[0], cl[1], lx, ly);
+                for (const [x, y] of edge) p.lineTo(x, y);
+                p.quadraticCurveTo(cr[0], cr[1], apexX, apexY);
+                p.closePath();
+            };
+            // The ragged lower edge: boughs hanging at their own lengths,
+            // a sag between them, never in a row.
+            const edge = [], k = 3 + Math.floor(hw / (fine ? 7 : 12));
             for (let j = 1; j <= k; j++) {
                 const t = j / k, x = mix(lx, rx, t), base = mix(ly, ry, t) - droop * 0.55 * Math.sin(t * Math.PI);
-                const seg = (rx - lx) / k, hang = Math.min(seg * 0.8, (0.2 + Math.pow(R(), 1.4) * 0.5) * span * 0.28), mid = x - seg * (0.35 + R() * 0.3);
-                body.lineTo(mid - seg * 0.32, base + hang * 0.5);
-                body.lineTo(mid - seg * 0.1, base + hang);
-                body.lineTo(mid + seg * 0.12, base + hang * 0.85);
-                body.lineTo(mid + seg * 0.3, base + hang * 0.35);
-                body.lineTo(x, base - span * 0.05 * R());
+                const seg = (rx - lx) / k, hang = Math.min(seg * 0.7, (0.15 + Math.pow(R(), 1.6) * 0.55) * span * 0.26), mid = x - seg * (0.3 + R() * 0.4);
+                edge.push([mid - seg * 0.42, base + hang * 0.35], [mid - seg * 0.14, base + hang * (0.8 + R() * 0.2)], [mid + seg * (0.05 + R() * 0.15), base + hang], [mid + seg * 0.38, base + hang * 0.3], [x, base - span * 0.06 * R()]);
+                // Needle tufts at the bough's tip: short strokes, down and out.
+                if (fine) for (let q = 0; q < 3; q++) {
+                    const a = Math.PI / 2 + (t - 0.5) * 1.2 + (R() - 0.5) * 0.9, l = span * (0.08 + R() * 0.12);
+                    const sx = mid + (R() - 0.5) * seg * 0.7, sy = base + hang * (0.3 + R() * 0.6);
+                    T.tufts.push([sx, sy - l * 0.3, sx + Math.cos(a) * l, sy + Math.sin(a) * l, R()]);
+                }
             }
-            body.quadraticCurveTo(cr[0], cr[1], apexX, apexY);
-            body.closePath();
-            // Snow along the top: the upper edges, and a lumpy edge under them.
-            const tierSnow = R() < 0.12 ? 0 : snowy * (0.45 + R() * 0.95);
+            draw(T.body); draw(body);
+            // Snow loaded on the boughs in broken pads along each upper edge,
+            // out toward the tips (not up the middle of the tree), sagging
+            // between the boughs, and clumps hanging from the edge.
+            const tierSnow = R() < 0.08 ? 0 : snowy * (0.6 + R() * 0.9);
             if (tierSnow > 0.05) {
-                const th = crown / n * (0.14 + 0.3 * tierSnow) * (0.7 + R() * 0.6);
+                const th = crown / n * (0.24 + 0.42 * tierSnow) * (0.7 + R() * 0.6);
                 const q = (t, c, ex, ey) => [mix(mix(apexX, c[0], t), mix(c[0], ex, t), t), mix(mix(apexY, c[1], t), mix(c[1], ey, t), t)];
-                // In broken runs along each upper edge, out toward the tips
-                // (snow lies on the boughs, not up the middle of the tree).
                 for (const [c, ex, ey, dir] of [[cl, lx, ly, 1], [cr, rx, ry, -1]]) {
-                    let t0 = (i === 0 ? 0 : 0.18) + R() * 0.22;
+                    let t0 = (i === 0 ? 0 : 0.1) + R() * 0.2;
                     while (t0 < 0.9) {
-                        const t1 = Math.min(0.97, t0 + 0.22 + R() * 0.45), up = [], down = [];
-                        for (let j = 0; j <= 6; j++) up.push(q(mix(t0, t1, j / 6), c, ex, ey));
-                        for (let j = 6; j >= 0; j--) {
-                            const t = mix(t0, t1, j / 6), p = q(t, c, ex, ey), end = Math.sin(j / 6 * Math.PI);
-                            down.push([p[0] + dir * th * 0.12, p[1] + th * (0.3 + 0.8 * end) * (0.6 + 0.6 * R())]);
+                        const t1 = Math.min(0.98, t0 + 0.3 + R() * 0.45), up = [], down = [], pad = new Path2D();
+                        for (let j = 0; j <= 7; j++) { const [x, y] = q(mix(t0, t1, j / 7), c, ex, ey); up.push([x, y - th * (0.15 + 0.25 * Math.sin(j / 7 * Math.PI)) * (0.7 + R() * 0.6)]); }
+                        for (let j = 7; j >= 0; j--) {
+                            const t = mix(t0, t1, j / 7), p = q(t, c, ex, ey), end = Math.sin(j / 7 * Math.PI);
+                            down.push([p[0] + dir * th * 0.12, p[1] + th * (0.25 + 0.85 * end) * (0.55 + 0.7 * R())]);
                         }
-                        snow.moveTo(up[0][0], up[0][1] - th * 0.2);
-                        for (const [x, y] of [...up.map(([x, y]) => [x, y - th * 0.2]), ...down]) snow.lineTo(x, y);
-                        snow.closePath();
-                        t0 = t1 + 0.08 + R() * 0.25;
+                        const pts = [...up, ...down];
+                        pad.moveTo(pts[0][0], pts[0][1]); for (const [x, y] of pts) pad.lineTo(x, y); pad.closePath();
+                        snow.addPath(pad);
+                        const ys = pts.map(p => p[1]);
+                        T.pads.push({ path: pad, y0: Math.min(...ys), y1: Math.max(...ys) });
+                        t0 = t1 + 0.04 + R() * 0.16;
                     }
                 }
-                // Clumps along the tier's lower edge.
-                const clumps = Math.floor(hw / 12 * tierSnow + R());
+                const clumps = Math.floor(hw / 11 * tierSnow + R());
                 for (let j = 0; j < clumps; j++) {
-                    const t = R(), x = mix(lx, rx, t) * 0.9, y = mix(ly, ry, t) - droop * 0.6 * Math.sin(t * Math.PI) - span * 0.12;
-                    const r = crown / n * (0.12 + R() * 0.14);
-                    snow.moveTo(x + r, y); snow.ellipse(x, y, r, r * 0.6, 0, 0, TAU);
+                    const t = 0.1 + R() * 0.8, x = mix(lx, rx, t) * 0.9, y = mix(ly, ry, t) - droop * 0.6 * Math.sin(t * Math.PI) - span * 0.1;
+                    const r = crown / n * (0.12 + R() * 0.16), pad = new Path2D();
+                    pad.ellipse(x, y, r * (1 + R() * 0.5), r * 0.6, (R() - 0.5) * 0.4, 0, TAU);
+                    snow.addPath(pad);
+                    T.pads.push({ path: pad, y0: y - r * 0.6, y1: y + r * 0.6 });
                 }
             }
+            tiers.push(T);
         }
-        return { body, snow, trunk, n };
+        return { body, snow, trunk, tiers, n };
     }
 
     // Paint one fir into a layer's plates. f: { x, z, h, w, seed } (world),
@@ -183,25 +196,45 @@ const LoneArt = (() => {
     function paintFir(L, f, px, py, hp, wp, look, light, o = {}) {
         const R = rng(f.seed), ps = L.ps, pad = 4;
         const S = firShapes(R, hp, wp, { hero: o.hero, snow: o.snow ?? (0.65 + R() * 0.35) });
-        const bw = wp * 1.25 + pad * 2, bh = hp * 1.12 + pad * 2;
-        const ox = bw / 2, oy = hp * 1.04 + pad;              // the foot, in the sprite
+        const bw = wp * 1.3 + pad * 2, bh = hp * 1.14 + pad * 2;
+        const ox = bw / 2, oy = hp * 1.06 + pad;              // the foot, in the sprite
         const amb = canvas(bw * ps, bh * ps), ga = amb.getContext('2d');
         ga.setTransform(ps, 0, 0, ps, ox * ps, oy * ps);
         const hz = o.haze ?? 0;
         const tone = c => lerp(c, look.haze, hz);
-        const green = lerp(look.green, look.greenLit, 0.25 + R() * 0.25);
+        const green = lerp(look.green, look.greenLit, 0.15 + R() * 0.25);
+        const deep = tone(scale(green, 0.45)), top = tone(lerp(green, look.greenLit, 0.75)), mid = tone(green);
+        const snowTop = tone(lerp(look.snowLit, [255, 255, 255], 0.08)), snowMid = tone(lerp(look.snow, look.snowLit, 0.45)), snowUnder = tone(lerp(look.shadow, look.snow, 0.25));
         ga.fillStyle = css(tone(look.trunk)); ga.fill(S.trunk);
-        ga.fillStyle = css(tone(green)); ga.fill(S.body);
-        ga.fillStyle = css(tone(lerp(look.snow, look.snowLit, 0.4))); ga.fill(S.snow);
+        ga.lineCap = 'round';
+        // Bottom to top: each tier's skirt shades the tier below it, then
+        // the tier itself, light on its upper boughs to dark under its
+        // edge, its needles, its snow.
+        for (let i = S.tiers.length - 1; i >= 0; i--) {
+            const T = S.tiers[i];
+            ga.save(); ga.translate(0, T.span * 0.14); ga.fillStyle = css(deep, 0.7); ga.fill(T.body); ga.restore();
+            const g = ga.createLinearGradient(0, T.apexY, 0, T.yB + T.span * 0.2);
+            g.addColorStop(0, css(top)); g.addColorStop(0.55, css(mid)); g.addColorStop(1, css(deep));
+            ga.fillStyle = g; ga.fill(T.body);
+            for (const [x0, y0, x1, y1, v] of T.tufts) {
+                ga.strokeStyle = css(v < 0.6 ? deep : mid, 0.9); ga.lineWidth = Math.max(0.6, hp / 260);
+                ga.beginPath(); ga.moveTo(x0, y0); ga.lineTo(x1, y1); ga.stroke();
+            }
+            for (const P of T.pads) {
+                const sg = ga.createLinearGradient(0, P.y0, 0, P.y1);
+                sg.addColorStop(0, css(snowTop)); sg.addColorStop(0.45, css(snowMid)); sg.addColorStop(1, css(snowUnder));
+                ga.fillStyle = sg; ga.fill(P.path);
+            }
+        }
         // Moonlight from its side, shade on the other; a little sky on top, dark at the foot.
         ga.setTransform(ps, 0, 0, ps, 0, 0);
         ga.globalCompositeOperation = 'source-atop';
         const ms = light.moonSide;
         const gh = ga.createLinearGradient(ms < 0 ? 0 : bw, 0, ms < 0 ? bw : 0, 0);
-        gh.addColorStop(0, css(look.snowLit, 0.22 * look.moon + 0.06)); gh.addColorStop(0.45, 'rgba(0,0,0,0)'); gh.addColorStop(1, css([4, 6, 14], 0.45));
+        gh.addColorStop(0, css(look.snowLit, 0.2 * look.moon + 0.05)); gh.addColorStop(0.45, 'rgba(0,0,0,0)'); gh.addColorStop(1, css([4, 6, 14], 0.45));
         ga.fillStyle = gh; ga.fillRect(0, 0, bw, bh);
         const gv = ga.createLinearGradient(0, 0, 0, bh);
-        gv.addColorStop(0, css(look.snowLit, 0.1)); gv.addColorStop(0.6, 'rgba(0,0,0,0)'); gv.addColorStop(1, css([4, 6, 14], 0.35));
+        gv.addColorStop(0, css(look.snowLit, 0.08)); gv.addColorStop(0.6, 'rgba(0,0,0,0)'); gv.addColorStop(1, css([4, 6, 14], 0.35));
         ga.fillStyle = gv; ga.fillRect(0, 0, bw, bh);
         ga.globalCompositeOperation = 'source-over';
         const x = px - ox, y = py - oy;
@@ -655,10 +688,11 @@ const LoneArt = (() => {
         const tx = LoneLogic.sx(cam, T.x, T.z), ty = LoneLogic.sy(cam, T.y + T.h * 0.5, T.z);
         const boughs = [];
         const s = Math.min(W, H) / 800;
-        if (tx > W * 0.45) boughs.push({ x: -W * 0.04, y: H * 0.02, dir: 1, len: W * (cam.portrait ? 0.62 : 0.38), drop: H * 0.3, s });
-        else boughs.push({ x: W * 1.04, y: H * 0.02, dir: -1, len: W * (cam.portrait ? 0.62 : 0.38), drop: H * 0.3, s });
-        if (!cam.portrait) boughs.push({ x: tx > W * 0.45 ? W * 1.03 : -W * 0.03, y: H * 1.0, dir: tx > W * 0.45 ? -1 : 1, len: W * 0.2, drop: -H * 0.07, s: s * 0.85 });
-        else boughs.push({ x: W * 1.05, y: H * 0.93, dir: -1, len: W * 0.5, drop: -H * 0.06, s: s * 0.9 });
+        // One bough, from the top corner away from the tree, mostly out of
+        // frame: in front of a dark night a bough out of focus is nearly
+        // invisible but for what is lit on it.
+        const left = tx > W * 0.45, len = W * (cam.portrait ? 0.42 : 0.26);
+        boughs.push({ x: left ? -W * 0.08 : W * 1.08, y: -H * 0.03, dir: left ? 1 : -1, len, drop: H * 0.16, s });
         const shape = new Path2D(), snow = new Path2D(), stems = [], clumps = [];
         const clump = (x, y, rx, ry, rot) => { snow.moveTo(x + rx, y); snow.ellipse(x, y, rx, ry, rot, 0, TAU); clumps.push([x, y, rx, ry, rot]); };
         for (const b of boughs) {
@@ -710,7 +744,7 @@ const LoneArt = (() => {
         // Each lump lit from above (the sky), its underside in blue shade.
         for (const [x, y, rx, ry, rot] of clumps) {
             const gr = gA.createLinearGradient(x, y - ry, x, y + ry);
-            gr.addColorStop(0, css(lerp(look.snow, look.snowLit, 0.6))); gr.addColorStop(0.45, css(snowC)); gr.addColorStop(1, css(lerp(look.shadow, [0, 0, 0], 0.3)));
+            gr.addColorStop(0, css(lerp(look.snowLit, [255, 255, 255], 0.15))); gr.addColorStop(0.5, css(lerp(look.snow, look.snowLit, 0.5))); gr.addColorStop(1, css(look.shadow));
             gA.fillStyle = gr; gA.beginPath(); gA.ellipse(x, y, rx, ry, rot, 0, TAU); gA.fill();
         }
         // The moon's rim along the snow's top edges: the snow, less itself moved down.

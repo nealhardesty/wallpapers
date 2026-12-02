@@ -227,7 +227,7 @@ class LoneTreeAnimationManager {
     }
 
     makeBaker() {
-        this.baker = new BokehOptics.Baker({ shape: this.config.shape, rotation: 15 * Math.PI / 180, bubble: 0.35, onion: 0.2, fringe: 0.45 });
+        this.baker = new BokehOptics.Baker({ shape: this.config.shape, rotation: 15 * Math.PI / 180, bubble: 0.35, onion: 0.2, fringe: 0.45, halo: 0.6 });
         this.dirty = true;
     }
     colours() { return LoneLogic.PALETTES[this.config.lights]?.colours || LoneLogic.PALETTES.warm.colours; }
@@ -387,7 +387,7 @@ class LoneTreeAnimationManager {
     }
     seedFlakes() { this.flakes = []; const n = this.flakeWant(); for (let i = 0; i < n; i++) this.flakes.push(this.flake(true)); }
     flake(anywhere) {
-        const R = Math.random, z = 0.45 * Math.pow(160, R()), cam = this.scene.cam;
+        const R = Math.random, z = R() < 0.84 ? 3 * Math.pow(23, R()) : 0.5 * Math.pow(6, R()), cam = this.scene.cam;
         const vy = 0.11 * cam.fpx * Math.pow(z, -0.2) * (0.75 + R() * 0.5) * (this.H / 800) / (cam.fpx / 1600);
         return { z, x: R() * this.W, y: anywhere ? R() * this.H : -this.H * 0.06 - R() * 40, vy, p: R() * 6.28, w: 0.4 + R() * 0.8, born: anywhere ? 1 : 0, s: 0.6 + R() * 0.8 };
     }
@@ -462,7 +462,8 @@ class LoneTreeAnimationManager {
             : { coat: [0.62, 0.3, 0.13], dark: [0.07, 0.06, 0.06], belly: [0.9, 0.88, 0.84], white: [0.9, 0.9, 0.88] };
         const lit = (alb, k = 1) => `rgb(${alb.map((v, i) => Math.round(Math.min(255, 255 * v * k * (amb[i] + tint[i] * w * 0.45)))).join(',')})`;
         return {
-            coat: lit(ALB.coat), far: lit(ALB.coat, 0.6), dark: lit(ALB.dark), belly: lit(ALB.belly), white: lit(ALB.white),
+            coat: lit(ALB.coat), far: lit(ALB.coat, 0.6), back: lit(ALB.coat, 0.55).replace('rgb', 'rgba').replace(')', ',0.85)'), dark: lit(ALB.dark), belly: lit(ALB.belly).replace('rgb', 'rgba').replace(')', ',0.8)'),
+            white: lit(ALB.white), inner: lit([0.72, 0.68, 0.6]),
             warm: w, warmRim: `rgb(${tint.map(v => Math.round(255 * v * Math.min(1, 0.45 + w * 1.4))).join(',')})`,
             coolRim: `rgb(${look.snowLit.map(v => Math.round(Math.min(255, v * 1.15))).join(',')})`,
         };
@@ -479,8 +480,9 @@ class LoneTreeAnimationManager {
         const ox = W / 2, oy = H - 2 * dpr, col = this.beastColours(a, level);
         const toward = Math.sign(this.scene.cam.tree.x - a.x) || 1, rim = Math.max(1, 0.8 * dpr);
         const at = (dx, dy) => g.setTransform(k * a.dir, 0, 0, -k, ox + dx, oy + dy);
-        if (col.warm > 0.03) { g.globalAlpha = Math.min(1, col.warm * 3); at(toward * rim, -rim * 0.3); LoneAnimals.draw(g, P, col, col.warmRim); }
-        g.globalAlpha = this.scene.look === 'day' ? 0.35 : 0.8; at(0, -rim); LoneAnimals.draw(g, P, col, col.coolRim);
+        // Two passes a little apart, so the rim is a brushed edge, not a line.
+        if (col.warm > 0.03) for (const [k, o] of [[0.6, 1.7], [1, 1]]) { g.globalAlpha = Math.min(1, col.warm * 3) * k; at(toward * rim * o, -rim * 0.4 * o); LoneAnimals.draw(g, P, col, col.warmRim); }
+        for (const [k, o] of [[0.45, 1.8], [1, 1]]) { g.globalAlpha = (this.scene.look === 'day' ? 0.35 : 0.8) * k; at(-toward * rim * 0.3 * o, -rim * o); LoneAnimals.draw(g, P, col, col.coolRim); }
         g.globalAlpha = 1; at(0, 0); LoneAnimals.draw(g, P, col, null);
         // The painted texture: dabs of lighter and darker coat.
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.45;
@@ -655,13 +657,17 @@ class LoneTreeAnimationManager {
     // One layer at blur radius r: the two baked steps either side, cross-faded; its warm plate added at the light's level.
     layerInto(g, L, r, level) {
         const dpr = this.dpr, [i, t] = LoneLogic.stepMix(L.steps, r), pan = this.pan(L.name);
+        // Boughs out of focus in front of the lens are seen round as much as
+        // seen: the lens looks past their needles, so they thin to a veil.
+        const veil = L.name === 'fore' ? 1 - 0.6 * LoneLogic.smooth(r / Math.max(1, L.steps[L.steps.length - 1])) : 1;
+        g.globalAlpha = veil;
         const x = (L.x0 + pan) * dpr, y = L.y0 * dpr, w = L.w * dpr, h = L.h * dpr;
         const a = L.levels[i], bb = L.levels[Math.min(i + 1, L.levels.length - 1)];
         // During the brushwork the sharp step is the canvas being painted.
         const ambOf = lv => lv.r <= 0.01 ? (L.amb || L.ambU) : lv.amb;
         if (t < 0.01 || a === bb) g.drawImage(ambOf(a), x, y, w, h);
         else if (t > 0.99) g.drawImage(ambOf(bb), x, y, w, h);
-        else if (L.name === 'far') { g.drawImage(ambOf(a), x, y, w, h); g.globalAlpha = t; g.drawImage(ambOf(bb), x, y, w, h); g.globalAlpha = 1; }
+        else if (L.name === 'far') { g.drawImage(ambOf(a), x, y, w, h); g.globalAlpha = t; g.drawImage(ambOf(bb), x, y, w, h); }
         else {
             // Exact for a layer with holes: (1 − t)·A + t·B, added in a scratch canvas.
             const s = this.tmp.getContext('2d');
@@ -672,6 +678,7 @@ class LoneTreeAnimationManager {
             s.globalAlpha = 1; s.globalCompositeOperation = 'source-over';
             g.drawImage(this.tmp, 0, 0);
         }
+        g.globalAlpha = 1;
         if (!L.warmU || level <= 0.002) return;
         const wx = (L.wx0 + pan) * dpr, wy = L.wy0 * dpr, ww = L.ww * dpr, wh = L.wh * dpr;
         const warmOf = lv => lv.r <= 0.01 && L.warm && !lv.warmT ? L.warm : (lv.warmT || lv.warm);
@@ -692,7 +699,7 @@ class LoneTreeAnimationManager {
         g.drawImage(this.back, 0, 0);
         g.globalCompositeOperation = 'source-over';
         if (this.fade) { g.globalAlpha = 1 - LoneLogic.smooth(this.fade.t / this.fade.dur); g.drawImage(this.fade.back, 0, 0); g.globalAlpha = 1; }
-        g.globalCompositeOperation = 'lighter';
+        g.globalCompositeOperation = 'screen';
         const panMid = this.pan('mid'), eyeK = 0.45;
         const eye = (x, y, r) => r > 6 ? BokehOptics.catsEye(x, y, W, H, eyeK) : null;
         let drawn = 0;
@@ -712,7 +719,7 @@ class LoneTreeAnimationManager {
         // A visitor behind the tree passes behind its bulbs too.
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
         for (const kind of Object.keys(LONE_PATHS)) if (LONE_PATHS[kind] >= cam.tree.z) this.drawKind(g, kind, lens);
-        g.globalCompositeOperation = 'lighter';
+        g.globalCompositeOperation = 'screen';
         // The bulbs: sharp points with a glow when the tree is in focus,
         // discs the size their distance makes them when it isn't.
         const pattern = this.host.reducedMotion && this.config.pattern !== 'steady' ? 'slow-fade' : this.config.pattern;
@@ -755,7 +762,7 @@ class LoneTreeAnimationManager {
         const T = cam.tree, tc = { x: this.treePx.x + panMid, y: (this.treePx.top + this.treePx.foot) / 2 }, th = this.treePx.foot - this.treePx.top;
         const foreZ = LoneLogic.layerDepths(cam).fore;
         const flakes = (front) => {
-            g.globalCompositeOperation = day ? 'source-over' : 'lighter';
+            g.globalCompositeOperation = day ? 'source-over' : 'screen';
             for (const f of this.flakes) {
                 if ((f.z < foreZ) !== front) continue;
                 const s0 = Math.max(0.55, cam.fpx * 0.0035 * f.s / f.z), r = Math.hypot(LoneLogic.cocR(cam, f.z, lens), s0);
@@ -767,8 +774,11 @@ class LoneTreeAnimationManager {
                 if (f.z < T.z) { const s = Math.hypot(x - tc.x, y - tc.y) / th; warm += 0.9 * Math.exp(-s * s * 2.2) * (1 - f.z / T.z); }
                 warm = Math.min(1, warm * Math.min(1.4, level));
                 const q = Math.round(warm * 3);
-                // The same light spread over a bigger disc is dimmer.
-                const a = f.born * (look.flakeA + warm * 0.75) * Math.min(1, Math.pow(2 * s0 / r, 1.3)) * (day ? 1.1 : 1);
+                // The same light spread over a bigger disc is dimmer: out in the
+                // cool shadow a big one is barely there; in the tree's light it
+                // takes its colour and glows.
+                const e = Math.min(1, Math.pow(2 * s0 / r, 1.3));
+                const a = f.born * (look.flakeA * e * (r > 5 ? 0.4 : 1) + warm * 0.9 * Math.max(e, 0.14)) * (day ? 1.1 : 1);
                 if (a < 0.004) continue;
                 this.baker.draw(g, this.flakeColours[q], x * dpr, y * dpr, r * dpr, Math.min(1, a), BokehOptics.side(f.z, lens.focus), eye(x, y, r));
                 drawn++;

@@ -897,7 +897,7 @@ and the commits.
 | last-bulb | — | The wall (painted at full light, multiplied by a light map of every bulb's pool) baked lit, dark (the strand out) and, for the corner round the last bulb, lit by it too; bulbs, the tag and the plug are sprites (dark, lit with its bloom, ember); still, it sends no frames at all (idleUntil the next event); a flicker redraws only that corner; a draft swings the bulbs at 30 fps on a 60 Hz step |
 | frost | `glints` (medium) | Three canvases: the room and frost (redrawn ten times a second at most, six on a slow tier), the frame (baked once) and the snow (every frame, only while it's snowing, else idleUntil the next tenth); the room's blur, the bokeh discs and the frost's backlit colour baked per resize; frost accumulates on a mask (new ice only) and is re-tinted through it when it changes; tips capped at 9,000 × density; a render-scale change keeps the frost, rescaled; snow × density |
 | bokeh-christmas | `foreground` (medium) | One canvas: the background (the night's gradient, a vague dark shape of the place, the lights' haze, a vignette) baked per scene, size and palette, at a quarter size then blurred up once; a frame is one copy of it and a `drawImage` per lit bulb from sprites baked per colour, size bucket (×1.18 steps, capped at 164 device px and scaled up past it), fringe side and cat's-eye step (round discs one sprite turned to face the centre, shaped ones twelve directions), missing ones stood in for by the nearest baked size and baked from a queue 2 ms a frame; crowding dims bulbs whose discs pile up (worked out once per scene); bulbs × density, eased in and out over 1.5 s; snow, drops or bubbles × density, entering and leaving at the edges; discs composited with `screen` (a soft shoulder) and a baked grain tile filled over the frame; steady, on a tripod and between Almosts it sends no frames (idleUntil the next pull, scene or minute). 2.3% busy on Low, 3.6% on Medium, 7.5% on High at 4× throttle (§10.47) |
-| lone-tree | `glints` (medium) | Four depth layers painted once per layout (underpainting on frame one, brushwork in slices of about 300/fps ms, the tree's layer first), at a size capped by tier (0.8, 1.4, 2.6 megapixels), each in an ambient and a warm plate baked at three or four blur steps stored small; composited into a back and a front canvas only when the focus, the light's level, the scroll or the bake moves; a frame is two blits, the glints, the bulbs (a `BokehOptics` disc each, a glow while sharp) and the snow (× density, spawn rate too), and a visitor's strip when one is about (its sprite, masked, blurred by shrinking); still, steady and with no snow it sends no frames. 8.6% busy on Low, 14.6% on Medium, 22.2% on High at 4× throttle (§10.48) |
+| lone-tree | `glints` (medium) | Four depth layers painted once per layout (underpainting on frame one, brushwork in slices of about 300/fps ms, the tree's layer first), at a size capped by tier (0.8, 1.4, 2.6 megapixels), each in an ambient and a warm plate baked at three or four blur steps stored small; composited into a back and a front canvas only when the focus, the light's level, the scroll or the bake moves; a frame is two blits, the glints, the bulbs (a `BokehOptics` disc each, a glow while sharp) and the snow (× density, spawn rate too), and a visitor's strip when one is about (its sprite, masked, blurred by shrinking); still, steady and with no snow it sends no frames. 7.6% busy on Low, 16.3% on Medium, 22.3% on High at 4× throttle (§10.48) |
 | small-christmas | — | The canvas is the picture's own pixels (a few hundred across), scaled up by CSS with `image-rendering: pixelated`, so a frame is tiny; 12 fps by default (a setting), idleUntil between frames, and a frame the stage sends early (a wake for input, settings or quality) waits for its time; sky, moon and snow floor one baked layer; every sprite baked per palette; scanlines a baked overlay canvas; snow × density |
 | harvest | `mist`, `beams` (medium) | Land is one baked layer per resize; trees, leaves, apples, geese and clouds are baked sprites; the world is washed once per frame with the hour's light; leaves, apples, smoke, sparks and flocks × density; squirrels × (0.5 + 0.5 density) |
 | christmas-village | `reflections`, `aurora` (medium) | The land is one baked painting per layout, washed into a second canvas only when the hour's colour has moved a step; lit windows and lamps are one layer repainted when a window goes on or off; every string bulb is on one of two layers faded against each other (the twinkle costs two blits); the cast is a few filled shapes apiece in colours toned for the hour, the trees among them sprites toned the same way; far snow is one path of squares, near flakes a sprite. 5.4% busy on Low, 7.0% on Medium, 15.1% on High at 4× throttle |
@@ -8381,7 +8381,7 @@ Four depth layers, each painted once per layout:
 | far | 600 m | the sky (gradient, stars, the moon in its phase, strands of low cloud, the blue hour's amber band, never rose), four ridges with firs in ranks and glades |
 | mid | the tree, 38 m | the slope in strips by depth (so its rolls and its haze come out of the geometry), soft drifts, shadows, the footprints, every fir far to near with the tree among them |
 | near | 14 m | a snowy bank across the foot of the picture rising into the corners, dry stalks and seed heads, the big firs at the sides |
-| fore | 1 m | fir boughs in front of the lens: twigs, sprays of needles, pads of snow lit from above and blue underneath, a cool rim along their tops and a warm one toward the tree |
+| fore | 1 m | one fir bough in front of the lens, from the top corner away from the tree and mostly out of frame: twigs, sprays of needles, pads of snow lit from above and blue underneath, a cool rim along their tops and a faint warm one toward the tree |
 
 - **Two plates per layer**, as Painted Village's patches:
   - `amb`, lit by the sky and the moon: cool;
@@ -8393,6 +8393,19 @@ Four depth layers, each painted once per layout:
   and the tree's light on the side toward the tree, falling off across it.
   The hero tree is lit from within: its boughs glow round each bulb, the
   snow on them most.
+- **A fir** (`firShapes`, `paintFir`) is painted tier by tier, bottom to
+  top, so each skirt hangs over the tier below it:
+  - its cast shadow on the tier below;
+  - the tier itself, light on its upper boughs falling to dark under its
+    ragged edge, where the boughs hang at their own lengths;
+  - needle tufts at the bough tips;
+  - snow loaded along the upper edges in broken pads, bright on top and
+    blue underneath, with clumps hanging from the edge.
+
+  Then comes moonlight from one side and the tree's light from the other.
+  A supervisor's review found the first build's firs flat dark cut-outs
+  with white stripes and hard scalloped tiers, the look the owner rejected
+  as 8-bit.
 - **Shadows on the snow:** each fir's from the moon (thrown toward us,
   away from the moon), and those of the firs near the tree from its light
   (thrown straight away from it). They are drawn at a seventh of the size
@@ -8438,7 +8451,15 @@ Four depth layers, each painted once per layout:
   holes the blend is exact, (1 − t)·A + t·B added in a scratch canvas. Its
   warm plate is added at the light's level (drawn twice past 1).
 - **A frame** is a blit of `back`, the glints, the bulbs, the snow behind
-  the boughs, `front`, then the snow in front of them.
+  the boughs, `front`, then the snow in front of them. Bulbs, glints and
+  flakes are composited with `'screen'`: piled-up discs bloom toward white
+  rather than clip. The baker's `halo` (0.6) gives each disc its glow past
+  the edge.
+- **Boughs out of focus are a veil, not a stain.** In front of the lens the
+  lens looks past their needles, so as the bough defocuses its layer thins,
+  down to 40% at the most blur. With the bough mostly out of frame, at the
+  tree's focus it is nearly invisible but for its lit snow and rim. A
+  review found the first build's blurred boughs read as dirt on the glass.
 - **The bulbs** are `BokehOptics` discs sized by their real circle of
   confusion over a core, with a glow sprite that fades out as they go out
   of focus, and the star's six-point flare.
@@ -8447,13 +8468,16 @@ Four depth layers, each painted once per layout:
     cools in a quarter.
   - Where the defocused tree's discs pile up, each is dimmed by how many it
     overlaps, so the cluster doesn't clip to a white blot.
-- **The snow** is log-uniform in depth from 0.45 m to 70 m, each flake a
-  disc of its real blur.
-  - The same light over a bigger disc is dimmer, as (2·size/r)^1.3. So with
-    the foreground in focus the far flakes all but vanish and the near ones
-    are big soft discs.
-  - A flake near the tree in the world, or between us and it (backlit), is
-    lit in the lights' colour.
+- **The snow:** 84% of the flakes are log-uniform from 3 to 70 m (small),
+  16% from 0.5 to 3 m. Each is a disc of its real blur.
+  - The same light over a bigger disc is dimmer, as (2·size/r)^1.3.
+  - Out in the cool shadow a big disc is barely there (a further 0.4×).
+  - Near the tree in the world, or between us and it (backlit), a flake
+    takes the lights' colour and glows; its warm part never falls below
+    14% however big the disc. So the big discs are the warm ones by the
+    tree.
+  - A review found the first build's many big, flat grey discs read as soap
+    bubbles.
   - Wind pushes it in gusts; Android's pages pan it by its depth.
 - **Glints** (effect `glints`, Medium and up): points of snow in the pool
   flashing in turn, at the slope's blur.
@@ -8520,6 +8544,17 @@ kept; squirrels were not.
 - **A deer and a fox.** Each is a skeleton in metres seen from the side, at
   the scene's scale: about 55 px tall on a laptop for the deer, 25 px for
   the fox.
+  - The deer: a long head tapering to a dark nose, an eye, large pointed
+    ears out and up in a V with a pale inside (the first build's two
+    ellipses made a heart, a mouse's ears), and a thick neck that runs into
+    the chest and withers. The coat is darker along the back, pale on the
+    belly, with a throat patch and a pale band at the muzzle. It has a white
+    rump, and a tail that flicks up as a white flag now and then (more when
+    alert). Its knees and hocks show as joints above thin cannons.
+  - The fox: black-backed ears, a white cheek and lower jaw, a paler
+    muzzle, a white chest, black stockings, a darker back, and a full brush
+    darkening toward its white tip.
+  - The rims are brushed edges: two passes a little apart.
   - The legs are two-bone IK, the deer's knees forward and hocks back,
     tapering from forearm and gaskin to cannon and pastern.
   - Each is painted with a texture of coat dabs, a cool rim along its back
@@ -8570,8 +8605,8 @@ kept; squirrels were not.
   - Snow and its spawn rate scale with density; glints are shed below
     Medium.
   - With no snow, steady lights and no visitor, it sends no frames.
-  - Bench at 4× throttle on a phone: 8.6% busy on Low, 14.6% on Medium,
-    22.2% on High.
+  - Bench at 4× throttle on a phone: 7.6% busy on Low, 16.3% on Medium,
+    22.3% on High.
 - **Unit tests** (`tools/lone-tree.test.mjs`, 18):
   - colour: no pink anywhere, and the pool's colour;
   - the camera on five screens (in frame, above the inset, its focal

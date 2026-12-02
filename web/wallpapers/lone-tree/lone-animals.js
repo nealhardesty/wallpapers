@@ -96,6 +96,9 @@ const LoneAnimals = (() => {
                 if (a.t > a.wait) { a.state = 'alert'; a.t = 0; a.wait = 1.5 + R() * 2.5; }
                 break;
         }
+        // The tail flicks now and then, a white flag, more when alert.
+        a.flick = Math.max(0, (a.flick || 0) - dt);
+        if (R() < dt / (a.state === 'alert' ? 2.5 : 9)) a.flick = 0.6;
         // The ears turn now and then, as something is heard.
         if (R() < dt / (a.state === 'alert' ? 1.2 : 3.5)) a.earT = (R() - 0.5) * 2;
         a.ears = ease(a.ears, a.earT, dt, 0.18);
@@ -160,7 +163,7 @@ const LoneAnimals = (() => {
         const base = [N.base[0], N.base[1] + bob];
         const head = [base[0] + Math.cos(ang) * N.len, base[1] + Math.sin(ang) * N.len + (a.nuzzle ? 0.012 * a.nuzzle : 0)];
         const hAng = deer ? clamp(ang - 1.55, -1.95, -0.42) : clamp(ang - 0.55, -1.7, -0.1);
-        return { legs, bob, base, head, hAng, ang, ears: a.ears, kind: a.kind, tail: a.state === 'alert' && deer ? 0.4 : 0, tailSway: deer ? 0 : 0.015 * Math.sin(a.phase * TAU) * a.amp };
+        return { legs, bob, base, head, hAng, ang, ears: a.ears, kind: a.kind, tail: deer ? (a.flick > 0 ? Math.sin(Math.PI * a.flick / 0.6) : a.state === 'alert' ? 0.25 : 0) : 0, tailSway: deer ? 0 : 0.015 * Math.sin(a.phase * TAU) * a.amp };
     }
 
     // ---- Painting a pose -------------------------------------------------------------------------
@@ -180,137 +183,158 @@ const LoneAnimals = (() => {
             g.closePath(); g.fill();
             g.beginPath(); g.arc(b[0], b[1], wb / 2, 0, TAU); g.fill();
         };
+        // A leg: the upper bone, a joint you can see (knee or hock), the
+        // thin cannon, the fetlock, the hoof or paw.
         const leg = (L, w, colour, lower) => {
             g.fillStyle = colour;
             seg(L.root, L.knee, w[0], w[1]);
+            g.beginPath(); g.arc(L.knee[0], L.knee[1], w[1] * 0.62, 0, TAU); g.fill();
             if (lower) g.fillStyle = lower;
             seg(L.knee, L.fet, w[2], w[3]);
+            g.beginPath(); g.arc(L.fet[0], L.fet[1], w[3] * 0.7, 0, TAU); g.fill();
             seg(L.fet, L.hoof, w[3], w[4]);
+        };
+        // A leaf: an ear, pointed, from its base along angle a.
+        const leaf = (x, y, a, len, wid) => {
+            const ca = Math.cos(a), sa = Math.sin(a), nx2 = -sa, ny2 = ca;
+            g.beginPath();
+            g.moveTo(x + nx2 * wid * 0.35, y + ny2 * wid * 0.35);
+            g.quadraticCurveTo(x + ca * len * 0.5 + nx2 * wid, y + sa * len * 0.5 + ny2 * wid, x + ca * len, y + sa * len);
+            g.quadraticCurveTo(x + ca * len * 0.5 - nx2 * wid, y + sa * len * 0.5 - ny2 * wid, x - nx2 * wid * 0.35, y - ny2 * wid * 0.35);
+            g.closePath(); g.fill();
+        };
+        // Light and shade over a shape already filled: dark along the back,
+        // the coat's own colour on the flank, pale below.
+        const tone = (path, yTop, yBot, dark, pale) => {
+            if (silhouette) return;
+            const gr = g.createLinearGradient(0, yTop, 0, yBot);
+            gr.addColorStop(0, dark); gr.addColorStop(0.45, 'rgba(0,0,0,0)'); gr.addColorStop(1, pale);
+            g.fillStyle = gr; g.fill(path);
         };
         const b = P.bob, [hx, hy] = P.head, na = P.ang;
         const nx = -Math.sin(na), ny = Math.cos(na);                 // the neck's upper side
         const ha = P.hAng, ux = Math.cos(ha), uy = Math.sin(ha);
         const px = -uy, py = ux;                                     // the head's upper side
-        const hk = P.kind === 'deer' ? 1.15 : 1.1, H = (along, side) => [hx + (ux * along + px * side) * hk, hy + (uy * along + py * side) * hk];
+        const hk = P.kind === 'deer' ? 1.25 : 1.12, H = (along, side) => [hx + (ux * along + px * side) * hk, hy + (uy * along + py * side) * hk];
         if (P.kind === 'deer') {
-            const FORE = [0.085, 0.05, 0.046, 0.034, 0.03], HIND = [0.11, 0.055, 0.05, 0.034, 0.03];
+            const FORE = [0.08, 0.042, 0.034, 0.026, 0.024], HIND = [0.11, 0.05, 0.036, 0.026, 0.024];
             // Far legs first, in shade.
             leg(P.legs.fh, HIND, col('far')); leg(P.legs.ff, FORE, col('far'));
-            g.fillStyle = col('coat');
             // The body: withers, a long back rising to the croup, the round
-            // rump and haunch, the flank tucked up, a deep chest.
-            g.beginPath();
-            g.moveTo(0.28, 1.0 + b);
-            g.bezierCurveTo(0.1, 0.98 + b, -0.14, 0.95 + b, -0.32, 0.97 + b);
-            g.bezierCurveTo(-0.46, 0.99 + b, -0.58, 0.98 + b, -0.63, 0.9 + b);
-            g.bezierCurveTo(-0.68, 0.8 + b, -0.64, 0.64 + b, -0.52, 0.56 + b);
-            g.bezierCurveTo(-0.44, 0.5 + b, -0.34, 0.5 + b, -0.28, 0.55 + b);
-            g.bezierCurveTo(-0.22, 0.6 + b, -0.14, 0.58 + b, -0.02, 0.54 + b);
-            g.bezierCurveTo(0.12, 0.5 + b, 0.3, 0.48 + b, 0.4, 0.55 + b);
-            g.bezierCurveTo(0.48, 0.6 + b, 0.52, 0.7 + b, 0.52, 0.78 + b);
-            g.closePath(); g.fill();
-            // The haunch and the shoulder: the mass where the legs join.
-            g.beginPath(); g.ellipse(-0.43, 0.76 + b, 0.2, 0.22, 0.25, 0, TAU); g.fill();
-            g.beginPath(); g.ellipse(0.33, 0.74 + b, 0.13, 0.21, -0.2, 0, TAU); g.fill();
-            // The neck: thick where it leaves the chest and the withers, to the head.
-            g.beginPath();
-            g.moveTo(0.22, 0.99 + b);
-            g.quadraticCurveTo(hx + nx * 0.1 - Math.cos(na) * 0.22, hy + ny * 0.1 - Math.sin(na) * 0.22, hx + nx * 0.065, hy + ny * 0.065);
-            g.lineTo(hx - nx * 0.06, hy - ny * 0.06);
-            g.quadraticCurveTo(hx - nx * 0.11 - Math.cos(na) * 0.24, hy - ny * 0.11 - Math.sin(na) * 0.24, 0.53, 0.76 + b);
-            g.lineTo(0.4, 0.8 + b);
-            g.closePath(); g.fill();
-            // The head: a deep skull, a long face, a narrow muzzle.
-            g.beginPath();
-            g.moveTo(...H(-0.04, 0.06));
-            g.quadraticCurveTo(...H(0.06, 0.085), ...H(0.12, 0.06));
-            g.quadraticCurveTo(...H(0.22, 0.04), ...H(0.3, 0.018));
-            g.quadraticCurveTo(...H(0.315, -0.01), ...H(0.29, -0.03));
-            g.quadraticCurveTo(...H(0.18, -0.045), ...H(0.08, -0.07));
-            g.quadraticCurveTo(...H(-0.02, -0.08), ...H(-0.05, -0.04));
-            g.closePath(); g.fill();
-            // Ears: big and turning, set at the poll in a V; the far one first.
-            for (const [s, shade] of [[-1, 'far'], [1, 'coat']]) {
-                const ea = na + 0.5 + P.ears * 0.45 * s + (s < 0 ? 0.55 : 0), [ex, ey] = H(-0.01, 0.065);
-                g.fillStyle = col(shade);
-                g.beginPath(); g.ellipse(ex + Math.cos(ea) * 0.1, ey + Math.sin(ea) * 0.1, 0.105, 0.042, ea, 0, TAU); g.fill();
-            }
-            // The tail: down, dark above, white beneath; up when alarmed.
+            // rump and haunch, the flank tucked up, a deep chest; the neck,
+            // thick where it leaves the chest and the withers.
+            const body = new Path2D();
+            body.moveTo(0.26, 1.0 + b);
+            body.bezierCurveTo(0.1, 0.98 + b, -0.14, 0.95 + b, -0.32, 0.97 + b);
+            body.bezierCurveTo(-0.46, 0.99 + b, -0.58, 0.98 + b, -0.63, 0.9 + b);
+            body.bezierCurveTo(-0.68, 0.8 + b, -0.64, 0.64 + b, -0.52, 0.56 + b);
+            body.bezierCurveTo(-0.44, 0.5 + b, -0.34, 0.5 + b, -0.28, 0.55 + b);
+            body.bezierCurveTo(-0.22, 0.6 + b, -0.14, 0.58 + b, -0.02, 0.54 + b);
+            body.bezierCurveTo(0.12, 0.5 + b, 0.3, 0.48 + b, 0.4, 0.55 + b);
+            body.bezierCurveTo(0.5, 0.62 + b, 0.55, 0.72 + b, 0.55, 0.8 + b);
+            // Up the throat to under the jaw, round the poll, down the crest to the withers.
+            body.quadraticCurveTo(hx - nx * 0.13 - Math.cos(na) * 0.24, hy - ny * 0.13 - Math.sin(na) * 0.24, hx - nx * 0.065, hy - ny * 0.065);
+            body.lineTo(hx + nx * 0.07, hy + ny * 0.07);
+            body.quadraticCurveTo(hx + nx * 0.12 - Math.cos(na) * 0.26, hy + ny * 0.12 - Math.sin(na) * 0.26, 0.18, 1.01 + b);
+            body.closePath();
+            body.moveTo(-0.23, 0.76 + b); body.ellipse(-0.43, 0.76 + b, 0.2, 0.22, 0.25, 0, TAU);     // the haunch
+            body.moveTo(0.47, 0.74 + b); body.ellipse(0.33, 0.74 + b, 0.14, 0.21, -0.2, 0, TAU);     // the shoulder
+            g.fillStyle = col('coat'); g.fill(body, 'nonzero');
+            tone(body, 0.82 + b, 0.5 + b, c.back, c.belly);
+            // The head: a deep skull, a long face tapering to the muzzle.
+            const head = new Path2D();
+            head.moveTo(...H(-0.04, 0.06));
+            head.quadraticCurveTo(...H(0.05, 0.085), ...H(0.12, 0.058));
+            head.quadraticCurveTo(...H(0.22, 0.036), ...H(0.3, 0.016));
+            head.quadraticCurveTo(...H(0.318, -0.01), ...H(0.29, -0.03));
+            head.quadraticCurveTo(...H(0.18, -0.042), ...H(0.08, -0.068));
+            head.quadraticCurveTo(...H(-0.02, -0.08), ...H(-0.05, -0.04));
+            head.closePath();
+            g.fillStyle = col('coat'); g.fill(head);
+            // Ears: large, out and up in a V from the poll, pale inside; the far one first.
+            const earBase = H(-0.015, 0.07), ER = P.ears;
+            const farA = Math.PI * 0.42 - ER * 0.3, nearA = Math.PI * 0.68 + ER * 0.35;
+            g.fillStyle = col('far'); leaf(earBase[0] + ux * 0.02, earBase[1] + uy * 0.02, farA, 0.21, 0.07);
+            g.fillStyle = col('coat'); leaf(earBase[0], earBase[1], nearA, 0.22, 0.075);
+            if (!silhouette) { g.fillStyle = c.inner; leaf(earBase[0] + Math.cos(nearA) * 0.03, earBase[1] + Math.sin(nearA) * 0.03, nearA, 0.15, 0.04); }
+            // The tail: down and dark above; flicked up, a white flag.
+            const ta = -1.85 + P.tail * 2.0;
+            if (!silhouette) { g.fillStyle = c.white; g.beginPath(); g.ellipse(-0.6, 0.82 + b, 0.06, 0.1, 0.2, 0, TAU); g.fill(); }     // the white of the rump
             g.fillStyle = col('coat');
-            const ta = -1.85 + P.tail * 1.7;
             g.beginPath(); g.ellipse(-0.62 + Math.cos(ta) * 0.08, 0.9 + b + Math.sin(ta) * 0.08, 0.09, 0.04, ta, 0, TAU); g.fill();
             if (!silhouette) {
-                // Light and shade in the coat: the belly and the inside of the
-                // leg pale, the throat patch and the tail's white, the eye, the nose.
-                g.fillStyle = c.belly;
-                g.beginPath(); g.ellipse(0.06, 0.545 + b, 0.24, 0.035, -0.05, 0, TAU); g.fill();
                 g.fillStyle = c.white;
-                g.beginPath(); g.ellipse(...H(0.02, -0.075), 0.04, 0.022, ha + 0.3, 0, TAU); g.fill();
-                g.beginPath(); g.ellipse(-0.62 + Math.cos(ta) * 0.085, 0.885 + b + Math.sin(ta) * 0.085, 0.06, 0.02, ta, 0, TAU); g.fill();
-                g.beginPath(); g.ellipse(...H(0.25, -0.012), 0.035, 0.022, ha, 0, TAU); g.fill();     // the pale band round the muzzle
+                g.beginPath(); g.ellipse(-0.62 + Math.cos(ta) * 0.085, 0.885 + b + Math.sin(ta) * 0.085, 0.06 + P.tail * 0.03, 0.02 + P.tail * 0.02, ta, 0, TAU); g.fill();
+                // The throat patch, the pale band round the muzzle, the dark nose, the eye.
+                g.beginPath(); g.ellipse(...H(0.0, -0.08), 0.045, 0.026, ha + 0.4, 0, TAU); g.fill();
+                g.fillStyle = c.belly; g.beginPath(); g.ellipse(...H(0.24, -0.012), 0.038, 0.024, ha, 0, TAU); g.fill();
                 g.fillStyle = c.dark;
-                g.beginPath(); g.arc(...H(0.3, 0.004), 0.022, 0, TAU); g.fill();
-                g.beginPath(); g.arc(...H(0.085, 0.03), 0.014, 0, TAU); g.fill();
+                g.beginPath(); g.ellipse(...H(0.305, 0.002), 0.024, 0.02, ha, 0, TAU); g.fill();
+                g.beginPath(); g.arc(...H(0.085, 0.028), 0.015, 0, TAU); g.fill();
             }
-            // Near legs, with the darker lower leg and the hoof.
+            // Near legs, then the hooves.
             leg(P.legs.nh, HIND, col('coat')); leg(P.legs.nf, FORE, col('coat'));
             if (!silhouette) {
                 g.fillStyle = c.dark;
-                for (const L of [P.legs.nh, P.legs.nf]) { g.beginPath(); g.ellipse(L.hoof[0] + 0.012, L.hoof[1] + 0.016, 0.026, 0.018, 0, 0, TAU); g.fill(); }
+                for (const L of [P.legs.nh, P.legs.nf]) { g.beginPath(); g.ellipse(L.hoof[0] + 0.012, L.hoof[1] + 0.016, 0.024, 0.017, 0, 0, TAU); g.fill(); }
             }
         } else {
             // A fox: long and low on black stockings, a deep narrow chest, a
-            // brush of a tail with a white tip, tall pointed ears.
-            const FORE = [0.055, 0.032, 0.028, 0.022, 0.02], HIND = [0.075, 0.036, 0.03, 0.022, 0.02];
+            // full brush with a white tip, tall pointed black-backed ears.
+            const FORE = [0.055, 0.032, 0.026, 0.02, 0.02], HIND = [0.075, 0.036, 0.028, 0.02, 0.02];
             const sway = P.tailSway || 0;
             leg(P.legs.fh, HIND, col('far'), col('far')); leg(P.legs.ff, FORE, col('far'), col('far'));
-            // The brush: out behind, carried low and level, thick in the middle.
-            g.fillStyle = col('coat');
-            g.beginPath();
-            g.moveTo(-0.3, 0.39 + b);
-            g.bezierCurveTo(-0.44, 0.42 + b + sway, -0.62, 0.36 + b + sway, -0.78, 0.25 + b + sway);
-            g.bezierCurveTo(-0.8, 0.2 + b + sway, -0.74, 0.17 + b + sway, -0.66, 0.19 + b + sway);
-            g.bezierCurveTo(-0.52, 0.22 + b, -0.4, 0.27 + b, -0.31, 0.3 + b);
-            g.closePath(); g.fill();
-            // The body.
-            g.beginPath();
-            g.moveTo(0.2, 0.43 + b);
-            g.bezierCurveTo(0.06, 0.45 + b, -0.14, 0.42 + b, -0.28, 0.42 + b);
-            g.bezierCurveTo(-0.37, 0.41 + b, -0.38, 0.3 + b, -0.32, 0.24 + b);
-            g.bezierCurveTo(-0.26, 0.21 + b, -0.2, 0.25 + b, -0.12, 0.25 + b);
-            g.bezierCurveTo(0.0, 0.24 + b, 0.12, 0.2 + b, 0.22, 0.24 + b);
-            g.bezierCurveTo(0.28, 0.27 + b, 0.31, 0.33 + b, 0.3, 0.38 + b);
-            g.closePath(); g.fill();
-            g.beginPath(); g.ellipse(-0.24, 0.33 + b, 0.1, 0.1, 0, 0, TAU); g.fill();
-            // The neck to the head.
-            g.beginPath();
-            g.moveTo(0.14, 0.43 + b);
-            g.quadraticCurveTo(hx + nx * 0.06 - Math.cos(na) * 0.07, hy + ny * 0.06 - Math.sin(na) * 0.07, hx + nx * 0.045, hy + ny * 0.045);
-            g.lineTo(hx - nx * 0.04, hy - ny * 0.04);
-            g.quadraticCurveTo(hx - nx * 0.07 - Math.cos(na) * 0.08, hy - ny * 0.07 - Math.sin(na) * 0.08, 0.3, 0.3 + b);
-            g.closePath(); g.fill();
+            // The brush: out behind, carried low and level, thick, darker toward its white tip.
+            const brush = new Path2D();
+            brush.moveTo(-0.28, 0.4 + b);
+            brush.bezierCurveTo(-0.44, 0.45 + b + sway, -0.64, 0.4 + b + sway, -0.8, 0.27 + b + sway);
+            brush.bezierCurveTo(-0.84, 0.2 + b + sway, -0.76, 0.14 + b + sway, -0.64, 0.16 + b + sway);
+            brush.bezierCurveTo(-0.5, 0.2 + b, -0.38, 0.25 + b, -0.3, 0.29 + b);
+            brush.closePath();
+            g.fillStyle = col('coat'); g.fill(brush);
+            if (!silhouette) {
+                const tg = g.createLinearGradient(-0.3, 0, -0.8, 0);
+                tg.addColorStop(0, 'rgba(0,0,0,0)'); tg.addColorStop(0.8, c.back); tg.addColorStop(1, c.back);
+                g.fillStyle = tg; g.fill(brush);
+                g.fillStyle = c.white; g.beginPath(); g.ellipse(-0.78, 0.22 + b + sway, 0.075, 0.05, -0.6, 0, TAU); g.fill();
+            }
+            // The body and the neck to the head.
+            const body = new Path2D();
+            body.moveTo(0.18, 0.43 + b);
+            body.bezierCurveTo(0.04, 0.45 + b, -0.14, 0.43 + b, -0.28, 0.42 + b);
+            body.bezierCurveTo(-0.38, 0.41 + b, -0.39, 0.3 + b, -0.32, 0.23 + b);
+            body.bezierCurveTo(-0.26, 0.2 + b, -0.2, 0.25 + b, -0.12, 0.25 + b);
+            body.bezierCurveTo(0.0, 0.24 + b, 0.12, 0.2 + b, 0.22, 0.23 + b);
+            body.bezierCurveTo(0.29, 0.26 + b, 0.32, 0.31 + b, 0.31, 0.34 + b);
+            body.quadraticCurveTo(hx - nx * 0.07 - Math.cos(na) * 0.08, hy - ny * 0.07 - Math.sin(na) * 0.08, hx - nx * 0.04, hy - ny * 0.04);
+            body.lineTo(hx + nx * 0.045, hy + ny * 0.045);
+            body.quadraticCurveTo(hx + nx * 0.06 - Math.cos(na) * 0.07, hy + ny * 0.06 - Math.sin(na) * 0.07, 0.12, 0.44 + b);
+            body.closePath();
+            body.moveTo(-0.14, 0.33 + b); body.ellipse(-0.24, 0.33 + b, 0.1, 0.1, 0, 0, TAU);
+            g.fillStyle = col('coat'); g.fill(body);
+            tone(body, 0.44 + b, 0.22 + b, c.back, c.belly);
             // The head: a broad skull, a long fine muzzle.
-            g.beginPath();
-            g.moveTo(...H(-0.03, 0.045));
-            g.quadraticCurveTo(...H(0.04, 0.06), ...H(0.08, 0.035));
-            g.lineTo(...H(0.17, 0.012));
-            g.quadraticCurveTo(...H(0.18, -0.004), ...H(0.165, -0.014));
-            g.lineTo(...H(0.07, -0.035));
-            g.quadraticCurveTo(...H(-0.02, -0.05), ...H(-0.04, -0.02));
-            g.closePath(); g.fill();
-            // Ears: tall and pointed, black-backed.
+            const head = new Path2D();
+            head.moveTo(...H(-0.03, 0.045));
+            head.quadraticCurveTo(...H(0.04, 0.06), ...H(0.08, 0.035));
+            head.lineTo(...H(0.17, 0.012));
+            head.quadraticCurveTo(...H(0.18, -0.004), ...H(0.165, -0.014));
+            head.lineTo(...H(0.07, -0.035));
+            head.quadraticCurveTo(...H(-0.02, -0.05), ...H(-0.04, -0.02));
+            head.closePath();
+            g.fillStyle = col('coat'); g.fill(head);
+            // Ears: tall and pointed, their backs black.
             for (const [s, shade] of [[-1, 'far'], [1, 'dark']]) {
                 const [ex, ey] = H(0.0 + s * 0.012, 0.045), ea = ha + Math.PI / 2 + 0.25 + P.ears * 0.3 * s + (s < 0 ? 0.25 : 0);
-                const ca = Math.cos(ea), sa = Math.sin(ea);
                 g.fillStyle = silhouette || (shade === 'far' ? c.far : c.dark);
-                g.beginPath(); g.moveTo(ex - sa * 0.022, ey + ca * 0.022); g.lineTo(ex + ca * 0.085, ey + sa * 0.085); g.lineTo(ex + sa * 0.022, ey - ca * 0.022); g.closePath(); g.fill();
+                leaf(ex, ey, ea, 0.09, 0.03);
             }
             if (!silhouette) {
-                // White: the cheek and chin, the bib, the tip of the brush. The eye, the nose.
+                // White: the cheek and the lower jaw, a paler muzzle, the chest. The eye, the nose.
                 g.fillStyle = c.white;
-                g.beginPath(); g.ellipse(...H(0.07, -0.025), 0.06, 0.016, ha, 0, TAU); g.fill();
-                g.beginPath(); g.ellipse(0.24, 0.3 + b, 0.05, 0.035, 0.6, 0, TAU); g.fill();
-                g.beginPath(); g.ellipse(-0.76, 0.22 + b + sway, 0.05, 0.035, -0.5, 0, TAU); g.fill();
+                g.beginPath(); g.ellipse(...H(0.07, -0.024), 0.065, 0.017, ha, 0, TAU); g.fill();
+                g.beginPath(); g.ellipse(0.26, 0.29 + b, 0.055, 0.045, 0.6, 0, TAU); g.fill();
+                g.fillStyle = c.belly; g.beginPath(); g.ellipse(...H(0.13, 0.004), 0.04, 0.012, ha, 0, TAU); g.fill();
                 g.fillStyle = c.dark;
                 g.beginPath(); g.arc(...H(0.172, 0.0), 0.012, 0, TAU); g.fill();
                 g.beginPath(); g.arc(...H(0.05, 0.022), 0.009, 0, TAU); g.fill();
