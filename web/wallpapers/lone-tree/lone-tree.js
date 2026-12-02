@@ -29,6 +29,9 @@ class LoneTreeAnimationManager {
         this.tap = null;
         this.fade = null;        // the old picture fading out over a new one
         this.stats = { frames: 0, composites: 0, builds: 0, drawn: 0 };
+        this.animals = [];       // visitors on the slope (one at a time)
+        this.prints = [];        // their footprints, filling with snow
+        this.nextAnimalAt = 60 + Math.random() * 90;
         const stored = Number(host.storage.get('seed'));
         this.seed = Number.isFinite(stored) && stored > 0 ? stored : 1;
     }
@@ -119,6 +122,7 @@ class LoneTreeAnimationManager {
         this.canvas.width = Math.round(W * dpr);
         this.canvas.height = Math.round(H * dpr);
         this.back = this.surface(this.back);
+        this.beast = this.surface(this.beast);
         this.front = this.surface(this.front);
         this.tmp = this.surface(this.tmp);
         this.scene = this.paint();
@@ -140,8 +144,14 @@ class LoneTreeAnimationManager {
         const lay = LoneLogic.layout(this.seed, cam, { bulbs: Math.round(150 * Math.max(0.6, Math.min(1.4, area))) });
         const look = this.look(), festive = this.festive();
         const ps = this.paintScale(W, H);
-        const pic = LoneArt.underpaint(cam, lay, { look, ps, moon: this.config.moon, phase: LoneLogic.moonPhase(this.host.now()), festive });
-        const scene = { cam, lay, look, festive, ps, ...pic, gens: [], done: false };
+        // A mask per visitors' path: everything standing nearer than it.
+        const masks = Object.entries(LONE_PATHS).map(([kind, z]) => {
+            const c = LoneArt.canvas(W * 0.5, H * 0.5), g = c.getContext('2d');
+            g.setTransform(0.5, 0, 0, 0.5, 0, 0);
+            return { kind, z, c, g };
+        });
+        const pic = LoneArt.underpaint(cam, lay, { look, ps, moon: this.config.moon, phase: LoneLogic.moonPhase(this.host.now()), festive, masks });
+        const scene = { cam, lay, look, festive, ps, ...pic, gens: [], done: false, masks: Object.fromEntries(masks.map(m => [m.kind, m.c])) };
         for (const L of Object.values(scene.layers)) this.bakeSteps(L, scene);
         // Brushwork, the tree's layer first.
         const sizeK = H / 900;
@@ -405,6 +415,149 @@ class LoneTreeAnimationManager {
         }
     }
 
+    // ---- Visitors ------------------------------------------------------------------------------
+    // Now and then a deer or a fox comes in from beyond the edge of the
+    // picture, crosses the slope with its pauses, and goes out the other
+    // side. One at a time, rarely; never in a thumbnail.
+
+    viewAt(z) {
+        const cam = this.scene.cam, m = LoneLogic.PAN.mid * this.W * 0.5;
+        return [LoneLogic.worldX(cam, -m, z), LoneLogic.worldX(cam, this.W + m, z)];
+    }
+    callAnimal(kind) {
+        if (this.animals.length) return null;
+        const z = LONE_PATHS[kind], [x0, x1] = this.viewAt(z);
+        const a = LoneAnimals.make(kind, z, x0, x1, Math.random);
+        a.spawnX = a.x;
+        this.animals.push(a);
+        this.wake();
+        return a;
+    }
+    stepAnimals(dt) {
+        const thumb = this.host.params.thumb, ok = this.config.animals && !thumb && !this.host.reducedMotion;
+        if (ok && !this.animals.length && this.clock >= this.nextAnimalAt) this.callAnimal(Math.random() < 0.62 ? 'deer' : 'fox');
+        for (const a of this.animals) {
+            [a.x0, a.x1] = this.viewAt(a.z);
+            for (const p of LoneAnimals.step(a, dt, Math.random)) this.prints.push(p);
+            a.prints.length = 0;
+        }
+        if (this.animals.some(a => a.done)) {
+            this.animals = this.animals.filter(a => !a.done);
+            this.nextAnimalAt = this.clock + 200 + Math.random() * 280;
+        }
+        // Footprints fill: faster the harder it snows.
+        const fill = this.printFill = 300 / (0.5 + this.config.snow);
+        for (const p of this.prints) p.age += dt;
+        if (this.prints.length && this.prints[0].age > fill) this.prints = this.prints.filter(p => p.age < fill);
+        if (this.prints.length > 500) this.prints.splice(0, this.prints.length - 500);
+    }
+
+    // The colours a visitor's coat takes here: the night's light, the tree's if it is near.
+    beastColours(a, level) {
+        const sc = this.scene, look = LoneArt.LOOKS[sc.look], T = sc.cam.tree, tint = sc.tint;
+        const amb = look.snow.map(v => v / 215);
+        const w = LoneLogic.warmAt(Math.hypot(a.x - T.x, a.z - T.z)) * Math.min(1.3, level);
+        const ALB = a.kind === 'deer'
+            ? { coat: [0.46, 0.37, 0.29], dark: [0.07, 0.06, 0.06], belly: [0.7, 0.64, 0.55], white: [0.92, 0.92, 0.9] }
+            : { coat: [0.62, 0.3, 0.13], dark: [0.07, 0.06, 0.06], belly: [0.9, 0.88, 0.84], white: [0.9, 0.9, 0.88] };
+        const lit = (alb, k = 1) => `rgb(${alb.map((v, i) => Math.round(Math.min(255, 255 * v * k * (amb[i] + tint[i] * w * 0.45)))).join(',')})`;
+        return {
+            coat: lit(ALB.coat), far: lit(ALB.coat, 0.6), dark: lit(ALB.dark), belly: lit(ALB.belly), white: lit(ALB.white),
+            warm: w, warmRim: `rgb(${tint.map(v => Math.round(255 * v * Math.min(1, 0.45 + w * 1.4))).join(',')})`,
+            coolRim: `rgb(${look.snowLit.map(v => Math.round(Math.min(255, v * 1.15))).join(',')})`,
+        };
+    }
+
+    // Paint a visitor now: rims first (the moon along its back, the tree's
+    // light on the side toward it), then the coat, then a painted texture.
+    beastSprite(a, s, level) {
+        const K = LoneAnimals.KINDS[a.kind], P = LoneAnimals.pose(a), dpr = this.dpr, pad = 0.3;
+        const k = s * dpr, W = Math.ceil((K.length + pad * 2) * k), H = Math.ceil((K.height + pad) * k);
+        const c = this.spriteC = this.spriteC && this.spriteC.width >= W && this.spriteC.height >= H ? this.spriteC : LoneArt.canvas(W + 8, H + 8);
+        const g = c.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
+        const ox = W / 2, oy = H - 2 * dpr, col = this.beastColours(a, level);
+        const toward = Math.sign(this.scene.cam.tree.x - a.x) || 1, rim = Math.max(1, 0.8 * dpr);
+        const at = (dx, dy) => g.setTransform(k * a.dir, 0, 0, -k, ox + dx, oy + dy);
+        if (col.warm > 0.03) { g.globalAlpha = Math.min(1, col.warm * 3); at(toward * rim, -rim * 0.3); LoneAnimals.draw(g, P, col, col.warmRim); }
+        g.globalAlpha = this.scene.look === 'day' ? 0.35 : 0.8; at(0, -rim); LoneAnimals.draw(g, P, col, col.coolRim);
+        g.globalAlpha = 1; at(0, 0); LoneAnimals.draw(g, P, col, null);
+        // The painted texture: dabs of lighter and darker coat.
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.45;
+        g.fillStyle = g.createPattern(this.furTile(), 'repeat'); g.fillRect(0, 0, W, H);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        return { c, W, H, ox, oy };
+    }
+    furTile() {
+        if (this.fur) return this.fur;
+        const n = 48, c = LoneArt.canvas(n, n), g = c.getContext('2d'), R = LoneLogic.rng(77);
+        g.lineCap = 'round';
+        for (let i = 0; i < 260; i++) {
+            const x = R() * n, y = R() * n, a = (R() - 0.5) * 0.5, l = 1 + R() * 1.8, light = R() < 0.5;
+            g.strokeStyle = light ? `rgba(255,240,220,${0.08 + R() * 0.1})` : `rgba(0,0,0,${0.1 + R() * 0.14})`;
+            g.lineWidth = 0.6 + R() * 0.6;
+            g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+        }
+        return (this.fur = c);
+    }
+
+    // A kind's prints and the visitor itself, cut by everything nearer
+    // than its path, out of focus as its depth is.
+    drawKind(g, kind, lens) {
+        const a = this.animals.find(b => b.kind === kind), prints = this.prints.filter(p => p.kind === kind);
+        if (!a && !prints.length) return;
+        const sc = this.scene, cam = sc.cam, dpr = this.dpr, z = LONE_PATHS[kind], panMid = this.pan('mid'), W = this.W, H = this.H;
+        const s = cam.fpx / z, look = LoneArt.LOOKS[sc.look], K = LoneAnimals.KINDS[kind];
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        const grow = (x, y, rx, up, down) => { x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx); y0 = Math.min(y0, y - up); y1 = Math.max(y1, y + down); };
+        const pts = prints.map(p => ({ p, x: LoneLogic.sx(cam, p.x, p.z) + panMid, y: LoneLogic.groundY(cam, p.x, p.z) }));
+        for (const q of pts) grow(q.x, q.y, 3, 3, 3);
+        let ax = 0, ay = 0;
+        if (a) { ax = LoneLogic.sx(cam, a.x, z) + panMid; ay = LoneLogic.groundY(cam, a.x, z); grow(ax, ay, (K.length / 2 + 0.3) * s, (K.height + 0.3) * s, 4); }
+        const bx = Math.max(0, Math.floor(x0)), by = Math.max(0, Math.floor(y0)), bx1 = Math.min(W, Math.ceil(x1)), by1 = Math.min(H, Math.ceil(y1));
+        if (bx1 <= bx || by1 <= by) return;
+        const bw = bx1 - bx, bh = by1 - by, B = this.beast, bg = B.getContext('2d');
+        bg.setTransform(1, 0, 0, 1, 0, 0); bg.globalAlpha = 1; bg.globalCompositeOperation = 'source-over';
+        bg.clearRect(bx * dpr, by * dpr, bw * dpr, bh * dpr);
+        // Prints: little dents, shadowed, fading as the snow fills them.
+        bg.setTransform(dpr, 0, 0, dpr, 0, 0);
+        bg.fillStyle = LoneArt.css(LoneArt.lerp(look.shadow, look.snow, 0.3));
+        const r0 = Math.max(0.7, s * (kind === 'deer' ? 0.05 : 0.035));
+        for (const { p, x, y } of pts) {
+            const f = 1 - p.age / this.printFill;
+            bg.globalAlpha = Math.max(0, f * f) * 0.8;
+            bg.beginPath(); bg.ellipse(x, y, r0, r0 * 0.45, 0, 0, Math.PI * 2); bg.fill();
+        }
+        bg.globalAlpha = 1;
+        if (a) {
+            const sp = this.beastSprite(a, s, this.level());
+            bg.setTransform(1, 0, 0, 1, 0, 0);
+            const tilt = Math.atan2(LoneLogic.groundY(cam, a.x + 0.5, z) - LoneLogic.groundY(cam, a.x - 0.5, z), s);
+            bg.translate(ax * dpr, ay * dpr); bg.rotate(tilt * 0.6);
+            bg.drawImage(sp.c, 0, 0, sp.W, sp.H, -sp.ox, -sp.oy, sp.W, sp.H);
+            bg.setTransform(1, 0, 0, 1, 0, 0);
+            // Where it first shows on the screen (for the smoke test: at an edge, never popping in).
+            const sx0 = ax - (K.length / 2) * s, sx1 = ax + (K.length / 2) * s;
+            if (!a.seen && sx1 > 0 && sx0 < W) a.seen = { x0: sx0, x1: sx1, W, state: a.state };
+        }
+        // Everything nearer than its path in front of it.
+        bg.setTransform(1, 0, 0, 1, 0, 0); bg.globalCompositeOperation = 'destination-out';
+        bg.drawImage(sc.masks[kind], (bx - panMid) * 0.5, by * 0.5, bw * 0.5, bh * 0.5, bx * dpr, by * dpr, bw * dpr, bh * dpr);
+        bg.globalCompositeOperation = 'source-over';
+        // Out of focus as its depth is.
+        const r = LoneLogic.cocR(cam, z, lens) * dpr;
+        if (r > 1.2) {
+            const k = Math.max(0.06, Math.min(1, 1.6 / r)), t = this.blurC = this.blurC || LoneArt.canvas(8, 8);
+            const tw = Math.max(1, Math.ceil(bw * dpr * k)), th = Math.max(1, Math.ceil(bh * dpr * k));
+            if (t.width < tw || t.height < th) { t.width = Math.max(t.width, tw); t.height = Math.max(t.height, th); }
+            const tg = t.getContext('2d'); tg.clearRect(0, 0, tw, th); tg.imageSmoothingQuality = 'high';
+            tg.drawImage(B, bx * dpr, by * dpr, bw * dpr, bh * dpr, 0, 0, tw, th);
+            g.imageSmoothingQuality = 'high';
+            g.drawImage(t, 0, 0, tw, th, bx * dpr, by * dpr, bw * dpr, bh * dpr);
+        } else g.drawImage(B, bx * dpr, by * dpr, bw * dpr, bh * dpr, bx * dpr, by * dpr, bw * dpr, bh * dpr);
+    }
+
+
     // ---- The frame ------------------------------------------------------------------------------
 
     pan(name) { return -(this.scroll - 0.5) * LoneLogic.PAN[name] * this.W; }
@@ -439,6 +592,7 @@ class LoneTreeAnimationManager {
         this.composite(level);
         this.foreFlakes = this.wants('glints');
         if (this.flakes.length || this.flakeWant()) this.stepFlakes(dt);
+        this.stepAnimals(dt);
         this.draw(dt, level);
         if (this.fade) { this.fade.t += raw; if (this.fade.t >= this.fade.dur) this.fade = null; }
         this.baker.pump(thumb ? 40 : 2);
@@ -453,7 +607,7 @@ class LoneTreeAnimationManager {
     }
 
     moving() {
-        return this.flakes.length > 0 || LoneLogic.moving(this.config.pattern) || this.wants('glints') && this.glints.length > 0
+        return this.flakes.length > 0 || this.animals.length > 0 || LoneLogic.moving(this.config.pattern) || this.wants('glints') && this.glints.length > 0
             || !!this.lightUp || !!this.tap || !!this.fade || !!this.pending || !this.scene.done || this.baker.queue.size > 0
             || Math.abs(Math.log(this.focus / this.focusTarget())) > 0.002 || this.config.focus === 'breathing';
     }
@@ -555,6 +709,10 @@ class LoneTreeAnimationManager {
                 drawn++;
             }
         }
+        // A visitor behind the tree passes behind its bulbs too.
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+        for (const kind of Object.keys(LONE_PATHS)) if (LONE_PATHS[kind] >= cam.tree.z) this.drawKind(g, kind, lens);
+        g.globalCompositeOperation = 'lighter';
         // The bulbs: sharp points with a glow when the tree is in focus,
         // discs the size their distance makes them when it isn't.
         const pattern = this.host.reducedMotion && this.config.pattern !== 'steady' ? 'slow-fade' : this.config.pattern;
@@ -591,6 +749,8 @@ class LoneTreeAnimationManager {
             drawn++;
         }
         g.globalAlpha = 1;
+        g.globalCompositeOperation = 'source-over';
+        for (const kind of Object.keys(LONE_PATHS)) if (LONE_PATHS[kind] < cam.tree.z) this.drawKind(g, kind, lens);
         // Snow behind the boughs, then the boughs, then the snow in front of them.
         const T = cam.tree, tc = { x: this.treePx.x + panMid, y: (this.treePx.top + this.treePx.foot) / 2 }, th = this.treePx.foot - this.treePx.top;
         const foreZ = LoneLogic.layerDepths(cam).fore;
@@ -646,8 +806,13 @@ class LoneTreeAnimationManager {
             done: sc.done, pending: !!this.pending, flakes: this.flakes.length, want: this.flakeWant(), bulbs: this.bulbs.length,
             frames: this.stats.frames, composites: this.stats.composites, builds: this.stats.builds, drawn: this.stats.drawn,
             shape: this.config.shape, lights: this.config.lights, pattern: this.config.pattern, glints: this.glints.length,
+            animals: this.animals.map(a => ({ kind: a.kind, state: a.state, x: +a.x.toFixed(2), sx: +(LoneLogic.sx(sc.cam, a.x, a.z) + this.pan('mid')).toFixed(1), spawnX: a.spawnX, x0: a.x0, x1: a.x1, seen: a.seen || null, stops: a.stops })),
+            prints: this.prints.length,
         };
     }
 }
 
+// The visitors' paths: the depth (m) each walks across the slope at. The
+// deer behind the tree, the fox in front of it.
+const LONE_PATHS = { deer: 46, fox: 30 };
 const LONE_SHAPE_NAMES = { round: '⚪ Round', hexagon: '⬡ Six blades', octagon: '🛑 Eight blades', snowflake: '❄️ Snowflake', star: '⭐ Star', tree: '🎄 Little tree' };

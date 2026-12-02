@@ -298,6 +298,8 @@ const LoneArt = (() => {
         const mn = margin('near');
         const near = makeLayer('near', depths.near, { x0: -mn, y0: 0, x1: W + mn, y1: H }, ps, null);
         paintNear(near, cam, lay, look, moonSide);
+        // The bank and the big firs are in front of every path.
+        for (const m of o.masks || []) m.g.drawImage(near.ambU, near.x0, near.y0, near.w, near.h);
 
         // ---- fore: boughs hanging in front of the lens ----
         const mo = margin('fore');
@@ -516,14 +518,23 @@ const LoneArt = (() => {
         // Christmas Eve: a sleigh's runners and the reindeer's hooves, in a
         // curve that begins and ends in the middle of the snow.
         if (o.festive) paintSleighTrack(L, cam, lay, look, tint);
-        // Firs far to near, the tree among them.
+        // Firs far to near, the tree among them. Each is also filled into
+        // the masks of the paths behind it, so a visitor walking there
+        // passes behind it.
+        const mask = (z, S, px, py) => {
+            for (const m of o.masks || []) {
+                if (z >= m.z) continue;
+                m.g.save(); m.g.translate(px, py); m.g.fillStyle = '#fff'; m.g.fill(S.body); m.g.fill(S.snow); m.g.fill(S.trunk); m.g.restore();
+            }
+        };
         const items = [...lay.firs.filter(f => f.layer === 'mid'), { tree: true, z: T.z, x: T.x }].sort((a, b) => b.z - a.z);
         const bulbsPx = lay.bulbs.filter(b => !b.star).map(b => ({ b, p: LoneLogic.project(cam, b.x, b.y, b.z) }));
         for (const f of items) {
             if (f.tree) {
                 const [px, py] = LoneLogic.project(cam, T.x, T.y, T.z), hp = cam.fpx * T.h / T.z, wp = cam.fpx * T.r * 2.15 / T.z;
                 const bulbs = bulbsPx.map(({ b, p }) => ({ dx: p[0] - px, dy: p[1] - py, front: b.front, rp: cam.fpx * 0.42 / b.z }));
-                paintFir(L, { seed: lay.seed * 3 + 11 }, px, py + 1, hp, wp, look, { warm: 1, side: 0, moonSide }, { hero: true, bulbs, snow: 0.95 });
+                const S = paintFir(L, { seed: lay.seed * 3 + 11 }, px, py + 1, hp, wp, look, { warm: 1, side: 0, moonSide }, { hero: true, bulbs, snow: 0.95 });
+                mask(T.z, S, px, py + 1);
                 if (o.festive === 'day') paintPresents(L, cam, lay, look);
                 continue;
             }
@@ -532,7 +543,8 @@ const LoneArt = (() => {
             if (px + wp < L.x0 || px - wp > L.x0 + L.w) continue;
             const d = Math.hypot(f.x - T.x, f.z - T.z), w = LoneLogic.warmAt(Math.max(0, d - f.w * 0.4));
             const side = f.z > T.z + 1 && Math.abs(f.x - T.x) < 3 ? 0 : (T.x > f.x ? 1 : -1) * clamp(Math.abs(f.x - T.x) / Math.max(1, d) * 1.4, 0, 1);
-            paintFir(L, f, px, py + 1.5, hp, wp, look, { warm: w, side, moonSide }, { haze: haze(look, f.z) * 0.9 });
+            const S = paintFir(L, f, px, py + 1.5, hp, wp, look, { warm: w, side, moonSide }, { haze: haze(look, f.z) * 0.9 });
+            mask(f.z, S, px, py + 1.5);
             // The snow piled round its foot.
             const fr = wp * 0.55;
             gA.fillStyle = css(tint(f.z, lerp(look.snow, look.snowLit, 0.5)));

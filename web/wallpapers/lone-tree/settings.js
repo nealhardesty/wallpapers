@@ -16,6 +16,7 @@ WP.schema('lone-tree', [
     { key: 'snow', label: 'Snow', type: 'range', min: 0, max: 1, step: 0.05, scale: 100, unit: '%', digits: 0 },
     { key: 'wind', label: 'Wind', type: 'range', min: 0, max: 1, step: 0.05, scale: 100, unit: '%', digits: 0 },
     { key: 'moon', label: 'Moon', type: 'toggle', help: 'Faint, in its real phase.' },
+    { key: 'animals', label: 'Animals', type: 'toggle', help: 'Now and then, rarely, a deer or a fox crosses the slope, and leaves its prints in the snow.' },
     { key: 'festive', label: 'Christmas Eve', type: 'toggle', help: 'From five on Christmas Eve the star burns brighter and a sleigh’s tracks appear in the snow; presents on the day.' },
     { key: 'touch', label: 'Touch', type: 'toggle', help: 'Tap to focus. Off ignores touch.' },
 ]);

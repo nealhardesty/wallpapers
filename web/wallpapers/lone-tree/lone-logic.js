@@ -249,15 +249,16 @@ const LoneLogic = (() => {
             return [x, z];
         };
         const R0 = R() * TAU;
+        // Walked at an even stride along the path (by its length, not its parameter).
         let len = 0, prev = path(0);
-        const pts = [prev];
-        for (let i = 1; i <= 200; i++) { const p = path(i / 200); len += Math.hypot(p[0] - prev[0], p[1] - prev[1]); pts.push(p); prev = p; }
+        const pts = [prev], cum = [0];
+        for (let i = 1; i <= 400; i++) { const p = path(i / 400); len += Math.hypot(p[0] - prev[0], p[1] - prev[1]); pts.push(p); cum.push(len); prev = p; }
         const stride = 0.74;
-        for (let d = 0, n = 0; d < len; d += stride, n++) {
-            const s = d / len, i = Math.min(199, Math.floor(s * 200));
-            const [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
-            const ang = Math.atan2(z1 - z0, x1 - x0), side = n % 2 ? 1 : -1;
-            prints.push({ x: x0 - Math.sin(ang) * 0.13 * side, z: z0 + Math.cos(ang) * 0.13 * side, ang, side });
+        for (let d = 0, n = 0, i = 0; d < len; d += stride, n++) {
+            while (i < 399 && cum[i + 1] < d) i++;
+            const u = (d - cum[i]) / Math.max(1e-9, cum[i + 1] - cum[i]), [x0, z0] = pts[i], [x1, z1] = pts[i + 1];
+            const ang = Math.atan2(z1 - z0, x1 - x0), side = n % 2 ? 1 : -1, x = mix(x0, x1, u), z = mix(z0, z1, u);
+            prints.push({ x: x - Math.sin(ang) * 0.13 * side, z: z + Math.cos(ang) * 0.13 * side, ang, side });
         }
         // Trampled snow round the tree where they walked about it.
         const trample = [];

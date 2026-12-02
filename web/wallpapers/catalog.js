@@ -141,7 +141,7 @@
           ] },
         // One lit tree on a snowy hillside at night, photographed: painted plates in depth layers, the shared lens (SPEC §10.48).
         { id: 'lone-tree', name: 'Lone Tree', icon: '🌲', accent: '#ffc77a', background: '#070b1c',
-          scripts: ['bokeh-christmas/bokeh-optics.js', 'lone-tree/lone-logic.js', 'lone-tree/lone-art.js', 'lone-tree/lone-tree.js'],
+          scripts: ['bokeh-christmas/bokeh-optics.js', 'lone-tree/lone-logic.js', 'lone-tree/lone-art.js', 'lone-tree/lone-animals.js', 'lone-tree/lone-tree.js'],
           make: host => new LoneTreeAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['glints', 'medium']],
           keys: [
