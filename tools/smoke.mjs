@@ -3190,7 +3190,7 @@ const STAGE_CHECKS = {
             if (sung.loud < 3 || !await counts(`m.cast.fx.filter(f => f.kind === 'note').length >= 2`)) record(`the carollers: ${JSON.stringify(sung)}, and too few notes`);
             await shoot('humbug-lane-carols');
             // The tavern, the church and the square, wherever they are down the street.
-            const goTo = async kind => { const ok = await counts(`(() => { m.street.ensure(m.cam + 4000); const l = m.street.lots.find(l => l.kind === '${kind}' && l.x > m.cam + 60); if (!l) return false; m.cam = l.x + l.w / 2 - m.F.view / 2; return true; })()`); await sleep(700); return ok; };
+            const goTo = async kind => { const ok = await counts(`(() => { m.street.ensure(m.cam + 4000); const l = m.street.lots.find(l => l.kind === '${kind}' && l.x > m.cam + 60); if (!l) return false; m.cam = l.x + l.w / 2 - m.F.view / 2; return true; })()`); await sleep(700); await waitFor(() => counts('m.queue.length === 0'), 20000); return ok; };      // (drawn before the tap: a sprite brushed afterwards is a new one, and forgets the tap)
             // (The one goTo brought to the middle, not one half off the edge.)
             const onLot = (kind, expr) => counts(`(() => { const it = [...m.items.lot.values()].filter(it => it.s.kind === '${kind}').sort((a, b) => Math.abs(m.sx('lot', a.x + a.s.w / 2) - innerWidth / 2) - Math.abs(m.sx('lot', b.x + b.s.w / 2) - innerWidth / 2))[0]; const s = it.s, at = (x, y) => ({ x: m.sx('lot', it.x) + x * m.F.ppm, y: m.F.layers.lot.footY - y * m.F.ppm }); return (${expr}); })()`);
             if (!await goTo('pub')) return record('no tavern in 4 km');
@@ -3274,7 +3274,8 @@ const STAGE_CHECKS = {
             if (!await stageWith('humbug-lane', null, '&seed=7')) return record('not ready');
             await sleep(400);
             const state = `({ bakes: m.bakes, first: m.street.lots[0].seed, lots: m.street.lots.slice(0, 8).map(l => l.kind).join(), sprite: [...m.items.lot.values()][0].spr.cv.width, style: m.config.style, ents: m.cast.ents.length })`;
-            const set = change => counts(`(m.applySettings({ ...m.config, ...${JSON.stringify(change)} }), 0)`);
+            // (A slow runner may not have laid the new street out yet: wait for its first lots.)
+            const set = async change => { await counts(`(m.applySettings({ ...m.config, ...${JSON.stringify(change)} }), 0)`); await waitFor(() => counts('!!(m.items.lot && m.items.lot.size)'), 8000); };
             const a = await counts(state);
             await set({ snowfall: 2, wind: 1.5, people: 2, cats: 12, speed: 2 }); await sleep(200);
             const b = await counts(state);
@@ -3299,12 +3300,12 @@ const STAGE_CHECKS = {
             await counts(`(it => { it.on[0] = !it.on[0]; })([...m.items.lot.values()].find(it => it.on.length))`);
             const before = await counts(who);
             const looks = [];
-            for (let i = 0; i < 4; i++) { looks.push(await counts('m.nextLook()')); await sleep(250); if (await evaluate(DRAWN) < 10) record(`after L (${looks.at(-1)}): barely drawn`); }
+            for (let i = 0; i < 4; i++) { looks.push(await counts('m.nextLook()')); await sleep(250); await waitFor(() => counts('!!(m.items.lot && m.items.lot.size)'), 8000); if (await evaluate(DRAWN) < 10) record(`after L (${looks.at(-1)}): barely drawn`); }
             if (new Set(looks).size !== 4 || await counts('m.config.style') !== 'painted') record(`L: ${looks.join(', ')}`);
             const again = await counts(who);
             if (again.bound !== before.bound || again.on !== before.on) record(`drawn again four times: ${before.bound} at home became ${again.bound}; windows ${again.on === before.on ? 'kept' : 'changed'}`);
             // And four more with no frame between them (a slow machine, a held key).
-            await counts('(m.nextLook(), m.nextLook(), m.nextLook(), m.nextLook(), 0)'); await sleep(400);
+            await counts('(m.nextLook(), m.nextLook(), m.nextLook(), m.nextLook(), 0)'); await sleep(400); await waitFor(() => counts('!!(m.items.lot && m.items.lot.size)'), 8000);
             const fast = await counts(who);
             if (fast.bound !== before.bound || fast.on !== before.on) record(`four looks in one frame: ${before.bound} at home became ${fast.bound}; windows ${fast.on === before.on ? 'kept' : 'changed'}`);
             return true;
@@ -3315,6 +3316,7 @@ const STAGE_CHECKS = {
             const state = `({ bakes: m.bakes, W: m.F.W, ppm: m.F.ppm, lots: m.items.lot.size, canvas: m.canvas.width, walker: (() => { const e = m.cast.ents.find(e => e.kind === 'person' && e.moving && !e.skater); return e ? m.F.yb - m.F.y(e.z) : null; })(), flakes: m.flakes.every(f => f.x <= m.F.W + 8) })`;
             const a = await counts(state), height = await evaluate('innerHeight');
             await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1900, height, deviceScaleFactor: 1, mobile: false }); await sleep(500);
+            await waitFor(() => counts(`m.items.lot.size > ${a.lots}`), 8000);      // (a slow runner takes a few frames to lay out the new width)
             const b = await counts(state);
             if (b.W !== 1900 || b.bakes !== a.bakes || Math.abs(b.ppm - a.ppm) > 1e-9 || b.lots <= a.lots) record(`wider: ${JSON.stringify({ a, b })}`);
             await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 1100, deviceScaleFactor: 1, mobile: false }); await sleep(600);
