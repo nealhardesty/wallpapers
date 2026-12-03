@@ -1246,6 +1246,77 @@ const STAGE_CHECKS = {
     // and go out the other side, and the bear stands by the tree; a saved
     // animals: false is off; density thins the snow gradually; still
     // and steady, it sends no frames.
+    // Im-paw-sible Tower (SPEC §10.49): alive on frame one, the autoplay
+    // climbs and clears a stage with a friend for every treat, a key takes
+    // over and the autoplay comes back, the villains take turns, the
+    // December tree, October's pumpkins, a phone held upright, Game Boy.
+    'impawsible-tower': [
+        ['alive on frame one; the autoplay climbs, collects a friend for every treat, and clears the stage; the level is finishable by every hero', async () => {
+            if (!await stageWith('impawsible-tower', { configVersion: 1 }, '&seed=7&date=2026-06-20')) return record('not ready');
+            const first = await evaluate(`(m => ({ frames: WP.host.frames.count, phase: m.game.phase, hazards: m.game.hazards.length, x: m.game.hero.x, startX: m.game.level.start.x, s: m.s, W: m.W, towers: m.game.level.towers.length }))(WP.stage.manager)`);
+            if (first.frames > 12 || first.phase !== 'play' || first.hazards < 1 || first.x === first.startX) record(`not alive on frame one: ${JSON.stringify(first)}`);
+            if (first.towers < 2 || first.s < 2) record(`a desktop stage: ${JSON.stringify(first)}`);
+            await shoot('impawsible-tower-play');
+            const run = await evaluate(`(m => { const g = m.game, start = g.stats.clears, seen = { mismatch: 0, floors: new Set() };
+                for (let i = 0; i < 60 * 240 && g.stats.clears === start; i++) { g.step(); if (g.collected !== g.friends.length) seen.mismatch++; if (g.hero.state === 'ground') seen.floors.add(g.floorOf(g.hero.y)); }
+                return { clears: g.stats.clears - start, treats: g.collected, friends: g.friends.length, mismatch: seen.mismatch, floors: seen.floors.size, F: g.level.F };
+            })(WP.stage.manager)`);
+            if (run.clears < 1 || run.floors < run.F) record(`the autoplay didn't climb and clear the stage: ${JSON.stringify(run)}`);
+            if (run.mismatch || run.treats < 1 || run.friends !== run.treats) record(`a friend for every treat: ${JSON.stringify(run)}`);
+            const ok = await evaluate(`(m => Object.keys(QuestArt.HEROES).filter(k => !TowerLogic.finishable(m.game.level, TowerLogic.moves(k, QuestArt.HEROES[k].speed))))(WP.stage.manager)`);
+            if (ok.length) record(`can't finish this level: ${ok.join(', ')}`);
+            await sleep(400);
+            await shoot('impawsible-tower-clear');
+            console.log(`    impawsible-tower: cleared a ${run.F}-floor stage with ${run.treats} treats and ${run.friends} friends`);
+            return true;
+        }],
+        ['a key takes over at once and the autoplay comes back after ten quiet seconds; a tap jumps; N brings the next villain', async () => {
+            if (!await stageWith('impawsible-tower', { configVersion: 1 }, '&seed=7&date=2026-06-20')) return record('not ready');
+            await evaluate(`(g => { g.phase = 'play'; })(WP.stage.manager.game)`);
+            await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+            await sleep(300);
+            const held = await evaluate(`(g => ({ manual: g.manual.active, dir: g.manual.dir }))(WP.stage.manager.game)`);
+            await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+            if (!held.manual || held.dir !== 1) record(`an arrow didn't take over: ${JSON.stringify(held)}`);
+            const back = await evaluate(`(g => { for (let i = 0; i < 60 * 9; i++) g.step(); const nine = g.manual.active; for (let i = 0; i < 60 * 2; i++) g.step(); return { nine, eleven: g.manual.active }; })(WP.stage.manager.game)`);
+            if (!back.nine || back.eleven) record(`the autoplay's return: ${JSON.stringify(back)}`);
+            const W = await evaluate('innerWidth'), H = await evaluate('innerHeight');
+            await mouse('mousePressed', W / 2, H / 2); await mouse('mouseReleased', W / 2, H / 2);
+            await sleep(200);
+            if (!await evaluate('WP.stage.manager.game.manual.active')) record('a tap did not take over');
+            const villains = [await evaluate('WP.stage.manager.game.villainKey')];
+            for (let i = 0; i < 3; i++) { await press('n'); villains.push(await evaluate('WP.stage.manager.game.villainKey')); }
+            if (new Set(villains).size !== villains.length) record(`the villains didn't take turns: ${villains.join(', ')}`);
+            if (await evaluate(`localStorage.getItem('wp:impawsible-tower')`) !== '{"configVersion":1}') record('a key or a game changed the settings');
+            return true;
+        }],
+        ['December: the Christmas tree, garland and tinsel, the star and the lights; October: pumpkins and bats', async () => {
+            if (!await stageWith('impawsible-tower', { configVersion: 1 }, '&seed=7&date=2026-12-20')) return record('not ready in December');
+            const tree = await evaluate(`(m => ({ room: m.game.room, garland: m.game.level.segs.filter(s => s.garland).length, tinsel: m.game.level.climbs.filter(c => c.kind === 'tinsel').length, star: !!m.painted.deco.star, twinkles: m.painted.deco.twinkles.length, lights: m.painted.deco.lights.length, season: m.painted.deco.season }))(WP.stage.manager)`);
+            if (tree.room !== 'tree' || tree.garland < 3 || tree.tinsel < 3 || !tree.star || tree.twinkles < 20 || tree.lights < 10 || tree.season !== 'christmas') record(`the tree: ${JSON.stringify(tree)}`);
+            await shoot('impawsible-tower-tree');
+            if (!await stageWith('impawsible-tower', { configVersion: 1, room: 'library' }, '&seed=7&date=2026-10-20')) return record('not ready in October');
+            const oct = await evaluate(`(m => ({ season: m.painted.deco.season, bats: !!m.painted.deco.bats, flying: m.bats.length, windows: m.painted.deco.windows.filter(w => w.bats).length }))(WP.stage.manager)`);
+            if (oct.season !== 'halloween' || !oct.bats || oct.flying < 1 || oct.windows < 1) record(`October: ${JSON.stringify(oct)}`);
+            await shoot('impawsible-tower-october');
+            return true;
+        }],
+        ['a phone held upright: one tall tower, the ground above the gesture bar; Game Boy greens', async () => {
+            await cdp.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2.625, mobile: true });
+            try {
+                if (!await stageWith('impawsible-tower', { configVersion: 1 }, '&seed=7&date=2026-06-20&host=android')) return record('not ready on a phone');
+                const phone = await evaluate(`(m => ({ towers: m.game.level.towers.length, floors: m.game.level.F, ground: m.game.level.yG * m.s, limit: (innerHeight - WP.host.insets.bottom) * devicePixelRatio, inset: WP.host.insets.bottom }))(WP.stage.manager)`);
+                if (phone.towers !== 1 || phone.floors < 6 || !(phone.inset > 0) || phone.ground > phone.limit) record(`upright: ${JSON.stringify(phone)}`);
+                await shoot('impawsible-tower-phone');
+            } finally { await cdp.send('Emulation.clearDeviceMetricsOverride'); }
+            if (!await stageWith('impawsible-tower', { configVersion: 1, palette: 'gameboy' }, '&seed=7&date=2026-06-20')) return record('not ready in Game Boy');
+            await sleep(300);
+            const [r, g, b] = await evaluate(AVERAGE);
+            if (!(g > r && g > b)) record(`Game Boy isn't green: ${r}, ${g}, ${b}`);
+            await shoot('impawsible-tower-gameboy');
+            return true;
+        }],
+    ],
     'lone-tree': [['painted and lit: the pool warmer than the shadows, a tap focuses there, R racks, aperture 0', async () => {
         const st = () => evaluate('JSON.parse(JSON.stringify(WP.stage.manager.debugState()))');
         const quiet = { configVersion: 1, sky: 'night', snow: 0, animals: 'off' };

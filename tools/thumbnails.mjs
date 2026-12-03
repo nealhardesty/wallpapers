@@ -80,6 +80,9 @@ OVERRIDES['bokeh-christmas'] = { configVersion: 1, scene: 'mantel' };
 OVERRIDES['lone-tree'] = { configVersion: 1, sky: 'night' };
 PARAMS['lone-tree'] = '&date=2026-12-20T20:00&seed=7';
 SETTLE_MS['lone-tree'] = 9000;
+// Im-paw-sible Tower: a summer's day in the toy box, a few seconds into the climb.
+OVERRIDES['impawsible-tower'] = { configVersion: 1, room: 'toybox' };
+PARAMS['impawsible-tower'] = '&date=2026-06-20T12:00&seed=7';
 // One big hiragana card, held on its question, so the glyph reads in a tile.
 OVERRIDES.kotoba = { configVersion: 1, katakana: 0, words: 0, phrases: 0, signs: 0, kanaSets: ['basic'], cardSize: 1.6, textSize: 1.3, questionSeconds: 60, timer: false };
 

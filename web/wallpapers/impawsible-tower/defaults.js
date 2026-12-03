@@ -1,0 +1,31 @@
+// Default settings for Im-paw-sible Tower (SPEC §10.49). Saved settings
+// store only what differs from these (SPEC §4.1).
+WP.defaults('impawsible-tower', {
+    configVersion: 1,
+
+    // Who climbs
+    hero: 'cats',          // cats | everyone | any of Pixel Quest's heroes
+    heroVariant: 0,        // the look, for one chosen hero
+    hat: 'none',           // any of Pixel Quest's hats
+
+    // Who took the treats, and where
+    villain: 'rotate',     // rotate (a new one each game) | trashpanda | vacuumort | ...
+    room: 'tour',          // tour (up through the house) | one room
+    levels: 'mixed',       // mixed | handcrafted | generated
+    xmasTree: true,        // December opens on the Christmas tree
+    seasonal: true,        // pumpkins in October, lights in December...
+
+    // Challenge
+    difficulty: 'normal',  // peaceful | easy | normal | hard
+    gameSpeed: 1,
+    distractions: true,    // yarn and string: very tempting
+
+    // Look
+    palette: 'none',
+    hud: 'subtle',         // off | subtle | full
+    bubbles: true,
+
+    // Playing along
+    keyboard: true,
+    touch: true,
+});
