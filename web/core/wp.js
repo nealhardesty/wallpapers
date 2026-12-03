@@ -35,6 +35,8 @@
         const query = new URLSearchParams(search);
         const params = {};
         for (const key of WP.PARAMS) if (query.has(key)) params[key] = query.get(key);
+        // An old link, or a native host's saved pick, by a wallpaper's old id.
+        if (params.w) params.w = WP.renamedId(params.w);
         return params;
     };
 
@@ -144,6 +146,48 @@
         return { configVersion: defaults.configVersion ?? 0, ...changed };
     };
 
+    // Wallpapers that changed their id (SPEC §4.2, "Renamed wallpapers"):
+    // old id → the new one, the configVersion its settings had under the old
+    // id (`was`) and the one they have now. Painted Village became Christmas
+    // Village on 2026-12-03, taking the id of the flat village it replaced.
+    WP.RENAMED = { 'painted-village': { id: 'christmas-village', was: 1, version: 2 } };
+    WP.renamedId = id => WP.RENAMED[id]?.id ?? id;
+
+    // What a rename does to stored entries ({ 'wp:…': value }), as changes
+    // ({ key: value, or null to remove }). The choice (wp:current and each
+    // display's), the settings (wp:<id>), the state (wp:<id>:*) and the
+    // Auto tier's memory (wp:perf:<id>) move to the new id, replacing what
+    // the new id held before (another wallpaper's). Settings the new id
+    // holds from another configVersion with nothing to move over are that
+    // other wallpaper's, and go. Run again, it changes nothing.
+    WP.migrate = entries => {
+        const changes = {};
+        for (const [old, { id, was, version }] of Object.entries(WP.RENAMED)) {
+            const keys = Object.keys(entries);
+            for (const key of keys) if ((key === 'wp:current' || key.startsWith('wp:current@')) && entries[key] === old) changes[key] = id;
+            const own = name => key => key === `wp:${name}` || key.startsWith(`wp:${name}:`) || key === `wp:perf:${name}`;
+            const moving = keys.filter(own(old));
+            if (moving.length) {
+                for (const key of keys.filter(own(id))) changes[key] = null;
+                for (const key of moving) {
+                    changes[key] = null;
+                    const value = entries[key];
+                    if (key === `wp:${old}`) changes[`wp:${id}`] = value && value.configVersion === was ? { ...value, configVersion: version } : null;
+                    else changes[key.replace(old, id)] = value;
+                }
+            } else if (entries[`wp:${id}`] && entries[`wp:${id}`].configVersion !== version) changes[`wp:${id}`] = null;
+        }
+        return changes;
+    };
+
+    // An imported file's entries, renamed: what the rename drops is left
+    // out, so it never removes anything already here.
+    WP.migrated = entries => {
+        const out = { ...entries };
+        for (const [key, value] of Object.entries(WP.migrate(entries))) { if (value === null) delete out[key]; else out[key] = value; }
+        return out;
+    };
+
     // Performance tiers (SPEC §4.8). fps 0 means the display's own rate;
     // slowFps is for wallpapers declared motion: 'slow'. core/perf.js uses them.
     WP.TIERS = {
@@ -186,6 +230,13 @@
                 if (value === null || value === undefined) globalThis.localStorage.removeItem(key);
                 else globalThis.localStorage.setItem(key, JSON.stringify(value));
             } catch {}
+        },
+        // Moves what was kept under a renamed wallpaper's old id (WP.migrate).
+        migrate() {
+            let keys = [];
+            try { keys = Object.keys(globalThis.localStorage).filter(key => key.startsWith('wp:')); } catch {}
+            const entries = Object.fromEntries(keys.map(key => [key, this.get(key)]));
+            for (const [key, value] of Object.entries(WP.migrate(entries))) this.set(key, value);
         },
     };
 

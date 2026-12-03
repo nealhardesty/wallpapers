@@ -5155,6 +5155,18 @@ async function playerSuite(catalog) {
         return inherited === 'leaves' || record(`a new display showed ${inherited}, not the shared leaves`);
     });
 
+    await check('a renamed wallpaper keeps its place: Painted Village\'s choice and settings open as Christmas Village, and ?w= by the old id too', async () => {
+        await fresh(`${WEB}/index.html?display=m-aaaaaa&host=windows`, { 'wp:hinted': true, 'wp:current@m-aaaaaa': 'painted-village',
+            'wp:painted-village': { configVersion: 1, sky: 'night' }, 'wp:christmas-village': { configVersion: 1, sky: 'day', scale: 1.3 } });
+        if (await playerReady() !== 'christmas-village') return record(`showed ${await evaluate('WP.player.stage.id')}`);
+        const sky = await waitFor(() => inStage('WP.stage?.manager?.config?.sky'));
+        const kept = await evaluate("JSON.stringify(Object.keys(localStorage).filter(k => !k.startsWith('wp:perf:')).sort().map(k => [k, JSON.parse(localStorage.getItem(k))]))");
+        const want = JSON.stringify([['wp:christmas-village', { configVersion: 2, sky: 'night' }], ['wp:current@m-aaaaaa', 'christmas-village'], ['wp:hinted', true]]);
+        if (sky !== 'night' || kept !== want) return record(`sky ${sky}, storage ${kept}`);
+        await fresh(`${WEB}/index.html?w=painted-village`);
+        return await playerReady() === 'christmas-village' || record(`?w=painted-village showed ${await evaluate('WP.player.stage.id')}`);
+    });
+
     await check('] switches, persists and drops ?w= from the URL', async () => {
         // Its own start, not whatever page the checks before it left.
         await fresh(`${WEB}/index.html?w=rain`);
