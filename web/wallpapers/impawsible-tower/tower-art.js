@@ -419,11 +419,11 @@ const TowerArt = (() => {
             windowAt(g, fill, wx, wy, ww, wh, season, L.room, r, deco);
         }
         backProps(g, fill, L, look, r, season, deco);
-        if (L.room !== 'tree') for (const T of L.towers) towerFrame(fill, L, T, look);
         // The floor below the ground line, all the way to the bottom of the screen
         floor(g, fill, L, look, W, H);
         for (const c of L.climbs) climbable(g, fill, L, c, r);
         for (const s of L.segs) if (!s.ground) platform(g, fill, L, s, look, r);
+        if (L.room !== 'tree') for (const T of L.towers) towerFrame(fill, L, T, look);
         for (const p of L.puddles) {
             const s = L.segs[p.seg], y = TowerLogic.segY(s, p.x);
             fill('#a8e4fc', p.x - p.w / 2, y - 1, p.w, 1); fill('#fcfcfc', p.x - p.w / 2 + 2, y - 1, 2, 1);
@@ -518,7 +518,11 @@ const TowerArt = (() => {
         const top = night && room === 'attic' && season !== 'christmas' && season !== 'halloween' ? ['#1c2c5c', '#3c5c9c'] : sky;
         for (let i = 0; i < h; i += 2) fill(mix(top[0], top[1], i / h), x, y + i, w, 2);
         // What's outside
-        if (season === 'halloween' || (night && room === 'attic')) { fill('#fcf4c8', x + w - 11, y + 4, 6, 6); fill(mix(top[0], top[1], 0.1), x + w - 9, y + 4, 4, 4); }
+        if (season === 'halloween' || season === 'christmas' || (night && room === 'attic')) {
+            const mx = x + w - 9, my = y + 6;
+            for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (dx * dx + dy * dy <= 10 && (dx - 1.6) ** 2 + (dy + 0.8) ** 2 > 6) fill('#fcf4c8', mx + dx, my + dy, 1, 1);
+            for (let i = 0; i < 4; i++) fill('#fcfcfc', x + 3 + (i * 7) % (w - 6), y + 3 + (i * 5) % 9, 1, 1);
+        }
         if (season === 'summer' || season === 'spring') { fill('#fce848', x + 4, y + 4, 6, 6); }
         const hill = { winter: '#fcfcfc', christmas: '#e8f0fc', hearts: '#fcfcfc', autumn: '#c87838', halloween: '#1c1028', spring: '#58c838', summer: '#38a838' }[season] || '#58c838';
         for (let i = 0; i < w; i++) fill(hill, x + i, y + h - 7 + Math.round(Math.sin(i / 5) * 1.5), 1, 8);
@@ -544,9 +548,14 @@ const TowerArt = (() => {
                 // Magnets and a drawing
                 fill('#e83030', x + 12, yG - h + 10, 3, 3); fill('#3c78d8', x + 22, yG - h + 16, 3, 3);
                 fill('#fcfcfc', x + 14, yG - h * 0.5, 14, 11); fill('#f89838', x + 16, yG - h * 0.5 + 3, 6, 4); fill('#140c1c', x + 17, yG - h * 0.5 + 4, 1, 1);
-                // A clock
-                const cx = W - at(16) - 8, cy = 18;
-                fill('#fcfcfc', cx - 5, cy - 5, 10, 10); fill('#e83030', cx - 6, cy - 4, 1, 8); fill('#e83030', cx + 5, cy - 4, 1, 8); fill('#140c1c', cx, cy - 3, 1, 3); fill('#140c1c', cx, cy, 3, 1);
+                // A round wall clock, its hands at ten past ten
+                const cx = W - at(16) - 8, cy = 20;
+                for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) {
+                    const d = dx * dx + dy * dy;
+                    if (d <= 40) fill(d > 26 ? '#e83030' : '#fcfcfc', cx + dx, cy + dy, 1, 1);
+                }
+                fill('#140c1c', cx, cy - 4, 1, 4); fill('#140c1c', cx + 1, cy - 1, 3, 1); fill('#140c1c', cx - 3, cy - 2, 3, 1);
+                fill('#888898', cx, cy - 5, 1, 1); fill('#888898', cx + 5, cy, 1, 1); fill('#888898', cx, cy + 5, 1, 1); fill('#888898', cx - 5, cy, 1, 1);
                 break;
             }
             case 'pantry': {
@@ -653,11 +662,20 @@ const TowerArt = (() => {
             }
             case 'tree': {
                 treePaint(g, fill, L, r, deco);
-                // Presents at the base
-                for (let i = 0; i < 5; i++) {
-                    const c = ['#e83030', '#3c78d8', '#38a838', '#fcc800', '#a858d8'][i], w = 10 + Math.floor(r() * 6), h = 7 + Math.floor(r() * 6);
-                    const cone = L.treeCone, x = Math.round(cone.cx + (i - 2) * 22 + (r() - 0.5) * 6 - w / 2);
-                    fill(c, x, yG - h, w, h); fill('#fcfcfc', x + w / 2 - 1, yG - h, 2, h); fill('#fcfcfc', x, yG - h + Math.floor(h / 2), w, 1); fill('#fcfcfc', x + w / 2 - 3, yG - h - 2, 6, 2);
+                // Presents at the base, both sides of the trunk, ribbons and bows
+                const cone = L.treeCone, PC = [['#e83030', '#fcd800'], ['#3c78d8', '#fcfcfc'], ['#38a838', '#e83030'], ['#fcc800', '#e83030'], ['#a858d8', '#fcd800'], ['#fcfcfc', '#e83030'], ['#f88818', '#38a838']];
+                const nP = W > 300 ? 7 : 5;
+                let px = cone.cx - Math.min(cone.half * 0.9, nP * 11);
+                for (let i = 0; i < nP; i++) {
+                    const [c, rib] = PC[i % PC.length], w = 14 + Math.floor(r() * 7), h = 10 + Math.floor(r() * 7);
+                    if (Math.abs(px + w / 2 - cone.cx) < 9) px = cone.cx + 8;
+                    const x = Math.round(px);
+                    fill('#140c1c', x - 1, yG - h - 1, w + 2, h + 1);
+                    fill(c, x, yG - h, w, h); fill(shade(c, -0.25), x + w - 3, yG - h, 3, h); fill(shade(c, 0.25), x, yG - h, w, 1);
+                    fill(rib, x + Math.floor(w / 2) - 1, yG - h, 2, h); fill(rib, x, yG - h + Math.floor(h / 2) - 1, w, 2);
+                    const bx = x + Math.floor(w / 2);
+                    fill(rib, bx - 4, yG - h - 3, 3, 3); fill(rib, bx + 1, yG - h - 3, 3, 3); fill(shade(rib, -0.3), bx - 1, yG - h - 2, 2, 2);
+                    px += w + 2 + r() * 3;
                 }
                 // A fireplace with stockings beside it, room permitting
                 if (L.W > 300) {
@@ -674,41 +692,61 @@ const TowerArt = (() => {
     // The Christmas tree: tiers of dark boughs, ornaments, a star
     function treePaint(g, fill, L, r, deco) {
         const c = L.treeCone, top = c.top, base = c.base;
-        fill('#7c4c20', c.cx - 6, base - 10, 12, 10);
-        for (let y = top; y < base - 8; y++) {
-            const k = (y - top) / (base - top);
-            const tier = ((y - top) % 26) / 26;
-            // Never narrower than the garland it carries
-            const hw = Math.min((y - top) * 1.1 + 2, (30 + (c.half - 30) * k) * (0.86 + tier * 0.18));
-            fill(tier < 0.5 ? '#186838' : '#105028', c.cx - hw, y, hw * 2, 1);
-            if (tier > 0.9) { fill('#0c3c1c', c.cx - hw, y, hw * 2, 1); }
-        }
-        // Needles' texture
-        for (let i = 0; i < c.half * 6; i++) {
-            const y = top + r() * (base - top - 10), k = (y - top) / (base - top), x = c.cx + (r() * 2 - 1) * c.half * k * 0.9;
-            fill(r() < 0.5 ? '#28884c' : '#0c4020', x, y, 1, 2);
-        }
-        // Ornaments and lights (the lights twinkle in the frame)
-        for (let i = 0; i < c.half * 0.5; i++) {
-            const y = top + 14 + r() * (base - top - 30), k = (y - top) / (base - top), x = c.cx + (r() * 2 - 1) * c.half * k * 0.78;
-            const col = ['#e83030', '#fcc800', '#3c78f8', '#d8d8e8', '#a858d8'][Math.floor(r() * 5)];
-            fill(col, x - 1, y, 3, 3); fill('#fcfcfc', x - 1, y, 1, 1);
-        }
-        // Strings of lights swagged across the boughs, sagging between
-        let n = 0;
-        for (let y0 = top + 16; y0 < base - 14; y0 += 15) {
-            const k = (y0 - top) / (base - top), hw = c.half * k * 0.86;
-            for (let x = -hw; x <= hw; x += 5) {
-                const sag = Math.sin(((x + hw) / 22) * Math.PI) ;
-                const y = y0 + Math.abs(sag) * 4 + (x / hw) * 3;
-                fill('#0c3018', c.cx + x, y - 1, 5, 1);
-                deco.twinkles.push({ x: Math.round(c.cx + x), y: Math.round(y), c: n++ % 5, p: r() * 6 });
+        // The trunk
+        fill('#6c3c18', c.cx - 5, base - 14, 10, 14);
+        // Boughs in tiers: each flares out to drooping, snow-dusted tips, lit
+        // on the left and in shade on the right
+        const TH = Math.max(18, Math.round((base - top) / Math.max(5, Math.round((base - top) / 30))));
+        const coneHW = y => Math.min((y - top) * 1.1 + 2, 30 + (c.half - 30) * (y - top) / (base - top));
+        for (let y = top; y < base - 10; y++) {
+            const t = Math.floor((y - top) / TH), u = ((y - top) % TH) / TH;
+            const hw = Math.max(1, coneHW(y) * (0.66 + 0.34 * u));
+            const x0 = Math.round(c.cx - hw), w = Math.round(hw * 2);
+            fill('#186c38', x0, y, w, 1);
+            fill('#22844a', x0, y, Math.round(w * 0.32), 1);
+            fill('#0e4c26', x0 + Math.round(w * 0.7), y, w - Math.round(w * 0.7), 1);
+            if (u < 0.12 && t > 0) fill('#0a3c1e', x0 + 2, y, w - 4, 1);
+            // The tier's hem: tips hanging down, dusted with snow
+            if (u > 0.9) for (let x = x0; x < x0 + w; x += 4) {
+                const drop = 1 + ((x * 7 + t) % 3);
+                fill('#186c38', x, y, 3, drop + 1);
+                if ((x + t * 3) % 12 < 4) fill(x < c.cx ? '#e8f4ec' : '#98c0a8', x + 1, y + drop, 1, 1);
+                else fill(x < c.cx ? '#38a868' : '#145c30', x + 1, y + drop, 1, 1);
             }
         }
+        // Needles
+        for (let i = 0; i < c.half * 5; i++) {
+            const y = top + 4 + r() * (base - top - 16), hw = coneHW(y) * 0.85, x = c.cx + (r() * 2 - 1) * hw;
+            fill(x < c.cx ? '#2c9c58' : '#0a3c1e', x, y, 1, 2);
+        }
+        // Baubles: round, a cap, a highlight
+        const COL = [['#e83030', '#a81818'], ['#fcc800', '#c88800'], ['#3c78f8', '#1c3ca8'], ['#d8d8e8', '#9898b0'], ['#38c8a8', '#188868']];
+        const spots = [];
+        for (let i = 0; i < c.half * 0.32; i++) {
+            const y = Math.round(top + 18 + r() * (base - top - 34)), hw = coneHW(y) * 0.78, x = Math.round(c.cx + (r() * 2 - 1) * hw);
+            if (spots.some(([a, b]) => Math.abs(a - x) < 9 && Math.abs(b - y) < 9)) continue;
+            if (L.segs.some(s => s.garland && TowerLogic.onSeg(s, x) && Math.abs(TowerLogic.segY(s, x) - y) < 6)) continue;
+            spots.push([x, y]);
+            const [col, dark] = COL[Math.floor(r() * COL.length)];
+            fill('#c8c8d8', x - 1, y - 4, 2, 1); fill('#140c1c', x - 3, y - 2, 6, 6); fill('#140c1c', x - 2, y - 3, 4, 8);
+            fill(col, x - 2, y - 2, 4, 5); fill(col, x - 3, y - 1, 6, 3); fill(dark, x, y + 1, 2, 2); fill(dark, x + 2, y, 1, 2);
+            fill('#fcfcfc', x - 2, y - 1, 1, 1);
+        }
+        // Fairy lights tucked in the boughs (the garland carries its own bulbs)
+        let n = 0;
+        for (let i = 0; i < c.half * 0.7; i++) {
+            const y = top + 8 + r() * (base - top - 22), hw = coneHW(y) * 0.82, x = c.cx + (r() * 2 - 1) * hw;
+            deco.twinkles.push({ x: Math.round(x), y: Math.round(y), c: n++ % 5, p: r() * 6 });
+        }
+        for (const sw of L.swags || []) for (let x = sw.x0 + 4; x < sw.x1 - 2; x += 7) {
+            const t = (x - sw.x0) / (sw.x1 - sw.x0);
+            deco.twinkles.push({ x, y: Math.round(sw.y + sw.d * 4 * t * (1 - t) + 4), c: n++ % 5, p: r() * 6, bulb: true });
+        }
         // A skirt under the tree
-        for (let i = 0; i < c.half * 0.9; i++) fill(i % 6 < 3 ? '#a81830' : '#c82840', c.cx - c.half * 0.45 + i, base - 3, 1, 3);
-        fill('#fcfcfc', c.cx - c.half * 0.45, base - 4, c.half * 0.9, 1);
-        deco.star = { x: Math.round(c.cx), y: Math.round(top - 6) };
+        const sk = Math.round(Math.min(c.half * 1.1, 70));
+        for (let i = 0; i < sk * 2; i++) fill(Math.floor(i / 4) % 2 ? '#a81830' : '#c82840', c.cx - sk + i, base - 3, 1, 3);
+        fill('#fcfcfc', c.cx - sk, base - 4, sk * 2, 1);
+        deco.star = { x: Math.round(c.cx), y: Math.round(top - 4) };
     }
 
     // Each tower is a tall piece of furniture: posts up the sides, a top
@@ -734,7 +772,22 @@ const TowerArt = (() => {
         fill(shade(look.floor[0], -0.3), 0, y, W, 2);
         fill(shade(look.wall, -0.3), 0, y - 3, W, 3);
         // A mousehole on each side, where things roll out
-        for (const x of [2, W - 12]) { fill('#140c1c', x, y - 9, 10, 9); fill('#140c1c', x + 2, y - 11, 6, 2); }
+        for (const x of [3, W - 13]) mousehole(fill, x, y, look);
+    }
+
+    // A mousehole in the skirting: an arched trim, dark inside with two
+    // eyes looking out, a tiny welcome mat
+    function mousehole(fill, x, y, look) {
+        const rows = [4, 6, 8, 8, 8, 8, 8, 8, 8];
+        const trim = shade(look.wall, -0.45);
+        fill(trim, x + 2, y - rows.length - 1, 6, 1);
+        rows.forEach((w, i) => {
+            const yy = y - rows.length + i, x0 = x + (10 - w) / 2;
+            fill(trim, x0 - 1, yy, w + 2, 1);
+            fill('#140c1c', x0, yy, w, 1);
+        });
+        fill('#fce878', x + 3, y - 5, 1, 1); fill('#fce878', x + 6, y - 5, 1, 1);
+        fill('#a83838', x + 1, y - 1, 8, 1);
     }
 
     function platform(g, fill, L, s, look, r) {
@@ -762,9 +815,11 @@ const TowerArt = (() => {
                     break;
                 }
                 case 'tree': {
-                    // Garland: twisted gold and red tinsel
-                    fill((x + y) % 4 < 2 ? '#fcc800' : '#e83030', x, y, 1, 2); fill((x + y) % 4 < 2 ? '#c88800' : '#a81818', x, y + 2, 1, 1);
-                    if ((x * 7) % 11 === 0) fill('#fcfcfc', x, y, 1, 1);
+                    // Gold tinsel garland: a twist, a fringe, red beads
+                    fill('#fcc800', x, y, 1, 2); fill('#c88800', x, y + 2, 1, 1);
+                    if ((x + s.id) % 3 === 0) fill('#fce878', x, y, 1, 1);
+                    if ((x * 5 + s.id) % 4 === 0) fill('#d8a000', x, y + 3, 1, 1 + (x % 2));
+                    if (x % 6 === 0) { fill('#e83030', x, y, 2, 2); fill('#fcfcfc', x, y, 1, 1); }
                     break;
                 }
                 case 'trainset': {
@@ -786,6 +841,13 @@ const TowerArt = (() => {
                     break;
                 }
                 default: {
+                    if (s.y0 !== s.y1) {
+                        // A tilted plank: one clean band down the diagonal, every
+                        // column the same, so it reads as a single board
+                        const yy = TowerLogic.segY(s, x + 0.5), fy = Math.floor(yy);
+                        fill(hi, x, fy, 1, 1); fill(top, x, fy + 1, 1, 2); fill(under, x, fy + 3, 1, 1);
+                        break;
+                    }
                     fill(top, x, y, 1, 2); fill(hi, x, y, 1, 1); fill(under, x, y + 2, 1, 2);
                 }
             }

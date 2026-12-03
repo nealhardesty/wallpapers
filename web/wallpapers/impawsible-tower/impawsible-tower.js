@@ -272,10 +272,20 @@ class ImpawsibleTowerAnimationManager {
             if (w.bats) { const x = w.x + ((t * 6) % (w.w + 10)) - 5, y = w.y + 8 + Math.sin(t * 3) * 3; if (x > w.x && x < w.x + w.w - 3) { this.px('#140c1c', x, y, 3, 1); this.px('#140c1c', x + (Math.floor(t * 8) % 2 ? 0 : 1), y - 1, 1, 1); } }
         }
         for (const l of d.lights) this.px(['#e83030', '#fcd800', '#38d838', '#3cbcfc'][(l.c + Math.floor(t * 1.5)) % 4], l.x, l.y, 2, 2);
-        for (const k of d.twinkles) { const on = Math.sin(t * 2 + k.p) > -0.2; this.px(on ? ['#fce878', '#fc6858', '#78e878', '#78c8fc', '#fcfcfc'][k.c] : '#5c4818', k.x, k.y, 1, 1); }
+        const BULB = ['#fce878', '#fc5838', '#58e858', '#58b8fc', '#fcfcfc'], DIM = ['#7c6418', '#7c2418', '#1c6c1c', '#1c4c7c', '#787878'];
+        for (const k of d.twinkles) {
+            const on = Math.sin(t * 2.2 + k.p) > -0.25;
+            if (k.bulb) { this.px('#2c2c2c', k.x, k.y - 1, 1, 1); this.px(on ? BULB[k.c] : DIM[k.c], k.x - 1, k.y, 2, 2); if (on) this.px('#fcfcfc', k.x - 1, k.y, 1, 1); }
+            else this.px(on ? BULB[k.c] : DIM[k.c], k.x, k.y, 1, 1);
+        }
         if (d.star) {
-            // The star: five points, a glint going round
-            const s = d.star, k = Math.floor(t * 4) % 4;
+            // The star: a soft glow that breathes, five points, a glint going round
+            const s = d.star, k = Math.floor(t * 4) % 4, glow = 0.5 + 0.5 * Math.sin(t * 2);
+            for (const [rr, a] of [[16, 0.08], [12, 0.12], [8, 0.18]]) {
+                this.g.globalAlpha = a * (0.6 + 0.4 * glow);
+                this.px('#fce878', s.x - rr, s.y - rr * 0.6, rr * 2, rr * 1.2); this.px('#fce878', s.x - rr * 0.6, s.y - rr, rr * 1.2, rr * 2);
+            }
+            this.g.globalAlpha = 1;
             this.px('#c88800', s.x - 1, s.y - 7, 3, 15); this.px('#c88800', s.x - 7, s.y - 1, 15, 3);
             this.px('#fcd800', s.x - 1, s.y - 6, 3, 13); this.px('#fcd800', s.x - 6, s.y - 1, 13, 3);
             this.px('#fcd800', s.x - 3, s.y - 3, 7, 7); this.px('#fce878', s.x - 2, s.y - 2, 5, 5); this.px('#fcfcfc', s.x - 1, s.y - 1, 2, 2);
@@ -462,7 +472,11 @@ class ImpawsibleTowerAnimationManager {
         const G = this.game, h = G.hero, v = G.villain;
         for (const bb of G.bubbles) {
             if (bb.who === 'hero') this.bubble(bb.text, h.x, h.y - 20);
-            else if (bb.who === 'villain' && v.mode !== 'swoop') this.bubble(bb.text, v.x, v.y - 20, '#6c2c98');
+            else if (bb.who === 'villain' && v.mode !== 'swoop') {
+                // On the tree, the bubble stands aside so the star still shows
+                const aside = G.room === 'tree' && G.level.treeCone ? (v.x < G.level.treeCone.cx ? -40 : 40) : 0;
+                this.bubble(bb.text, v.x + aside, v.y - (aside ? 6 : 20), '#6c2c98');
+            }
         }
         for (const f of G.floaters) this.bankText(f.text, f.x, f.y, '#fce878', 'center');
         if (G.banner && G.phase !== 'card') {
@@ -480,17 +494,23 @@ class ImpawsibleTowerAnimationManager {
         const G = this.game, mode = this.config.hud;
         if (mode === 'off' || this.host.params.thumb) return;
         const g = this.g;
-        g.globalAlpha = mode === 'subtle' ? 0.6 : 1;
-        g.drawImage(this.bank.sprite('icon:heart'), 2, 1);
-        this.bankText(`${G.lives}`, 13, 4, '#fcfcfc');
+        // A little dark tab behind the counts, so the digits read on any wall
         const treat = this.bank.sprite(G.treatKinds[0]);
-        g.drawImage(treat, 20, 1);
-        this.bankText(`${G.friends.length}`, 22 + treat.width, 4, '#fcfcfc');
+        const lives = String(G.lives), friends = String(G.friends.length);
+        const w = 12 + lives.length * 4 + 4 + treat.width + friends.length * 4 + 4;
+        g.globalAlpha = mode === 'subtle' ? 0.55 : 0.75;
+        this.px('#140c1c', 1, 1, w, 11);
+        g.globalAlpha = mode === 'subtle' ? 0.85 : 1;
+        g.drawImage(this.bank.sprite('icon:heart'), 1, 1);
+        TowerArt.text(this.bank, g, lives, 12, 4, '#fcfcfc', { shadow: false });
+        const tx = 12 + lives.length * 4 + 3;
+        g.drawImage(treat, tx, 1);
+        TowerArt.text(this.bank, g, friends, tx + treat.width, 4, '#fcfcfc', { shadow: false });
         if (mode === 'full') {
             const best = (this.host.storage.get('best') || {})[G.heroKey] || 0;
             this.bankText(`SCORE ${G.score}`, G.level.W - 4, 4, '#fcfcfc', 'right');
             this.bankText(`BEST ${Math.max(best, G.score)}`, G.level.W - 4, 11, '#fcd800', 'right');
-            this.bankText(`STAGE ${G.stageNo + 1}/${G.stages.length}`, 4, 11, '#fcfcfc');
+            this.bankText(`STAGE ${G.stageNo + 1}/${G.stages.length}`, 3, 15, '#fcfcfc');
         }
         g.globalAlpha = 1;
     }

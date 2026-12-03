@@ -887,7 +887,7 @@ and the commits.
 | halloween | `bloom` (medium), `grain` (high), `fogMid` (medium), `fogFar` (high) | Bats, wisps, candy, leaves × density; bats on a grid; the near fog bank is never shed; a lit jack-o'-lantern's carving glows near-white, black only when snuffed |
 | fireplace | `haze` (high), `smoke` (medium) | Coal glows baked per heat level; each log, the coal bed and the grate baked once per resize, only their glow zones' alpha changing per frame (§10.23); sparks and coals × density; the heat haze (strips of the frame drawn back a pixel aside) on High only |
 | quest | `crt` (high) | Palette proxy every tier; light map half size on Low; idles while paused; fixed 60 Hz steps (up to 20 catch-up) |
-| impawsible-tower | — | Drawn at its own pixels (about 240 tall) and blown up in one copy; the room painted once per stage, recoloured once per palette; a frame is that blit and about a hundred small sprites; hazards and particles capped by density; fixed 60 Hz steps (up to 24 catch-up). 4.9% busy on Low, 6.1% on Medium, 10.2% on High at 4× throttle (§10.49) |
+| impawsible-tower | — | Drawn at its own pixels (about 240 tall) and blown up in one copy; the room painted once per stage, recoloured once per palette; a frame is that blit and about a hundred small sprites; hazards and particles capped by density; fixed 60 Hz steps (up to 24 catch-up). 5.1% busy on Low, 6.9% on Medium, 9.4% on High at 4× throttle (§10.49) |
 | advent | — | Doors-at-rest layer, baked glow; treat refreshes, particles and confetti × density; idles between its own capped frames (never fully still: today's treat plays) |
 | leaves | — | Drift capped at 6k (Medium) and 2k (Low), shallower banks of the same shape; falling × density |
 | matrix | `depth`, `glow` (medium) | Every glyph at sixteen brightness steps and the bloomed head baked once as a white mask per layer and tinted per hue (the rainbow's twelve cost a few fills); each layer on its own canvas where only the cells whose light or symbol changed are redrawn (a flat 1999 trail is under a hundred cells a frame; a fading trail a couple of thousand), then two blits; paced at the fps setting (30) through idleUntil; columns × density; Low drops the back layer and the bloom |
@@ -8633,11 +8633,16 @@ game's own is `TowerLogic.TITLE`.
   window, boxes, moths, creaky boards).
 - **The Christmas tree** (December, `host.now()`; a setting can turn it
   off, and `room: 'tree'` climbs it any month): a game opens on it. The tree
-  itself is the stage: garland swagged across a narrowing cone as the
-  floors, tinsel to climb, swags of twinkling lights, ornaments that roll
-  off the boughs and shatter into glitter on the floor, presents and a skirt
-  at the foot, a fireplace with stockings beside it on a wide screen, the
-  villain and the sack by the star.
+  itself is the stage: gold tinsel garland hung in real swags across a
+  narrowing cone as the floors (each swag a sag between anchors, walked as
+  short pieces along its curve, with red beads and a row of bulbs hanging
+  under it), tinsel to climb, tiers of boughs flaring to drooping
+  snow-dusted tips, lit on one side, baubles in five colours with a
+  highlight, fairy lights twinkling, ornaments that roll off the boughs and
+  shatter into glitter on the floor, presents with ribbons and bows and a
+  skirt at the foot, a fireplace with stockings beside it on a wide screen,
+  and the villain and the sack beside a glowing star (its speech bubble
+  stands aside so the star shows).
 - **Seasonal dressing** (`season(date)`): pumpkins on the shelves, cobwebs
   and bats in October (bats at the windows too); snow at the windows, a
   string of lights along the top and a wreath in December (stockings on the
@@ -8725,6 +8730,9 @@ game's own is `TowerLogic.TITLE`.
 - Drawn at its own pixel size into a small canvas and blown up by a whole
   number in one copy (`image-rendering: pixelated`): about 190 game px
   across a phone held upright, about 240 game px tall on a wide screen.
+- Hazards leave through a mousehole at each end of the ground (an arched
+  trim, two eyes looking out, a little mat). The HUD sits on a small dark
+  tab so its digits read on any wall.
 - Heroes, hats and friends are composed from `QuestArt` exactly as Quest
   composes them; villains, hazards, treats, power-ups and the sack are new
   character maps in the same style, traced with Quest's outline. Text is
@@ -8748,8 +8756,8 @@ game's own is `TowerLogic.TITLE`.
   T next hat, R next room, P next palette, L a laser pointer now.
 - **Cost** (§4.8): the stage is one baked canvas; a frame is that blit,
   about a hundred small sprites and one upscale. Particles and hazards are
-  capped by density. Bench at 4× throttle on a phone: 4.9% busy on Low,
-  6.1% on Medium, 10.2% on High.
+  capped by density. Bench at 4× throttle on a phone: 5.1% busy on Low,
+  6.9% on Medium, 9.4% on High.
 - **Unit tests** (`tools/impawsible-tower.test.mjs`, 13): every handmade
   tower at eight sizes and generated levels in every room, finishable by
   every Quest hero; the layout's rules (ground, room for the villain,

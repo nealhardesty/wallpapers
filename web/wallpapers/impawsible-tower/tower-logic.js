@@ -626,24 +626,33 @@ const TowerLogic = (() => {
     function treeTower(L, T, r) {
         const cx = (T.x0 + T.x1) / 2, half = (T.x1 - T.x0) / 2;
         let dir = r() < 0.5 ? 1 : -1;
-        L.treeCone = { cx, half, top: Math.max(14, L.ys[L.F] - 26), base: L.yG };
+        L.treeCone = { cx, half, top: Math.max(16, L.ys[L.F] - 30), base: L.yG };
+        L.swags = [];
         for (let j = 1; j <= L.F; j++) {
             const y = L.ys[j];
             const k = (y - L.treeCone.top) / (L.treeCone.base - L.treeCone.top);
-            const hw = Math.max(24, 26 + (half - 30) * k);
-            const rise = j === L.F ? 0 : 5 * dir;
-            if (j < L.F && hw > 70 && r() < 0.5) {
-                addSeg(L, cx - hw, cx - 8, y - rise / 2, y, { floor: j, tower: 0, garland: true });
-                addSeg(L, cx + 4, cx + hw, y, y + rise / 2, { floor: j, tower: 0, garland: true });
-            } else addSeg(L, cx - hw, cx + hw, y - rise / 2, y + rise / 2, { floor: j, tower: 0, garland: true });
-            const below = L.segs.filter(s => s.floor === j - 1 && !s.ledge);
-            const above = L.segs.filter(s => s.floor === j);
+            const hw = Math.round(Math.max(22, (30 + (half - 30) * k) * 0.76));
+            const spans = j < L.F && hw > 70 && r() < 0.5 ? [[cx - hw, cx - 6], [cx + 6, cx + hw]] : [[cx - hw, cx + hw]];
+            for (const [a, b] of spans) swags(L, a, b, y, j === L.F ? 0 : 1, j);
             const want = cx + dir * hw * 0.55;
             L.pendingClimbs = [{ x: want, floor: j, tower: 0 }];
             if (hw > 60 && r() < 0.5) L.pendingClimbs.push({ x: cx - dir * hw * 0.5, floor: j, tower: 0 });
             placePending(L);
-            void below; void above;
             dir = -dir;
+        }
+    }
+    // Garland hung in swags between anchors: each swag a catenary-ish sag,
+    // walked as four short pieces that follow the curve
+    function swags(L, a, b, y, sag, floor) {
+        a = Math.round(a); b = Math.round(b);
+        const n = sag ? Math.max(1, Math.round((b - a) / 46)) : 1;
+        for (let i = 0; i < n; i++) {
+            const x0 = Math.round(a + (b - a) * i / n), x1 = Math.round(a + (b - a) * (i + 1) / n);
+            const d = sag ? Math.min(7, Math.round((x1 - x0) * 0.13)) : 0;
+            L.swags.push({ x0, x1, y, d });
+            const P = 4, pts = [];
+            for (let k = 0; k <= P; k++) { const t = k / P; pts.push([Math.round(x0 + (x1 - x0) * t), Math.round(y + d * 4 * t * (1 - t))]); }
+            for (let k = 0; k < P; k++) if (pts[k + 1][0] > pts[k][0]) addSeg(L, pts[k][0], pts[k + 1][0], pts[k][1], pts[k + 1][1], { floor, tower: 0, garland: true });
         }
     }
 
@@ -744,12 +753,12 @@ const TowerLogic = (() => {
     // ---- Treats and power-ups ----------------------------------------------------------
     function placeTreats(L, r) {
         const seen = weakReach(L);
-        const ok = s => seen.has(s.id) && !s.bouncy && s.x1 - s.x0 >= 16;
+        const ok = s => seen.has(s.id) && !s.bouncy && s.x1 - s.x0 >= (s.garland ? 10 : 16);
         const used = [];
         const spot = s => {
             for (let k = 0; k < 8; k++) {
-                const x = Math.round(s.x0 + 6 + r() * (s.x1 - s.x0 - 12));
-                if (L.climbs.some(c => Math.abs(c.x - x) < 6) || used.some(u => Math.abs(u.x - x) < 14 && Math.abs(u.y - segY(s, x)) < 10)) continue;
+                const m = Math.min(6, (s.x1 - s.x0) / 2 - 1), x = Math.round(s.x0 + m + r() * (s.x1 - s.x0 - 2 * m));
+                if (L.climbs.some(c => (c.sBot === s.id || c.sTop === s.id) && Math.abs(c.x - x) < 6) || used.some(u => Math.abs(u.x - x) < 14 && Math.abs(u.y - segY(s, x)) < 10)) continue;
                 if (s.id === L.goal.seg && Math.abs(x - L.goal.x) < 30) continue;
                 const p = { seg: s.id, x, y: segY(s, x) - 5 };
                 used.push(p);
@@ -765,8 +774,7 @@ const TowerLogic = (() => {
         for (const f of want) {
             const segs = L.segs.filter(s => s.floor === f && ok(s));
             if (!segs.length) continue;
-            const p = spot(pick(r, segs));
-            if (p) L.treats.push(p);
+            for (let k = 0; k < 4; k++) { const p = spot(pick(r, segs)); if (p) { L.treats.push(p); break; } }
         }
         // A jumper's bonus on a ledge
         const ledge = L.segs.find(s => s.ledge);

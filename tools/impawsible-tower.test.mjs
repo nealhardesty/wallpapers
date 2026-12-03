@@ -104,9 +104,9 @@ test('hazards: rolling off shelves and out of the mousehole, bouncing, a dust bu
     assert.ok(ups >= 2, 'an acorn bounces');
 });
 
-test('autoplay: climbs, collects, and clears stages, at a phone\'s size and a desktop\'s, with every kind of hero', () => {
-    for (const [W, H, hero] of [[180, 379, 'cats'], [427, 266, 'cats'], [427, 266, 'everyone'], [700, 280, 'everyone']]) for (let seed = 1; seed <= 3; seed++) {
-        const g = new TowerGame({ W, H, config: { ...defaults, hero }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+test('autoplay: climbs, collects, and clears stages, at a phone\'s size and a desktop\'s, with every kind of hero, on the swagged garland too', () => {
+    for (const [W, H, hero, room = 'tour'] of [[180, 379, 'cats'], [427, 266, 'cats'], [427, 266, 'everyone'], [700, 280, 'everyone'], [180, 379, 'cats', 'tree'], [427, 266, 'everyone', 'tree']]) for (let seed = 1; seed <= 3; seed++) {
+        const g = new TowerGame({ W, H, config: { ...defaults, hero, room }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
         assert.ok(run(g, 200, g => g.stats.clears >= 1), `${W}×${H} ${hero} seed ${seed}: no stage cleared in 200 s (${g.heroKey}, ${g.room})`);
         assert.ok(g.stats.treats > 0);
     }
