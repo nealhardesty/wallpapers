@@ -110,8 +110,8 @@ Imported from the private homepage repo, as a **fresh copy with no git history**
 | `matrix` | matrix-logic.js, matrix.js | ~800 lines | Rebuilt 2026-11-11 as the film's code (§10.32): fixed cells lit by a passing wave, the 1999 glyphs as strokes (`MatrixLogic`), unit-tested; keys R, L, H; tap to splash |
 | `fishtank` | fishtank.js, fishtank.html | 139 KB | Interactive. `ctx.filter` blur and per-frame `putImageData`; the hardest on WebView. |
 | `advent` | advent.js, advent-treats.js, advent.html | 365 KB | Interactive. Date-driven; `?date=` time travel. |
-| `quest` | quest.js, quest-art.js, quest-world.js, quest.html | 538 KB | Interactive. Playable with keys and touch when standalone. |
-| `impawsible-tower` | tower-logic.js, tower-game.js, tower-art.js, impawsible-tower.js (and Pixel Quest's quest-art.js) | ~3.7k lines | Interactive (keys and touch take over; it plays itself); a single-screen climbing game in a giant house in the spirit of Pixel Quest: Quest's heroes (cats by default), hats and companions, a villain a game (seven) with the treats at the top, a friend for every treat, ten rooms and the Christmas tree in December, handmade and generated levels every hero can finish (the autoplay's own planner), seasonal dressing by `host.now()`; keys N, V, H, T, R, P, L (§10.49) |
+| `quest` | quest.js, quest-art.js, quest-world.js, quest-touch.js (its on-screen controller, shared with `impawsible-tower`), quest.html | 538 KB | Interactive. Playable with keys and touch when standalone. |
+| `impawsible-tower` | tower-logic.js, tower-game.js, tower-art.js, impawsible-tower.js (and Pixel Quest's quest-art.js) | ~3.7k lines | Interactive (keys and touch take over; it plays itself); a single-screen climbing game in a giant house in the spirit of Pixel Quest: Quest's heroes (cats by default), hats and companions, a villain a game (seven) with the treats at the top, a friend now and then (a full bowl of treats; six at most), Pixel Quest's on-screen controller (`quest/quest-touch.js`, shared), ten rooms and the Christmas tree in December, handmade and generated levels every hero can finish (the autoplay's own planner), seasonal dressing by `host.now()`; keys N, V, H, T, R, P, L (§10.49) |
 | `bing` | wallpaper.js (part) | 12 KB | Image of the day, including the info overlay and the 0–7-day picker. **Imported in full**, with per-host fetching (§4.6). |
 | `blank` | — | — | Plain dark background. |
 
@@ -8653,8 +8653,8 @@ A whimsical single-screen climbing game in a giant house, seen as a cat
 sees it, in the spirit of Pixel Quest (its heroes, hats, companions,
 palettes and model of play). A villain has run off with the treats and
 climbed to the top of something tall; the hero climbs after it, collecting
-treats on the way, and **every treat brings a friend** (one of Quest's
-companions) to the trail behind. At the top the villain flees with a gag
+treats on the way; treats fill a bowl, and **a full bowl brings a friend**
+(one of Quest's companions) to the trail behind, about one a room. At the top the villain flees with a gag
 of its own and the next room begins. It plays itself; the owner takes over
 whenever they like. It is our own game in the genre: no ape, no barrels, no
 girders, no heights in metres; every room, hazard, character and line is
@@ -8682,9 +8682,10 @@ game's own is `TowerLogic.TITLE`.
   salmon bites and a catnip mouse for the cats; Quest's fish for the
   penguin and otter, carrots for the bunny, bolts and batteries for the
   robot, hay and milk for the cow, bones for the dog, bread for the duck,
-  bugs for the frog; Quest's icons where they exist. Each treat tends to
-  bring a friend that likes it (a mouse pal for the catnip mouse, a calf for
-  the hay, a drone for a bolt); any single Quest companion may come.
+  bugs for the frog; Quest's icons where they exist. The treat that fills
+  the bowl tends to bring a friend that likes it (a mouse pal for the catnip
+  mouse, a calf for the hay, a drone for a bolt); any single Quest companion
+  may come.
 - **Villains** (one per game, in turn; or a fixed one), each with its own
   sprite, hazards, taunts, intro and exit:
 
@@ -8783,6 +8784,24 @@ game's own is `TowerLogic.TITLE`.
   TREATS ARE HOME!" with the whole trail. Nine lives; out of them, the
   villain gets away and the next one takes over. Peaceful makes bonks
   harmless; Hard throws more, faster.
+- **Friends are earned** (`FRIENDS`, `feed`; owner, 2026-12-03: "we gain
+  kitten companions wayyy too fast"). Every treat scores 100 and goes in the
+  bowl (the thin gold bar under the HUD); a full bowl brings a friend with
+  "+1 FRIEND!" and confetti, any other treat says "+100". A level has six to
+  eight treats and the autoplay eats most, so the default comes to about one
+  friend a room. A room gives at most its share; a bowl that fills after
+  that waits, full, for the next room. The trail stops at six (`CAP`): past
+  it a treat only scores. Friends stay for the whole game; a new game starts
+  with none. The setting *New friends*:
+
+  | Setting | Treats to a friend | Most in one room | Measured (autoplay, per room) |
+  |---|---|---|---|
+  | Often | 3 | 3 | about 1.6 |
+  | Now and then (default) | 6 | 2 | about 1.0 to 1.2 |
+  | Rarely | 12 | 1 | about 0.5 |
+
+  `friends` is a new key, so saved settings carry over with no
+  `configVersion` bump (§4.1): an old save simply gets the default.
 - **Power-ups:** a laser pointer (for six seconds the hero chases the red
   dot and swats whatever is in its path; L gives one any time) and catnip
   (zoomies: faster, a little higher, afterimages).
@@ -8800,9 +8819,37 @@ game's own is `TowerLogic.TITLE`.
   (`miss`, by difficulty) and gets bonked (pancaked, stars, a funny line,
   back up blinking). A watchdog replans if it stands still too long.
 - **Taking over:** arrows or WASD move and climb, Space jumps, Esc gives it
-  back; a tap jumps and a drag steers and climbs (`host.gestures`, so
-  Android's page swipes never count; "Taps jump, drags steer" turns touch
-  off). After ten seconds without input the autoplay takes over again.
+  back, Enter pauses; a tap jumps and a drag steers and climbs
+  (`host.gestures`, so Android's page swipes never count; "Taps jump, drags
+  steer" turns touch off). After ten seconds without input the autoplay
+  takes over again.
+- **The on-screen controller** (owner, 2026-12-03: "touch controls for the
+  im-paw-sible [tower] just like pixel quest"): Pixel Quest's own, shared as
+  `quest/quest-touch.js` (`QuestTouch.create`), which both wallpapers load;
+  Quest builds its pad and buttons from it unchanged. Same settings, names
+  and defaults as Quest: `touchControls` (off), `touchScale`,
+  `touchPosition` (bottom, middle or top corners), `touchSwap`. It comes and
+  goes live from the panel (`applySettings`).
+  - **The pad:** the whole 3×3 grid takes the pointer, with a dead zone and
+    diagonals; sliding between directions changes direction without
+    lifting, and pointer capture keeps a wandering thumb steering. Left and
+    right walk; up climbs where there is something to climb (it never
+    jumps); down climbs down or drops through a shelf.
+  - **Buttons:** Jump (the big one); the paw hands the hero back to the
+    autoplay at once (Esc's job, since touch has no Esc); pause and
+    settings above, as in Quest. Any press takes over exactly as a key does,
+    and unpauses.
+  - **No conflicts:** the tower creates it with `isolate`, so a press on
+    the pad never reaches the page: never a tap, a drag, or the stage's
+    corner long-press. Buttons already stop their presses. With the
+    controller off, taps and drags work as before.
+  - **Layout:** at the bottom it sits above `host.insets.bottom` (Android's
+    gesture bar), and the play area shrinks by its measured height, so the
+    ground, the mouseholes and the hero stay above it over the floor. At
+    the top the HUD moves down below it; at the middle sides nothing moves.
+  - **Pause** (the button or Enter): nothing steps, the screen dims with
+    PAUSED, and no frames come (`host.idleUntil()`) until something
+    resumes.
 - **High scores** per hero in `host.storage` (`best`), shown with the Full
   HUD. The HUD (lives, friends; with Full, the score, the best and the
   stage) is Subtle by default, or hidden.
@@ -8833,7 +8880,8 @@ game's own is `TowerLogic.TITLE`.
 - **Settings:** the hero pool, look and hat; the villain (in turn or one),
   the rooms (up through the house, or one), handmade or generated levels,
   the December tree, seasonal dressing; difficulty, game speed,
-  distractions; palette, HUD, speech bubbles; keyboard and touch.
+  distractions, new friends; palette, HUD, speech bubbles; keyboard, touch
+  and the on-screen controller (on, size, position, sides).
 - **Keys:** N new game (the next villain), V next villain, H next hero,
   T next hat, R next room, P next palette, L a laser pointer now.
 - **Cost** (§4.8): the stage is one baked canvas; a frame is that blit,
@@ -8848,13 +8896,22 @@ game's own is `TowerLogic.TITLE`.
   astronaut's float, the duck's soft landings, the penguin's slide); hazards
   rolling down floor by floor, splitting, shattering, bouncing; the
   autoplay clearing stages at phone and desktop sizes with every kind of
-  hero; a friend for every treat; villains in turn; house order and the
+  hero; friends earned (the bowl, a room's share, the cap of six, about one
+  a room by default over whole games, often > now and then > rarely);
+  villains in turn; house order and the
   December tree; taking over and the autoplay's return; the chonker, the
   coon, Peaceful and the laser; and that the autoplay gets bonked, has near
   misses and gets distracted, but mostly gets there.
 - **Smoke** (`STAGE_CHECKS`): alive on frame one; the autoplay climbs every
-  floor and clears the stage with a friend for every treat, on a level every
-  hero can finish; an arrow takes over and the autoplay returns after ten
+  floor and clears the stage, on a level every hero can finish; fifteen
+  minutes of autoplay come to about one friend a room, never more than two
+  in one, the trail never past six; the on-screen controller (on and off
+  live, the play area above it on a phone, the pad takes over and walks and
+  is never also a tap, the jump button jumps once, pause stops the game and
+  play resumes it, the autoplay back after ten quiet seconds, swapped
+  sides, the middle sides on a desktop, nothing saved); Pixel Quest's own
+  controller check (the shared file) passes on master's Quest and on this
+  one alike; an arrow takes over and the autoplay returns after ten
   quiet seconds; a tap takes over; N brings the next villain each time and
   nothing is saved; December's tree (garland, tinsel, the star, the
   lights); October's pumpkins and bats; a phone held upright (one tower,

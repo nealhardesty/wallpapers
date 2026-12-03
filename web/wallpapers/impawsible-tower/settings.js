@@ -20,6 +20,7 @@ WP.schema('impawsible-tower', [
     { key: 'difficulty', label: 'Difficulty', type: 'select', options: [['peaceful', 'Peaceful (hazards are harmless)'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']] },
     { key: 'gameSpeed', label: 'Game speed', type: 'range', min: 0.5, max: 2, step: 0.25, unit: '×', digits: 2 },
     { key: 'distractions', label: 'Distractions (yarn and string)', type: 'toggle' },
+    { key: 'friends', label: 'New friends', type: 'select', options: [['often', 'Often (every few treats)'], ['sometimes', 'Now and then (about one a stage)'], ['rarely', 'Rarely (one every few stages)']] },
     { group: '🎨 Look' },
     { key: 'palette', label: 'Palette', type: 'select', options: [['none', 'NES (as drawn)'], ['gameboy', 'Game Boy'], ['pocket', 'Game Boy Pocket'], ['virtualboy', 'Virtual Boy'], ['cga', 'CGA'], ['pastel', 'Pastel Dream'], ['sepia', 'Old Photograph'], ['noir', 'Film Noir'], ['sunset', 'Golden Hour'], ['nightvision', 'Night Vision']] },
     { key: 'hud', label: 'Score and lives', type: 'select', options: [['off', 'Hidden'], ['subtle', 'Subtle'], ['full', 'Full']] },
@@ -27,4 +28,8 @@ WP.schema('impawsible-tower', [
     { group: '🎮 Playing along', advanced: true },
     { key: 'keyboard', label: 'Arrows or WASD and Space take over', type: 'toggle' },
     { key: 'touch', label: 'Taps jump, drags steer', type: 'toggle' },
+    { key: 'touchControls', label: 'On-screen controls (for a phone or tablet)', type: 'toggle' },
+    { key: 'touchScale', label: 'Size', type: 'range', min: 0.6, max: 2, step: 0.1, unit: '%', scale: 100 },
+    { key: 'touchPosition', label: 'Position', type: 'select', options: [['bottom', 'Bottom corners'], ['middle', 'Middle sides'], ['top', 'Top corners']] },
+    { key: 'touchSwap', label: 'Swap sides (D-pad on the right)', type: 'toggle' },
 ]);

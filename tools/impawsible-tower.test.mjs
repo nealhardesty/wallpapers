@@ -1,7 +1,7 @@
 // Im-paw-sible Tower's pure parts (web/wallpapers/impawsible-tower/): the
 // levels (handmade and generated, every one finishable by every hero), the
 // physics and each hero's moves, the hazards, the planner, and whole games
-// played by the autoplay: stages cleared, a friend for every treat, the
+// played by the autoplay: stages cleared, friends earned now and then, the
 // villains taking turns, the Christmas tree in December, the player taking
 // over and the autoplay coming back.
 import { test } from 'node:test';
@@ -112,18 +112,48 @@ test('autoplay: climbs, collects, and clears stages, at a phone\'s size and a de
     }
 });
 
-test('every treat collected brings a friend to the trail', () => {
+test('friends are earned: a full bowl brings one, about one a room by default, at most two, the trail stops at six', () => {
+    // The bowl itself: six treats to a friend, a room's share, the cap
     const g = game();
-    let checks = 0;
-    run(g, 180, g => {
-        if (g.collected !== g.friends.length) throw new Error(`${g.collected} treats, ${g.friends.length} friends`);
-        if (g.collected) checks++;
-        return g.collected >= 8;
-    });
-    assert.ok(g.collected >= 8 && checks > 0);
+    g.friends = []; g.bowl = 0; g.stageFriends = 0;
+    const treat = { kind: g.treatKinds[0] };
+    const got = [];
+    for (let i = 0; i < 18; i++) got.push(g.feed(treat));
+    assert.deepEqual(got.map((f, i) => f ? i + 1 : 0).filter(Boolean), [6, 12], 'every sixth treat, two in a room and no more');
+    assert.equal(g.friends.length, 2);
+    g.startStage();
+    assert.equal(g.feed(treat), true, 'the full bowl waits for the next room');
     for (const key of g.friends) assert.ok(QuestArt.COMPANIONS[key]?.frames, `${key} is one of Quest's companions`);
-    const p = g.friendAt(0), q = g.friendAt(3);
-    assert.ok(p && q, 'friends walk the hero\'s path');
+    g.friends = Array(TowerGame.CAP).fill('chick'); g.stageFriends = 0;
+    for (let i = 0; i < 20; i++) assert.equal(g.feed(treat), false, 'a full trail only scores');
+    assert.equal(g.friends.length, TowerGame.CAP);
+    // Whole games: the rate per room, the cap, a new game starting with none
+    const rate = friends => {
+        let rooms = 0, made = 0, most = 0, longest = 0;
+        for (const [W, H] of [[180, 379], [427, 266]]) for (let seed = 1; seed <= 3; seed++) {
+            const g = new TowerGame({ W, H, config: { ...defaults, friends }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+            let clears = 0, before = 0, wasFull = false, games = g.gameNo;
+            run(g, 600, g => {
+                longest = Math.max(longest, g.friends.length);
+                if (g.gameNo !== games) { games = g.gameNo; assert.ok(g.friends.length === 0, 'a new game starts with no friends'); before = 0; wasFull = false; }
+                if (g.stats.clears !== clears) {
+                    clears = g.stats.clears;
+                    const n = g.friends.length - before;
+                    most = Math.max(most, n);
+                    if (!wasFull) { rooms++; made += n; }
+                    before = g.friends.length; wasFull = before >= TowerGame.CAP;
+                }
+            });
+        }
+        return { perRoom: made / rooms, most, longest };
+    };
+    const now = rate('sometimes'), often = rate('often'), rarely = rate('rarely');
+    assert.equal(defaults.friends, 'sometimes');
+    assert.ok(now.perRoom > 0.7 && now.perRoom < 1.5, `about one a room: ${JSON.stringify(now)}`);
+    assert.ok(now.most <= 2 && rarely.most <= 1 && often.most <= 3, `a room's share: ${JSON.stringify({ now, often, rarely })}`);
+    assert.ok(often.perRoom > now.perRoom && now.perRoom > rarely.perRoom, 'often, now and then, rarely');
+    for (const r of [now, often, rarely]) assert.ok(r.longest <= TowerGame.CAP, `the trail stops at ${TowerGame.CAP}`);
+    assert.equal(often.longest, TowerGame.CAP);
 });
 
 test('the villains take turns, a different one each game; a fixed one stays', () => {

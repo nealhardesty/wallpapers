@@ -3,8 +3,9 @@
 // giant house, in the spirit of Pixel Quest. A villain has run off with the
 // treats and climbed to the top of something tall; a hero climbs after it,
 // collecting treats, and every treat brings a friend to the trail behind.
-// It plays itself; arrows or WASD and Space, or a tap and a drag, take over
-// at once, and the autoplay comes back after ten quiet seconds.
+// It plays itself; arrows or WASD and Space, a tap and a drag, or Pixel
+// Quest's on-screen controller take over at once, and the autoplay comes
+// back after ten quiet seconds. Enter or the controller's button pauses.
 //
 // The game is drawn at its own pixel size (a few hundred pixels across) into
 // a small canvas and blown up by a whole number in one copy. The rules are
@@ -22,6 +23,8 @@ class ImpawsibleTowerAnimationManager {
         this.acc = 0;
         this.time = 0;
         this.frames = 0;
+        this.paused = false;
+        this.touch = null;
     }
 
     // ---- Lifecycle ------------------------------------------------------------------------
@@ -36,6 +39,7 @@ class ImpawsibleTowerAnimationManager {
         this.low = document.createElement('canvas');
         this.g = this.low.getContext('2d');
         this.bank = new TowerArt.Bank(this.config.palette);
+        this.setupTouch();
         this.layout();
         this.newGame(true);
         this.listen();
@@ -49,6 +53,7 @@ class ImpawsibleTowerAnimationManager {
         cancelAnimationFrame(this.frameId);
         for (const off of this.listeners) off();
         this.listeners = [];
+        this.destroyTouch();
         this.canvas.remove();
         this.canvas = this.ctx = null;
     }
@@ -76,7 +81,8 @@ class ImpawsibleTowerAnimationManager {
     layout() {
         const dpr = window.devicePixelRatio || 1;
         const cw = Math.max(1, Math.round(innerWidth * dpr)), ch = Math.max(1, Math.round(innerHeight * dpr));
-        const inset = Math.round((this.host.insets.bottom || 0) * dpr);
+        // The controller at the bottom sits over the floor, below the ground
+        const inset = Math.round(Math.max(this.host.insets.bottom || 0, this.touchReserve()) * dpr);
         const portrait = innerWidth < innerHeight * 0.85;
         const s = Math.max(1, portrait ? Math.round(cw / 190) : Math.round((ch - inset) / 240));
         this.s = s;
@@ -102,10 +108,12 @@ class ImpawsibleTowerAnimationManager {
         };
         on(document, 'keydown', e => {
             if (!this.config.keyboard || e.metaKey || e.ctrlKey || e.altKey || e.target?.closest?.('input, select, textarea')) return;
-            if (e.key === 'Escape') { this.keys.clear(); this.game.release(); return; }
+            if (e.key === 'Escape') { this.keys.clear(); this.game.release(); this.setPaused(false); return; }
+            if (e.key === 'Enter') { e.preventDefault(); this.setPaused(!this.paused); return; }
             const k = MAP[e.key] || MAP[e.key.toLowerCase?.()];
             if (!k) return;
             e.preventDefault();
+            this.setPaused(false);
             if (k === 'jump') { if (!e.repeat) this.game.input({ jump: true }); return; }
             this.keys.add(k);
             push();
@@ -124,8 +132,8 @@ class ImpawsibleTowerAnimationManager {
             this.game.input({ dir: Math.abs(dx) > dead && Math.abs(dx) > Math.abs(dy) * 0.6 ? Math.sign(dx) : 0, up: dy < -dead && Math.abs(dy) > Math.abs(dx) * 0.6, down: dy > dead && Math.abs(dy) > Math.abs(dx) * 0.6 });
         };
         this.listeners.push(this.host.gestures({
-            tap: () => { if (this.config.touch) this.game.input({ jump: true }); },
-            start: (x, y) => { if (this.config.touch) from = { x, y }; },
+            tap: () => { if (this.config.touch) { this.setPaused(false); this.game.input({ jump: true }); } },
+            start: (x, y) => { if (this.config.touch) { from = { x, y }; this.setPaused(false); } },
             move: (x, y) => { if (this.config.touch && from) steer(x, y); },
             end: () => { if (from) { from = null; this.game.input({ dir: 0, up: false, down: false }); } },
         }));
@@ -140,7 +148,75 @@ class ImpawsibleTowerAnimationManager {
         const changed = keys => keys.some(k => JSON.stringify(before[k]) !== JSON.stringify(config[k]));
         if (changed(['palette'])) { this.bank = new TowerArt.Bank(config.palette); this.stageKey = null; }
         if (changed(['seasonal'])) this.stageKey = null;
+        if (changed(['touchControls', 'touchScale', 'touchPosition', 'touchSwap'])) { this.setupTouch(); this.layout(); }
         if (changed(['hero', 'heroVariant', 'villain', 'room', 'levels', 'xmasTree'])) this.newGame(true);
+    }
+
+    // ---- The on-screen controller (Pixel Quest's, quest/quest-touch.js) ------------------------
+    // The pad walks and climbs (up only climbs where there's something to
+    // climb; down drops through a shelf); the big button jumps; the paw
+    // gives the hero back to the autoplay; pause and settings sit above.
+    setupTouch() {
+        this.destroyTouch();
+        const c = this.config;
+        if (!c.touchControls || this.host.params.thumb) return;
+        const game = () => this.game;
+        const take = () => this.setPaused(false);
+        const ctl = QuestTouch.create({
+            id: 'tower-touch',
+            settings: c,
+            isolate: true,                        // a thumb on the pad is never also a tap or a drag
+            bottom: this.host.insets.bottom || 0, // and never on Android's gesture bar
+            pad: {
+                press: take,
+                move: () => {},
+                set: d => game().input({ dir: (d.right ? 1 : 0) - (d.left ? 1 : 0), up: d.up, down: d.down }),
+                release: () => { const m = game().manual; m.dir = 0; m.up = m.down = false; },
+            },
+            rows: [
+                [
+                    { name: 'pause', cls: 'qt-mini', glyph: '\u23f8\ufe0f', label: 'Pause', press: () => this.setPaused(!this.paused) },
+                    { cls: 'qt-mini', glyph: '\u2699\ufe0f', label: 'Settings', press: () => WP.stage.openPanel() },
+                ],
+                [
+                    { name: 'auto', cls: 'qt-mini qt-auto', glyph: '\ud83d\udc3e', label: 'Let it play (the autoplay takes over)', press: () => { this.keys.clear(); game().release(); take(); } },
+                    { name: 'jump', cls: 'qt-act qt-jump', glyph: '\u2b06\ufe0f', label: 'Jump', press: () => { take(); game().input({ jump: true }); } },
+                ],
+            ],
+        });
+        this.touch = { root: ctl.root, pad: ctl.root.querySelector('.qt-pad'), acts: ctl.root.querySelector('.qt-acts'), buttons: ctl.buttons, destroy: ctl.destroy };
+        this.syncTouchPause();
+    }
+    destroyTouch() { if (this.touch) { this.touch.destroy(); this.touch = null; } }
+
+    // CSS px the controller covers along the bottom (0 unless it sits there)
+    touchReserve() {
+        if (!this.touch || (this.config.touchPosition || 'bottom') !== 'bottom') return 0;
+        const top = Math.min(this.touch.pad.getBoundingClientRect().top, this.touch.acts.getBoundingClientRect().top);
+        return Math.max(0, innerHeight - top + 4);
+    }
+    // CSS px it covers along the top, where the HUD lives
+    touchTop() {
+        if (!this.touch || this.config.touchPosition !== 'top') return 0;
+        return Math.max(this.touch.pad.getBoundingClientRect().bottom, this.touch.acts.getBoundingClientRect().bottom) + 2;
+    }
+
+    // Enter and the pause button share one flag. Paused, nothing steps and
+    // no frames come; anything that takes over resumes.
+    setPaused(on) {
+        if (this.paused === on) return;
+        this.paused = on;
+        this.last = 0;
+        if (!on) this.host.idleUntil(0);
+        this.syncTouchPause();
+    }
+    syncTouchPause() {
+        const b = this.touch?.buttons.pause;
+        if (!b) return;
+        b.textContent = this.paused ? '\u25b6\ufe0f' : '\u23f8\ufe0f';
+        const label = this.paused ? 'Resume' : 'Pause';
+        b.title = label;
+        b.setAttribute('aria-label', label);
     }
     save() { WP.settings.save(this.config); }
 
@@ -195,11 +271,18 @@ class ImpawsibleTowerAnimationManager {
     // ---- Quality and pause ------------------------------------------------------------------
     onQuality(q) { if (this.game) this.game.density = q.density; }
     onResume() { this.last = 0; }
+    onPause() { this.last = 0; }
 
     // ---- The loop ---------------------------------------------------------------------------
     frame(now) {
         if (!this.running) return;
         this.frameId = requestAnimationFrame(t => this.frame(t));
+        if (this.paused) {
+            // Paint once with the overlay, then no frames until something resumes
+            this.draw();
+            this.host.idleUntil();
+            return;
+        }
         const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
         this.last = now;
         this.time += dt;
@@ -254,7 +337,16 @@ class ImpawsibleTowerAnimationManager {
         this.drawWords(t);
         this.drawHud();
         if (G.phase === 'card') this.drawCard();
+        if (this.paused) this.drawPaused();
         this.blit();
+    }
+
+    drawPaused() {
+        const L = this.game.level, g = this.g;
+        g.globalAlpha = 0.55; this.px('#140c1c', 0, 0, this.W, this.lowH); g.globalAlpha = 1;
+        const y = Math.round(L.H * 0.42);
+        this.bankText('PAUSED', L.W / 2, y, '#fcfcfc', 'center');
+        this.bankText(this.touch ? 'TAP PLAY TO RESUME' : 'ENTER TO RESUME', L.W / 2, y + 9, '#a8a8b4', 'center');
     }
 
     blit() {
@@ -494,6 +586,10 @@ class ImpawsibleTowerAnimationManager {
         const G = this.game, mode = this.config.hud;
         if (mode === 'off' || this.host.params.thumb) return;
         const g = this.g;
+        // Below the controller, when it sits at the top
+        const top = Math.ceil(this.touchTop() * (window.devicePixelRatio || 1) / this.s);
+        g.save();
+        g.translate(0, top);
         // A little dark tab behind the counts, so the digits read on any wall
         const treat = this.bank.sprite(G.treatKinds[0]);
         const lives = String(G.lives), friends = String(G.friends.length);
@@ -506,13 +602,20 @@ class ImpawsibleTowerAnimationManager {
         const tx = 12 + lives.length * 4 + 3;
         g.drawImage(treat, tx, 1);
         TowerArt.text(this.bank, g, friends, tx + treat.width, 4, '#fcfcfc', { shadow: false });
+        // The bowl: how close the next friend is
+        if (G.friends.length < TowerGame.CAP) {
+            const every = G.friendRate.every, bw = w - 2;
+            this.px('#140c1c', 1, 12, w, 2);
+            this.px('#fcd800', 2, 12, Math.round(bw * Math.min(1, G.bowl / every)), 1);
+        }
         if (mode === 'full') {
             const best = (this.host.storage.get('best') || {})[G.heroKey] || 0;
             this.bankText(`SCORE ${G.score}`, G.level.W - 4, 4, '#fcfcfc', 'right');
             this.bankText(`BEST ${Math.max(best, G.score)}`, G.level.W - 4, 11, '#fcd800', 'right');
-            this.bankText(`STAGE ${G.stageNo + 1}/${G.stages.length}`, 3, 15, '#fcfcfc');
+            this.bankText(`STAGE ${G.stageNo + 1}/${G.stages.length}`, 3, 16, '#fcfcfc');
         }
         g.globalAlpha = 1;
+        g.restore();
     }
 
     // A new game: the villain, big, with the sack, and what it said
@@ -553,7 +656,7 @@ class ImpawsibleTowerAnimationManager {
     // For the smoke test and the curious
     debugState() {
         const G = this.game;
-        return { phase: G.phase, room: G.room, stage: G.stageNo, villain: G.villainKey, hero: G.heroKey, friends: G.friends.length, treats: G.stats.treats, clears: G.stats.clears, manual: G.manual.active, lives: G.lives, heroX: G.hero.x, heroY: G.hero.y, W: this.W, H: this.playH, s: this.s, floors: G.level.F, towers: G.level.towers.length };
+        return { phase: G.phase, room: G.room, stage: G.stageNo, villain: G.villainKey, hero: G.heroKey, friends: G.friends.length, treats: G.stats.treats, clears: G.stats.clears, manual: G.manual.active, paused: this.paused, touch: !!this.touch, bowl: G.bowl, lives: G.lives, heroX: G.hero.x, heroY: G.hero.y, W: this.W, H: this.playH, s: this.s, floors: G.level.F, towers: G.level.towers.length };
     }
 }
 

@@ -23,7 +23,17 @@ const TowerGame = (() => {
     const MANUAL_IDLE = 10;    // seconds without input before the autoplay takes over again
     const TRAIL = 720;         // steps of the hero's path kept for the friends behind
     const GAP = 11;            // steps between friends in the trail
-    const MAX_FRIENDS = 48;
+    // Friends are earned: treats fill a bowl, and a full bowl brings one
+    // (every: treats to a friend; perStage: at most this many in one room).
+    // A level has six to eight treats and the autoplay eats most of them, so
+    // "now and then" is about one friend a room. The trail stops at CAP; past
+    // it a treat only scores.
+    const FRIENDS = {
+        often: { every: 3, perStage: 3 },
+        sometimes: { every: 6, perStage: 2 },
+        rarely: { every: 12, perStage: 1 },
+    };
+    const CAP = 6;
 
     const QUIPS = {
         start: ['TREATS. NOW.', 'HERE I COME!', 'UP WE GO!', 'NOBODY TAKES MY SNACKS.', 'HOW HARD CAN IT BE?'],
@@ -82,6 +92,7 @@ const TowerGame = (() => {
             this.lives = LIVES;
             this.friends = [];
             this.collected = 0;
+            this.bowl = 0;
             this.startStage(true);
             this.phase = 'card';
             this.phaseT = 0;
@@ -105,6 +116,7 @@ const TowerGame = (() => {
             const seed = (this.r() * 4294967296) >>> 0;
             this.stageSeed = seed;
             this.buildLevel();
+            this.stageFriends = 0;
             this.stats.stages++;
             this.phase = 'play';
             this.phaseT = 0;
@@ -247,9 +259,10 @@ const TowerGame = (() => {
                 this.collected++;
                 this.stats.treats++;
                 this.score += 100;
-                const friend = T.friendFor(t.kind, this.r);
-                if (this.friends.length < MAX_FRIENDS) { this.friends.push(friend); this.stats.friends++; }
-                this.floaters.push({ x: t.x, y: t.y - 6, text: '+1 FRIEND', t: 1.4 });
+                if (this.feed(t)) {
+                    this.floaters.push({ x: t.x, y: t.y - 6, text: '+1 FRIEND!', t: 1.8 });
+                    this.burst(t.x, t.y, 'confetti', 12);
+                } else this.floaters.push({ x: t.x, y: t.y - 6, text: '+100', t: 1 });
                 this.burst(t.x, t.y, 'spark', 8);
                 if (this.r() < 0.5) this.say('hero', T.pick(this.r, QUIPS.treat), 1);
                 this.ai.route = null;
@@ -260,6 +273,21 @@ const TowerGame = (() => {
                 this.givePower(p.kind);
                 this.ai.route = null;
             }
+        }
+
+        get friendRate() { return FRIENDS[this.config.friends] || FRIENDS.sometimes; }
+        // A treat into the bowl; a full bowl brings a friend who likes it.
+        // A room that has given its share keeps the bowl full for the next.
+        feed(t) {
+            const rate = this.friendRate;
+            if (this.friends.length >= CAP) { this.bowl = 0; return false; }
+            this.bowl = Math.min(rate.every, this.bowl + 1);
+            if (this.bowl < rate.every || this.stageFriends >= rate.perStage) return false;
+            this.bowl = 0;
+            this.stageFriends++;
+            this.friends.push(T.friendFor(t.kind, this.r));
+            this.stats.friends++;
+            return true;
         }
 
         givePower(kind) {
@@ -764,6 +792,8 @@ const TowerGame = (() => {
     TowerGame.LIVES = LIVES;
     TowerGame.MANUAL_IDLE = MANUAL_IDLE;
     TowerGame.QUIPS = QUIPS;
+    TowerGame.FRIENDS = FRIENDS;
+    TowerGame.CAP = CAP;
     return TowerGame;
 })();
 
