@@ -155,6 +155,19 @@ test('layouts fit together, for many seeds, landscape and portrait', () => {
     assert.notEqual(JSON.stringify(a.houses), JSON.stringify(b.houses));
 });
 
+test('an islet (an orbiter or a small visitor) keeps both stairs on their tiers, clear of the water', () => {
+    // The stairs' offset from the square is in pixels, so on a 100 px islet it once
+    // ran off the middle tier: a stair of no height, and its bake threw.
+    for (let seed = 1; seed <= 400; seed++) for (const w of [70, 100, 120, 190]) {
+        const I = L.layout(seed, { w, houses: 1, forest: 0.6, fields: false, islet: true });
+        for (const st of I.stairs) {
+            const t = I.tiers[st.tier];
+            assert.ok(st.x >= t.x0 && st.x <= t.x1 && st.bottom - st.top >= 1, `seed ${seed}, w ${w}: stairs off tier ${st.tier}: ${JSON.stringify(st)}`);
+            assert.ok(Math.abs(st.x - I.fallX) > 6, `seed ${seed}, w ${w}: stairs in the water`);
+        }
+    }
+});
+
 test('routes go by the streets of a tier, cross between them through gaps, and between tiers by the stairs', () => {
     const I = { streets: [{ tier: 0, y: 10, l: 0, r: 100 }, { tier: 1, y: 40, l: 0, r: 100 }, { tier: 1, y: 60, l: 0, r: 100 }, { tier: 2, y: 90, l: 0, r: 100 }], gaps: [[], [80], [-3, 30, 70, 103], [20]], tiers: [] };
     // Along the village's streets, through the gap nearest the target.
