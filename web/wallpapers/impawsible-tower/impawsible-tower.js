@@ -1,0 +1,532 @@
+// ============================================================================
+// Im-paw-sible Tower (SPEC §10.49): a single-screen climbing game in a
+// giant house, in the spirit of Pixel Quest. A villain has run off with the
+// treats and climbed to the top of something tall; a hero climbs after it,
+// collecting treats, and every treat brings a friend to the trail behind.
+// It plays itself; arrows or WASD and Space, or a tap and a drag, take over
+// at once, and the autoplay comes back after ten quiet seconds.
+//
+// The game is drawn at its own pixel size (a few hundred pixels across) into
+// a small canvas and blown up by a whole number in one copy. The rules are
+// tower-logic.js and tower-game.js (no DOM, unit-tested); the art is
+// tower-art.js over Pixel Quest's heroes, hats and companions.
+// ============================================================================
+
+class ImpawsibleTowerAnimationManager {
+    constructor(host) {
+        this.host = host;
+        this.config = WP.settings.load();
+        this.running = false;
+        this.listeners = [];
+        this.keys = new Set();
+        this.acc = 0;
+        this.time = 0;
+        this.frames = 0;
+    }
+
+    // ---- Lifecycle ------------------------------------------------------------------------
+    start() {
+        if (this.running) return;
+        this.running = true;
+        this.canvas = document.createElement('canvas');
+        this.canvas.id = 'tower-canvas';
+        Object.assign(this.canvas.style, { position: 'fixed', left: '0', top: '0', width: '100%', height: '100%', zIndex: '-1', pointerEvents: 'none', imageRendering: 'pixelated' });
+        document.body.appendChild(this.canvas);
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
+        this.low = document.createElement('canvas');
+        this.g = this.low.getContext('2d');
+        this.bank = new TowerArt.Bank(this.config.palette);
+        this.layout();
+        this.newGame(true);
+        this.listen();
+        this.last = 0;
+        this.frameId = requestAnimationFrame(t => this.frame(t));
+    }
+
+    stop() {
+        if (!this.running) return;
+        this.running = false;
+        cancelAnimationFrame(this.frameId);
+        for (const off of this.listeners) off();
+        this.listeners = [];
+        this.canvas.remove();
+        this.canvas = this.ctx = null;
+    }
+
+    // The heroes Pixel Quest has, as the game needs them
+    heroTable() {
+        const out = {};
+        for (const [key, h] of Object.entries(QuestArt.HEROES)) out[key] = { speed: h.speed, currency: h.currency, variants: h.variants.length, name: h.name };
+        return out;
+    }
+
+    newGame(first = false) {
+        const seed = (Math.random() * 4294967296) >>> 0;
+        this.game = new TowerGame({ W: this.W, H: this.playH, config: this.config, date: this.host.now(), seed, heroes: this.heroTable(), density: this.host.quality.density });
+        this.stageKey = null;
+        if (first) {
+            // Alive on the first frame: a few seconds already played
+            this.game.phase = 'play';
+            for (let i = 0; i < 60 * 5; i++) this.game.step();
+            this.game.banner = { text: this.game.level.name, sub: TowerLogic.ROOMS[this.game.room].name, t: 3 };
+        }
+    }
+
+    // ---- Size: whole-number pixels --------------------------------------------------------
+    layout() {
+        const dpr = window.devicePixelRatio || 1;
+        const cw = Math.max(1, Math.round(innerWidth * dpr)), ch = Math.max(1, Math.round(innerHeight * dpr));
+        const inset = Math.round((this.host.insets.bottom || 0) * dpr);
+        const portrait = innerWidth < innerHeight * 0.85;
+        const s = Math.max(1, portrait ? Math.floor(cw / 176) : Math.floor((ch - inset) / 250));
+        this.s = s;
+        this.canvas.width = cw; this.canvas.height = ch;
+        this.W = Math.ceil(cw / s); this.lowH = Math.ceil(ch / s);
+        this.playH = Math.max(120, Math.floor((ch - inset) / s));
+        this.low.width = this.W; this.low.height = this.lowH;
+        this.g.imageSmoothingEnabled = false;
+        this.ctx.imageSmoothingEnabled = false;
+        this.stageKey = null;
+        if (this.game) this.game.resize(this.W, this.playH);
+    }
+
+    // ---- Input --------------------------------------------------------------------------------
+    listen() {
+        const on = (target, type, fn, opts) => { target.addEventListener(type, fn, opts); this.listeners.push(() => target.removeEventListener(type, fn, opts)); };
+        on(window, 'resize', () => { clearTimeout(this.resizeTimer); this.resizeTimer = setTimeout(() => this.running && this.layout(), 200); });
+        if (this.host.params.thumb) return;
+        const MAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', a: 'left', d: 'right', w: 'up', s: 'down', ' ': 'jump' };
+        const push = () => {
+            const k = this.keys;
+            this.game.input({ dir: (k.has('right') ? 1 : 0) - (k.has('left') ? 1 : 0), up: k.has('up'), down: k.has('down') });
+        };
+        on(document, 'keydown', e => {
+            if (!this.config.keyboard || e.metaKey || e.ctrlKey || e.altKey || e.target?.closest?.('input, select, textarea')) return;
+            if (e.key === 'Escape') { this.keys.clear(); this.game.release(); return; }
+            const k = MAP[e.key] || MAP[e.key.toLowerCase?.()];
+            if (!k) return;
+            e.preventDefault();
+            if (k === 'jump') { if (!e.repeat) this.game.input({ jump: true }); return; }
+            this.keys.add(k);
+            push();
+        });
+        on(document, 'keyup', e => {
+            const k = MAP[e.key] || MAP[e.key.toLowerCase?.()];
+            if (!k || k === 'jump' || !this.keys.has(k)) return;
+            this.keys.delete(k);
+            push();
+        });
+        on(window, 'blur', () => { if (this.keys.size) { this.keys.clear(); push(); } });
+        // Taps and drags (never Android's page swipes): tap to jump, drag to steer
+        let from = null;
+        const steer = (x, y) => {
+            const dx = x - from.x, dy = y - from.y, dead = 14;
+            this.game.input({ dir: Math.abs(dx) > dead && Math.abs(dx) > Math.abs(dy) * 0.6 ? Math.sign(dx) : 0, up: dy < -dead && Math.abs(dy) > Math.abs(dx) * 0.6, down: dy > dead && Math.abs(dy) > Math.abs(dx) * 0.6 });
+        };
+        this.listeners.push(this.host.gestures({
+            tap: () => { if (this.config.touch) this.game.input({ jump: true }); },
+            start: (x, y) => { if (this.config.touch) from = { x, y }; },
+            move: (x, y) => { if (this.config.touch && from) steer(x, y); },
+            end: () => { if (from) { from = null; this.game.input({ dir: 0, up: false, down: false }); } },
+        }));
+    }
+
+    // ---- Settings and keys ---------------------------------------------------------------------
+    applySettings(config) {
+        const before = this.config;
+        this.config = config;
+        if (!this.game) return;
+        this.game.config = config;
+        const changed = keys => keys.some(k => JSON.stringify(before[k]) !== JSON.stringify(config[k]));
+        if (changed(['palette'])) { this.bank = new TowerArt.Bank(config.palette); this.stageKey = null; }
+        if (changed(['seasonal'])) this.stageKey = null;
+        if (changed(['hero', 'heroVariant', 'villain', 'room', 'levels', 'xmasTree'])) this.newGame(true);
+    }
+    save() { WP.settings.save(this.config); }
+
+    nextVillain() {
+        const order = TowerLogic.VILLAIN_ORDER;
+        const i = (order.indexOf(this.game.villainKey) + 1) % order.length;
+        if (this.config.villain !== 'rotate') { this.config = { ...this.config, villain: order[i] }; this.save(); }
+        this.game.villainTurn = order.indexOf(order[i]);
+        this.game.newGame();
+        return TowerLogic.VILLAINS[this.game.villainKey].name;
+    }
+    nextHero() {
+        const keys = Object.keys(QuestArt.HEROES);
+        const pool = TowerLogic.heroPool(this.config.hero, keys);
+        const list = pool.length > 1 ? pool : keys;
+        const next = list[(list.indexOf(this.game.heroKey) + 1) % list.length];
+        if (pool.length <= 1) { this.config = { ...this.config, hero: next, heroVariant: 0 }; this.save(); this.game.config = this.config; }
+        this.game.heroKey = next;
+        this.game.variant = 0;
+        this.game.M = TowerLogic.moves(next, QuestArt.HEROES[next].speed);
+        this.game.treatKinds = TowerLogic.treatsFor(next, QuestArt.HEROES[next].currency);
+        this.game.shrug = this.game.M.shrug;
+        this.game.ai.route = null;
+        const h = QuestArt.HEROES[next];
+        return `${h.icon} ${h.name}${TowerLogic.MOVES[next]?.note ? `: ${TowerLogic.MOVES[next].note}` : ''}`;
+    }
+    nextPalette() {
+        const keys = Object.keys(TowerArt.FILTERS);
+        const next = keys[(keys.indexOf(this.config.palette) + 1) % keys.length];
+        this.applySettings({ ...this.config, palette: next });
+        this.save();
+        return TowerArt.FILTERS[next].name;
+    }
+    nextRoom() {
+        const rooms = ['tour', ...TowerLogic.HOUSE, 'tree'];
+        const next = rooms[(rooms.indexOf(this.config.room) + 1) % rooms.length];
+        this.applySettings({ ...this.config, room: next });
+        this.save();
+        return next === 'tour' ? 'Up through the house' : TowerLogic.ROOMS[next].name;
+    }
+    nextHat() {
+        const keys = Object.keys(QuestArt.HATS);
+        const next = keys[(keys.indexOf(this.config.hat) + 1) % keys.length];
+        this.config = { ...this.config, hat: next };
+        this.game.config = this.config;
+        this.save();
+        return QuestArt.HATS[next].name;
+    }
+    laser() { this.game.laserNow(); return 'A laser pointer!'; }
+    newGameKey() { this.game.newGame(); return `${TowerLogic.VILLAINS[this.game.villainKey].name} has the treats!`; }
+
+    // ---- Quality and pause ------------------------------------------------------------------
+    onQuality(q) { if (this.game) this.game.density = q.density; }
+    onResume() { this.last = 0; }
+
+    // ---- The loop ---------------------------------------------------------------------------
+    frame(now) {
+        if (!this.running) return;
+        this.frameId = requestAnimationFrame(t => this.frame(t));
+        const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
+        this.last = now;
+        this.time += dt;
+        this.acc += dt * (this.config.gameSpeed || 1);
+        let n = 0;
+        while (this.acc >= TowerLogic.STEP && n++ < 24) { this.game.step(TowerLogic.STEP); this.acc -= TowerLogic.STEP; }
+        if (n >= 24) this.acc = 0;
+        if (this.game.best) this.keepBest(this.game.best), this.game.best = null;
+        this.draw();
+        this.frames++;
+    }
+
+    keepBest({ hero, score }) {
+        const best = this.host.storage.get('best') || {};
+        if (score > (best[hero] || 0)) { best[hero] = score; this.host.storage.set('best', best); }
+    }
+
+    // ---- Drawing --------------------------------------------------------------------------------
+    stage() {
+        const G = this.game, L = G.level;
+        const season = this.config.seasonal ? TowerLogic.season(this.host.now()) : 'plain';
+        const key = `${L.seed}:${L.W}:${L.H}:${this.lowH}:${this.config.palette}:${season}:${G.room}`;
+        if (this.stageKey !== key) {
+            this.stageKey = key;
+            this.painted = TowerArt.paintStage(this.bank, L, season, this.lowH);
+            this.bats = [];
+            const n = Math.round(5 * this.host.quality.density);
+            if (this.painted.deco.bats || this.painted.deco.butterflies) for (let i = 0; i < n; i++) this.bats.push({ x: Math.random() * L.W, y: 10 + Math.random() * L.H * 0.6, p: Math.random() * 6, v: 8 + Math.random() * 8 });
+            this.flakes = [];
+        }
+        return this.painted;
+    }
+
+    draw() {
+        const G = this.game, g = this.g, b = this.bank, t = this.time;
+        if (G.phase === 'intermission') { this.drawIntermission(); this.blit(); return; }
+        const P = this.stage();
+        g.drawImage(P.bg, 0, 0);
+        this.drawDeco(P.deco, t);
+        const L = G.level;
+        // Treats and power-ups
+        for (const tr of L.treats) if (!tr.got) { const s = b.sprite(tr.kind); g.drawImage(s, Math.round(tr.x - s.width / 2), Math.round(tr.y - s.height / 2 + Math.sin(t * 3 + tr.bob) * 1.5)); }
+        for (const p of L.powerups) if (!p.got) {
+            const s = b.sprite(p.kind); g.drawImage(s, Math.round(p.x - s.width / 2), Math.round(p.y - s.height / 2 + Math.sin(t * 4) * 1.5));
+            if (Math.floor(t * 4) % 2) this.px('#fcfcfc', p.x + 4, p.y - 5, 1, 1);
+        }
+        this.drawVillain(t);
+        for (const z of G.hazards) this.drawHazard(z, t);
+        this.drawFriends(t);
+        this.drawHero(t);
+        this.drawParticles();
+        this.drawWords(t);
+        this.drawHud();
+        if (G.phase === 'card') this.drawCard();
+        this.blit();
+    }
+
+    blit() {
+        this.ctx.drawImage(this.low, 0, 0, this.W * this.s, this.lowH * this.s);
+    }
+
+    px(c, x, y, w, h) { const g = this.g; g.fillStyle = this.bank.css(c); g.fillRect(Math.round(x), Math.round(y), w, h); }
+
+    drawDeco(d, t) {
+        const L = this.game.level;
+        for (const w of d.windows) {
+            if (w.snow) for (let i = 0; i < 7; i++) { const x = w.x + ((i * 13 + Math.floor(t * 3) * (i % 3 ? 1 : 0)) % w.w), y = w.y + ((t * (6 + i % 3 * 3) + i * 9) % (w.h - 7)); this.px('#fcfcfc', x, y, 1, 1); }
+            if (w.leaves) for (let i = 0; i < 3; i++) { const x = w.x + ((t * 9 + i * 11) % w.w), y = w.y + ((t * 5 + i * 13) % (w.h - 7)); this.px(i % 2 ? '#e85818' : '#fcb818', x, y, 2, 1); }
+            if (w.petals) for (let i = 0; i < 3; i++) { const x = w.x + ((t * 7 + i * 11) % w.w), y = w.y + ((t * 4 + i * 13) % (w.h - 7)); this.px('#fcfcfc', x, y, 1, 1); }
+            if (w.bats) { const x = w.x + ((t * 6) % (w.w + 10)) - 5, y = w.y + 8 + Math.sin(t * 3) * 3; if (x > w.x && x < w.x + w.w - 3) { this.px('#140c1c', x, y, 3, 1); this.px('#140c1c', x + (Math.floor(t * 8) % 2 ? 0 : 1), y - 1, 1, 1); } }
+        }
+        for (const l of d.lights) this.px(['#e83030', '#fcd800', '#38d838', '#3cbcfc'][(l.c + Math.floor(t * 1.5)) % 4], l.x, l.y, 2, 2);
+        for (const k of d.twinkles) { const on = Math.sin(t * 2 + k.p) > -0.2; this.px(on ? ['#fce878', '#fc6858', '#78e878', '#78c8fc', '#fcfcfc'][k.c] : '#5c4818', k.x, k.y, 1, 1); }
+        if (d.star) {
+            const s = d.star, pulse = Math.floor(t * 3) % 2;
+            this.px('#fcd800', s.x - 1, s.y - 4, 3, 9); this.px('#fcd800', s.x - 4, s.y - 1, 9, 3); this.px('#fce878', s.x - 2, s.y - 2, 5, 5); this.px('#fcfcfc', s.x, s.y - (pulse ? 6 : 5), 1, 1);
+        }
+        for (const f of d.fires) {
+            if (f.kind === 'spin') { const a = t * 6; this.px('#fcfcfc', f.x + Math.cos(a) * 4, f.y + Math.sin(a) * 4, 2, 2); this.px('#e83030', f.x + Math.cos(a + 3) * 4, f.y + Math.sin(a + 3) * 4, 2, 2); continue; }
+            for (let i = 0; i < 6; i++) {
+                const x = f.x - f.w / 2 + (i + 0.5) * f.w / 6, h = 4 + Math.abs(Math.sin(t * 7 + i * 1.7)) * 7;
+                this.px('#e83818', x - 1, f.y - h, 3, h); this.px('#fcb818', x, f.y - h * 0.6, 1, h * 0.6);
+            }
+        }
+        for (const dr of d.drips) {
+            const k = (t * 1.4) % 1;
+            const below = TowerLogic.segBelow(L, dr.x, dr.y + 1);
+            const yEnd = below ? TowerLogic.segY(below, dr.x) : dr.y + 30;
+            this.px('#a8e4fc', dr.x, dr.y + (yEnd - dr.y) * k * k, 1, 2);
+        }
+        for (const bt of this.bats) {
+            bt.x += bt.v * 0.016; if (bt.x > L.W + 6) bt.x = -6;
+            const y = bt.y + Math.sin(t * 2 + bt.p) * 4, flap = Math.floor(t * 8 + bt.p) % 2;
+            if (d.bats) { this.px('#2c1c3c', bt.x, y, 3, 2); this.px('#2c1c3c', bt.x - 2, y - flap, 2, 1); this.px('#2c1c3c', bt.x + 3, y - flap, 2, 1); }
+            else { this.px(['#fcd800', '#fcfcfc', '#a858d8'][Math.floor(bt.p) % 3], bt.x - flap, y, 2, 2); this.px(['#fcd800', '#fcfcfc', '#a858d8'][Math.floor(bt.p) % 3], bt.x + 2 + flap, y, 2, 2); this.px('#2c2838', bt.x + 1, y, 1, 2); }
+        }
+    }
+
+    drawHero(t) {
+        const G = this.game, h = G.hero, g = this.g;
+        const set = this.bank.hero(G.heroKey, G.variant, this.config.hat || 'none');
+        if (h.invuln > 0 && G.phase === 'play' && Math.floor(t * 12) % 2) return;
+        let img;
+        const moving = Math.abs(h.vx) > 1;
+        if (G.phase === 'clear' || G.phase === 'victory') img = set.down[Math.floor(t * 4) % 2];
+        else if (h.state === 'climb') img = set.up[Math.floor(h.y / 4) % 2];
+        else if (h.state === 'air') img = set[h.face < 0 ? 'left' : 'right'][1];
+        else if (h.act === 'stare') img = set.up[0];
+        else if (h.act === 'groom') img = set.down[Math.floor(t * 3) % 2];
+        else if (h.act === 'bat' || h.distracted > 0) img = set[Math.floor(t * 8) % 2 ? 'left' : 'right'][Math.floor(t * 8) % 2];
+        else if (moving) img = set[h.face < 0 ? 'left' : 'right'][Math.floor(h.x / 5) % 2];
+        else img = set.down[0];
+        const x = Math.round(h.x - 8), y = Math.round(h.y - 19);
+        // Catnip: afterimages along the trail
+        if (G.power.catnip > 0) {
+            g.globalAlpha = 0.35;
+            for (const k of [6, 12]) { const p = G.trail[k]; if (p) g.drawImage(img, Math.round(p.x - 8), Math.round(p.y - 19)); }
+            g.globalAlpha = 1;
+        }
+        if (h.flat > 0) { g.drawImage(img, x - 2, y + 13, 20, 7); this.drawStars(h.x, h.y - 10, t); return; }
+        if (h.slide) { g.drawImage(img, x - 1, y + 5, 18, 15); }
+        else g.drawImage(img, x, y);
+        if (h.stun > 0) this.drawStars(h.x, h.y - 18, t);
+        if (h.sneeze > 0) this.px('#fcfcfc', h.x + h.face * 6, h.y - 9 + Math.sin(t * 20), 2, 1);
+        if (h.slipT > 0) for (let i = 0; i < 3; i++) this.px('#fcfcfc', h.x - h.face * (8 + i * 3), h.y - 3 - i * 2, 2, 1);
+        if (h.act === 'groom' && Math.floor(t * 3) % 2) this.px('#f8a8a8', h.x + 1, h.y - 9, 1, 1);
+        // The laser's red dot, just ahead
+        if (G.power.laser > 0) {
+            const dx = h.face * (10 + Math.sin(t * 5) * 4), dy = -Math.abs(Math.sin(t * 3)) * 4;
+            this.px('#f83838', h.x + dx, h.y - 2 + dy, 2, 2); this.px('#fcb8a8', h.x + dx, h.y - 2 + dy, 1, 1);
+        }
+        if (h.act === 'bat' || h.distracted > 0) this.px('#fcfcfc', h.x + (Math.floor(t * 8) % 2 ? 6 : -7), h.y - 6, 1, 2);
+    }
+
+    drawStars(x, y, t) {
+        for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; this.px('#fcd800', x + Math.cos(a) * 6, y + Math.sin(a) * 2, 1, 1); }
+    }
+
+    drawFriends(t) {
+        const G = this.game, g = this.g;
+        const n = Math.min(G.friends.length, 40);
+        for (let i = n - 1; i >= 0; i--) {
+            const p = G.friendAt(i);
+            if (!p) continue;
+            const art = this.bank.friend(G.friends[i]);
+            const fr = Math.floor((t * 6 + i) % art.frames.length);
+            const img = p.face < 0 ? art.flipped[fr] : art.frames[fr];
+            const hop = G.phase === 'victory' || G.phase === 'clear' ? Math.abs(Math.sin(t * 8 + i)) * 4 : 0;
+            g.drawImage(img, Math.round(p.x - 5), Math.round(p.y - 10 - hop - (art.fly ? 6 + Math.sin(t * 3 + i) * 2 : 0)));
+        }
+        if (G.friends.length > n) this.bankText(`+${G.friends.length - n}`, G.friendAt(n - 1).x, G.friendAt(n - 1).y - 16, '#fcfcfc', 'center');
+    }
+
+    drawVillain(t) {
+        const G = this.game, v = G.villain, art = this.bank.villain(G.villainKey), g = this.g;
+        const L = G.level;
+        let x = v.x, y = v.y, face = v.face;
+        const throwing = v.throwing > 0;
+        if (v.mode === 'swoop') {
+            // Off on a swoop: an empty perch and the sack alone
+            this.drawSack(L.goal.x + L.goal.side * 10, v.y, t, false);
+            return;
+        }
+        let img = face > 0 ? (throwing ? art.throwL : art.idleL) : (throwing ? art.throw : art.idle);
+        let bob = Math.floor(t * 3) % 2;
+        if (v.mode === 'flee') {
+            const k = G.phaseT, side = L.goal.side;
+            switch (TowerLogic.VILLAINS[G.villainKey].gag) {
+                case 'disguise': x = v.flee.x + side * k * 22; bob = Math.floor(k * 8) % 2; break;
+                case 'battery': x = v.flee.x + side * Math.max(0, k - 0.8) * 12; if (Math.floor(k * 4) % 2) this.px('#f83838', x, y - 22, 3, 3); break;
+                case 'monocle': x = v.flee.x + side * Math.max(0, k - 0.6) * 40; y -= 7; break;
+                case 'insideout': if (k > 0.7) img = this.bank.sprite('sock'); x = v.flee.x + side * Math.max(0, k - 1.2) * 18; break;
+                case 'raspberry': x = v.flee.x + side * k * 40; y = v.flee.y - Math.max(0, 90 * k - 60 * k * k); break;
+                case 'shiny': x = v.flee.x + side * k * 30; y = v.flee.y - k * k * 40; img = this.bank.sprite('swoop', Math.floor(k * 8) % 2); break;
+                case 'poof': if (k > 0.6) { img = null; } break;
+            }
+            this.drawFleeGag(x, y, k, t);
+        }
+        if (img) g.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1 - (bob && v.mode !== 'flee' ? 1 : 0)));
+        if (!v.burst) this.drawSack(L.goal.x + L.goal.side * 12, L.goal.seg !== undefined ? TowerLogic.segY(L.segs[L.goal.seg], L.goal.x) : v.y, t, true);
+    }
+
+    drawFleeGag(x, y, k, t) {
+        const G = this.game, gag = TowerLogic.VILLAINS[G.villainKey].gag;
+        if (gag === 'disguise') { this.px('#140c1c', x - 4, y - 11, 8, 1); this.px('#140c1c', x - 3, y - 9, 6, 2); this.px('#fcfcfc', x - 3, y - 12, 2, 1); this.px('#fcfcfc', x + 1, y - 12, 2, 1); }
+        if (gag === 'battery' && Math.floor(k * 3) % 2) this.bankText('LOW BATTERY', x, y - 30, '#f83838', 'center');
+        if (gag === 'monocle') { const s = this.bank.sprite('cheese', Math.floor(k * 8) % 2); this.g.drawImage(s, Math.round(x - s.width / 2), Math.round(y - 1)); this.px('#fcc800', x + 3, y - 14 + Math.min(20, k * k * 30), 2, 2); }
+        if (gag === 'raspberry') this.bankText('PBBBT!', x, y - 26, '#e83030', 'center');
+        if (gag === 'poof') {
+            if (k > 0.6 && k < 0.7 && !this.poofed) { this.poofed = true; G.burst(x, y - 8, 'dust', 16); }
+            if (k < 0.5) this.poofed = false;
+            if (k > 0.6) { const crown = this.bank.sprite('cap'); this.g.drawImage(crown, Math.round(x - 3), Math.round(Math.min(y - 5, y - 30 + k * k * 30))); }
+        }
+    }
+
+    drawSack(x, y, t, full) {
+        const s = this.bank.sprite('sack');
+        this.g.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height + 1));
+        if (full && Math.floor(t * 2) % 3 === 0) this.px('#fcfcfc', x + 3, y - 10, 1, 1);
+    }
+
+    drawHazard(z, t) {
+        const b = this.bank, g = this.g;
+        const n = b.frames(z.k);
+        const fr = n > 1 ? (z.m === 'roll' ? Math.floor(Math.abs(z.x) / 4) : Math.floor(t * 8)) % n : 0;
+        let img = b.sprite(z.k, fr);
+        if (z.dir > 0 && ['train', 'windup', 'henchvac', 'swoop', 'stinksock'].includes(z.k)) img = b.get(`flip:${z.k}:${fr}`, () => QuestArt.flipCanvas(img));
+        const w = img.width, h = img.height;
+        let y = z.y;
+        if (z.m === 'peel' || z.rest >= 0) y = z.y + z.r - h / 2 + 1;
+        g.drawImage(img, Math.round(z.x - w / 2), Math.round(y - h / 2));
+        if (z.k === 'stinksock' && Math.floor(t * 4) % 2) this.px('#78c838', z.x - 2, z.y - 8, 1, 2);
+    }
+
+    drawParticles() {
+        const G = this.game;
+        const COL = {
+            spark: ['#fcfcfc', '#fce878'], star: ['#fcd800', '#fcfcfc'], dust: ['#c8c8d4', '#a8a8b8'], glitter: ['#fcd800', '#fcfcfc', '#78c8fc', '#e83030', '#78e878', '#fcfcfc'],
+            confetti: ['#e83030', '#fcd800', '#38d838', '#3cbcfc', '#a858d8', '#f88818'], crumb: ['#d8a868'], drop: ['#a8e4fc'], leaf: ['#58d838', '#38a838'], fluff: ['#fcfcfc', '#e8e0d0'],
+        };
+        for (const p of G.particles) {
+            if (p.k === 'swatted') {
+                const img = this.bank.sprite(p.kind);
+                this.g.drawImage(img, Math.round(p.x - img.width / 2), Math.round(p.y - img.height / 2));
+                continue;
+            }
+            const cols = COL[p.k] || COL.spark;
+            this.px(cols[p.c % cols.length], p.x, p.y, p.k === 'confetti' ? 2 : 1, 1);
+        }
+    }
+
+    bankText(str, x, y, color, align) { return TowerArt.text(this.bank, this.g, str, x, y, color, { align }); }
+
+    // A speech bubble that stays on the screen
+    bubble(str, x, y, ink = '#140c1c') {
+        const L = this.game.level;
+        const words = String(str).toUpperCase().split(' ');
+        const lines = []; let line = '';
+        for (const w of words) { if ((line + ' ' + w).trim().length > 16 && line) { lines.push(line); line = w; } else line = (line + ' ' + w).trim(); }
+        if (line) lines.push(line);
+        const w = Math.max(...lines.map(l => l.length)) * 4 + 5, h = lines.length * 7 + 3;
+        let bx = Math.round(Math.max(2, Math.min(L.W - w - 2, x - w / 2))), by = Math.round(y - h - 4);
+        if (by < 2) by = 2;
+        this.px('#140c1c', bx - 1, by - 1, w + 2, h + 2);
+        this.px('#fcfcfc', bx, by, w, h);
+        const tx = Math.max(bx + 2, Math.min(bx + w - 4, Math.round(x)));
+        if (by + h + 3 <= y) { this.px('#fcfcfc', tx, by + h, 2, 2); this.px('#140c1c', tx + 2, by + h, 1, 2); this.px('#140c1c', tx, by + h + 2, 2, 1); }
+        lines.forEach((l, i) => TowerArt.text(this.bank, this.g, l, bx + 3, by + 2 + i * 7, ink, { shadow: false }));
+    }
+
+    drawWords(t) {
+        const G = this.game, h = G.hero, v = G.villain;
+        for (const bb of G.bubbles) {
+            if (bb.who === 'hero') this.bubble(bb.text, h.x, h.y - 20);
+            else if (bb.who === 'villain' && v.mode !== 'swoop') this.bubble(bb.text, v.x, v.y - 20, '#6c2c98');
+        }
+        for (const f of G.floaters) this.bankText(f.text, f.x, f.y, '#fce878', 'center');
+        if (G.banner && G.phase !== 'card') {
+            const L = G.level, y = Math.round(Math.min(L.H * 0.3, 52));
+            const w = Math.max(G.banner.text.length, (G.banner.sub || '').length) * 4 + 10;
+            this.g.globalAlpha = 0.82;
+            this.px('#140c1c', L.W / 2 - w / 2, y - 4, w, G.banner.sub ? 20 : 13);
+            this.g.globalAlpha = 1;
+            this.bankText(G.banner.text, L.W / 2, y, '#fcfcfc', 'center');
+            if (G.banner.sub) this.bankText(G.banner.sub, L.W / 2, y + 8, '#fcd800', 'center');
+        }
+    }
+
+    drawHud() {
+        const G = this.game, mode = this.config.hud;
+        if (mode === 'off' || this.host.params.thumb) return;
+        const g = this.g;
+        g.globalAlpha = mode === 'subtle' ? 0.6 : 1;
+        g.drawImage(this.bank.sprite('icon:heart'), 2, 1);
+        this.bankText(`${G.lives}`, 13, 4, '#fcfcfc');
+        const treat = this.bank.sprite(G.treatKinds[0]);
+        g.drawImage(treat, 20, 1);
+        this.bankText(`${G.friends.length}`, 22 + treat.width, 4, '#fcfcfc');
+        if (mode === 'full') {
+            const best = (this.host.storage.get('best') || {})[G.heroKey] || 0;
+            this.bankText(`SCORE ${G.score}`, G.level.W - 4, 4, '#fcfcfc', 'right');
+            this.bankText(`BEST ${Math.max(best, G.score)}`, G.level.W - 4, 11, '#fcd800', 'right');
+            this.bankText(`STAGE ${G.stageNo + 1}/${G.stages.length}`, 4, 11, '#fcfcfc');
+        }
+        g.globalAlpha = 1;
+    }
+
+    // A new game: the villain, big, with the sack, and what it said
+    drawCard() {
+        const G = this.game, L = G.level, g = this.g, V = TowerLogic.VILLAINS[G.villainKey];
+        const w = Math.min(L.W - 12, 170), h = 62, x = Math.round(L.W / 2 - w / 2), y = Math.round(L.H * 0.32 - h / 2);
+        g.globalAlpha = 0.9; this.px('#140c1c', x, y, w, h); g.globalAlpha = 1;
+        this.px('#fcd800', x, y, w, 1); this.px('#fcd800', x, y + h - 1, w, 1);
+        const art = this.bank.villain(G.villainKey).idle;
+        g.drawImage(art, Math.round(L.W / 2 - art.width), y + 4, art.width * 2, art.height * 2);
+        const sack = this.bank.sprite('sack'); g.drawImage(sack, Math.round(L.W / 2 + art.width + 2), y + 24);
+        const words = V.intro.split(' '), lines = []; let line = '';
+        for (const wd of words) { if ((line + ' ' + wd).trim().length * 4 > w - 8) { lines.push(line); line = wd; } else line = (line + ' ' + wd).trim(); }
+        lines.push(line);
+        lines.forEach((l, i) => this.bankText(l, L.W / 2, y + 46 + i * 7 - (lines.length - 1) * 4, '#fcfcfc', 'center'));
+    }
+
+    // Between stages: the house cut away, the villain scampering up with the sack
+    drawIntermission() {
+        const G = this.game, g = this.g, W = this.W, H = this.lowH;
+        const key = `${G.gameNo}:${W}:${H}:${this.config.palette}`;
+        if (this.houseKey !== key) { this.houseKey = key; this.house = TowerArt.paintHouse(this.bank, W, H, G.stages, 0, 0); }
+        g.drawImage(this.house.cv, 0, 0);
+        const k = Math.min(1, G.phaseT / 2.6), a = this.house.spots[G.stageNo], b = this.house.spots[Math.min(G.stageNo + 1, this.house.spots.length - 1)];
+        const art = this.bank.villain(G.villainKey);
+        const x = a.x + 30 + Math.sin(k * Math.PI) * 20, y = a.y + (b.y - a.y) * k - Math.abs(Math.sin(G.phaseT * 10)) * 2;
+        g.drawImage(art.idle, Math.round(x - 9), Math.round(y - 19));
+        const sack = this.bank.sprite('sack'); g.drawImage(sack, Math.round(x + 4), Math.round(y - 14));
+        // The hero, peeking after it, with the friends
+        const hero = this.bank.hero(G.heroKey, G.variant, this.config.hat || 'none');
+        g.drawImage(hero.right[Math.floor(G.phaseT * 6) % 2], Math.round(a.x - 30), Math.round(a.y - 19));
+        for (let i = 0; i < Math.min(6, G.friends.length); i++) g.drawImage(this.bank.friend(G.friends[i]).frames[Math.floor(G.phaseT * 6 + i) % 2], Math.round(a.x - 44 - i * 9), Math.round(a.y - 10));
+        const next = TowerLogic.ROOMS[G.stages[G.stageNo + 1]].name;
+        this.bankText(`${TowerLogic.VILLAINS[G.villainKey].short} FLEES TO`, W / 2, 14, '#fcfcfc', 'center');
+        this.bankText(`${next}!`, W / 2, 22, '#fcd800', 'center');
+    }
+
+    // For the smoke test and the curious
+    debugState() {
+        const G = this.game;
+        return { phase: G.phase, room: G.room, stage: G.stageNo, villain: G.villainKey, hero: G.heroKey, friends: G.friends.length, treats: G.stats.treats, clears: G.stats.clears, manual: G.manual.active, lives: G.lives, heroX: G.hero.x, heroY: G.hero.y, W: this.W, H: this.playH, s: this.s, floors: G.level.F, towers: G.level.towers.length };
+    }
+}
+
+if (typeof module !== 'undefined') module.exports = ImpawsibleTowerAnimationManager;
