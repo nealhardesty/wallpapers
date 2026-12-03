@@ -78,7 +78,7 @@ class ImpawsibleTowerAnimationManager {
         const cw = Math.max(1, Math.round(innerWidth * dpr)), ch = Math.max(1, Math.round(innerHeight * dpr));
         const inset = Math.round((this.host.insets.bottom || 0) * dpr);
         const portrait = innerWidth < innerHeight * 0.85;
-        const s = Math.max(1, portrait ? Math.floor(cw / 176) : Math.floor((ch - inset) / 250));
+        const s = Math.max(1, portrait ? Math.round(cw / 190) : Math.round((ch - inset) / 240));
         this.s = s;
         this.canvas.width = cw; this.canvas.height = ch;
         this.W = Math.ceil(cw / s); this.lowH = Math.ceil(ch / s);

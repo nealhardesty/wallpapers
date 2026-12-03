@@ -1,0 +1,221 @@
+// Im-paw-sible Tower's pure parts (web/wallpapers/impawsible-tower/): the
+// levels (handmade and generated, every one finishable by every hero), the
+// physics and each hero's moves, the hazards, the planner, and whole games
+// played by the autoplay: stages cleared, a friend for every treat, the
+// villains taking turns, the Christmas tree in December, the player taking
+// over and the autoplay coming back.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const WEB = resolve(import.meta.dirname, '../web');
+const read = file => readFileSync(join(WEB, 'wallpapers', file), 'utf8');
+const { T, TowerGame, QuestArt } = new Function(`${read('quest/quest-art.js')}; ${read('impawsible-tower/tower-logic.js')}; ${read('impawsible-tower/tower-game.js')}; return { T: TowerLogic, TowerGame, QuestArt };`)();
+let defaults = null;
+new Function('WP', read('impawsible-tower/defaults.js'))({ defaults: (id, values) => { assert.equal(id, 'impawsible-tower'); defaults = values; } });
+
+const HEROES = Object.fromEntries(Object.entries(QuestArt.HEROES).map(([k, h]) => [k, { speed: h.speed, currency: h.currency, variants: h.variants.length }]));
+const KEYS = Object.keys(HEROES);
+const SIZES = [[180, 379], [176, 300], [233, 410], [427, 266], [411, 257], [512, 288], [700, 280], [160, 240]];
+const ROOMS = Object.keys(T.ROOMS);
+const game = (extra = {}, opts = {}) => new TowerGame({ W: 427, H: 266, config: { ...defaults, ...extra }, date: new Date(2026, 5, 20), seed: 7, heroes: HEROES, ...opts });
+const run = (g, seconds, until = () => false) => { for (let i = 0; i < seconds * 60; i++) { g.step(); if (until(g)) return true; } return false; };
+
+test('every handmade tower, at every size, can be finished by every hero', () => {
+    for (const recipe of T.RECIPES) for (const [W, H] of SIZES) {
+        const L = T.layout({ W, H, room: recipe.room, recipe, seed: 3 });
+        for (const key of KEYS) assert.ok(T.finishable(L, T.moves(key, HEROES[key].speed)), `${recipe.id} at ${W}×${H}: ${key} can't reach the top`);
+    }
+    for (const room of ROOMS.filter(r => r !== 'tree')) assert.ok(T.RECIPES.filter(q => q.room === room).length >= 2, `${room} has two handmade towers`);
+});
+
+test('generated levels: seeded, and every one finishable by every hero', () => {
+    let n = 0;
+    for (const room of ROOMS) for (const [W, H] of SIZES) for (let seed = 1; seed <= 6; seed++) {
+        const L = T.layout({ W, H, room, seed: seed * 7919, generated: true });
+        const again = T.layout({ W, H, room, seed: seed * 7919, generated: true });
+        assert.deepEqual(again.segs, L.segs, 'the same seed builds the same level');
+        for (const key of KEYS) assert.ok(T.finishable(L, T.moves(key, HEROES[key].speed)), `${room} ${W}×${H} seed ${seed}: ${key} can't reach the top`);
+        n++;
+    }
+    assert.ok(n > 400);
+});
+
+test('levels: the ground above the inset, floors in reach, every shelf reachable by the weakest climber, treats where they can be had', () => {
+    for (const room of ROOMS) for (const [W, H] of SIZES) {
+        const L = T.stageLevel({ W, H, room, seed: 11 });
+        assert.equal(L.segs[0].ground, true);
+        assert.ok(L.yG <= H - 4 && L.yG > H - 12, 'the ground sits at the bottom of the play area');
+        assert.ok(L.ys[L.F] >= 30, 'room above the top floor for the villain');
+        assert.ok(L.towers.length === (room === 'tree' ? 1 : W >= 640 ? 3 : W >= 330 ? 2 : 1), `${W}: ${L.towers.length} towers`);
+        const seen = T.weakReach(L);
+        for (const s of L.segs) if (!s.ledge) assert.ok(seen.has(s.id), `${room} ${W}×${H}: shelf ${s.id} out of reach`);
+        for (const t of L.treats) if (!t.bonus) assert.ok(seen.has(t.seg));
+        assert.ok(L.treats.length >= 3, 'treats to collect');
+        for (const c of L.climbs) {
+            assert.ok(T.onSeg(L.segs[c.sBot], c.x) && T.onSeg(L.segs[c.sTop], c.x), 'a climbable stands on both its shelves');
+            assert.ok(Math.abs(T.segY(L.segs[c.sTop], c.x) - c.top) < 0.01 && Math.abs(T.segY(L.segs[c.sBot], c.x) - c.bot) < 0.01, 'and meets them');
+        }
+    }
+});
+
+test('moves: one physics, tuned per hero; the arc the planner uses is the arc they jump', () => {
+    const apex = key => Math.max(...T.jumpArc(T.moves(key)).map(p => p[1]));
+    for (const key of ['cat', 'chonker', 'coon', 'knight']) assert.ok(Math.abs(apex(key) - T.moves(key).jump) < 2.5, `${key}'s jump height`);
+    assert.ok(apex('coon') > apex('cat') && apex('cat') > apex('chonker'), 'the coon jumps tallest, the chonker hops');
+    const reach = key => T.reachAt(T.jumpArc(T.moves(key)), 0);
+    assert.ok(reach('frog') > reach('knight') * 1.5, 'the frog leaps far');
+    const air = key => T.jumpArc(T.moves(key)).findIndex(([, h], i) => i > 2 && h < 0);
+    assert.ok(air('robot') > air('knight') + 20, 'the robot hovers');
+    assert.ok(air('astronaut') > air('knight') * 1.8, 'the astronaut floats');
+    // The duck flutters down: no fall is too far
+    const duck = T.moves('duck'), L = T.layout({ W: 180, H: 379, room: 'kitchen', seed: 5 });
+    const b = T.newBody(90, 40, -1); b.state = 'air'; b.peak = 40;
+    for (let i = 0; i < 600 && b.state === 'air'; i++) T.stepBody(b, { dir: 0 }, L, duck, T.STEP);
+    assert.equal(b.state, 'ground'); assert.ok(!b.landed.hard, 'the duck lands softly from any height');
+    // The penguin belly-slides down a slope
+    const slope = { W: 200, H: 200, yG: 190, segs: [{ id: 0, x0: 0, x1: 200, y0: 100, y1: 140 }], climbs: [] };
+    const p = T.newBody(20, 104, 0), k = T.newBody(20, 104, 0);
+    for (let i = 0; i < 60; i++) { T.stepBody(p, { dir: 1 }, slope, T.moves('penguin'), T.STEP); T.stepBody(k, { dir: 1 }, slope, T.moves('knight'), T.STEP); }
+    assert.ok(p.slide && p.x - 20 > (k.x - 20) * 1.3, 'the penguin slides downhill faster');
+    // The cat drops a floor softly; the chonker would see stars
+    assert.ok(T.moves('cat').safeFall > T.FLOOR_GAP + 6 && T.moves('chonker').safeFall < T.FLOOR_GAP);
+});
+
+test('hazards: rolling off shelves and out of the mousehole, bouncing, a dust bunny splitting in two, glass shattering', () => {
+    const L = T.layout({ W: 180, H: 379, room: 'kitchen', seed: 9, generated: true });
+    const top = L.segs[L.goal.seg];
+    let z = T.newHazard('can', L.goal.x, T.segY(top, L.goal.x) - 4, -L.goal.side, 1, { air: false, seg: top.id });
+    let floors = new Set(), out = null;
+    for (let i = 0; i < 60 * 40 && !z.dead; i++) { out = T.stepHazard(z, L, T.STEP) || out; if (!z.air && z.seg >= 0) floors.add(L.segs[z.seg].floor); }
+    assert.ok(floors.size >= 3, `a can rolls down floor by floor (${[...floors]})`);
+    const big = T.newHazard('bigdust', 90, 20, 1, 3);
+    let born = null;
+    for (let i = 0; i < 600 && !born; i++) { const o = T.stepHazard(big, L, T.STEP); if (Array.isArray(o)) born = o; }
+    assert.ok(born && born.length === 1 && !big.big && born[0].dir === -big.dir, 'a big dust bunny lands and splits, the halves going opposite ways');
+    const glass = T.newHazard('bauble', 90, 10, 1, 4);
+    let said = null;
+    for (let i = 0; i < 600 && !glass.dead; i++) said = T.stepHazard(glass, L, T.STEP) || said;
+    assert.equal(said, 'shatter');
+    const ball = T.newHazard('acorn', 90, 200, 1, 5);
+    let ups = 0, was = 0;
+    for (let i = 0; i < 300; i++) { T.stepHazard(ball, L, T.STEP); if (ball.vy < 0 && was >= 0) ups++; was = ball.vy; }
+    assert.ok(ups >= 2, 'an acorn bounces');
+});
+
+test('autoplay: climbs, collects, and clears stages, at a phone\'s size and a desktop\'s, with every kind of hero', () => {
+    for (const [W, H, hero] of [[180, 379, 'cats'], [427, 266, 'cats'], [427, 266, 'everyone'], [700, 280, 'everyone']]) for (let seed = 1; seed <= 3; seed++) {
+        const g = new TowerGame({ W, H, config: { ...defaults, hero }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+        assert.ok(run(g, 200, g => g.stats.clears >= 1), `${W}×${H} ${hero} seed ${seed}: no stage cleared in 200 s (${g.heroKey}, ${g.room})`);
+        assert.ok(g.stats.treats > 0);
+    }
+});
+
+test('every treat collected brings a friend to the trail', () => {
+    const g = game();
+    let checks = 0;
+    run(g, 180, g => {
+        if (g.collected !== g.friends.length) throw new Error(`${g.collected} treats, ${g.friends.length} friends`);
+        if (g.collected) checks++;
+        return g.collected >= 8;
+    });
+    assert.ok(g.collected >= 8 && checks > 0);
+    for (const key of g.friends) assert.ok(QuestArt.COMPANIONS[key]?.frames, `${key} is one of Quest's companions`);
+    const p = g.friendAt(0), q = g.friendAt(3);
+    assert.ok(p && q, 'friends walk the hero\'s path');
+});
+
+test('the villains take turns, a different one each game; a fixed one stays', () => {
+    const g = game();
+    const seen = [g.villainKey];
+    for (let i = 0; i < 9; i++) { g.newGame(); seen.push(g.villainKey); }
+    for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1]);
+    assert.equal(new Set(seen.slice(0, 7)).size, 7, 'all seven before any comes back');
+    const f = game({ villain: 'magpie' });
+    f.newGame();
+    assert.equal(f.villainKey, 'magpie');
+    for (const [k, v] of Object.entries(T.VILLAINS)) {
+        assert.ok(v.spawn.every(([h]) => T.HAZARDS[h]), `${k}'s hazards exist`);
+        assert.ok(v.taunts.length >= 4 && v.flee && v.intro && v.gag, `${k} has its lines and its exit`);
+    }
+});
+
+test('a game climbs the house in order; December opens on the Christmas tree; the calendar dresses it', () => {
+    const r = T.mulberry(5);
+    for (let i = 0; i < 20; i++) {
+        const s = T.stagesFor('tour', r, 5);
+        assert.equal(s.length, 4);
+        assert.deepEqual(s.slice().sort((a, b) => T.HOUSE.indexOf(a) - T.HOUSE.indexOf(b)), s);
+    }
+    assert.equal(T.stagesFor('tour', r, 11)[0], 'tree');
+    assert.notEqual(T.stagesFor('tour', r, 11, false)[0], 'tree');
+    const g = game({}, { date: new Date(2026, 11, 20) });
+    assert.equal(g.room, 'tree');
+    assert.ok(g.level.treeCone && g.level.segs.some(s => s.garland));
+    assert.ok(g.level.climbs.every(c => !c.kind || c.kind === 'tinsel'));
+    assert.equal(T.season(new Date(2026, 9, 15)), 'halloween');
+    assert.equal(T.season(new Date(2026, 11, 20)), 'christmas');
+    assert.equal(T.season(new Date(2026, 3, 1)), 'spring');
+});
+
+test('the player takes over at once, and the autoplay comes back after ten quiet seconds', () => {
+    const g = game();
+    run(g, 6);
+    g.input({ dir: 1 });
+    assert.equal(g.manual.active, true);
+    const x = g.hero.x;
+    run(g, 0.5);
+    assert.ok(g.hero.x !== x || g.hero.state !== 'ground', 'the hero goes where it\'s told');
+    g.input({ dir: 0 });
+    run(g, TowerGame.MANUAL_IDLE - 1);
+    assert.equal(g.manual.active, true, 'still the player\'s after nine seconds');
+    run(g, 2);
+    assert.equal(g.manual.active, false, 'the autoplay is back');
+    assert.equal(g.manual.resumes, 1);
+});
+
+test('the hero\'s gifts: the chonker body-checks small things, the coon shrugs one off, Peaceful never costs a life, the laser swats', () => {
+    const hit = (cfg, kind) => {
+        const g = game(cfg);
+        g.phase = 'play';
+        const h = g.hero, z = g.add(kind, h.x, h.y - 4, 1, { air: false, seg: h.seg });
+        h.invuln = 0;
+        g.hit(z);
+        return g;
+    };
+    const chonk = hit({ hero: 'chonker' }, 'can');
+    assert.equal(chonk.lives, TowerGame.LIVES); assert.ok(chonk.stats.swats >= 1);
+    const coon = hit({ hero: 'coon' }, 'cheese');
+    assert.equal(coon.lives, TowerGame.LIVES); assert.equal(coon.shrug, 0);
+    const calm = hit({ hero: 'cat', difficulty: 'peaceful' }, 'cheese');
+    assert.equal(calm.lives, TowerGame.LIVES);
+    const ouch = hit({ hero: 'cat' }, 'cheese');
+    assert.equal(ouch.lives, TowerGame.LIVES - 1); assert.equal(ouch.phase, 'bonk');
+    const laser = game({ hero: 'cat' });
+    laser.phase = 'play';
+    laser.givePower('laser');
+    const h = laser.hero, z = laser.add('cheese', h.x + 4, h.y - 4, 1, { air: false, seg: h.seg });
+    laser.hit(z);
+    assert.equal(laser.lives, TowerGame.LIVES); assert.ok(z.dead);
+});
+
+test('the autoplay is human: it gets bonked now and then, has near misses, and gets distracted', () => {
+    const totals = { bonks: 0, nearMisses: 0, distractions: 0, clears: 0 };
+    for (let seed = 1; seed <= 4; seed++) {
+        const g = new TowerGame({ W: 180, H: 379, config: { ...defaults }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+        run(g, 300);
+        for (const k in totals) totals[k] += g.stats[k];
+    }
+    assert.ok(totals.bonks > 0, 'never a perfect bot');
+    assert.ok(totals.bonks < totals.clears * 4, `but mostly gets there (${totals.bonks} bonks, ${totals.clears} clears)`);
+    assert.ok(totals.nearMisses > 0 && totals.distractions > 0, JSON.stringify(totals));
+});
+
+test('defaults: plain values, and the hero pool reads them', () => {
+    for (const v of Object.values(defaults)) assert.ok(['string', 'number', 'boolean'].includes(typeof v));
+    assert.deepEqual(T.heroPool('cats', KEYS), ['cat', 'chonker', 'coon']);
+    assert.equal(T.heroPool('everyone', KEYS).length, KEYS.length);
+    assert.deepEqual(T.heroPool('frog', KEYS), ['frog']);
+    for (const key of KEYS) assert.ok(T.treatsFor(key, HEROES[key].currency).every(t => t.startsWith('icon:') ? QuestArt.ICONS[t.slice(5)] : true), `${key}'s treats`);
+});
