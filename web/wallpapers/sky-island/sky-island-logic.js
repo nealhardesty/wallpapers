@@ -245,7 +245,8 @@ const SkyIslandLogic = (() => {
         // ---- The village ----
         const squareX = Math.round(town.l + (town.r - town.l) * rand.range(0.4, 0.6));
         const square = { tier: 1, x: squareX, y: street1f.y + 4, w: 30 };
-        const stair1X = Math.round(squareX - dir * rand.range(22, 30));
+        // On a small islet that offset can overshoot the tier, so keep the stairs on it.
+        const stair1X = clamp(Math.round(squareX - dir * rand.range(22, 30)), t1.x0 + 4, t1.x1 - 4);
         const houses = placeHouses(rand, { streets, town, square, tiers, w, count: opts.houses, portrait, pond, stair1X, side, dir, lake, innerLake, fields: opts.fields !== false });
         const bridge = { x: fallX, y: street1f.y, hw: pond.rx + 2 };
         // ---- The lower ground: fields, the barn, the orchard, the dock, the boat ----
