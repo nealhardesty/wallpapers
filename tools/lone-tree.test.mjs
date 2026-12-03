@@ -240,7 +240,7 @@ test('animals: two-bone IK keeps every bone its length', () => {
 });
 
 test('animals: a foot bearing weight stays put while the body walks over it (no sliding), at any frame rate', () => {
-    for (const kind of ['deer', 'fox']) {
+    for (const kind of ['deer', 'fox', 'bear']) {
         const K = A.KINDS[kind];
         for (const fps of [10, 30, 120]) {
             const a = A.make(kind, 40, -20, 20, () => 0.3, null);
@@ -263,7 +263,7 @@ test('animals: a deer walks in four beats; a fox trots in diagonal pairs', () =>
     assert.deepEqual(new Set(Object.values(d)).size, 4, 'four different beats');
     assert.equal(f.nh, f.ff); assert.equal(f.nf, f.fh); assert.notEqual(f.nh, f.nf);
     // Bones keep their lengths through the stride, and the feet never go under the snow.
-    for (const kind of ['deer', 'fox']) {
+    for (const kind of ['deer', 'fox', 'bear']) {
         const K = A.KINDS[kind], a = A.make(kind, 40, -20, 20, () => 0.5, null);
         a.amp = 1;
         for (let k = 0; k < 24; k++) {
@@ -279,7 +279,7 @@ test('animals: a deer walks in four beats; a fox trots in diagonal pairs', () =>
 });
 
 test('animals: in from beyond one edge, a few stops (head up, then down to the snow), out beyond the other', () => {
-    for (const kind of ['deer', 'fox']) {
+    for (const kind of ['deer', 'fox', 'bear']) {
         for (const fps of [10, 60]) {
             let seed = 9;
             const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -292,7 +292,7 @@ test('animals: in from beyond one edge, a few stops (head up, then down to the s
                 assert.ok(Math.abs(a.x - lastX) <= K.speed / fps + 1e-9, 'never jumps');
                 lastX = a.x; t += 1 / fps; states.add(a.state);
                 // The nose: the head's length on from where the neck meets it.
-                const P = A.pose(a), nose = P.head[1] + Math.sin(P.hAng) * (kind === 'deer' ? 0.34 : 0.19);
+                const P = A.pose(a), nose = P.nose ? P.nose[1] : P.head[1] + Math.sin(P.hAng) * (kind === 'deer' ? 0.34 : 0.19);
                 lowest = Math.min(lowest, nose); highest = Math.max(highest, P.head[1]);
             }
             assert.ok(a.done, `${kind} at ${fps} fps never left (${a.x.toFixed(1)} after ${t.toFixed(0)} s)`);
@@ -304,4 +304,103 @@ test('animals: in from beyond one edge, a few stops (head up, then down to the s
             assert.ok(highest > K.height * 0.7, `${kind} carries its head up`);
         }
     }
+});
+
+// ---- How often, and the bear --------------------------------------------------------------------
+
+test('animals: often is four times as often as rare; off never; a bear about one visit in five', () => {
+    const lo = () => 0, hi = () => 1 - 1e-12;
+    for (const first of [true, false]) {
+        near(A.nextVisit('rare', first, lo) / A.nextVisit('often', first, lo), 4, 1e-9, `the soonest ${first ? 'first' : 'next'}`);
+        near(A.nextVisit('rare', first, hi) / A.nextVisit('often', first, hi), 4, 1e-6, `the latest ${first ? 'first' : 'next'}`);
+    }
+    // Rare is the rate it always was: first after 1 to 2.5 minutes, then every 200 to 480 s.
+    assert.deepEqual([A.nextVisit('rare', true, lo), A.nextVisit('rare', false, lo)], [60, 200]);
+    near(A.nextVisit('rare', false, hi), 480, 1e-6, 'rare at the latest');
+    // Often: the first within 15 to 37.5 s, then every 50 s to 2 minutes.
+    assert.deepEqual([A.nextVisit('often', true, lo), A.nextVisit('often', false, lo)], [15, 50]);
+    near(A.nextVisit('often', false, hi), 120, 1e-6, 'often at the latest');
+    assert.equal(A.nextVisit('off', true, lo), Infinity);
+    // Which kind.
+    let seed = 3;
+    const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const n = { deer: 0, fox: 0, bear: 0 };
+    for (let i = 0; i < 20000; i++) n[A.pickKind(R)]++;
+    near(n.bear / 20000, 0.2, 0.015, 'a bear one visit in five');
+    assert.ok(n.bear < n.fox && n.bear < n.deer, `the bear the rarest: ${JSON.stringify(n)}`);
+});
+
+test('animals: the old on/off setting carries over (on was the default, as often is now)', () => {
+    assert.equal(A.mode(true), 'often');
+    assert.equal(A.mode(false), 'off');
+    for (const m of ['often', 'rare', 'off']) assert.equal(A.mode(m), m);
+    assert.equal(A.mode('sometimes'), 'often');
+    // The defaults and the panel agree on the choice.
+    const got = {}, ctx = vm.createContext({ WP: { defaults: (id, d) => { got.d = d; }, schema: (id, s) => { got.s = s; } } });
+    for (const f of ['defaults.js', 'settings.js']) vm.runInContext(readFileSync(join(WEB, 'wallpapers/lone-tree', f), 'utf8'), ctx);
+    assert.equal(got.d.animals, 'often');
+    assert.equal(got.d.configVersion, 1, 'kept at 1, so a saved animals: false survives to be read as off');
+    assert.equal(got.s.find(c => c.key === 'animals').options.map(o => o[0]).join(), 'often,rare,off');
+});
+
+test('animals: the bear ambles in four beats close to a pace, plantigrade (heel down, heel first off)', () => {
+    const K = A.KINDS.bear, ph = K.phases;
+    assert.equal(new Set(Object.values(ph)).size, 4, 'four beats');
+    // Each hind foot is followed quickly by the fore on its side: lateral pairs, not together.
+    for (const s of ['n', 'f']) { const lag = ((ph[s + 'f'] - ph[s + 'h']) % 1 + 1) % 1; assert.ok(lag > 0.05 && lag < 0.2, `${s}: fore ${lag} after hind`); }
+    assert.ok(K.height < A.KINDS.deer.height * 0.6 && K.length < A.KINDS.deer.length, 'a yearling, smaller than the deer');
+    const a = A.make('bear', 34, -20, 20, () => 0.3, null);
+    a.state = 'walk'; a.wait = 1e9; a.maxStops = 0; a.x = 0;
+    let flat = 0, peeled = 0;
+    for (let i = 0; i < 600; i++) {
+        A.step(a, 1 / 60, () => 0.99);
+        const p = A.legPhase(K, a, 'nh'), L = A.pose(a).legs.nh;
+        if (a.amp < 0.9) continue;
+        if (p > 0.1 && p < K.stance * 0.5) { assert.ok(L.heel[1] < 1e-9 && L.hoof[1] < 1e-9, 'mid-stance: heel and toe both on the snow'); flat++; }
+        if (p > K.stance * 0.85 && p < K.stance) { assert.ok(L.heel[1] > 0.03 && L.hoof[1] < 1e-9, 'late stance: the heel up first, the toe still down'); peeled++; }
+        near(Math.hypot(L.knee[0] - L.root[0], L.knee[1] - L.root[1]), K.hind.l1, 1e-6, 'thigh');
+    }
+    assert.ok(flat > 10 && peeled > 3, `${flat} flat, ${peeled} peeling`);
+});
+
+test('animals: the bear\'s planted feet hold still through a stop, a rear and the walk on, at any frame rate', () => {
+    for (const fps of [10, 30, 120]) {
+        const a = A.make('bear', 34, -20, 20, () => 0.3, null);
+        a.x = -6; a.dir = 1; a.treeX = 0; a.willRear = true; a.maxStops = 2; a.wait = 1e9;
+        const planted = {}, worst = { nh: 0, nf: 0, fh: 0, ff: 0 }, states = new Set();
+        let maxRear = 0;
+        for (let i = 0; i < fps * 40 && !a.done; i++) {
+            A.step(a, 1 / fps, () => 0.5);
+            states.add(a.state); maxRear = Math.max(maxRear, a.rear);
+            const P = A.pose(a);
+            for (const leg of Object.keys(worst)) {
+                const f = a.feet[leg], hx = a.x + P.legs[leg].hoof[0] * a.dir;
+                // A forepaw in the air while rearing isn't planted; it comes back down where it was.
+                if (f.down && !(leg[1] === 'f' && a.rear > 0)) {
+                    if (planted[leg] === undefined) planted[leg] = hx;
+                    worst[leg] = Math.max(worst[leg], Math.abs(hx - planted[leg]));
+                } else if (!f.down) planted[leg] = undefined;
+            }
+        }
+        for (const [leg, w] of Object.entries(worst)) assert.ok(w < 0.004, `bear ${leg} at ${fps} fps: a planted foot slid ${(w * 1000).toFixed(1)} mm`);
+        assert.ok(states.has('rear') && maxRear > 0.99, `it reared by the tree at ${fps} fps (${[...states]})`);
+        assert.ok(a.reared && a.x > 0, 'and went on');
+    }
+});
+
+test('animals: the bear stands to look, its body turned up about the hips, forepaws off the snow, then down', () => {
+    const K = A.KINDS.bear, a = A.make('bear', 34, -20, 20, () => 0.3, null);
+    a.x = 0; a.amp = 1; a.state = 'walk'; a.wait = 1e9; a.maxStops = 0;
+    for (let i = 0; i < 120; i++) A.step(a, 1 / 60, () => 0.5);
+    const before = A.pose(a);
+    a.state = 'rear'; a.t = 0; a.wait = 3;
+    for (let i = 0; i < 150; i++) A.step(a, 1 / 60, () => 0.5);
+    const up = A.pose(a);
+    assert.equal(a.rear, 1);
+    assert.ok(up.head[1] > before.head[1] + 0.4, `the head up (${before.head[1].toFixed(2)} to ${up.head[1].toFixed(2)})`);
+    assert.ok(up.legs.nf.hoof[1] > 0.25 && up.legs.ff.hoof[1] > 0.25, 'forepaws hanging in front of the chest');
+    assert.ok(up.legs.nh.heel[1] < 1e-9 && up.legs.fh.heel[1] < 1e-9, 'standing on flat soles');
+    for (const L of Object.values(up.legs)) near(Math.hypot(L.knee[0] - L.root[0], L.knee[1] - L.root[1]), L.fore ? K.fore.l1 : K.hind.l1, 1e-6, 'bones keep their lengths');
+    for (let i = 0; i < 240 && a.state === 'rear'; i++) A.step(a, 1 / 60, () => 0.5);
+    assert.equal(a.state, 'alert'); assert.equal(a.rear, 0);
 });

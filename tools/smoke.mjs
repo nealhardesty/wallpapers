@@ -1242,12 +1242,13 @@ const STAGE_CHECKS = {
     // the lit pool warmer than the snow in shadow; a tap focuses where it
     // lands and R racks to the foreground (the tree melts into discs);
     // aperture 0 is all sharp; the dusk light-up, once a day; Christmas Eve;
-    // a deer and a fox come in at an edge (never popping in), leave prints
-    // and go out the other side; density thins the snow gradually; still
+    // a deer, a fox and a bear come in at an edge (never popping in), leave prints
+    // and go out the other side, and the bear stands by the tree; a saved
+    // animals: false is off; density thins the snow gradually; still
     // and steady, it sends no frames.
     'lone-tree': [['painted and lit: the pool warmer than the shadows, a tap focuses there, R racks, aperture 0', async () => {
         const st = () => evaluate('JSON.parse(JSON.stringify(WP.stage.manager.debugState()))');
-        const quiet = { configVersion: 1, sky: 'night', snow: 0, animals: false };
+        const quiet = { configVersion: 1, sky: 'night', snow: 0, animals: 'off' };
         // (Pinned to one size: the blur a focus gives is in px of the screen, and an
         // earlier check may leave the window small enough to fall under the floors.)
         await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -1300,7 +1301,7 @@ const STAGE_CHECKS = {
         return true;
     }], ['the lights come on at dusk, bulb by bulb, the first time it is seen that day; Christmas Eve', async () => {
         const st = () => evaluate('JSON.parse(JSON.stringify(WP.stage.manager.debugState()))');
-        if (!await stageWith('lone-tree', { configVersion: 1, animals: false }, '&seed=7&date=2026-12-10T16:20')) return record('no boot');
+        if (!await stageWith('lone-tree', { configVersion: 1, animals: 'off' }, '&seed=7&date=2026-12-10T16:20')) return record('no boot');
         let s = await st();
         if (s.look !== 'dusk' || !s.lightUp || s.lit > 0.05) record(`at dusk, first seen: ${JSON.stringify({ look: s.look, lightUp: s.lightUp, lit: s.lit })}`);
         await sleep(9000);
@@ -1316,49 +1317,61 @@ const STAGE_CHECKS = {
         s = await st();
         if (s.lightUp || s.lit < 1) record(`seen already today, but: ${JSON.stringify({ lightUp: s.lightUp, lit: s.lit })}`);
         // Christmas Eve: the star burns brighter, a sleigh's tracks.
-        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', animals: false }, '&seed=7&date=2026-12-24T21:00')) return record('no boot');
+        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', animals: 'off' }, '&seed=7&date=2026-12-24T21:00')) return record('no boot');
         s = await st();
         if (s.festive !== 'eve') record(`Christmas Eve: ${s.festive}`);
-        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', animals: false, festive: false }, '&seed=7&date=2026-12-24T21:00')) return record('no boot');
+        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', animals: 'off', festive: false }, '&seed=7&date=2026-12-24T21:00')) return record('no boot');
         if ((await st()).festive) record('Christmas Eve with it switched off');
         return true;
-    }], ['a deer and a fox come in at an edge, never popping in, leave prints, and go out the far side', async () => {
+    }], ['a deer, a fox and a bear come in at an edge, never popping in, leave prints, and go out the far side; the bear stands', async () => {
         const st = () => evaluate('JSON.parse(JSON.stringify(WP.stage.manager.debugState()))');
+        // Saved before animals was a choice: off stays off, and is saved as such.
+        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', snow: 0, animals: false }, '&seed=7&date=2026-12-10T21:00')) return record('no boot');
+        const old = await evaluate("[WP.stage.manager.config.animals, JSON.parse(localStorage.getItem('wp:lone-tree') || '{}').animals]");
+        if (old.join() !== 'off,off') record(`a saved animals: false came through as ${JSON.stringify(old)}`);
         if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', snow: 0 }, '&seed=7&tier=high&date=2026-12-10T21:00')) return record('no boot');
-        for (const kind of ['deer', 'fox']) {
+        const own = kind => evaluate(`WP.stage.manager.prints.filter(p => p.kind === '${kind}').length`);
+        for (const kind of ['deer', 'fox', 'bear']) {
             // Called, then put just out of sight beyond its edge, walking in.
             const a = await evaluate(`(m => { m.nextAnimalAt = 1e9; const a = m.callAnimal('${kind}'), K = LoneAnimals.KINDS['${kind}'];
                 const out = a.dir > 0 ? a.x < a.x0 - K.length * 0.5 : a.x > a.x1 + K.length * 0.5;
                 a.x = a.dir > 0 ? a.x0 - K.length * 0.5 - 0.6 : a.x1 + K.length * 0.5 + 0.6;
+                a.willRear = false;
                 return { out, dir: a.dir, spawn: a.spawnX, x0: a.x0, x1: a.x1 }; })(WP.stage.manager)`);
             if (!a.out) record(`${kind} was made in view: ${JSON.stringify(a)}`);
             if (!await waitFor(async () => (await st()).animals[0]?.seen, 8000)) { record(`${kind} never came into view`); continue; }
             const seen = (await st()).animals[0].seen;
             if (!(seen.x0 < 0 || seen.x1 > seen.W)) record(`${kind} popped in at ${seen.x0.toFixed(0)}–${seen.x1.toFixed(0)} of ${seen.W}`);
             await sleep(1500);
-            if (!((await st()).prints > 2)) record(`${kind}: no prints`);
+            if (!(await own(kind) > 2)) record(`${kind}: no prints`);
             await shoot(`lone-tree-${kind}`);
+            if (kind === 'bear') {
+                // Brought to the tree with a stand in it: up on its hind legs, then down and on.
+                await evaluate(`(m => { const a = m.animals[0]; a.x = a.treeX - a.dir * 1.1; a.state = 'walk'; a.t = 0; a.stops = 0; a.willRear = true; a.reared = false; })(WP.stage.manager)`);
+                if (!await waitFor(async () => (await st()).animals[0]?.rear > 0.9, 6000)) record(`the bear never stood: ${JSON.stringify((await st()).animals[0])}`);
+                else await shoot('lone-tree-bear-standing');
+                if (!await waitFor(async () => (await st()).animals[0]?.reared, 9000)) record('the bear never came down');
+            }
             // Sent on its way out the far side: gone only once out of view.
             await evaluate(`(m => { const a = m.animals[0]; a.stops = a.maxStops; a.state = 'walk'; a.x = a.dir > 0 ? a.x1 - 0.5 : a.x0 + 0.5; })(WP.stage.manager)`);
             if (!await waitFor(async () => !(await st()).animals.length, 15000)) { record(`${kind} never left`); continue; }
-            const left = await evaluate('(m => m.prints.length)(WP.stage.manager)');
-            if (!left) record(`${kind}'s prints went with it`);
+            if (!await own(kind)) record(`${kind}'s prints went with it`);
         }
         // With animals off, nobody comes.
-        await evaluate('(m => { m.applySettings({ ...m.config, animals: false }); m.nextAnimalAt = 0; })(WP.stage.manager)');
+        await evaluate(`(m => { m.applySettings({ ...m.config, animals: 'off' }); m.nextAnimalAt = 0; })(WP.stage.manager)`);
         await sleep(600);
         if ((await st()).animals.length) record('a visitor with animals off');
         return true;
     }], ['density thins the snow gradually; still and steady sends no frames', async () => {
         const st = () => evaluate('JSON.parse(JSON.stringify(WP.stage.manager.debugState()))');
-        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', animals: false, snow: 1 }, '&seed=7&tier=high&date=2026-12-10T21:00')) return record('no boot');
+        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', animals: 'off', snow: 1 }, '&seed=7&tier=high&date=2026-12-10T21:00')) return record('no boot');
         const full = (await st()).flakes;
         await evaluate('WP.stage.manager.onQuality({ ...WP.host.quality, density: 0.35 })');
         await sleep(200);
         const soon = (await st()).flakes;
         if (soon < full * 0.85) record(`density dropped the snow at once: ${full} → ${soon}`);
         if (!await waitFor(async () => (await st()).flakes < full * 0.5, 15000)) record(`density 0.35 left ${(await st()).flakes} of ${full}`);
-        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', animals: false, snow: 0, pattern: 'steady' }, '&seed=7&tier=low&date=2026-12-10T21:00')) return record('no boot');
+        if (!await stageWith('lone-tree', { configVersion: 1, sky: 'night', animals: 'off', snow: 0, pattern: 'steady' }, '&seed=7&tier=low&date=2026-12-10T21:00')) return record('no boot');
         if (!await waitFor(async () => (await st()).done, 30000)) record('the brushwork never finished');
         await sleep(1500);
         const still = await framesIn(2000);

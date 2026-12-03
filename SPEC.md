@@ -162,7 +162,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `last-bulb` | last-bulb-logic.js, last-bulb-art.js, last-bulb.js | ~1.4k lines | Interactive (tap a bulb to jiggle it); a C9 strand whose last bulb is loose, along the rail, in rows, round the border or over a doorway; the flicker scripts, the filament and the strand's path (`LastBulbLogic`), unit-tested; follows `host.now()` (Christmas Eve and Day); keys L, O, D, N |
 | `frost` | frost-logic.js, frost-art.js, frost.js | ~1k lines | Interactive (drag to draw in the frost, tap to breathe on it); fern frost grown tip by tip on an occupancy grid, the window and the doodles (`FrostLogic`), unit-tested; follows `host.now()` (Christmas Eve and Day); keys B, D, T |
 | `bokeh-christmas` | bokeh-optics.js, bokeh-logic.js, bokeh-christmas.js | ~1.3k lines | Interactive (drag to sway the camera, tap to pull the focus toward a light); Christmas lights and nothing else, every one a soft disc through a thin lens focused just past the camera, from a hidden scene of real strands in metres (a porch, a tree in the yard, a street of festoons, a window, a row of houses, a mantel); the shared lens (`BokehOptics`: circle of confusion, aperture shapes, cat's eye, energy, fringe, onion rings, a sprite baker), the scenes, the controller's eight functions, the filament, Almost and the holiday nights (`BokehLogic`), unit-tested; follows `host.now()` (stars on Christmas Eve and Day, Silent Night at midnight, New Year's countdown and champagne); keys N, P, L, A, R (§10.47) |
-| `lone-tree` | lone-logic.js, lone-art.js, lone-animals.js, lone-tree.js (and the shared bokeh-optics.js) | ~2.5k lines | Interactive (tap to focus there); a snowy evergreen hillside at night and one fir in a clearing very brightly lit, painted in four depth layers into ambient and warm plates (its pool on the snow, the neighbours' near sides, glints, flakes lit as they pass), each baked at a few blur steps that a rack focus cross-fades; bulbs and snow as `BokehOptics` discs of their real blur; focus on the tree, the foreground or breathing; a line of footprints up to the tree; now and then a deer or a fox (skeletons on IK gaits, masked behind what stands nearer, prints that fill); follows `host.now()` (a snowy day, the blue hour, night; the lights come on at dusk bulb by bulb; Christmas Eve's star, a sleigh's tracks, presents; the moon's phase); keys R, A, L, P, N, U (§10.48) |
+| `lone-tree` | lone-logic.js, lone-art.js, lone-animals.js, lone-tree.js (and the shared bokeh-optics.js) | ~2.5k lines | Interactive (tap to focus there); a snowy evergreen hillside at night and one fir in a clearing very brightly lit, painted in four depth layers into ambient and warm plates (its pool on the snow, the neighbours' near sides, glints, flakes lit as they pass), each baked at a few blur steps that a rack focus cross-fades; bulbs and snow as `BokehOptics` discs of their real blur; focus on the tree, the foreground or breathing; a line of footprints up to the tree; often a deer, a fox or, rarely, a young black bear (skeletons on IK gaits; the bear stands up to look at the tree, masked behind what stands nearer, prints that fill); follows `host.now()` (a snowy day, the blue hour, night; the lights come on at dusk bulb by bulb; Christmas Eve's star, a sleigh's tracks, presents; the moon's phase); keys R, A, L, P, N, U (§10.48) |
 | `small-christmas` | small-christmas-logic.js, small-christmas-art.js, small-christmas.js | ~800 lines | Interactive (tap the tree, the train, the floor); pixel art at its own resolution, scaled up pixelated; palettes, blink patterns, the train's oval and the hops (`SmallXmasLogic`), unit-tested; follows `host.now()` (the sleigh on Christmas Eve, presents on Christmas Day); keys T, M, L, S |
 | `christmas-village` | village-logic.js, village-plates.js, village-art.js, village-buildings.js, village-bake.js, village-looks.js, village-cast.js, christmas-village.js (and Harvest's harvest-sky.js) | ~4.2k lines | Interactive (tap a house, a lamp, a skater, the grand tree, the snowman, a cat, a squirrel, the deer, the bears, the cardinal, the night sky); a New England town (Evergreen Hollow) from the hill above the pond, in metres, as about 325,000 brush strokes laid once and lit by canvas arithmetic: the sky's light, two key lights, and a patch of light for every lamp and every floor of windows; the camera, the hour's light, the layout for three shapes of screen, the sledding hill and its sleds, and the plates' arithmetic (`VillageLogic`), unit-tested; drawn four ways from the same plates (*Drawn As*: painted, toy bricks, storybook, picture-book; `village-looks.js`), each lit the same; follows `host.now()` (the real sun and moon, the meetinghouse clock, the lamplighter at dusk, Christmas Eve) (§10.41, §10.41.8) |
 | `torchlight` | torch-logic.js, torch-art.js, torch-cast.js, torchlight.js (and Christmas Village's village-logic.js, village-plates.js, village-art.js, village-bake.js; Harvest's harvest-sky.js) | ~2.5k lines | Interactive (tap the hut or the mountain to send the torches down, a window to light it, a cat, the St Bernard, the night sky for a rocket); an alpine valley at nightfall painted by §10.41's method: far peaks that take the alpenglow, a ski mountain painted cell by cell (a massif's skyline, ribs, rock bands and couloirs, a tree line with glades, a torch run, a red and a blue cut through the forest, groomed), a summit station and cross, a chairlift, the inn at the foot with its parlour window and balconies, chalets, a chapel with an onion dome and a clock that keeps the real time; a procession of skiers with flaming torches snaking down, every torch lighting the snow it passes, planted at the bottom in a heart (or a ring, a star, a guard of honour); the camera, the layout for three shapes of screen, the track, the procession and its tumbles, the figures, the year and the calendar (`TorchLogic`), unit-tested; follows `host.now()` (the real sun and moon, the season for the tree and the candles, and New Year's Eve, when the grand descent spells the new year on the mountain at midnight and the fireworks go up) (§10.42) |
@@ -917,7 +917,7 @@ and the commits.
 | last-bulb | — | The wall (painted at full light, multiplied by a light map of every bulb's pool) baked lit, dark (the strand out) and, for the corner round the last bulb, lit by it too; bulbs, the tag and the plug are sprites (dark, lit with its bloom, ember); still, it sends no frames at all (idleUntil the next event); a flicker redraws only that corner; a draft swings the bulbs at 30 fps on a 60 Hz step |
 | frost | `glints` (medium) | Three canvases: the room and frost (redrawn ten times a second at most, six on a slow tier), the frame (baked once) and the snow (every frame, only while it's snowing, else idleUntil the next tenth); the room's blur, the bokeh discs and the frost's backlit colour baked per resize; frost accumulates on a mask (new ice only) and is re-tinted through it when it changes; tips capped at 9,000 × density; a render-scale change keeps the frost, rescaled; snow × density |
 | bokeh-christmas | `foreground` (medium) | One canvas: the background (the night's gradient, a vague dark shape of the place, the lights' haze, a vignette) baked per scene, size and palette, at a quarter size then blurred up once; a frame is one copy of it and a `drawImage` per lit bulb from sprites baked per colour, size bucket (×1.18 steps, capped at 164 device px and scaled up past it), fringe side and cat's-eye step (round discs one sprite turned to face the centre, shaped ones twelve directions), missing ones stood in for by the nearest baked size and baked from a queue 2 ms a frame; crowding dims bulbs whose discs pile up (worked out once per scene); bulbs × density, eased in and out over 1.5 s; snow, drops or bubbles × density, entering and leaving at the edges; discs composited with `screen` (a soft shoulder) and a baked grain tile filled over the frame; steady, on a tripod and between Almosts it sends no frames (idleUntil the next pull, scene or minute). 2.3% busy on Low, 3.6% on Medium, 7.5% on High at 4× throttle (§10.47) |
-| lone-tree | `glints` (medium) | Four depth layers painted once per layout (underpainting on frame one, brushwork in slices of about 300/fps ms, the tree's layer first), at a size capped by tier (0.8, 1.4, 2.6 megapixels), each in an ambient and a warm plate baked at three or four blur steps stored small; composited into a back and a front canvas only when the focus, the light's level, the scroll or the bake moves; a frame is two blits, the glints, the bulbs (a `BokehOptics` disc each, a glow while sharp) and the snow (× density, spawn rate too), and a visitor's strip when one is about (its sprite, masked, blurred by shrinking); still, steady and with no snow it sends no frames. 7.6% busy on Low, 16.3% on Medium, 22.3% on High at 4× throttle (§10.48) |
+| lone-tree | `glints` (medium) | Four depth layers painted once per layout (underpainting on frame one, brushwork in slices of about 300/fps ms, the tree's layer first), at a size capped by tier (0.8, 1.4, 2.6 megapixels), each in an ambient and a warm plate baked at three or four blur steps stored small; composited into a back and a front canvas only when the focus, the light's level, the scroll or the bake moves; a frame is two blits, the glints, the bulbs (a `BokehOptics` disc each, a glow while sharp) and the snow (× density, spawn rate too), and a visitor's strip when one is about (its sprite, masked, blurred by shrinking); still, steady and with no snow it sends no frames. 7.6% busy on Low, 16.3% on Medium, 22.3% on High at 4× throttle; a visitor (on the slope about 40% of the time at the default *Often*) adds 3 to 11 points: 13.7%, 23.9%, 36.9% with a bear walking (§10.48) |
 | small-christmas | — | The canvas is the picture's own pixels (a few hundred across), scaled up by CSS with `image-rendering: pixelated`, so a frame is tiny; 12 fps by default (a setting), idleUntil between frames, and a frame the stage sends early (a wake for input, settings or quality) waits for its time; sky, moon and snow floor one baked layer; every sprite baked per palette; scanlines a baked overlay canvas; snow × density |
 | harvest | `mist`, `beams` (medium) | Land is one baked layer per resize; trees, leaves, apples, geese and clouds are baked sprites; the world is washed once per frame with the hour's light; leaves, apples, smoke, sparks and flocks × density; squirrels × (0.5 + 0.5 density) |
 | christmas-village | `reflections`, `moving-lights`, `aurora` (medium) | The picture is brush strokes baked once per layout into plates (in slices of a third of a frame, shown as it goes); the hour is about a dozen canvas blends when its colour has moved, most at half size, and only a patch's rectangle when a window or lamp changes; a frame is one blit, the cast (a dozen dabs each, lit in JavaScript a few times a second, the lit picture put back over whoever is behind something), smoke sprites, a few bulbs and the snow as two paths. The picture's size is capped by tier (0.8, 1.4, 2.5 megapixels) and a change of render scale repaints nothing. 8.6% busy on Low, 17.3% on Medium, 33.3% on High at 4× throttle, the bake included; the other looks are baked from the same plates without a brush, and cost about the same a frame (bricks 11.1/14.9/29.9%, picture-book, the dearest, 11.5/18.1/38.2%: its line round the cast is a second stroke of every shape) (§10.41, §10.41.8) |
@@ -8458,7 +8458,7 @@ Four depth layers, each painted once per layout:
 
 The owner: "would be great but ONLY if we can make them seamless (and they
 would need to be realistic, this will require thought)". Two were built and
-kept; squirrels were not.
+kept, and a bear joined them later; squirrels were not.
 
 - **A deer and a fox.** Each is a skeleton in metres seen from the side, at
   the scene's scale: about 55 px tall on a laptop for the deer, 25 px for
@@ -8500,11 +8500,70 @@ kept; squirrels were not.
     that path (the firs, the tree, the bank, the big side firs), so it
     passes behind trees.
   - It is drawn at its own depth's blur.
-  - It is rare: the first after 1 to 2.5 minutes, then one every 3.3 to 8
-    minutes, one at a time; never in a thumbnail or under reduced motion.
-    *Animals* switches them off.
+  - One at a time, never two on the slope together (no pairing was
+    designed); never in a thumbnail or under reduced motion.
+- **How often** (*Animals*, owner request 2026-12-03: "can we quadruple the
+  max frequency of the animals?"; `LoneAnimals.nextVisit`):
+  - *Often*, the default: the first after 15 to 37.5 s, then one every 50 s
+    to 2 minutes after the last has gone. Four times *Rarely*.
+  - *Rarely*: the old rate, the first after 1 to 2.5 minutes, then one every
+    3.3 to 8 minutes.
+  - *Off*: none.
+  - Which (`pickKind`): a bear one visit in five; else a deer (62%) or a fox.
 - **Footprints** are left where each foot comes down and fill with snow
   over 300/(0.5 + snow) seconds (5 minutes at the default snow).
+- **A young black bear** (owner request 2026-12-03: "a small black bear
+  would make an awesome addition"). A yearling American black bear, about
+  0.62 m at the back and 1.3 m nose to rump, so about 30 px tall on a
+  laptop: smaller than the deer.
+  - *The silhouette.* A heavy, rounded body on thick columnar legs. The
+    back is level, with barely a rise at the shoulders (a black bear has no
+    grizzly's hump), and the rump stands as high. The neck is short and
+    thick and the head carried low. The face is straight from brow to nose,
+    with a tan muzzle, a dark nose, round ears set back on a round skull and
+    full cheeks. The tail is a stub barely showing in the fur, and the belly
+    and haunch are shaggy.
+  - *The paint.* Painted like the deer and fox: brushed rims, the coat's
+    dabs, a cool moon rim along the back and a warm rim on the tree's side.
+    The coat is black, so its form comes from the rims and from a faint sheen
+    where the fur rounds over the shoulder and haunch, brown where the
+    tree's light falls. In the pool, a catchlight in the eye.
+  - *Plantigrade.* The hind legs end in a sole (ankle, heel, toe) that goes
+    down flat and peels off heel first. The forepaw flips back in the swing,
+    the way a bear's does. Knees bend forward, elbows back.
+  - *The amble.* A four-beat walk close to a pace: each hind foot is followed
+    0.13 of a stride later by the fore on its side. The body rolls with it,
+    the near hip and shoulder rising as the near feet take the weight, the
+    rump swaying up and down.
+  - *Its feet never slide, even stopping* (`bearFeet`). Each toe is pinned
+    in the world from the moment it lands until it lifts, then swings from
+    there to its next place. Slowing down slows the gait's phase rather than
+    shortening the step. So a stop or a stand moves no planted foot, which
+    the deer's and fox's dying stride can't promise.
+  - *Behaviour.*
+    - Stops to sniff the air, nose up and working in quick bouts.
+    - Snuffles the snow, nose down and moving along it.
+    - Two or three stops, then out.
+    - On 40% of visits it keeps a stop for the tree. Within 1.2 m of it, it
+      stops and rises on its hind legs to look at the lights for 2.6 to 4.4 s:
+      the body turns up 1.2 rad about the hips, which rise as the hind legs
+      straighten, the soles go flat, the forepaws hang limp in front of the
+      chest, and the head comes level, nose working. Then it drops back onto
+      the forefeet exactly where they were, sniffs, and ambles on.
+  - *Its path* is 34 m, 4 m in front of the tree and through its pool, with
+    a mask of its own. It is the brightest-lit of the three, and passes in
+    front of the tree's lowest boughs.
+  - *Its prints* are a bear's: a broad pad and five toes in a nearly
+    straight row ahead of it, the hind print long (heel to toe), the fore
+    short and wide. At 34 m they are a few pixels, a dash with a tick of
+    toes.
+  - *The season.* In deep winter a black bear dens, and a yearling would be
+    in its mother's den. This is the wallpaper's licence, the same as a fir
+    lit in the woods: a young bear woken in a mild spell, drawn by the
+    light. It is kept rare, one visit in five.
+  - *Not done.* The pigeon-toed forepaws hardly show in a side view, so
+    they aren't drawn; the rolling shows in the rump and the legs' roots,
+    not in a side-to-side sway.
 - **Squirrels: left out.** At the slope's distances one would be four to
   eight pixels; on the bank it would be a blurred speck at the tree's
   focus. Neither meets the bar, so there are none.
@@ -8514,7 +8573,13 @@ kept; squirrels were not.
 - **Settings:**
   - the tree: lights, twinkle, brightness;
   - the lens: focus, breathing minutes, aperture, bokeh shape, grain;
-  - the night: time, snow, wind, moon, animals, Christmas Eve, touch.
+  - the night: time, snow, wind, moon, animals (often, rarely, off),
+    Christmas Eve, touch.
+  - *Animals* was an on/off toggle until 2026-12-03. The settings have no
+    migrations (§4.1: a new `configVersion` drops every saved override), so
+    `configVersion` stays 1. A saved `animals: true` (never saved, as it was
+    the default) or `false` is read by `LoneAnimals.mode` as *Often* or
+    *Off*, and saved back as the new value on start.
 - **Keys:** R the focus (F is fullscreen), A the bokeh shape, L the lights,
   P the twinkle, N another hillside, U light it up again.
 - **Cost** (§4.8):
@@ -8526,7 +8591,11 @@ kept; squirrels were not.
   - With no snow, steady lights and no visitor, it sends no frames.
   - Bench at 4× throttle on a phone: 7.6% busy on Low, 16.3% on Medium,
     22.3% on High.
-- **Unit tests** (`tools/lone-tree.test.mjs`, 18):
+  - A visitor costs about what the deer always did. Benched on 2026-12-03
+    with a bear walking mid-view: 13.7% on Low, 23.9% on Medium, 36.9% on
+    High. With a deer: 13.7%, 22.5% and 36.6%. With none, in the same run:
+    10.4%, 16.7% and 26.1%. With *Often* one is on the slope about 40% of the time.
+- **Unit tests** (`tools/lone-tree.test.mjs`, 23):
   - colour: no pink anywhere, and the pool's colour;
   - the camera on five screens (in frame, above the inset, its focal
     length), and the projection's inverses;
@@ -8542,7 +8611,18 @@ kept; squirrels were not.
   - IK keeps bone lengths and bends the right way; no sliding feet at 10,
     30 and 120 fps; four beats and diagonal pairs; a whole visit at 10 and
     60 fps (in from out of view, never a jump, stops, head up and down to
-    the snow, out the far side out of view, prints all the way).
+    the snow, out the far side out of view, prints all the way), for all
+    three;
+  - often four times rare, at both ends of each range, rare the old rate,
+    off never, and a bear about one visit in five and the rarest;
+  - the old on/off carried over, and the defaults and panel agreeing on the
+    choice;
+  - the bear's amble (four beats, lateral pairs, smaller than the deer) and
+    its soles (flat in mid-stance, heel up first late in it);
+  - the bear's four planted feet holding still under 4 mm through a stop, a
+    stand by the tree and the walk on, at 10, 30 and 120 fps;
+  - the bear standing (head up, forepaws off the snow, flat soles, bones
+    their lengths) and coming down.
 - **Smoke** (`STAGE_CHECKS`):
   - a lit painting on frame one, and the brushwork finishes;
   - the pool warmer and brighter than the snow in shadow;
@@ -8553,8 +8633,10 @@ kept; squirrels were not.
   - at dusk the light-up runs part way and keeps going, is remembered, and
     the next visit that day finds the lights on;
   - Christmas Eve, and not with it switched off;
-  - a deer and a fox are made out of view, first seen across an edge, leave
-    prints and leave the far side; none come with animals off;
+  - a saved `animals: false` comes through as *Off*, and is saved so;
+  - a deer, a fox and a bear are each made out of view, first seen across an
+    edge, leave prints of their own and leave the far side. The bear,
+    brought to the tree, stands and comes down. None come with animals off;
   - density thins the snow gradually;
   - still and steady on Low it sends no frames, and twinkling it does.
 
