@@ -13,7 +13,7 @@ WP.defaults('lone-tree', {
     snow: 0.6,              // how much is falling
     wind: 0.25,             // how hard it blows
     moon: true,             // a faint moon in its phase
-    animals: true,          // now and then a deer or a fox crosses the slope
+    animals: 'often',       // often, rare, off: now and then a deer, a fox or a young black bear crosses the slope
     festive: true,          // Christmas Eve and Day: the star, a sleigh's tracks, presents
     grain: 0.2,             // film grain
     touch: true,            // tap to focus

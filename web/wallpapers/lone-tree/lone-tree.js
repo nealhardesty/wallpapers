@@ -20,6 +20,9 @@ class LoneTreeAnimationManager {
     constructor(host) {
         this.host = host;
         this.config = WP.settings.load();
+        // Animals was on or off before it was often, rare or off (SPEC §10.48.7).
+        const animals = LoneAnimals.mode(this.config.animals);
+        if (animals !== this.config.animals) { this.config.animals = animals; this.migrated = true; }
         this.running = false;
         this.listeners = [];
         this.t = 0;              // animation time (dt clamped)
@@ -31,7 +34,7 @@ class LoneTreeAnimationManager {
         this.stats = { frames: 0, composites: 0, builds: 0, drawn: 0 };
         this.animals = [];       // visitors on the slope (one at a time)
         this.prints = [];        // their footprints, filling with snow
-        this.nextAnimalAt = 60 + Math.random() * 90;
+        this.nextAnimalAt = LoneAnimals.nextVisit(this.config.animals, true, Math.random);
         const stored = Number(host.storage.get('seed'));
         this.seed = Number.isFinite(stored) && stored > 0 ? stored : 1;
     }
@@ -51,6 +54,7 @@ class LoneTreeAnimationManager {
     start() {
         if (this.running) return;
         this.running = true;
+        if (this.migrated) { this.migrated = false; WP.settings.save(this.config); }
         this.canvas = document.createElement('canvas');
         Object.assign(this.canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '-1', pointerEvents: 'none' });
         document.body.appendChild(this.canvas);
@@ -96,6 +100,7 @@ class LoneTreeAnimationManager {
         if (changed(['shape'])) this.makeBaker();
         if (changed(['lights'])) this.tintWarm();
         if (changed(['focus', 'breathMinutes'])) this.tap = null;
+        if (changed(['animals'])) this.nextAnimalAt = this.clock + LoneAnimals.nextVisit(config.animals, true, Math.random);
         this.dirty = true;
         this.wake();
     }
@@ -416,9 +421,10 @@ class LoneTreeAnimationManager {
     }
 
     // ---- Visitors ------------------------------------------------------------------------------
-    // Now and then a deer or a fox comes in from beyond the edge of the
-    // picture, crosses the slope with its pauses, and goes out the other
-    // side. One at a time, rarely; never in a thumbnail.
+    // Now and then a deer, a fox or a young black bear comes in from beyond
+    // the edge of the picture, crosses the slope with its pauses, and goes
+    // out the other side. One at a time, often or rarely (the setting);
+    // never in a thumbnail.
 
     viewAt(z) {
         const cam = this.scene.cam, m = LoneLogic.PAN.mid * this.W * 0.5;
@@ -429,13 +435,14 @@ class LoneTreeAnimationManager {
         const z = LONE_PATHS[kind], [x0, x1] = this.viewAt(z);
         const a = LoneAnimals.make(kind, z, x0, x1, Math.random);
         a.spawnX = a.x;
+        a.treeX = this.scene.cam.tree.x;
         this.animals.push(a);
         this.wake();
         return a;
     }
     stepAnimals(dt) {
-        const thumb = this.host.params.thumb, ok = this.config.animals && !thumb && !this.host.reducedMotion;
-        if (ok && !this.animals.length && this.clock >= this.nextAnimalAt) this.callAnimal(Math.random() < 0.62 ? 'deer' : 'fox');
+        const thumb = this.host.params.thumb, ok = this.config.animals !== 'off' && !thumb && !this.host.reducedMotion;
+        if (ok && !this.animals.length && this.clock >= this.nextAnimalAt) this.callAnimal(LoneAnimals.pickKind(Math.random));
         for (const a of this.animals) {
             [a.x0, a.x1] = this.viewAt(a.z);
             for (const p of LoneAnimals.step(a, dt, Math.random)) this.prints.push(p);
@@ -443,7 +450,7 @@ class LoneTreeAnimationManager {
         }
         if (this.animals.some(a => a.done)) {
             this.animals = this.animals.filter(a => !a.done);
-            this.nextAnimalAt = this.clock + 200 + Math.random() * 280;
+            this.nextAnimalAt = this.clock + LoneAnimals.nextVisit(this.config.animals, false, Math.random);
         }
         // Footprints fill: faster the harder it snows.
         const fill = this.printFill = 300 / (0.5 + this.config.snow);
@@ -457,10 +464,21 @@ class LoneTreeAnimationManager {
         const sc = this.scene, look = LoneArt.LOOKS[sc.look], T = sc.cam.tree, tint = sc.tint;
         const amb = look.snow.map(v => v / 215);
         const w = LoneLogic.warmAt(Math.hypot(a.x - T.x, a.z - T.z)) * Math.min(1.3, level);
-        const ALB = a.kind === 'deer'
-            ? { coat: [0.46, 0.37, 0.29], dark: [0.07, 0.06, 0.06], belly: [0.7, 0.64, 0.55], white: [0.92, 0.92, 0.9] }
-            : { coat: [0.62, 0.3, 0.13], dark: [0.07, 0.06, 0.06], belly: [0.9, 0.88, 0.84], white: [0.9, 0.9, 0.88] };
+        const ALB = {
+            deer: { coat: [0.46, 0.37, 0.29], dark: [0.07, 0.06, 0.06], belly: [0.7, 0.64, 0.55], white: [0.92, 0.92, 0.9] },
+            fox: { coat: [0.62, 0.3, 0.13], dark: [0.07, 0.06, 0.06], belly: [0.9, 0.88, 0.84], white: [0.9, 0.9, 0.88] },
+            // Black, with a brown sheen where light rounds over the fur; a tan muzzle (white).
+            bear: { coat: [0.085, 0.075, 0.068], dark: [0.02, 0.018, 0.018], belly: [0.035, 0.032, 0.03], white: [0.5, 0.37, 0.24], sheen: [0.34, 0.23, 0.14] },
+        }[a.kind];
         const lit = (alb, k = 1) => `rgb(${alb.map((v, i) => Math.round(Math.min(255, 255 * v * k * (amb[i] + tint[i] * w * 0.45)))).join(',')})`;
+        const rgba = (rgb, al) => rgb.replace('rgb', 'rgba').replace(')', `,${al})`);
+        if (a.kind === 'bear') return {
+            coat: lit(ALB.coat), far: lit(ALB.coat, 0.55), dark: lit(ALB.dark), white: lit(ALB.white),
+            back: rgba(lit(ALB.sheen, 0.5), 0.5), belly: rgba(lit(ALB.belly), 0.7), sheen: rgba(lit(ALB.sheen), 0.3 + Math.min(0.35, w * 0.6)),
+            eye: w > 0.05 ? `rgba(${tint.map(v => Math.round(255 * v)).join(',')},${Math.min(0.8, w * 1.4).toFixed(2)})` : null,
+            warm: w, warmRim: `rgb(${tint.map(v => Math.round(255 * v * Math.min(1, 0.45 + w * 1.4))).join(',')})`,
+            coolRim: `rgb(${look.snowLit.map(v => Math.round(Math.min(255, v * 1.15))).join(',')})`,
+        };
         return {
             coat: lit(ALB.coat), far: lit(ALB.coat, 0.6), back: lit(ALB.coat, 0.55).replace('rgb', 'rgba').replace(')', ',0.85)'), dark: lit(ALB.dark), belly: lit(ALB.belly).replace('rgb', 'rgba').replace(')', ',0.8)'),
             white: lit(ALB.white), inner: lit([0.72, 0.68, 0.6]),
@@ -473,7 +491,7 @@ class LoneTreeAnimationManager {
     // light on the side toward it), then the coat, then a painted texture.
     beastSprite(a, s, level) {
         const K = LoneAnimals.KINDS[a.kind], P = LoneAnimals.pose(a), dpr = this.dpr, pad = 0.3;
-        const k = s * dpr, W = Math.ceil((K.length + pad * 2) * k), H = Math.ceil((K.height + pad) * k);
+        const k = s * dpr, W = Math.ceil((K.length + pad * 2) * k), H = Math.ceil(((K.box || K.height) + pad) * k);
         const c = this.spriteC = this.spriteC && this.spriteC.width >= W && this.spriteC.height >= H ? this.spriteC : LoneArt.canvas(W + 8, H + 8);
         const g = c.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, c.width, c.height);
@@ -489,6 +507,21 @@ class LoneTreeAnimationManager {
         g.fillStyle = g.createPattern(this.furTile(), 'repeat'); g.fillRect(0, 0, W, H);
         g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
         return { c, W, H, ox, oy };
+    }
+    // A bear's print, seen low across the snow: a broad pad (the hind's
+    // long, heel to toe; the fore's short and wide) and five toes in a row
+    // ahead of it. p.x is where the toes were.
+    bearPrint(g, p, x, y, s) {
+        const d = p.dir, fs = 0.45, len = p.fore ? 0.05 : 0.085, wid = p.fore ? 0.055 : 0.045;
+        g.beginPath(); g.ellipse(x - d * (len + 0.02) * s, y, Math.max(0.8, len * s), Math.max(0.5, wid * s * fs), 0, 0, Math.PI * 2); g.fill();
+        const tr = Math.max(0.45, 0.014 * s);
+        g.globalAlpha *= 0.7;
+        g.beginPath();
+        for (let i = 0; i < 5; i++) {
+            const q = (i - 2) / 2, tx = x + d * (0.012 - Math.abs(q) * 0.007) * s, ty = y + q * wid * 1.15 * s * fs;
+            g.moveTo(tx + tr, ty); g.arc(tx, ty, tr, 0, Math.PI * 2);
+        }
+        g.fill();
     }
     furTile() {
         if (this.fur) return this.fur;
@@ -513,9 +546,10 @@ class LoneTreeAnimationManager {
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         const grow = (x, y, rx, up, down) => { x0 = Math.min(x0, x - rx); x1 = Math.max(x1, x + rx); y0 = Math.min(y0, y - up); y1 = Math.max(y1, y + down); };
         const pts = prints.map(p => ({ p, x: LoneLogic.sx(cam, p.x, p.z) + panMid, y: LoneLogic.groundY(cam, p.x, p.z) }));
-        for (const q of pts) grow(q.x, q.y, 3, 3, 3);
+        const pr = kind === 'bear' ? 3 + 0.2 * s : 3;
+        for (const q of pts) grow(q.x, q.y, pr, 3, 3);
         let ax = 0, ay = 0;
-        if (a) { ax = LoneLogic.sx(cam, a.x, z) + panMid; ay = LoneLogic.groundY(cam, a.x, z); grow(ax, ay, (K.length / 2 + 0.3) * s, (K.height + 0.3) * s, 4); }
+        if (a) { ax = LoneLogic.sx(cam, a.x, z) + panMid; ay = LoneLogic.groundY(cam, a.x, z); grow(ax, ay, (K.length / 2 + 0.3) * s, ((K.box || K.height) + 0.3) * s, 4); }
         const bx = Math.max(0, Math.floor(x0)), by = Math.max(0, Math.floor(y0)), bx1 = Math.min(W, Math.ceil(x1)), by1 = Math.min(H, Math.ceil(y1));
         if (bx1 <= bx || by1 <= by) return;
         const bw = bx1 - bx, bh = by1 - by, B = this.beast, bg = B.getContext('2d');
@@ -528,6 +562,7 @@ class LoneTreeAnimationManager {
         for (const { p, x, y } of pts) {
             const f = 1 - p.age / this.printFill;
             bg.globalAlpha = Math.max(0, f * f) * 0.8;
+            if (kind === 'bear') { this.bearPrint(bg, p, x, y, s); continue; }
             bg.beginPath(); bg.ellipse(x, y, r0, r0 * 0.45, 0, 0, Math.PI * 2); bg.fill();
         }
         bg.globalAlpha = 1;
@@ -816,13 +851,14 @@ class LoneTreeAnimationManager {
             done: sc.done, pending: !!this.pending, flakes: this.flakes.length, want: this.flakeWant(), bulbs: this.bulbs.length,
             frames: this.stats.frames, composites: this.stats.composites, builds: this.stats.builds, drawn: this.stats.drawn,
             shape: this.config.shape, lights: this.config.lights, pattern: this.config.pattern, glints: this.glints.length,
-            animals: this.animals.map(a => ({ kind: a.kind, state: a.state, x: +a.x.toFixed(2), sx: +(LoneLogic.sx(sc.cam, a.x, a.z) + this.pan('mid')).toFixed(1), spawnX: a.spawnX, x0: a.x0, x1: a.x1, seen: a.seen || null, stops: a.stops })),
+            animals: this.animals.map(a => ({ kind: a.kind, state: a.state, x: +a.x.toFixed(2), sx: +(LoneLogic.sx(sc.cam, a.x, a.z) + this.pan('mid')).toFixed(1), spawnX: a.spawnX, x0: a.x0, x1: a.x1, seen: a.seen || null, stops: a.stops, rear: +(a.rear || 0).toFixed(2), reared: !!a.reared })),
             prints: this.prints.length,
         };
     }
 }
 
 // The visitors' paths: the depth (m) each walks across the slope at. The
-// deer behind the tree, the fox in front of it.
-const LONE_PATHS = { deer: 46, fox: 30 };
+// deer behind the tree, the fox in front of it, the bear just in front of
+// it, through its pool of light.
+const LONE_PATHS = { deer: 46, fox: 30, bear: 34 };
 const LONE_SHAPE_NAMES = { round: '⚪ Round', hexagon: '⬡ Six blades', octagon: '🛑 Eight blades', snowflake: '❄️ Snowflake', star: '⭐ Star', tree: '🎄 Little tree' };
