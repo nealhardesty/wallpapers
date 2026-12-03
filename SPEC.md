@@ -414,12 +414,12 @@ Phase 4 and 6 take it:
   | Sep | leaves |
   | Oct | halloween |
   | Nov | harvest |
-  | Dec | advent, cat-ornament, christmas-village, last-bulb, frost, small-christmas: one a day, in turn (wins over snow's Dec–Apr). The village is third so that, with Sky Island making seven, its turn falls on Christmas Eve |
+  | Dec | advent, cat-ornament, last-bulb, bokeh-christmas, frost, christmas-village, lone-tree, small-christmas: one a day, in turn (wins over snow's Dec–Apr). With Sky Island making nine, the order puts the village on Christmas Eve (sixth), Lone Tree and its presents on Christmas Day (seventh) and Bokeh Christmas's countdown on New Year's Eve (fourth) |
 
   Every month also lists **sky-island** (§10.31, 2026-11-11) after its own
   wallpaper: it dresses itself for the real season and holiday, so it
   takes every other day of the year (the month's own wallpaper on the 1st),
-  and one day in six in December.
+  and one day in nine in December.
 
   It uses the local calendar month, so it is Northern-Hemisphere only. A
   month may list several (December's Christmas wallpapers): the day of the
@@ -8321,9 +8321,8 @@ no frames and twinkling does; Christmas Eve at 23:30 is Silent Night in
 stars (and not with holiday nights off); New Year counts down to champagne.
 
 **Not done:** the scenes have no occlusion beyond a tree's and a post's far
-side; Bokeh Christmas isn't in Seasonal's December rotation (that order is
-tuned so the village falls on Christmas Eve; adding one moves it: the
-owner's call).
+side. Bokeh Christmas joined Seasonal's December rotation on 2026-12-03
+(§4.2), placed so its turn falls on New Year's Eve.
 
 ### 10.48 Lone Tree (`lone-tree`, owner request, 2026-12-02; **built 2026-12-02**)
 
