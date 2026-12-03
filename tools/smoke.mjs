@@ -1248,7 +1248,10 @@ const STAGE_CHECKS = {
     'lone-tree': [['painted and lit: the pool warmer than the shadows, a tap focuses there, R racks, aperture 0', async () => {
         const st = () => evaluate('JSON.parse(JSON.stringify(WP.stage.manager.debugState()))');
         const quiet = { configVersion: 1, sky: 'night', snow: 0, animals: false };
-        if (!await stageWith('lone-tree', quiet, '&seed=7&tier=high&date=2026-12-10T21:00')) return record('no boot');
+        // (Pinned to one size: the blur a focus gives is in px of the screen, and an
+        // earlier check may leave the window small enough to fall under the floors.)
+        await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+        if (!await stageWith('lone-tree', quiet, '&seed=7&tier=high&date=2026-12-10T21:00')) { await cdp.send('Emulation.clearDeviceMetricsOverride'); return record('no boot'); }
         let s = await st();
         if (s.bulbs < 80 || s.look !== 'night' || !(s.focus > 30)) record(`frame one: ${JSON.stringify(s)}`);
         if (await evaluate(DRAWN) < 12) record('frame one is barely drawn');
@@ -1293,6 +1296,7 @@ const STAGE_CHECKS = {
         await sleep(300);
         s = await st();
         if (Object.values(s.radii).some(r => r > 0.01)) record(`aperture 0 left blur: ${JSON.stringify(s.radii)}`);
+        await cdp.send('Emulation.clearDeviceMetricsOverride');
         return true;
     }], ['the lights come on at dusk, bulb by bulb, the first time it is seen that day; Christmas Eve', async () => {
         const st = () => evaluate('JSON.parse(JSON.stringify(WP.stage.manager.debugState()))');
