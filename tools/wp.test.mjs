@@ -30,6 +30,12 @@ test('seasons: December takes turns, one Christmas wallpaper a day', () => {
     assert.notEqual(WP.seasonalFor(new Date(2026, 11, 1)), WP.seasonalFor(new Date(2026, 11, 2)), 'the 1st and the 2nd differ');
 });
 
+test('seasons: the holidays land on the wallpapers that keep them', () => {
+    assert.equal(WP.seasonalFor(new Date(2026, 11, 24, 12)), 'christmas-village', 'Christmas Eve: the village');
+    assert.equal(WP.seasonalFor(new Date(2026, 11, 25, 12)), 'lone-tree', 'Christmas Day: Lone Tree, presents under the tree');
+    assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 23, 59)), 'bokeh-christmas', "New Year's Eve: Bokeh Christmas's countdown");
+});
+
 test('seasons: New Year rolls December over to snow', () => {
     assert.ok(WP.SEASONS[11].includes(WP.seasonalFor(new Date(2026, 11, 31, 23, 59, 59))));
     assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 0, 0, 0)), 'snow');

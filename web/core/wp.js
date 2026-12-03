@@ -19,7 +19,7 @@
         ['leaves', 'sky-island'],                                                                       // Sep
         ['halloween', 'sky-island'],                                                                    // Oct
         ['harvest', 'sky-island'],                                                                      // Nov
-        ['advent', 'cat-ornament', 'christmas-village', 'last-bulb', 'frost', 'small-christmas', 'sky-island'],   // Dec (wins over snow), a different one each day: the village has Christmas Eve
+        ['advent', 'cat-ornament', 'last-bulb', 'bokeh-christmas', 'frost', 'christmas-village', 'lone-tree', 'small-christmas', 'sky-island'],   // Dec (wins over snow), a different one each day: the village has Christmas Eve, Lone Tree Christmas Day, Bokeh Christmas New Year's Eve
     ];
 
     WP.seasonalFor = date => {
