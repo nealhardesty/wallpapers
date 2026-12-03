@@ -290,7 +290,7 @@ const NineArt = (() => {
         blob(f, x + 1, cy + 2, s * 0.62, s * 0.52, dark);
         blob(f, x, cy, s * 0.6, s * 0.5, leaf);
         blob(f, x - s * 0.18, cy - s * 0.16, s * 0.3, s * 0.24, light);
-        if (opts.blossom) for (let i = 0; i < s * 1.2; i++) { const a = hash(x, i, 5) / 0xffffffff * Math.PI * 2, d = (hash(x, i, 6) % 100) / 100 * s * 0.5; f(i % 3 ? opts.blossom : '#fcf8d8', x + Math.cos(a) * d * 1.1, cy + Math.sin(a) * d * 0.9, 1, 1); }
+        if (opts.blossom) for (let i = 0; i < s * 3; i++) { const a = hash(x, i, 5) / 0xffffffff * Math.PI * 2, d = (hash(x, i, 6) % 100) / 100 * s * 0.5; f(i % 3 ? opts.blossom : '#fcf8d8', x + Math.cos(a) * d * 1.1, cy + Math.sin(a) * d * 0.9, 1, 1); }
         if (opts.fruit) for (let i = 0; i < 4; i++) f(opts.fruit, x - s * 0.3 + (hash(x, i) % Math.max(1, Math.round(s * 0.6))), cy - s * 0.1 + (hash(i, x) % Math.max(1, Math.round(s * 0.4))), 2, 2);
     }
     function pine(f, x, y, s, leaf, dark, trunk, snow) {
@@ -366,7 +366,7 @@ const NineArt = (() => {
         const r = QA.mulberry32(QA.hash2(biome.length * 97, biome.charCodeAt(0) * 31, 7));
         const xmas = season === 'christmas', oct = season === 'halloween', spring = season === 'spring', autumn = season === 'autumn';
         const snowy = xmas || season === 'winter';
-        const lights = { windows: [], bulbs: [], lamps: [] };
+        const lights = { windows: [], bulbs: [], lamps: [], pumpkins: 0 };
         const H = 320, layers = [];
         // every strip's ground line sits 44 px above its foot; the art stands on it
         const make = (k) => { const cv = canvas(LW, H), g = cv.getContext('2d'), base = H - 44; layers.push({ cv, k, base, li: layers.length }); return { g, f: painter(g, LW), base, li: layers.length - 1 }; };
@@ -393,7 +393,7 @@ const NineArt = (() => {
                 const hs = house(mid.f, x, mid.base - 2, w, h, HOUSE_COLS[(i + (biome === 'fences' ? 2 : 0)) % HOUSE_COLS.length], { chimney: r() < 0.6, snow: snowy, wreath: xmas });
                 addWins(mid.li, hs.wins, 0.25);
                 if (xmas) addBulbs(mid.li, hs.roof);
-                if (oct) stampImg(mid.g, bank.spr('jack'), x + w / 2 + 4, mid.base - 8, LW);
+                if (oct) { stampImg(mid.g, bank.spr('jack'), x + w / 2 + 4, mid.base - 8, LW); stampImg(mid.g, bank.spr('pumpkin'), x + 2, mid.base - 7, LW); lights.pumpkins += 2; }
             }
             if (biome === 'park') for (let i = 0; i < 6; i++) roundTree(mid.f, (i + 0.5) * LW / 6 + r() * 20, mid.base - 1, 28 + r() * 10, ...leafy(['#38a838', '#187818', '#78d858']), T.trunk, { blossom: spring ? '#fcfcfc' : null });
             mid.f(biome === 'park' ? '#58b848' : '#68c050', 0, mid.base - 2, LW, H);
@@ -437,7 +437,7 @@ const NineArt = (() => {
                     for (let k = 0; k < w; k += 3) mid.f(k % 6 < 3 ? aw : '#fcfcfc', x + k, mid.base - 15, 2, 1);
                     mid.f('#283048', x + 4, mid.base - 13, w - 8, 11); mid.f('#fce8a8', x + 6, mid.base - 11, w - 12, 2);
                     if (xmas) addBulbs(1, { x: x, y: mid.base - h - 3, w });
-                    if (oct) stampImg(mid.g, bank.spr('jack'), x + 2, mid.base - 8, LW);
+                    if (oct) { stampImg(mid.g, bank.spr('jack'), x + 2, mid.base - 8, LW); lights.pumpkins++; }
                 }
                 mid.f('#a89880', 0, mid.base - 2, LW, H);
                 // Near: stalls, crates of fruit, bunting

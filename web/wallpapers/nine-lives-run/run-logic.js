@@ -237,10 +237,13 @@ const NineLogic = (() => {
     // everything in it moves to the world's columns and pixels.
     function place(ch, x0) {
         const px = x0 * TILE;
-        const crates = {};
-        for (const [k, v] of Object.entries(ch.crates)) { const [c, r] = k.split(',').map(Number); crates[`${c + x0},${r}`] = v; }
+        const crates = {}, crateList = [];
+        for (const [k, v] of Object.entries(ch.crates)) { const [c, r] = k.split(',').map(Number); crates[`${c + x0},${r}`] = v; crateList.push({ c: c + x0, r, cr: v }); }
+        // Which columns are gaps (nothing to stand on all the way down): fixed once built
+        const gaps = new Uint8Array(ch.w);
+        for (let c = 0; c < ch.w; c++) { let g = 1; for (let r = 0; r < ROWS; r++) if (supportT(ch.t[c * ROWS + r])) { g = 0; break; } gaps[c] = g; }
         return {
-            ...ch, x0, graph: null, crates,
+            ...ch, x0, graph: null, crates, crateList, gaps,
             items: ch.items.map(it => ({ ...it, x: it.x + px })),
             spawns: ch.spawns.map(s => ({ ...s, x: s.x + px })),
             pois: ch.pois.map(p => ({ ...p, x: p.x + px })),
@@ -1072,7 +1075,12 @@ const NineLogic = (() => {
     }
 
     // Is a column part of a gap (nothing to stand on all the way down)?
-    function isGap(W, c) { for (let r = 0; r < ROWS; r++) if (supportT(W.tile(c, r))) return false; return true; }
+    function isGap(W, c) {
+        const ch = W.chunkAt(c);
+        if (ch && ch.gaps) return ch.gaps[c - ch.x0] === 1;
+        for (let r = 0; r < ROWS; r++) if (supportT(W.tile(c, r))) return false;
+        return true;
+    }
 
     return {
         TITLE, STEP, TILE, ROWS, HW, HH, JUMP_K, SPRING_H, LIVES, TREATS_FOR_LIFE,

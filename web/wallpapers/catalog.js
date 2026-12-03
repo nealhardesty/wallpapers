@@ -486,7 +486,7 @@
         // Nine Lives Run (SPEC §10.50): an endless side-scrolling stroll, Pixel Quest's cast, the tower's moves.
         { id: 'nine-lives-run', name: 'Nine Lives Run', icon: '🐈', accent: '#7fd36b', background: '#3cbcfc',
           scripts: ['quest/quest-art.js', 'impawsible-tower/tower-logic.js', 'impawsible-tower/tower-art.js',
-              'nine-lives-run/run-logic.js', 'nine-lives-run/run-game.js', 'nine-lives-run/run-art.js', 'nine-lives-run/nine-touch.js', 'nine-lives-run/nine-lives-run.js'],
+              'quest/quest-touch.js', 'nine-lives-run/run-logic.js', 'nine-lives-run/run-game.js', 'nine-lives-run/run-art.js', 'nine-lives-run/nine-touch.js', 'nine-lives-run/nine-lives-run.js'],
           settingsScripts: ['quest/quest-art.js'],
           make: host => new NineLivesRunAnimationManager(host), cost: 'low', interactive: true,
           keys: [

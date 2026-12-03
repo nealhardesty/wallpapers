@@ -32,6 +32,7 @@ WP.costs = {
     'murmuration': 2,
     'neko': 1,
     'night-train': 1,
+    'nine-lives-run': 1,
     'northern-lights': 1,
     'orrery': 1,
     'parallax-clouds': 1,

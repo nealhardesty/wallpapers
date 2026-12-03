@@ -85,6 +85,9 @@ OVERRIDES['impawsible-tower'] = { configVersion: 1, room: 'toybox' };
 PARAMS['impawsible-tower'] = '&date=2026-06-20T12:00&seed=7';
 // One big hiragana card, held on its question, so the glyph reads in a tile.
 OVERRIDES.kotoba = { configVersion: 1, katakana: 0, words: 0, phrases: 0, signs: 0, kanaSets: ['basic'], cardSize: 1.6, textSize: 1.3, questionSeconds: 60, timer: false };
+// Nine Lives Run: a spring morning in the garden, the blossom out, a few seconds into the stroll.
+OVERRIDES['nine-lives-run'] = { configVersion: 1, route: 'garden', weather: false };
+PARAMS['nine-lives-run'] = '&date=2026-05-02T10:00&seed=7';
 
 const { chrome, profile, cdp } = await launch({ width: 1280, height: 800 });
 try {

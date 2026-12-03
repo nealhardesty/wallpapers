@@ -667,9 +667,8 @@ const NineGame = (() => {
             const near = from.c + 26;
             for (const ch of W.chunks) {
                 if (ch.x0 > near || ch.x0 + ch.w < from.c) continue;
-                for (const [key, cr] of Object.entries(ch.crates)) {
+                for (const { c, r, cr } of ch.crateList) {
                     if (cr.done) continue;
-                    const [c, r] = key.split(',').map(Number);
                     if (c < from.c || c > near) continue;
                     for (let rr = r + 2; rr <= r + 6; rr++) { const k = N.key(c, rr); if (res.dist.has(k) && N.standable(W, c, rr)) { if (!detour || c < detour.c) detour = { c, r: rr, crate: { c, r }, k }; break; } }
                 }

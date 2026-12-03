@@ -50,14 +50,15 @@ class NineLivesRunAnimationManager {
         this.g = this.low.getContext('2d');
         this.bank = new NineArt.Bank(this.config.palette);
         this.touch = new NineTouch({
-            pad: d => { if (!this.game) return; const dir = (d.right ? 1 : 0) - (d.left ? 1 : 0); this.game.input({ dir }); if (d.up && !this.padUp) this.game.input({ jump: true }); if (d.down && !this.padDown) this.game.input({ down: true }); this.padUp = d.up; this.padDown = d.down; },
-            jump: () => this.game?.input({ jump: true }),
-            run: down => this.game?.input({ run: down }),
+            pad: d => { if (!this.game) return; if (this.paused && (d.left || d.right || d.up || d.down)) { this.paused = false; this.touch.sync(); } const dir = (d.right ? 1 : 0) - (d.left ? 1 : 0); this.game.input({ dir }); if (d.up && !this.padUp) this.game.input({ jump: true }); if (d.down && !this.padDown) this.game.input({ down: true }); this.padUp = d.up; this.padDown = d.down; },
+            jump: () => { if (this.paused) { this.paused = false; this.touch.sync(); } this.game?.input({ jump: true }); },
+            run: on => this.game?.input({ run: on }),
+            auto: () => { this.keys.clear(); this.game?.release(); this.paused = false; this.touch.sync(); },
             pause: () => { this.paused = !this.paused; },
             settings: () => WP.stage?.openPanel?.(),
             paused: () => this.paused,
         });
-        if (!this.host.params.thumb) this.touch.mount(this.config);
+        if (!this.host.params.thumb) this.touch.mount(this.config, this.host.insets.bottom || 0);
         this.layout();
         this.newGame(true);
         this.listen();
@@ -94,6 +95,9 @@ class NineLivesRunAnimationManager {
             for (let i = 0; i < 60 * 3; i++) this.game.step();
             this.game.snapCamera();
             this.seedCritters();
+            const B = NineLogic.BIOMES[this.game.biome];
+            this.game.banner = { text: B.name.toUpperCase(), sub: 'A STROLL BEGINS', t: 3.6 };
+            this.overcast = null;
         }
     }
 
@@ -167,7 +171,7 @@ class NineLivesRunAnimationManager {
         this.game.config = config;
         const changed = keys => keys.some(k => JSON.stringify(before[k]) !== JSON.stringify(config[k]));
         if (changed(['palette'])) { this.bank = new NineArt.Bank(config.palette); this.chunkArt.clear(); this.layerArt.clear(); this.skyKey = null; }
-        if (changed(['touchControls', 'touchScale', 'touchPosition', 'touchSwap'])) { if (!this.host.params.thumb) this.touch.mount(config); this.layout(); }
+        if (changed(['touchControls', 'touchScale', 'touchPosition', 'touchSwap'])) { if (!this.host.params.thumb) this.touch.mount(config, this.host.insets.bottom || 0); this.layout(); }
         if (changed(['seasonal'])) { this.chunkArt.clear(); this.layerArt.clear(); }
         if (changed(['hero', 'heroVariant', 'route', 'difficulty', 'enemyDensity'])) { this.newGame(true); }
     }
@@ -315,7 +319,7 @@ class NineLivesRunAnimationManager {
         if (this.skyB && b.k > 0.01) { g.globalAlpha = b.k; g.drawImage(this.skyB, 0, 0, this.W, H); g.globalAlpha = 1; }
         // Rain clouds over: a grey wash comes and goes with the weather
         const wet = this.config.weather !== false && this.game.weatherHere() === 'rain' ? 1 : 0;
-        this.overcast = (this.overcast || 0) + (wet - (this.overcast || 0)) * Math.min(1, 0.02);
+        this.overcast = this.overcast == null ? wet : this.overcast + (wet - this.overcast) * 0.02;
         if (this.overcast > 0.02) { g.globalAlpha = this.overcast * 0.45; this.px('#8c94a8', 0, 0, this.W, H); g.globalAlpha = 1; }
         // The sun by day, arcing with the clock
         const hr = this.skyHourAt(b.k > 0.5 ? b.b : b.a);
@@ -461,6 +465,8 @@ class NineLivesRunAnimationManager {
             }
             c = z;
         }
+        // Below the world (under a gesture bar or the controller): solid ground, gaps or not
+        if (this.lowH > this.playH) this.px(NineArt.LOOK[G.biome || 'garden'].dirt2, 0, this.playH, this.W, this.lowH - this.playH);
     }
 
     // A shaft of sunlight, slanting down to a sunny spot (baked once per height)
@@ -497,8 +503,7 @@ class NineLivesRunAnimationManager {
         for (const ch of W.chunks) {
             if (ch.x0 * T - camX > this.W || (ch.x0 + ch.w) * T - camX < 0) continue;
             const crateKind = NineLogic.BIOMES[ch.biome].crate;
-            for (const [k, cr] of Object.entries(ch.crates)) {
-                const [c, r] = k.split(',').map(Number);
+            for (const { c, r, cr } of ch.crateList) {
                 const x = c * T - camX, y = r * T + top;
                 if (x < -8 || x > this.W) continue;
                 const used = W.tile(c, r) === NineLogic.USED;
