@@ -231,7 +231,7 @@
               { keys: ['s'], label: 'Next season', run: island => island.nextSeason() },
               { keys: ['h'], label: 'Next holiday', run: island => island.nextHoliday() },
           ] },
-        { id: 'quest', name: 'Pixel Quest', icon: '⚔️', accent: '#ffd166', scripts: ['quest/quest-art.js', 'quest/quest-world.js', 'quest/quest.js'],
+        { id: 'quest', name: 'Pixel Quest', icon: '⚔️', accent: '#ffd166', scripts: ['quest/quest-art.js', 'quest/quest-world.js', 'quest/quest-touch.js', 'quest/quest.js'],
           make: host => new QuestAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['crt', 'high']],
           keys: [
@@ -249,7 +249,7 @@
           ] },
         // Im-paw-sible Tower (SPEC §10.49): its id is also its folder and its defaults' and schema's key.
         { id: 'impawsible-tower', name: 'Im-paw-sible Tower', icon: '🐾', accent: '#ffb347', background: '#140c1c',
-          scripts: ['quest/quest-art.js', 'impawsible-tower/tower-logic.js', 'impawsible-tower/tower-game.js', 'impawsible-tower/tower-art.js', 'impawsible-tower/impawsible-tower.js'],
+          scripts: ['quest/quest-art.js', 'quest/quest-touch.js', 'impawsible-tower/tower-logic.js', 'impawsible-tower/tower-game.js', 'impawsible-tower/tower-art.js', 'impawsible-tower/impawsible-tower.js'],
           settingsScripts: ['quest/quest-art.js'],
           make: host => new ImpawsibleTowerAnimationManager(host), cost: 'low', interactive: true,
           keys: [

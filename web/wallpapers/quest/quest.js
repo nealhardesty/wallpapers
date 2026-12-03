@@ -637,139 +637,40 @@ class QuestAnimationManager {
         this.destroyTouchControls();
         const c = view || this.config;
         if (!c.touchControls) return;
-        this.injectTouchStyles();
-
-        const root = document.createElement('div');
-        root.id = 'quest-touch';
-        this.styleTouchControls(c, root);
-
-        // --- D-pad. The four arrows form the plus, but the whole 3x3 grid
-        // takes the pointer rather than each arrow on its own: that way a
-        // thumb sliding from up to left changes direction without lifting,
-        // and the corners read as diagonals, the way a real pad does.
-        const pad = document.createElement('div');
-        pad.className = 'qt-pad';
-        const cells = {};
-        for (const [dir, glyph] of [['up', '\u25b2'], ['left', '\u25c0'], ['right', '\u25b6'], ['down', '\u25bc']]) {
-            const cell = document.createElement('div');
-            cell.className = 'qt-cell qt-' + dir;
-            cell.textContent = glyph;
-            pad.appendChild(cell);
-            cells[dir] = cell;
-        }
-        const centre = document.createElement('div');
-        centre.className = 'qt-centre';
-        pad.appendChild(centre);
-
-        const DIRS = ['up', 'down', 'left', 'right'];
-        // Anything closer to the middle than this counts as no direction at
-        // all, so resting a thumb on the pad does not walk the hero off
-        const DEAD = 0.3;
-        let padId = null;
-        const applyPad = (x, y) => {
-            const r = pad.getBoundingClientRect();
-            const nx = (x - (r.left + r.width / 2)) / (r.width / 2);
-            const ny = (y - (r.top + r.height / 2)) / (r.height / 2);
-            const k = this.manual.keys;
-            k.left = nx < -DEAD;
-            k.right = nx > DEAD;
-            k.up = ny < -DEAD;
-            k.down = ny > DEAD;
-            for (const d of DIRS) cells[d].classList.toggle('on', !!k[d]);
+        const take = () => {
+            this.beginManual();
+            this.syncTouchPause();
         };
-        const releasePad = () => {
-            padId = null;
-            this.manual.keys = {};
-            for (const d of DIRS) cells[d].classList.remove('on');
-        };
-        pad.addEventListener('pointerdown', (e) => {
-            if (padId !== null) return;
-            padId = e.pointerId;
-            // Capture so a thumb that wanders off the pad keeps steering
-            try { pad.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
-            e.preventDefault();
-            this.beginManual();
-            this.syncTouchPause();
-            applyPad(e.clientX, e.clientY);
+        // The pad (quest-touch.js) holds the arrows as keys; attack and
+        // interact sit lowest and largest, under the thumb; pause and
+        // settings are smaller and out of the way above. Bomb is the odd one
+        // out -- situational, and only once the bag has turned up -- so it
+        // is the small one, furthest from the thumb.
+        const ctl = QuestTouch.create({
+            id: 'quest-touch',
+            settings: c,
+            pad: {
+                press: take,
+                move: () => { this.manual.t = QUEST_MANUAL_HOLD; },
+                set: (dirs) => { Object.assign(this.manual.keys, dirs); },
+                release: () => { this.manual.keys = {}; },
+            },
+            rows: [
+                [
+                    { name: 'pause', cls: 'qt-mini', glyph: '⏸️', label: 'Pause', press: () => {
+                        this.paused = !this.paused;
+                        this.syncTouchPause();
+                    } },
+                    { cls: 'qt-mini', glyph: '⚙️', label: 'Settings', press: () => WP.stage.openPanel() },
+                ],
+                [
+                    { cls: 'qt-mini qt-bomb', glyph: '💣', label: 'Bomb — once you have the bag', press: () => { take(); if (this.hero) this.manual.bomb = true; } },
+                    { cls: 'qt-act qt-interact', glyph: '✋', label: 'Interact — doors, signs, chests', press: () => { take(); if (this.hero) this.manual.interact = true; } },
+                    { cls: 'qt-act qt-attack', glyph: '⚔️', label: 'Attack', press: () => { take(); if (this.hero) this.manual.attack = true; } },
+                ],
+            ],
         });
-        pad.addEventListener('pointermove', (e) => {
-            if (e.pointerId !== padId) return;
-            e.preventDefault();
-            this.manual.t = QUEST_MANUAL_HOLD;
-            applyPad(e.clientX, e.clientY);
-        });
-        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-            pad.addEventListener(type, (e) => { if (e.pointerId === padId) releasePad(); });
-        }
-
-        // --- Actions. Attack and interact sit lowest and largest, under the
-        // thumb; pause and settings are smaller and out of the way above.
-        const acts = document.createElement('div');
-        acts.className = 'qt-acts';
-        const mini = document.createElement('div');
-        mini.className = 'qt-row';
-        const main = document.createElement('div');
-        main.className = 'qt-row';
-        acts.appendChild(mini);
-        acts.appendChild(main);
-
-        const button = (parent, cls, glyph, label, press) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'qt-btn ' + cls;
-            b.textContent = glyph;
-            b.title = label;
-            b.setAttribute('aria-label', label);
-            // Never focusable: a focused button would answer Space and Enter
-            // as well, double-firing against the keyboard controls
-            b.tabIndex = -1;
-            // pointerdown, not click: a tap has to register immediately
-            b.addEventListener('pointerdown', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                b.classList.add('on');
-                press();
-            });
-            const off = () => b.classList.remove('on');
-            for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, off);
-            b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
-            parent.appendChild(b);
-            return b;
-        };
-
-        const pause = button(mini, 'qt-mini', '\u23f8\ufe0f', 'Pause', () => {
-            this.paused = !this.paused;
-            this.syncTouchPause();
-        });
-        button(mini, 'qt-mini', '\u2699\ufe0f', 'Settings', () => WP.stage.openPanel());
-        // Bomb is the odd one out -- situational, and only once the bag has
-        // turned up -- so it is the small one, furthest from the thumb
-        button(main, 'qt-mini qt-bomb', '\ud83d\udca3', 'Bomb \u2014 once you have the bag', () => {
-            this.beginManual();
-            this.syncTouchPause();
-            if (this.hero) this.manual.bomb = true;
-        });
-        button(main, 'qt-act qt-interact', '\u270b', 'Interact \u2014 doors, signs, chests', () => {
-            this.beginManual();
-            this.syncTouchPause();
-            if (this.hero) this.manual.interact = true;
-        });
-        button(main, 'qt-act qt-attack', '\u2694\ufe0f', 'Attack', () => {
-            this.beginManual();
-            this.syncTouchPause();
-            if (this.hero) this.manual.attack = true;
-        });
-
-        root.appendChild(pad);
-        root.appendChild(acts);
-        document.body.appendChild(root);
-
-        // A backgrounded tab never sends the matching pointerup
-        const onBlur = () => releasePad();
-        window.addEventListener('blur', onBlur);
-        document.addEventListener('visibilitychange', onBlur);
-
-        this.touch = { root, pause, paused: null, onBlur };
+        this.touch = { root: ctl.root, pause: ctl.buttons.pause, paused: null, destroy: ctl.destroy };
         this.syncTouchPause();
     }
 
@@ -777,19 +678,12 @@ class QuestAnimationManager {
     // settings dialog restyles the real thing rather than rebuilding it on
     // every tick of the size slider.
     styleTouchControls(opts, root) {
-        root = root || (this.touch && this.touch.root);
-        if (!root) return;
-        root.dataset.pos = opts.touchPosition || 'bottom';
-        if (opts.touchSwap) root.dataset.swap = '1';
-        else delete root.dataset.swap;
-        root.style.setProperty('--qt-s', String(opts.touchScale || 1));
+        QuestTouch.style(root || (this.touch && this.touch.root), opts);
     }
 
     destroyTouchControls() {
         if (!this.touch) return;
-        window.removeEventListener('blur', this.touch.onBlur);
-        document.removeEventListener('visibilitychange', this.touch.onBlur);
-        if (this.touch.root.parentNode) this.touch.root.parentNode.removeChild(this.touch.root);
+        this.touch.destroy();
         this.touch = null;
     }
 
@@ -798,143 +692,10 @@ class QuestAnimationManager {
     syncTouchPause() {
         if (!this.touch) return;
         this.touch.paused = this.paused;
-        this.touch.pause.textContent = this.paused ? '\u25b6\ufe0f' : '\u23f8\ufe0f';
+        this.touch.pause.textContent = this.paused ? '▶️' : '⏸️';
         const label = this.paused ? 'Resume' : 'Pause';
         this.touch.pause.title = label;
         this.touch.pause.setAttribute('aria-label', label);
-    }
-
-    injectTouchStyles() {
-        if (document.getElementById('quest-touch-style')) return;
-        const style = document.createElement('style');
-        style.id = 'quest-touch-style';
-        // Sizes hang off --qt-s, the configured scale, but are also capped in
-        // vw so that cranking the slider up on a narrow phone cannot slide the
-        // two clusters into each other. The two sides come to
-        //   3 cells + 2 gaps (0.16 cell each) + 2 buttons + a 0.62 bomb
-        //   = 3.32 cells + 2.62 buttons,
-        // so 13vw and 16vw leave room to spare even on a 320px screen. In
-        // landscape -- how anyone actually plays -- the cap is far above the
-        // top of the slider and the scale is whatever was asked for.
-        style.textContent = `
-            #quest-touch {
-                --qt-s: 1;
-                --qt-cell: min(calc(46px * var(--qt-s)), 13vw);
-                --qt-act: min(calc(62px * var(--qt-s)), 16vw);
-                --qt-mini: calc(var(--qt-act) * 0.62);
-                --qt-gap: calc(var(--qt-cell) * 0.16);
-                position: fixed;
-                top: 0;
-                left: 0;
-                width: 100%;
-                height: 100%;
-                box-sizing: border-box;
-                z-index: 999;
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-end;
-                padding:
-                    calc(10px + env(safe-area-inset-top, 0px))
-                    calc(12px + env(safe-area-inset-right, 0px))
-                    calc(12px + env(safe-area-inset-bottom, 0px))
-                    calc(12px + env(safe-area-inset-left, 0px));
-                pointer-events: none;
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Emoji", sans-serif;
-                -webkit-user-select: none;
-                user-select: none;
-                -webkit-tap-highlight-color: transparent;
-            }
-            #quest-touch[data-pos="middle"] { align-items: center; }
-            #quest-touch[data-pos="top"] { align-items: flex-start; }
-            #quest-touch[data-swap] { flex-direction: row-reverse; }
-            #quest-touch > * { pointer-events: auto; touch-action: none; }
-
-            #quest-touch .qt-pad {
-                display: grid;
-                grid-template-columns: repeat(3, var(--qt-cell));
-                grid-template-rows: repeat(3, var(--qt-cell));
-                grid-template-areas: ". u ." "l c r" ". d .";
-            }
-            #quest-touch .qt-up { grid-area: u; }
-            #quest-touch .qt-down { grid-area: d; }
-            #quest-touch .qt-left { grid-area: l; }
-            #quest-touch .qt-right { grid-area: r; }
-            #quest-touch .qt-centre {
-                grid-area: c;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-            }
-            #quest-touch .qt-centre::after {
-                content: '';
-                width: calc(var(--qt-cell) * 0.18);
-                height: calc(var(--qt-cell) * 0.18);
-                border-radius: 50%;
-                background: rgba(255, 255, 255, 0.18);
-            }
-
-            #quest-touch .qt-cell,
-            #quest-touch .qt-btn {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                background: rgba(16, 18, 26, 0.5);
-                border: 1px solid rgba(255, 255, 255, 0.2);
-                color: rgba(255, 255, 255, 0.82);
-                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-                transition: background 60ms linear, transform 60ms linear;
-            }
-            #quest-touch .qt-cell {
-                border-radius: calc(var(--qt-cell) * 0.2);
-                font-size: calc(var(--qt-cell) * 0.36);
-                line-height: 1;
-            }
-            #quest-touch .qt-cell.on {
-                background: rgba(94, 136, 220, 0.85);
-                border-color: rgba(255, 255, 255, 0.55);
-                color: #fff;
-            }
-
-            #quest-touch .qt-acts {
-                display: flex;
-                flex-direction: column;
-                gap: var(--qt-gap);
-            }
-            #quest-touch .qt-row {
-                display: flex;
-                gap: var(--qt-gap);
-                justify-content: flex-end;
-                align-items: flex-end;
-            }
-            #quest-touch[data-swap] .qt-row { flex-direction: row-reverse; }
-            #quest-touch .qt-btn {
-                padding: 0;
-                border-radius: 50%;
-                cursor: pointer;
-                font-family: inherit;
-                line-height: 1;
-                -webkit-appearance: none;
-                appearance: none;
-            }
-            #quest-touch .qt-act {
-                width: var(--qt-act);
-                height: var(--qt-act);
-                font-size: calc(var(--qt-act) * 0.38);
-            }
-            #quest-touch .qt-mini {
-                width: var(--qt-mini);
-                height: var(--qt-mini);
-                font-size: calc(var(--qt-mini) * 0.42);
-            }
-            #quest-touch .qt-attack { background: rgba(142, 46, 56, 0.6); }
-            #quest-touch .qt-interact { background: rgba(32, 78, 136, 0.6); }
-            #quest-touch .qt-bomb { background: rgba(70, 62, 44, 0.6); }
-            #quest-touch .qt-btn.on {
-                transform: scale(0.92);
-                filter: brightness(1.5);
-            }
-        `;
-        document.head.appendChild(style);
     }
 
     // Convert a screen point into a room cell and send the hero there
