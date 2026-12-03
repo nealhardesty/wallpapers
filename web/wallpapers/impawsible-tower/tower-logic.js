@@ -495,7 +495,7 @@ const TowerLogic = (() => {
         const topSegs = L.segs.filter(s => s.floor === F && s.x0 >= last.x0 - 2 && s.x1 <= last.x1 + 2);
         const top = topSegs.sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0))[0];
         const villainRight = top.x1 - last.x0 > last.x1 - top.x0 ? (top.x1 > (last.x0 + last.x1) / 2) : true;
-        L.goal = { seg: top.id, x: villainRight ? top.x1 - 10 : top.x0 + 10, side: villainRight ? 1 : -1 };
+        L.goal = { seg: top.id, x: villainRight ? top.x1 - Math.min(22, (top.x1 - top.x0) / 3) : top.x0 + Math.min(22, (top.x1 - top.x0) / 3), side: villainRight ? 1 : -1 };
         L.start = { seg: 0, x: towers[0].x0 + 12 };
         repair(L, r);
         features(L, R, r);
@@ -630,7 +630,7 @@ const TowerLogic = (() => {
         for (let j = 1; j <= L.F; j++) {
             const y = L.ys[j];
             const k = (y - L.treeCone.top) / (L.treeCone.base - L.treeCone.top);
-            const hw = Math.max(26, half * k);
+            const hw = Math.max(24, 26 + (half - 30) * k);
             const rise = j === L.F ? 0 : 5 * dir;
             if (j < L.F && hw > 70 && r() < 0.5) {
                 addSeg(L, cx - hw, cx - 8, y - rise / 2, y, { floor: j, tower: 0, garland: true });

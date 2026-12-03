@@ -679,7 +679,7 @@ const TowerArt = (() => {
             const k = (y - top) / (base - top);
             const tier = ((y - top) % 26) / 26;
             // Never narrower than the garland it carries
-            const hw = Math.max(Math.min(32, (y - top) * 2), c.half * k * (0.82 + tier * 0.2));
+            const hw = Math.min((y - top) * 1.1 + 2, (30 + (c.half - 30) * k) * (0.86 + tier * 0.18));
             fill(tier < 0.5 ? '#186838' : '#105028', c.cx - hw, y, hw * 2, 1);
             if (tier > 0.9) { fill('#0c3c1c', c.cx - hw, y, hw * 2, 1); }
         }
@@ -926,6 +926,9 @@ const TowerArt = (() => {
         const cv = canvas(W, H), g = cv.getContext('2d');
         const fill = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
         for (let y = 0; y < H; y += 2) fill(mix('#1c2c5c', '#3c5c9c', y / H), 0, y, W, 2);
+        const r = QA.mulberry32(W * 31 + H);
+        for (let i = 0; i < W * H / 900; i++) fill(r() < 0.2 ? '#fce878' : '#d8e0fc', r() * W, r() * H * 0.7, 1, 1);
+        fill('#fcf4c8', W * 0.8, 16, 10, 10); fill(mix('#1c2c5c', '#3c5c9c', 0.06), W * 0.8 + 3, 15, 8, 8);
         const n = rooms.length, hw = Math.min(W * 0.5, 120), rh = Math.min(28, (H - 50) / (n + 0.5)), x = Math.round(W / 2 - hw / 2), base = H - 18;
         fill('#2c7c2c', 0, base, W, H - base);
         const spots = [];
