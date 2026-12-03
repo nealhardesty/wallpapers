@@ -1,18 +1,18 @@
-// Torchlight Descent's scenery, as an underpainting (Painted Village's
-// plates, painted-plates.js): the sky's place, the far peaks that take the
+// Torchlight Descent's scenery, as an underpainting (Christmas Village's
+// plates, village-plates.js): the sky's place, the far peaks that take the
 // alpenglow, the mountain with its piste cut in switchbacks through the firs,
 // the hut at the top and the lift up to it, the woods at its foot, the
 // valley's snow and its road, the chalets, the chapel and its onion dome,
 // the snowcat's shed, the inn at the foot of the run with its balconies and
 // its big lit window, the Christmas tree, lamps, and the firs we look past.
 // Flat local colour only: the brushwork and the light come after
-// (painted-bake.js). Far things are placed in pixels, near ones in metres
+// (village-bake.js). Far things are placed in pixels, near ones in metres
 // and depth (TorchLogic.camera).
 
 const TorchArt = (() => {
-    const { clamp, CLS } = PaintedLogic;
-    const { MAT, TAU, poly, ell } = PaintedPlates;
-    const { fir, lantern, fine, star, SNOW, LAMP, WINDOW } = PaintedArt;
+    const { clamp, CLS } = VillageLogic;
+    const { MAT, TAU, poly, ell } = VillagePlates;
+    const { fir, lantern, fine, star, SNOW, LAMP, WINDOW } = VillageArt;
     const farFoot = (cam, z) => cam.hor + cam.f / z;
     const lerp = (a, b, t) => a + (b - a) * t;
     const TIMBER = [0.34, 0.22, 0.15], TIMBER2 = [0.42, 0.28, 0.18], PLASTER = [0.93, 0.90, 0.83], SHINGLE = [0.30, 0.24, 0.24];
@@ -29,7 +29,7 @@ const TorchArt = (() => {
     // every rib has a lit side and a shaded one, and the strokes painted over
     // them (which stop where the colour or the facing changes) follow the
     // terrain. No pixel is read: the cells are worked out, not looked at.
-    const { footByte, angByte } = PaintedLogic;
+    const { footByte, angByte } = VillageLogic;
     const { noise, fbm, smooth, RUNOUT } = TorchLogic;
     function massif(P, o) {
         const { cam, ps } = P, cs = 2 / ps, [X0, Y0, X1, Y1] = o.box;
@@ -55,7 +55,7 @@ const TorchArt = (() => {
             }
         }
         const lay = (plate, data, smooth) => {
-            const cv = PaintedPlates.canvas(gw, gh); cv.getContext('2d').putImageData(new ImageData(data, gw, gh), 0, 0);
+            const cv = VillagePlates.canvas(gw, gh); cv.getContext('2d').putImageData(new ImageData(data, gw, gh), 0, 0);
             plate.save(); plate.beginPath(); poly(plate, o.clip); plate.clip(); plate.imageSmoothingEnabled = smooth;
             plate.drawImage(cv, X0, Y0, gw * cs, gh * cs); plate.restore();
         };
@@ -356,7 +356,7 @@ const TorchArt = (() => {
     }
 
     // ---- Buildings -------------------------------------------------------------------------
-    // A building's own coordinates, as Painted Village's are: F(u, v) on the
+    // A building's own coordinates, as Christmas Village's are: F(u, v) on the
     // front wall (u metres from its middle, v up), S(u, v) on the side wall
     // that faces the middle of the picture (u metres back from the front).
     function frame(P, t, d) {

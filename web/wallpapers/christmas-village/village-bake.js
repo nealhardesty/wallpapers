@@ -1,6 +1,6 @@
-// Painted Village's brushwork and light (SPEC §10.41.3).
+// Christmas Village's brushwork and light (SPEC §10.41.3).
 //
-// bake() turns an underpainting (painted-plates.js) into a Painting, a
+// bake() turns an underpainting (village-plates.js) into a Painting, a
 // little at a time (it is a generator: the manager runs it in slices):
 //   paint    every stroke in its local colour, thinned by the air in front
 //            of it; full size
@@ -19,9 +19,9 @@
 //   lit   = paint × light × 2, + the air's colour × hz, + glass glow, + the ice
 // Light is kept at half strength in its plate so that it can pass 1.
 
-const PaintedBake = (() => {
-    const { clamp, CLS, clsOf, footOf, angOf, run } = PaintedLogic;
-    const { MAT, TAU, rng, css, canvas } = PaintedPlates;
+const VillageBake = (() => {
+    const { clamp, CLS, clsOf, footOf, angOf, run } = VillageLogic;
+    const { MAT, TAU, rng, css, canvas } = VillagePlates;
     const CODES = new Set(Object.values(CLS));
     const norm = v => { const l = Math.hypot(...v); return v.map(c => c / l); };
     const DIR_A = norm([-0.35, 0.22, 0.9]), DIR_B = norm([-0.5, 0.5, -0.7]);
@@ -53,7 +53,7 @@ const PaintedBake = (() => {
         }
 
         // ---- The hour's arithmetic --------------------------------------------
-        // `l` is PaintedLogic.light's; `sky(ctx, l)` draws the sky, at half
+        // `l` is VillageLogic.light's; `sky(ctx, l)` draws the sky, at half
         // strength, in CSS pixels; `rect` [x, y, w, h] in CSS pixels limits the
         // work to where something changed; `fx` says which extras are on.
         step(l, sky, rect, fx = {}) {
@@ -301,7 +301,7 @@ const PaintedBake = (() => {
                 T.ice = { canvas: cv, ctx: cv.getContext('2d'), mask, mc, x: bx * 2 / ps, y: by * 2 / ps, scratch: canvas(big[0], big[1]), blur: canvas(bw / 5, bh / 7) };
             }
         }
-        T.masks = P.masks(P.cam.bands || PaintedLogic.BANDS);
+        T.masks = P.masks(P.cam.bands || VillageLogic.BANDS);
         T.progress = 0.04;
         yield;
 
@@ -310,11 +310,11 @@ const PaintedBake = (() => {
         const hzc = T.hz.getContext('2d'); hzc.setTransform(h, 0, 0, h, 0, 0); hzc.lineCap = 'round';
         const skc = T.skym.getContext('2d'); skc.setTransform(h, 0, 0, h, 0, 0); skc.lineCap = 'round';
         const grey = v => { const n = clamp(v) * 255 | 0; return `rgb(${n},${n},${n})`; };
-        const look = opts.style && opts.style !== 'painted' && typeof PaintedLooks !== 'undefined' ? opts.style : null;
+        const look = opts.style && opts.style !== 'painted' && typeof VillageLooks !== 'undefined' ? opts.style : null;
         const widths = look ? [] : [30, 15, 8, 4.4, 2.4, 1.4].slice(0, opts.passes || 6).map(w => w * U * (opts.brush || 1));
         const ridge = opts.ridge !== false;
-        // Another look than the brush's (painted-looks.js): the same plates, finished another way.
-        if (look) yield* PaintedLooks.finish(look, { T, P, A, G, M, place, acc, touched, lg, hzc, skc, R, grey, U, HOR, F, WARM_MAX, air: opts.air || ZH });
+        // Another look than the brush's (village-looks.js): the same plates, finished another way.
+        if (look) yield* VillageLooks.finish(look, { T, P, A, G, M, place, acc, touched, lg, hzc, skc, R, grey, U, HOR, F, WARM_MAX, air: opts.air || ZH });
 
         for (let pass = 0; pass < widths.length; pass++) {
             const w = widths[pass], stepG = w * 0.6, cols = Math.ceil(W / stepG) + 1, rows = Math.ceil(H / stepG) + 1;
@@ -410,7 +410,7 @@ const PaintedBake = (() => {
             // Its own glass, where nothing stands in front of it.
             const own = canvas(bw, bh), oc = own.getContext('2d');
             oc.setTransform(ps / 2, 0, 0, ps / 2, -bx, -by);
-            for (const s of p.glass) { oc.fillStyle = s.col; oc.beginPath(); if (s.round) oc.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w / 2, s.h / 2, 0, 0, TAU); else PaintedPlates.poly(oc, s.pts); oc.fill(); }
+            for (const s of p.glass) { oc.fillStyle = s.col; oc.beginPath(); if (s.round) oc.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w / 2, s.h / 2, 0, 0, TAU); else VillagePlates.poly(oc, s.pts); oc.fill(); }
             oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'destination-in'; oc.drawImage(emit, bx * 2, by * 2, bw * 2, bh * 2, 0, 0, bw, bh);
             // Into the patch, as light of its own: the glass shows its colour.
             const c = p.pc; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'lighter';

@@ -48,7 +48,9 @@ wallpapers' only home. They run in three hosts:
 > Christmas Village (§10.40, 2026-11-19), a New England town in the snow
 > with a skating pond, a tree farm and a cabin up the mountain, makes 49.
 > Painted Village (§10.41, 2026-11-19), the same town from the same hill as
-> a painting, brush strokes lit by every window and lamp, makes 50.
+> a painting, brush strokes lit by every window and lamp, makes 50. On
+> 2026-12-03 the first Christmas Village was retired and Painted Village
+> took its name and its id, `christmas-village` (§10.40).
 > Phase 10, the clock overlay (§4.9), was built 2026-10-28; §10 holds the
 > other ideas.
 > Windows (§10.25): the W0 spikes passed, and W1 (the desktop core: behind
@@ -162,10 +164,9 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `bokeh-christmas` | bokeh-optics.js, bokeh-logic.js, bokeh-christmas.js | ~1.3k lines | Interactive (drag to sway the camera, tap to pull the focus toward a light); Christmas lights and nothing else, every one a soft disc through a thin lens focused just past the camera, from a hidden scene of real strands in metres (a porch, a tree in the yard, a street of festoons, a window, a row of houses, a mantel); the shared lens (`BokehOptics`: circle of confusion, aperture shapes, cat's eye, energy, fringe, onion rings, a sprite baker), the scenes, the controller's eight functions, the filament, Almost and the holiday nights (`BokehLogic`), unit-tested; follows `host.now()` (stars on Christmas Eve and Day, Silent Night at midnight, New Year's countdown and champagne); keys N, P, L, A, R (§10.47) |
 | `lone-tree` | lone-logic.js, lone-art.js, lone-animals.js, lone-tree.js (and the shared bokeh-optics.js) | ~2.5k lines | Interactive (tap to focus there); a snowy evergreen hillside at night and one fir in a clearing very brightly lit, painted in four depth layers into ambient and warm plates (its pool on the snow, the neighbours' near sides, glints, flakes lit as they pass), each baked at a few blur steps that a rack focus cross-fades; bulbs and snow as `BokehOptics` discs of their real blur; focus on the tree, the foreground or breathing; a line of footprints up to the tree; now and then a deer or a fox (skeletons on IK gaits, masked behind what stands nearer, prints that fill); follows `host.now()` (a snowy day, the blue hour, night; the lights come on at dusk bulb by bulb; Christmas Eve's star, a sleigh's tracks, presents; the moon's phase); keys R, A, L, P, N, U (§10.48) |
 | `small-christmas` | small-christmas-logic.js, small-christmas-art.js, small-christmas.js | ~800 lines | Interactive (tap the tree, the train, the floor); pixel art at its own resolution, scaled up pixelated; palettes, blink patterns, the train's oval and the hops (`SmallXmasLogic`), unit-tested; follows `host.now()` (the sleigh on Christmas Eve, presents on Christmas Day); keys T, M, L, S |
-| `christmas-village` | village-logic.js, village-art.js, village-buildings.js, village-scene.js, village-actors.js, christmas-village.js (and Harvest's harvest-sky.js) | ~3.9k lines | Interactive (tap a cat, a skater, a house, a tree, the cabin, the sky); a New England town painted in code at daylight colour and washed with the hour; the light, the calendar, the windows' hours, the layout and the skaters' steering (`VillageLogic`), unit-tested; follows `host.now()` (the real sun and moon, the church clock, Christmas Eve) (§10.40) |
-| `painted-village` | painted-logic.js, painted-plates.js, painted-art.js, painted-buildings.js, painted-bake.js, painted-looks.js, painted-cast.js, painted-village.js (and Harvest's harvest-sky.js, Christmas Village's village-logic.js) | ~4.2k lines | Interactive (tap a house, a lamp, a skater, the grand tree, the snowman, a cat, a squirrel, the deer, the bears, the cardinal, the night sky); §10.40's whole town from the hill above the pond, in metres, as about 325,000 brush strokes laid once and lit by canvas arithmetic: the sky's light, two key lights, and a patch of light for every lamp and every floor of windows; the camera, the hour's light, the layout for three shapes of screen, the sledding hill and its sleds, and the plates' arithmetic (`PaintedLogic`), unit-tested; drawn four ways from the same plates (*Drawn As*: painted, toy bricks, storybook, picture-book; `painted-looks.js`), each lit the same; follows `host.now()` (the real sun and moon, the meetinghouse clock, the lamplighter at dusk, Christmas Eve) (§10.41, §10.41.8) |
-| `torchlight` | torch-logic.js, torch-art.js, torch-cast.js, torchlight.js (and Painted Village's painted-logic.js, painted-plates.js, painted-art.js, painted-bake.js; Harvest's harvest-sky.js; Christmas Village's village-logic.js) | ~2.5k lines | Interactive (tap the hut or the mountain to send the torches down, a window to light it, a cat, the St Bernard, the night sky for a rocket); an alpine valley at nightfall painted by §10.41's method: far peaks that take the alpenglow, a ski mountain painted cell by cell (a massif's skyline, ribs, rock bands and couloirs, a tree line with glades, a torch run, a red and a blue cut through the forest, groomed), a summit station and cross, a chairlift, the inn at the foot with its parlour window and balconies, chalets, a chapel with an onion dome and a clock that keeps the real time; a procession of skiers with flaming torches snaking down, every torch lighting the snow it passes, planted at the bottom in a heart (or a ring, a star, a guard of honour); the camera, the layout for three shapes of screen, the track, the procession and its tumbles, the figures, the year and the calendar (`TorchLogic`), unit-tested; follows `host.now()` (the real sun and moon, the season for the tree and the candles, and New Year's Eve, when the grand descent spells the new year on the mountain at midnight and the fireworks go up) (§10.42) |
-| `snow-globe` | globe-logic.js, globe-art.js, globe-models.js, snow-globe.js | ~3.4k lines | Interactive (drag to shake it, tap the base to wind the music box, tap the glass to knock, tap the cat to stroke it); a snow globe on a windowsill, mantel or desk at night (or alone on black), painted as Painted Village is (an underpainting, then brushwork that runs until the colour changes), with a candle, a string of lights, a little lit tree and one of the owner's nine cats beside it; eleven scenes built as solids on a turntable (houses of painted faces, painted ellipsoids, limbs, cones), turned and depth-sorted as it goes; the water (turbulent after a shake), the snow and glitter in it and its settling (none ever lost), the 3D view, the turntable and its music box, four public-domain carols, the cat's moods, its tail and the layout (`SnowGlobeLogic`), unit-tested; follows `host.now()` (a Christmas scene a day through Advent, the tree and a carol on Christmas Eve and Day, the cat in a Santa hat, the little tree in December) (§10.43) |
+| `christmas-village` | village-logic.js, village-plates.js, village-art.js, village-buildings.js, village-bake.js, village-looks.js, village-cast.js, christmas-village.js (and Harvest's harvest-sky.js) | ~4.2k lines | Interactive (tap a house, a lamp, a skater, the grand tree, the snowman, a cat, a squirrel, the deer, the bears, the cardinal, the night sky); a New England town (Evergreen Hollow) from the hill above the pond, in metres, as about 325,000 brush strokes laid once and lit by canvas arithmetic: the sky's light, two key lights, and a patch of light for every lamp and every floor of windows; the camera, the hour's light, the layout for three shapes of screen, the sledding hill and its sleds, and the plates' arithmetic (`VillageLogic`), unit-tested; drawn four ways from the same plates (*Drawn As*: painted, toy bricks, storybook, picture-book; `village-looks.js`), each lit the same; follows `host.now()` (the real sun and moon, the meetinghouse clock, the lamplighter at dusk, Christmas Eve) (§10.41, §10.41.8) |
+| `torchlight` | torch-logic.js, torch-art.js, torch-cast.js, torchlight.js (and Christmas Village's village-logic.js, village-plates.js, village-art.js, village-bake.js; Harvest's harvest-sky.js) | ~2.5k lines | Interactive (tap the hut or the mountain to send the torches down, a window to light it, a cat, the St Bernard, the night sky for a rocket); an alpine valley at nightfall painted by §10.41's method: far peaks that take the alpenglow, a ski mountain painted cell by cell (a massif's skyline, ribs, rock bands and couloirs, a tree line with glades, a torch run, a red and a blue cut through the forest, groomed), a summit station and cross, a chairlift, the inn at the foot with its parlour window and balconies, chalets, a chapel with an onion dome and a clock that keeps the real time; a procession of skiers with flaming torches snaking down, every torch lighting the snow it passes, planted at the bottom in a heart (or a ring, a star, a guard of honour); the camera, the layout for three shapes of screen, the track, the procession and its tumbles, the figures, the year and the calendar (`TorchLogic`), unit-tested; follows `host.now()` (the real sun and moon, the season for the tree and the candles, and New Year's Eve, when the grand descent spells the new year on the mountain at midnight and the fireworks go up) (§10.42) |
+| `snow-globe` | globe-logic.js, globe-art.js, globe-models.js, snow-globe.js | ~3.4k lines | Interactive (drag to shake it, tap the base to wind the music box, tap the glass to knock, tap the cat to stroke it); a snow globe on a windowsill, mantel or desk at night (or alone on black), painted as Christmas Village is (an underpainting, then brushwork that runs until the colour changes), with a candle, a string of lights, a little lit tree and one of the owner's nine cats beside it; eleven scenes built as solids on a turntable (houses of painted faces, painted ellipsoids, limbs, cones), turned and depth-sorted as it goes; the water (turbulent after a shake), the snow and glitter in it and its settling (none ever lost), the 3D view, the turntable and its music box, four public-domain carols, the cat's moods, its tail and the layout (`SnowGlobeLogic`), unit-tested; follows `host.now()` (a Christmas scene a day through Advent, the tree and a carol on Christmas Eve and Day, the cat in a Santa hat, the little tree in December) (§10.43) |
 | `sky-island` | sky-island-logic.js, sky-island-art.js, sky-island-land.js, sky-island-actors.js, sky-island.js (and Harvest's harvest-sky.js) | ~3.5k lines | Interactive (tap a cat, a person, the lake, a house at night, the sky); 16-bit pixel art at its own resolution (a pixel is 2 CSS px on a laptop or 1080p), scaled up pixelated; a terraced island seen from above and in front, its underside, the sea of cloud and the ground far below all baked; the calendar (seasons, holidays, Easter, the owner's dates), the names and the island's three-tier layout from a seed (`SkyIslandLogic`), unit-tested over 240 layouts; follows `host.now()` (the hour, the season, every holiday); keys N, P, V, O, B, W, S, H |
 | `ice-patrol` | ice-logic.js, ice-gl.js, ice-cockpit.js, ice-patrol.js | ~3k lines | The first on WebGL (§10.34): an endless snowfield from two baked noise fields, the same height formula in JavaScript and in the shaders (`IceLogic`), unit-tested; a 2D cockpit (struts, a winged console, switches that keep house) whose centre screen is a live scan of the real terrain; a 2D ridgeline fallback without WebGL; its own watch on the GPU; interactive (fly it by hand: keys and a drag; the autopilot takes it back after 5 s); keys W A S D, arrows, Q, E, X, T, V, R |
 | `sumo` | sumo-logic.js, sumo-art.js, sumo.js | ~1.3k lines | No network; a league of invented wrestlers kept in `host.storage`, written in Japanese with an English gloss (§10.35); bouts and tournaments pure and seeded (`SumoLogic`), unit-tested; interactive (a tap throws a cushion); evening by `host.now()`; keys N, B |
@@ -173,7 +174,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `baseball` | baseball-logic.js, baseball-league.js, baseball-talk.js, baseball-art.js, baseball.js | ~2.4k lines | No network; a league of eight invented clubs kept in `host.storage` (§10.37); every pitch, ball in play and box score pure and seeded (`BaseballLogic`, `BaseballLeague`), unit-tested; 16-bit pixel art at its own resolution with its own lettering, scaled up pixelated; interactive (a tap starts a wave); day, dusk and night by `host.now()`; keys N, S |
 | `wayfarer` | way-logic.js, way-models.js, way-detail.js, way-actors.js, way-people.js, way-companions.js, way-gl.js, wayfarer.js | ~6.6k lines | The second on WebGL (§10.38): an endless road through nine kinds of country (which of them is a setting) with villages, walled cities, grand cities under a castle and landmarks along it, all a pure function of a seed (`WayLogic`), unit-tested; every shape modelled in code as triangles (`WayModels`, `WayActors`); built a 64 m square at a time as the walk reaches it, finer near the traveller; four cameras, one of them an orbit a drag turns; nine travellers (one changes shape, one goes unseen) and 46 companions, six at once, the named cats among them; wildlife from bears to field mice and frogs, and mice, rats and sparrows in the towns, from none to teeming; day, night, weather and seasons; a flat 2D fallback without WebGL; its own watch on the GPU; interactive (drag to look around, or to turn the orbit); keys V, T, X, N, G |
 | `ski-run` | ski-logic.js, ski-models.js, ski-gl.js, ski-run.js | ~4.6k lines | The third on WebGL (§10.39), with instancing: an endless ski run stitched from twelve kinds of section, one `height(x, z)` for the riders and the mesh (`SkiLogic`), riders moved by the hill (gravity, drag, the scrub of their edges) and held as the forces on them ask (lean from edge force, legs solved to skis that stay on the snow, skid, toe-side and heel-side), tricks, wipeouts, a stop for a drink at a grand lodge, cameras and a ski school all pure and unit-tested; trees, figures and props modelled in code (`SkiModels`); a flat 2D fallback without WebGL; its own watch on the GPU; interactive (carve by keys or a drag, tap to jump; the riders take it back after 4 s); keys A, D, arrows, J, V, T, X, G |
-| `reading-room` | reading-logic.js, reading-art.js, reading-cast.js, reading-room.js (and Painted Village's painted-logic.js, painted-plates.js, painted-bake.js; Harvest's harvest-sky.js) | ~2.8k lines | A grand university reading room painted by Painted Village's method (§10.44): a fixed camera down a vaulted hall of three tiers of bookcases and galleries, books to the vault, tables under green lamps, a spine of low bookcases down the middle; the real sun as a vector through 81 panes (clerestory, skylights, the great window and the paned wall behind us), each shaft's patch on the floor and the bookcases worked out in metres and laid into the light before the sky's, the shafts in the air over the lit picture, dust in them; the camera, the sun, the windows, the beams, the light indoors, the layout, the cats' choices, and how people get about (routes round the furniture, walking with planted feet, keeping right and never through each other: `ReadingLogic`), unit-tested; follows `host.now()` (the sun, the lamps lit at dusk, the clock striking, Christmas); interactive (tap a table, a cat, the owl, the librarian, the clock, a shelf, the catalogue, a window, the fire, a chandelier, the tree, the dictionary, the armillary sphere, the glass case); keys A, P, O, L, B, M, R |
+| `reading-room` | reading-logic.js, reading-art.js, reading-cast.js, reading-room.js (and Christmas Village's village-logic.js, village-plates.js, village-bake.js; Harvest's harvest-sky.js) | ~2.8k lines | A grand university reading room painted by Christmas Village's method (§10.44): a fixed camera down a vaulted hall of three tiers of bookcases and galleries, books to the vault, tables under green lamps, a spine of low bookcases down the middle; the real sun as a vector through 81 panes (clerestory, skylights, the great window and the paned wall behind us), each shaft's patch on the floor and the bookcases worked out in metres and laid into the light before the sky's, the shafts in the air over the lit picture, dust in them; the camera, the sun, the windows, the beams, the light indoors, the layout, the cats' choices, and how people get about (routes round the furniture, walking with planted feet, keeping right and never through each other: `ReadingLogic`), unit-tested; follows `host.now()` (the sun, the lamps lit at dusk, the clock striking, Christmas); interactive (tap a table, a cat, the owl, the librarian, the clock, a shelf, the catalogue, a window, the fire, a chandelier, the tree, the dictionary, the armillary sphere, the glass case); keys A, P, O, L, B, M, R |
 | `humbug-lane` | humbug-logic.js, humbug-pens.js, humbug-bricks.js, humbug-art.js, humbug-places.js, humbug-cast.js, humbug-lane.js | ~2.6k lines | Interactive (tap a window, a door, a cat, a dog, a squirrel, the raccoon, the carollers, the tavern, the church's tower, the great tree, a walker, the sky; drag to push the street along); a Christmas street out of an old London that never was, passing for ever: terraces of houses, fourteen kinds of shop, taverns and works, bookshops of nine sorts, a music hall, a station, a fire station, an ice works, a children's home, a library with its lions and chestnut kiosks, with a square and its great tree, a church, a park, a tree seller's lot, a frozen canal, a covered market, almshouses, an observatory and an abbey's ruined arch coming by now and then (§10.45.8), a back street over the roofs, lit hills and mountains behind, each layer at its own pace; people, carollers, cabs, carts, a horse bus and a sleigh, cats, dogs, squirrels, a raccoon, rats and robins; one street drawn four ways (painted and brushed, toy bricks, storybook, picture-book) by four pens; the street, the frame for three framings and the far country (`HumbugLogic`), unit-tested with the art drawn by a pen that only measures; always dusk or night (only the church's clock reads `host.now()`) (§10.45) |
 | `kotoba` | kotoba-logic.js, kotoba-data.js, kotoba-art.js, kotoba.js (and data/n5.js … n1.js, loaded on demand) | ~1.7k lines, plus the decks | Japanese flashcards (§10.46): kana, kana words and sentences, sign and menu kanji drawn as the signs themselves, and JLPT N5 to N1 (off by default; generated, CC BY-SA 4.0); romaji derived from the kana; no network; idle between turns; interactive (a tap turns the card); positions kept in `host.storage`; keys N, B, H, R |
 
@@ -375,6 +376,25 @@ Phase 4 and 6 take it:
   (Appendix B). Export and Import carry per-display `wp:current@<key>`
   entries like any other `wp:` key; keys for monitors that another machine
   doesn't have are harmless.
+- **Renamed wallpapers.** `WP.RENAMED` in `core/wp.js` maps an old id to
+  its new one, with its settings' `configVersion` before (`was`) and after.
+  One so far: `painted-village` → `christmas-village` (2026-12-03, §10.40),
+  whose `configVersion` went from 1 to 2 because the id had been the flat
+  village's, with other settings. Before anything reads a choice, the
+  player runs `WP.migrate` over storage (`WP.store.migrate`): `wp:current`
+  and every `wp:current@<key>` naming the old id name the new one;
+  `wp:<old>` (from `was` to the new version), `wp:<old>:*` and
+  `wp:perf:<old>` move over, replacing whatever the new id held; with
+  nothing to move, the new id's settings from another `configVersion` (the
+  flat village's) are dropped, as the loader would drop them anyway. It
+  is idempotent and writes nothing on a fresh run (unit-tested in
+  `tools/wp.test.mjs`; a player smoke check boots a display with the old
+  id's choice and settings). Import maps a file the same way
+  (`WP.migrated`), leaving out what the rename drops rather than removing
+  anything already stored, and `?w=<old id>` opens the new id, which also
+  covers old links and the Mac and Windows savers' saved picks (they pass
+  their pick as `?w=`; neither keeps a list of ids of its own beyond the
+  page's catalog, which they read fresh).
 - **URL parameters (decided).** They override for **this page load only**:
   nothing is persisted, the saved choice and Seasonal are untouched, and a
   reload without them returns to normal. They replace the old
@@ -382,7 +402,7 @@ Phase 4 and 6 take it:
 
   | Parameter | Effect |
   |---|---|
-  | `w=<id>` | Show this wallpaper instead of the saved one, e.g. `index.html?w=fishtank`. An unknown id is ignored, with a console warning |
+  | `w=<id>` | Show this wallpaper instead of the saved one, e.g. `index.html?w=fishtank`. A renamed wallpaper's old id means its new one (`?w=painted-village` is Christmas Village); an unknown id is ignored, with a console warning |
   | `panel=open` | Open the switcher and settings panel on load (closes as usual with `,` or `Esc`) |
   | `panel=gallery` | The same, opened on the gallery (§4.4) |
   | `date=YYYY-MM-DD`, `theme=<id>` | Passed to the wallpaper as `host.params`. Advent uses them for time travel and themes, e.g. `?w=advent&date=2026-12-25`. A time may follow (`T23:59` or `T23:59:50`), in local time, or in UTC with a `Z` (`2026-06-21T12:00:00Z`) |
@@ -900,11 +920,10 @@ and the commits.
 | lone-tree | `glints` (medium) | Four depth layers painted once per layout (underpainting on frame one, brushwork in slices of about 300/fps ms, the tree's layer first), at a size capped by tier (0.8, 1.4, 2.6 megapixels), each in an ambient and a warm plate baked at three or four blur steps stored small; composited into a back and a front canvas only when the focus, the light's level, the scroll or the bake moves; a frame is two blits, the glints, the bulbs (a `BokehOptics` disc each, a glow while sharp) and the snow (× density, spawn rate too), and a visitor's strip when one is about (its sprite, masked, blurred by shrinking); still, steady and with no snow it sends no frames. 7.6% busy on Low, 16.3% on Medium, 22.3% on High at 4× throttle (§10.48) |
 | small-christmas | — | The canvas is the picture's own pixels (a few hundred across), scaled up by CSS with `image-rendering: pixelated`, so a frame is tiny; 12 fps by default (a setting), idleUntil between frames, and a frame the stage sends early (a wake for input, settings or quality) waits for its time; sky, moon and snow floor one baked layer; every sprite baked per palette; scanlines a baked overlay canvas; snow × density |
 | harvest | `mist`, `beams` (medium) | Land is one baked layer per resize; trees, leaves, apples, geese and clouds are baked sprites; the world is washed once per frame with the hour's light; leaves, apples, smoke, sparks and flocks × density; squirrels × (0.5 + 0.5 density) |
-| christmas-village | `reflections`, `aurora` (medium) | The land is one baked painting per layout, washed into a second canvas only when the hour's colour has moved a step; lit windows and lamps are one layer repainted when a window goes on or off; every string bulb is on one of two layers faded against each other (the twinkle costs two blits); the cast is a few filled shapes apiece in colours toned for the hour, the trees among them sprites toned the same way; far snow is one path of squares, near flakes a sprite. 5.4% busy on Low, 7.0% on Medium, 15.1% on High at 4× throttle |
-| painted-village | `reflections`, `moving-lights`, `aurora` (medium) | The picture is brush strokes baked once per layout into plates (in slices of a third of a frame, shown as it goes); the hour is about a dozen canvas blends when its colour has moved, most at half size, and only a patch's rectangle when a window or lamp changes; a frame is one blit, the cast (a dozen dabs each, lit in JavaScript a few times a second, the lit picture put back over whoever is behind something), smoke sprites, a few bulbs and the snow as two paths. The picture's size is capped by tier (0.8, 1.4, 2.5 megapixels) and a change of render scale repaints nothing. 8.6% busy on Low, 17.3% on Medium, 33.3% on High at 4× throttle, the bake included; the other looks are baked from the same plates without a brush, and cost about the same a frame (bricks 11.1/14.9/29.9%, picture-book, the dearest, 11.5/18.1/38.2%: its line round the cast is a second stroke of every shape) (§10.41, §10.41.8) |
-| torchlight | `moving-lights` (medium) | Painted Village's plates and bake (§10.41), on a mountain: the picture baked once per layout, the hour a dozen blends; a frame is one blit and the cast. Every torch's light is done at once: a pool sprite each, screened into one half-size canvas the size of the torches' bounding box, the painting there multiplied by it and added to the frame (three blits however many torches); far skiers are a dab and a flame sprite. The torches × (0.55 + 0.45 density); the fireworks' spark pool 1800 × density + 200, their flash one quarter-size blit. The massif's cells are worked out once per layout. 5.2% busy on Low, 21.9% on Medium, 28.6% on High at 4× throttle, the bake included (§10.42) |
+| christmas-village | `reflections`, `moving-lights`, `aurora` (medium) | The picture is brush strokes baked once per layout into plates (in slices of a third of a frame, shown as it goes); the hour is about a dozen canvas blends when its colour has moved, most at half size, and only a patch's rectangle when a window or lamp changes; a frame is one blit, the cast (a dozen dabs each, lit in JavaScript a few times a second, the lit picture put back over whoever is behind something), smoke sprites, a few bulbs and the snow as two paths. The picture's size is capped by tier (0.8, 1.4, 2.5 megapixels) and a change of render scale repaints nothing. 8.6% busy on Low, 17.3% on Medium, 33.3% on High at 4× throttle, the bake included; the other looks are baked from the same plates without a brush, and cost about the same a frame (bricks 11.1/14.9/29.9%, picture-book, the dearest, 11.5/18.1/38.2%: its line round the cast is a second stroke of every shape) (§10.41, §10.41.8) |
+| torchlight | `moving-lights` (medium) | Christmas Village's plates and bake (§10.41), on a mountain: the picture baked once per layout, the hour a dozen blends; a frame is one blit and the cast. Every torch's light is done at once: a pool sprite each, screened into one half-size canvas the size of the torches' bounding box, the painting there multiplied by it and added to the frame (three blits however many torches); far skiers are a dab and a flame sprite. The torches × (0.55 + 0.45 density); the fireworks' spark pool 1800 × density + 200, their flash one quarter-size blit. The massif's cells are worked out once per layout. 5.2% busy on Low, 21.9% on Medium, 28.6% on High at 4× throttle, the bake included (§10.42) |
 | snow-globe | `refraction`, `glints` (medium) | The room and the night outside are painted once per layout (an underpainting, then brushwork in slices of 6 ms a frame, shown as it goes), at a size capped by tier (0.8, 1.4, 2.5 megapixels); the scene's textures and ball sprites are painted and brushed once too; the scene inside is redrawn into its own canvas only while the snow is in the water, the turntable turns, smoke rises or the lighthouse turns (each solid a few dozen affine blits and fills, the floor two rotated blits), and squeezed toward the rim by five annular redraws of it (`refraction`); flakes × density (700 at High), pooled, one sprite each (a few shapes, six turns of the star baked), glitter flashing only with `glints`; the room's bulbs a dot and a baked glow each. At rest it asks for a wait (never a deadline) of 1/14 s while anything flickers (the candle, a cat awake, snow outside, twinkling lights, smoke), 250 ms while the cat sleeps, and 1.5 s with nothing (`restWait`, idleUntil). 12.2% busy on Low, 18.5% on Medium, 24.3% on High at 4× throttle, the bake included (§10.43) |
-| reading-room | `shafts`, `dust` (medium) | Painted Village's method throughout: the hall baked once per layout into its plates (in slices), the hour a dozen blends when the light has moved; the sun's patches and shafts are two half-size greys redrawn only when the sun has moved a fifth of a degree (every half a minute or so, live), soft by scaling down and up, cut by the bands' masks, and laid into the light step and over the lit picture by the step itself; a frame is one blit, the cast (cats, readers walking and seated and up on the galleries, the librarian, the owl, planes, flying books; a walker is a dozen strokes, its tones kept until the light on it changes), dust motes as squares, the weather outside clipped to the glass, a few bulbs; the ways about the hall worked out once (14 ms), a route only when someone sets off. Capped at 0.8, 1.4 and 2.5 megapixels; 4, 5 and 6 passes. 20.4% busy on Low, 43.1% on Medium, 54.8% on High at 4× throttle, the bake included (§10.44) |
+| reading-room | `shafts`, `dust` (medium) | Christmas Village's method throughout: the hall baked once per layout into its plates (in slices), the hour a dozen blends when the light has moved; the sun's patches and shafts are two half-size greys redrawn only when the sun has moved a fifth of a degree (every half a minute or so, live), soft by scaling down and up, cut by the bands' masks, and laid into the light step and over the lit picture by the step itself; a frame is one blit, the cast (cats, readers walking and seated and up on the galleries, the librarian, the owl, planes, flying books; a walker is a dozen strokes, its tones kept until the light on it changes), dust motes as squares, the weather outside clipped to the glass, a few bulbs; the ways about the hall worked out once (14 ms), a route only when someone sets off. Capped at 0.8, 1.4 and 2.5 megapixels; 4, 5 and 6 passes. 20.4% busy on Low, 43.1% on Medium, 54.8% on High at 4× throttle, the bake included (§10.44) |
 | humbug-lane | — | Every lot, lamp and stretch of hill, mountain and ground is a sprite drawn once as it comes up to the edge of the picture (the painted look brushes each in slices of a third of a frame, its pixels read once) and dropped behind it; a lot has a second, lit sprite, and a lit window is its rectangle of that laid over the dark one, so a window changes with nothing drawn again; lamplight is painted into a sprite as it is made (the hour never turns); a frame is about 40 blits far to near, the lit windows and their halos, the cast (a dozen shapes each, straight onto the frame), smoke sprites, a few bulbs and the snow. Sprites are capped at 1.0, 1.8 and 3.2 megapixels of screen; 2, 3 and 4 brush passes. Snow × density, walkers × (0.45 + 0.55 density). 10.8% busy on Low, 18.4% on Medium, 38.2% on High at 4× throttle, the brushwork included (§10.45) |
 | kotoba | — | Each face of a card is baked once when it is dealt; a turn moves bitmaps for under a second, and between turns the stage is idle. The timer line is a CSS transition |
 | sky-island | — | The canvas is the picture's own pixels (2 CSS px each on a laptop or 1080p, 3 at 1440p, 4 at 4K, 1 on a phone), scaled up pixelated; the terrain (three tiers, their cliffs, the underside, the water) is one bake per season, the roots three sway frames, the sea of cloud two tileable strips and the ground one, rebaked with the light; everything that stands still (houses, trees, lamps, props, trimmings) is baked into one layer per street band, drawn in turn with whoever moves (trees are drawn live, swaying, only on High); the sky is a dithered bake redone as the light changes, the stars four baked twinkle frames; the night is one `source-atop` wash over the island's scratch, with the lit windows and lamps one glow layer redone only when the lit set changes; a passing island is one bake with a few live bits; 20 fps by default (a setting), 12 on Low, paced on a steady timeline through idleUntil; folk × (0.4 + 0.6 density), strays, wildlife, rain, snow, leaves, fireflies × density. Bench 2026-11-11 (v2): Low 21%, Medium 38%, High 46% |
@@ -6121,143 +6140,33 @@ console snippet saves the old wallpaper keys (never the links) as
 Tested by unit tests and end to end: the smoke test feeds a dump through
 the panel's real file input.
 
-### 10.40 Christmas Village (`christmas-village`, owner request, 2026-11-19)
+### 10.40 Christmas Village, the first (`christmas-village`, 2026-11-19; **retired 2026-12-03**)
 
-The owner's brief, after a round of ideas: "the Christmas Eve Village… a
-New-England style town. Maybe a bit more realism than Harvest Valley. Lots
-of lit Christmas trees", with the skating pond (skaters and the hut) in
-it, "there must be cats. Occasionally a dog. Snow falling, lots of it", a
-Christmas tree farm, and the mountain cabin "off in the distance partway
-up the mountains". Then: "a grand tree in the center of the town square
-(with a little Christmas train underneath it)". Cosy, festive, fun, and
-**everything configurable**: each part has a switch, down to a bare valley
-under the moon. The town is **Evergreen Hollow**, which is nowhere.
+The first Christmas Village was flat: a New England town painted at
+daylight colour in an oblique view, without perspective, and washed one
+colour for the hour. Its successor, Painted Village (§10.41), painted the
+same town from the same hill with real light. The owner, 2026-12-03:
+"delete the 'Christmas Village' and RENAME painted village to Christmas
+village in entirety". So the flat village and everything that was only
+its own (its manager, scene, actors, art and buildings, its settings,
+tests, smoke checks and thumbnail) were deleted, and the painted one took
+its name, its id, its folder and its place in December's rotation (§4.2).
+What the painted one used of it (the calendar, the windows' hours and the
+skaters' steering) was folded into its `village-logic.js`, and is
+described in §10.41. Stored choices and settings move over by themselves
+(§4.2, "Renamed wallpapers"). The flat village is in the history (last
+at commit `9957528`) and nowhere else.
 
-- **Where things are (`VillageLogic.layout`, pure, unit-tested on seven
-  screen shapes):** two mountain ranges from ridged noise, the near one with
-  a shoulder where the cabin sits (56% of the way down from its ridge); a
-  belt of woods at their foot; the tree farm on the left hillside (2–7
-  rows, nearer rows lower and bigger); a back street and a front street,
-  the green between the two halves of the front one (the meetinghouse
-  behind it, the bandstand and the grand tree on it); the pond in front of
-  the green with the cocoa hut and the bonfire on its far bank; the
-  covered bridge on the right where the brook comes down (wide screens
-  only); the sledding hill below the farm. Sizes follow one unit, `s`
-  (the smaller of height/780 and width/600, × the Scene Scale setting),
-  and `L.depth(y)`: nearer is bigger. A phone held upright has a smaller
-  green, smaller houses (two at least on the front street: tested), no
-  bandstand or bridge, and everything above the host's bottom inset.
-  *Houses* is a limit: back-street houses go first, the store last.
-- **Buildings (`village-buildings.js`):** each painted in its own units in
-  an oblique view (the front square on, one side running away), mirrored
-  at random: capes with dormers, five-bay colonials with end chimneys,
-  saltboxes with the long back roof, gable-fronted houses with a porch,
-  the general store (false front, striped awning, shop windows), the inn
-  (seven bays, a porch, a hanging sign), the meetinghouse (pediment, tall
-  arched windows, a tower with a clock, an open belfry with its bell, an
-  eight-sided spire), the farm's gambrel barn (cross-braced doors, cut
-  trees leaning by them), the bandstand, the covered bridge, the skating
-  hut and a log cabin. Clapboards, six-over-six sashes with shutters,
-  wreaths on every door, snow lipped over every eave with icicles under
-  it, drifts where walls meet the ground. Each returns what brings it to
-  life: `windows` (quads to light), `eaves` (lines to hang lights from),
-  `chimneys`, `doors`, and `spots` where a cat might sit.
-- **Light (the Harvest Valley method, cheaper):** everything is painted at
-  daylight colour. `VillageLogic.light` (a winter palette: a pale snow sky,
-  rose at the ends of the day, a night that is blue, not black; continuous,
-  tested) gives the hour's wash; the land is washed into a second canvas
-  only when that colour has moved a step (steps of 6 in each channel and
-  0.02 in strength), and the cast's colours (`tone`) and the tree sprites
-  (`toned`) are redone on the same key. The sun and moon are Harvest
-  Valley's (`harvest-sky.js`): the real sunset for the date, the real
-  phase, a pinned Day, Dusk or Night, or a whole day in 1–30 minutes. A
-  pinned Night is an evening as far as the town goes (the windows' hour is
-  19:45), or it would be a town asleep.
-- **Windows keep hours (`windowLit`, tested):** each window has its own
-  dusk (how dark before the light goes on), bedtime (21:36 to 01:12; one
-  in eight is a night owl) and rising (05:24 to 07:12). The meetinghouse
-  is lit until 21:30, the store until 21:00, the hut until 23:30. On
-  Christmas Eve everybody stays up two and a half hours later and the
-  meetinghouse until half past one. Lit windows show curtains, and some a
-  tree or a cat on the sill; the meetinghouse's are stained glass; the hut's
-  shows the cocoa seller. Some houses keep a candle in every window all
-  night. The cabin's windows are firelight, flickering, drawn each frame.
-- **Lights and trees:** strings along every decorated eave, bulbs on the lit
-  trees, in five palettes or the user's own; a twinkle rate (0 is steady);
-  a faint glow by day, if wanted. *Decorations* is either everything up, or
-  **advent**: a quarter of the town on the 1st of December, all of it by
-  the 24th (owners are ranked once by the golden ratio, so each day adds
-  to what was there), and the layout is rebuilt at midnight. The **grand
-  tree** (200 units, × 0.6–1.8) always has its lights, and lights the snow
-  round it; the **toy train** (engine, tender, boxcar, a gondola of
-  presents, a caboose with lit windows) runs an oval round its foot, the
-  half behind the trunk drawn before the tree and the half in front after,
-  cars seen side-on at the front and end-on at the sides, steam puffing.
-- **The pond:** skaters steer in the pond's own flattened space
-  (`VillageLogic.skate`, tested: nobody leaves the ice, everybody gets
-  round, each settles at the distance out it wants). Lappers, a pair (one
-  keeps station beside the other), a figure skater who spins and changes
-  direction (a figure of eight), quick children, and beginners who wobble
-  and fall. Blades mark a canvas the size of the pond and the marks fade
-  (a little erased every second and a half). With `reflections` on, the
-  light layers are drawn again in the ice, upside down about the far
-  shore and squashed; the moon lays a path on it.
-- **Cast:** villagers on errands (door to door, to the hut for a cocoa and
-  then the fire or the bench, to stand and look up at the grand tree,
-  carrying a present), fewer late at night; **carollers** (four or five,
-  door to door, and the house they sing to lights every window: `H`);
-  **dogs** (on a lead ahead of their person, or loose and leaping:
-  `D`); **cats** (eight coats; a perch on a roof, a porch, a doorstep, a
-  barrel, the hut's counter, the wall, the warm side of the fire; mostly
-  asleep, snow gathering on their backs until they sit up and shake it
-  off; ground cats walk to another perch now and then, leaving prints);
-  sledders; a **family at the tree farm** (they choose, saw, the tree
-  comes down, they drag it to the barn and away; a stump for a minute,
-  then eight minutes to a tree: `T`); at the cabin, deer that graze and
-  look up, an owl after dark, and snow letting go of the roof.
-- **Sky:** stars and shooting stars, snow clouds, northern lights now and
-  then (`A`), and **the sleigh** (`S`): across the sky after dark, bent
-  through the moon's disc when the moon is up, six times as often on
-  Christmas Eve. The deer look up.
-- **Snow:** up to 1,800 flakes (520 × the setting × density × area) in
-  three depths, slanted by a wind that swings and gusts (`W`: a flurry).
-- **Taps:** a cat wakes (♥), a skater jumps and turns (a beginner falls),
-  a house's lights go on or off with a puff from its chimney, a tree drops
-  its snow, the cabin's roof slides, the sky gives a shooting star. Touch
-  can be switched off.
-- **Callouts:** the days to Christmas (1–24 December), Christmas Eve,
-  Christmas Day and New Year on opening; the meetinghouse clock striking
-  the hour (Live only); sleigh bells; `M` reports the time in Evergreen
-  Hollow, the days to go and the moon.
-- **Seasonal:** in December's rotation, third, so that its turn falls on
-  the 24th (§4.2).
-- **Lost canvases:** Harvest Valley's guards (§10.22): `contextrestored`,
-  a probe of the land every four seconds, and no layout for a window
-  under 16 px.
-- **Cost:** 5.4% busy on Low, 7.0% on Medium, 15.1% on High at 4×
-  throttle. `reflections` and `aurora` shed on Low.
-- **Tests:** unit (`tools/christmas-village.test.mjs`, 7): the light's
-  continuity, the calendar, the windows' hours, the layout on seven
-  screens (on screen, above the inset, rows that never overlap, a front
-  street on a phone), every part left out, the skaters. Smoke (4): alive
-  on frame one, and taps (a skater, a cat, a house); the windows' hours at
-  noon, 19:30, 23:50 and 03:00, Christmas Eve, and advent on the 1st, 12th
-  and 24th; carollers lighting a house, the family and the regrown tree,
-  the sleigh through the moon's middle, the lost-canvas drill; a phone
-  held upright, and everything switched off.
-- **Found on the way:** a skater who wanted the middle but started near
-  the edge circled the edge for ever (the "turn in at the edge" rule
-  replaced the lean inward instead of adding to it; the unit test found
-  it); the bonfire's sparks outlived the bonfire when it was switched off
-  (a stress run through every switch found it); `node tools/bench.mjs
-  <id>` rewrites `costs.js` from that one run and drops other wallpapers'
-  entries, so after a single-wallpaper bench, restore it and add the line
-  by hand.
+### 10.41 Christmas Village (`christmas-village`, formerly Painted Village, `painted-village`; owner request, 2026-11-19; **built 2026-11-19**, renamed 2026-12-03)
 
-### 10.41 Painted Village (`painted-village`, owner request, 2026-11-19; **built 2026-11-19**)
+Named Painted Village until 2026-12-03, when the first Christmas Village
+(§10.40) was retired and this one took its name, id and folder; its files
+went from `painted-*.js` to `village-*.js`, its globals from `Painted*` to
+`Village*`. Below, "the first village" is §10.40's.
 
-The owner, on §10.40: "a good start… I like the motif. But it's lacking
-something. I ask for realistic, I get 8bit." The references: a luminist
+The owner, on the first Christmas Village (§10.40): "a good start… I like
+the motif. But it's lacking something. I ask for realistic, I get 8bit."
+The references: a luminist
 Christmas village at dusk (a stone bridge, cottages with every window lit,
 a frozen stream, skaters, a church in the haze), a church service in the
 snow, a tree under moonlight, Norman Rockwell's *Stockbridge Main Street at
@@ -6271,8 +6180,8 @@ Evergreen Hollow, which is nowhere. Everything is drawn in code.
 
 A spike came first (one still picture, kept until the wallpaper replaced
 it), and four questions went to the owner. The answers: **a second
-wallpaper for now** (§10.40 stays as it is, beside this one); **New
-England** buildings (clapboard, a white meetinghouse, a covered bridge, a
+wallpaper for now** (§10.40 stayed as it was, beside this one, until
+2026-12-03); **New England** buildings (clapboard, a white meetinghouse, a covered bridge, a
 general store); **no particular year** (sleighs and gas lamps, no cars);
 **Live** by default, with **Dusk**, the paintings' hour, one choice away.
 
@@ -6283,7 +6192,7 @@ original scene? I thought we would still have skaters, and a perspective
 of the town including the full town, a town square, the skating rink, the
 mountain house, the Christmas tree lot… basically, the original, in the
 new painting style." So the picture was laid out again (2026-11-20) as
-§10.40's: **the whole town from the hill above the pond**, with every
+the first village's: **the whole town from the hill above the pond**, with every
 part of it, painted and lit by this section's method. What was asked for
 was a new look, not a smaller scene. The street-level arrangement is in
 the history (commit `9d830da`) and nowhere else.
@@ -6303,9 +6212,9 @@ snowman's remark): the *Callouts* setting and everything it switched are
 gone. A key press still answers with a word, as in every wallpaper, and
 the carollers' notes and a sleeping cat's z are drawn in the picture.
 
-#### 10.41.1 Why §10.40 reads as clip art, and what this does instead
+#### 10.41.1 Why the first village read as clip art, and what this does instead
 
-| | §10.40 | What the paintings do | Painted Village |
+| | The first village (§10.40) | What the paintings do | This one |
 |---|---|---|---|
 | Where we stand | A hill above the pond, drawn without perspective: a house is 60 px tall wherever it stands | Many stand in the street; the village views stand on a hill | The same hill, and the same town, in true perspective: an eye 26 m up, a world in metres, skaters twice the size of the villagers on the green, the glow behind the mountain |
 | Light | The picture is painted in daylight and washed one colour for the hour; windows are yellow rectangles | Light is the subject: every window and lamp lights the snow in front of it | Each stroke is lit by the sky, by a key light and by every lamp near it, by distance and facing |
@@ -6314,7 +6223,7 @@ the carollers' notes and a sleeping cat's z are drawn in the picture.
 | Air | None | Everything far dissolves into the colour of the light | Haze by depth, warmer toward the glow |
 | Repetition | The same fir stamped in rows | Nothing twice | Every tree grown from its own seed |
 
-#### 10.41.2 The method: painted light (`painted-plates.js`, `painted-bake.js`)
+#### 10.41.2 The method: painted light (`village-plates.js`, `village-bake.js`)
 
 A fixed camera makes this affordable: everything expensive happens once
 per layout, and a frame is one blit and the cast. Plain 2D canvas, no
@@ -6341,7 +6250,7 @@ WebGL, no pixel read after the bake.
    a few pixels each. A
    place takes no stroke finer than it asks for. A stroke runs along its
    direction until the colour under it has changed by more than 54 in 765
-   or the kind of surface is another (`PaintedLogic.run`, unit-tested), so
+   or the kind of surface is another (`VillageLogic.run`, unit-tested), so
    silhouettes hold and everything else is loose. Each carries a fixed
    jitter of value and warmth by material, and a ridge: a lighter line
    down one side, a darker down the other.
@@ -6396,7 +6305,7 @@ WebGL, no pixel read after the bake.
    the bulbs on the grand tree too.
 6. **A frame**: one blit of `lit`, then the cast, smoke, a few bulbs
    brighter, the falling snow.
-7. **Who walks behind what.** The depths in `PaintedLogic.BANDS` (1.17,
+7. **Who walks behind what.** The depths in `VillageLogic.BANDS` (1.17,
    1.79, 2.12, 2.44, 2.95, 3.45: the firs in the corners, the pond's
    bank, the grand tree, the street's lamps and the bridge, the front
    row, the back rows) cut the picture into "everything nearer than
@@ -6420,7 +6329,7 @@ WebGL, no pixel read after the bake.
    stronger side. Footprints and skate marks are dabs into `paint` itself
    (`darken`, `lighten`: a print is never darker than a print), so they
    stay, and take the light.
-10. **The day** is `PaintedLogic.light(sun's altitude, moonlight)`: six
+10. **The day** is `VillageLogic.light(sun's altitude, moonlight)`: six
     keyframes from night to noon for the sky's five stops, the three
     lights, the two haze colours, the glow, the clouds, the ice, the
     smoke, the vignette, and how much a lamp counts (1.25 at night, 0.08
@@ -6450,14 +6359,14 @@ stretched or out of place. A window being dragged sends a resize a
 frame: the new painting starts 250 ms after the last one, so a drag is
 one bake (smoke-checked).
 
-#### 10.41.3 The picture (`painted-logic.js`, `painted-art.js`, `painted-buildings.js`)
+#### 10.41.3 The picture (`village-logic.js`, `village-art.js`, `village-buildings.js`)
 
-- **The camera** (`PaintedLogic.camera`): the eye 26 m up on the hill
+- **The camera** (`VillageLogic.camera`): the eye 26 m up on the hill
   above the pond, looking level; the horizon at 34% (a setting); depth
   `z` 1 at the bottom of the usable picture (above the host's inset),
   about 48 m to the unit on a 16:9 screen. A screen narrower than 16:9
-  stands higher, so the same town fits. It is §10.40's viewpoint with
-  one difference: true perspective, so the pond at our feet is large and
+  stands higher, so the same town fits. It is the first village's
+  viewpoint with one difference: true perspective, so the pond at our feet is large and
   the back rows small, and a roof shows more of itself the nearer it is.
 - **The town, in rows** (depths in brackets): the firs we look down
   between, lit, in the bottom corners (1.1); the pond and its rink (1.2
@@ -6476,7 +6385,7 @@ one bake (smoke-checked).
   hill in front of it; then the woods in ranks with two glades in them,
   the mountain, and the log lodge in its clearing on the mountain's
   shoulder with a trail winding down to the top of the town.
-- **Three arrangements** (`PaintedLogic.layout`, unit-tested on eight
+- **Three arrangements** (`VillageLogic.layout`, unit-tested on eight
   screens):
   - *wide*: all of the above: 36 places for a house, four shops, the
     store, the inn, the school, the mill, the meetinghouse, the barn;
@@ -6523,7 +6432,7 @@ one bake (smoke-checked).
 - **No tree grows through a wall** (`finish`): the firs are
   planted from lists, and any that would stand in a building is left out,
   so a place can change what it holds without the lists knowing.
-- **The sledding hill** (`PaintedLogic.knollAt`, `sledHill`). The first
+- **The sledding hill** (`VillageLogic.knollAt`, `sledHill`). The first
   was a ramp seen from the side, 5 m high over 40: from 26 m up it was a
   flat band with grooves across it (the owner: "a hill not a set of
   grooves"). It is a round knoll now, 8.5 m high, 54 m across and 28 m
@@ -6628,10 +6537,13 @@ one bake (smoke-checked).
 - **Every part has its switch**, and with everything off it is still a
   painted valley (smoke-checked).
 
-#### 10.41.4 What moves, and the whimsy (`painted-cast.js`)
+#### 10.41.4 What moves, and the whimsy (`village-cast.js`)
 
-- **Skaters** (`VillageLogic.skate` on a rink in metres), with the ice
-  showing them; a tap makes one jump, or sit down suddenly.
+- **Skaters** (`VillageLogic.skate` on a rink in metres: each steers in
+  the rink's own flattened space, curving round the middle at the
+  distance out it wants and turning in, hard, before the edge;
+  unit-tested: nobody leaves the ice, whichever way they lap, and
+  everybody gets round), with the ice showing them; a tap makes one jump, or sit down suddenly.
 - **Villagers** on the lanes, door to door or through, some with a dog on
   a lead, lingering at the fire, the tree, the bandstand and the cocoa
   hut. Whoever lingers at the **tree farm** leaves dragging a tree home.
@@ -6642,7 +6554,7 @@ one bake (smoke-checked).
   villagers and sledders stay out all night, and the fire burns for them.
   *Always busy*: the hour makes no difference. The windows keep their own
   hours whichever it is.
-- **Sledders** on the hill (`PaintedLogic.sled`, unit-tested): each waits
+- **Sledders** on the hill (`VillageLogic.sled`, unit-tested): each waits
   a moment on the brow, rides down on a heading of their own (the slope
   pulls, the snow holds a little, the air more the faster), is quickest
   at the foot at about 6 m/s, and **glides 12 to 14 m over the flat**
@@ -6654,7 +6566,11 @@ one bake (smoke-checked).
 - **The lamplighter.** At dusk he walks the town with a pole and each
   lamp comes on as he reaches it, its pool with it (`L` sends him round).
   The windows come on a floor at a time by each household's hours
-  (`VillageLogic.windowHabits`); the store, the shops, the school, the
+  (`VillageLogic.windowHabits` and `windowLit`, unit-tested: each
+  household has its own dusk, how dark before the light goes on; a
+  bedtime from 21:36 to 01:12, one in eight a night owl; and a rising
+  from 05:24 to 07:12, lit again before dawn; on Christmas Eve everybody
+  stays up two and a half hours later); the store, the shops, the school, the
   barn and the cocoa hut shut at nine; the meetinghouse is lit of an
   evening and late on Christmas Eve.
 - **Carollers** with a lantern that lights the snow as they go; the house
@@ -6716,7 +6632,9 @@ one bake (smoke-checked).
   bandstand and the farm's fence, bulbs and a star on the grand tree and
   on the firs in the corners, in the chosen colours, a few twinkling;
   with *A little more each day*, houses decorate through December
-  (§10.40's calendar).
+  (`VillageLogic.season`, unit-tested: a quarter of the town on the 1st of
+  December, a little more each day, all of it by Christmas Eve; also the
+  days to Christmas, Christmas Eve and Day, and New Year).
 - **Whoever is up in the woods has no place on the ground** (`far`): the
   deer, the bears and the walker on the trail are put where the painting
   put their glade or their trail, in pixels, lit as something at the
@@ -6752,7 +6670,7 @@ one bake (smoke-checked).
 
 #### 10.41.6 Tests
 
-- **Unit** (`tools/painted-village.test.mjs`, 7): the camera's round
+- **Unit** (`tools/christmas-village.test.mjs`, 12): the camera's round
   trips, the ground meeting the inset, and that we stand on a hill; the
   light with no jumps from midnight to noon, warm against cool at dusk,
   within what a plate holds; the layout on eight screens (the whole town
@@ -6765,7 +6683,9 @@ one bake (smoke-checked).
   and lamps, doors, the bridge, the rink and the hill on the right side
   of their bands; only evergreens, and the whole lodge on the screen; the hill's shape, and a sled on every heading: quickest
   near the foot, a glide of 9 to 20 m, stopped short of the fire and the
-  pond; the plates' encodings; a stroke's run.
+  pond; the plates' encodings; a stroke's run; the other looks' palettes
+  and studs; the calendar, the windows' hours and the skaters' steering
+  (from the first village's tests, with the code).
 - **Stage** (`tools/smoke.mjs`, 6): a picture by frame 12 that finishes
   painting, every part of the town in it, and **a lamp lit alone raises
   its patch of snow by more than 15%, warmer, with nothing painted
@@ -6835,7 +6755,7 @@ Hard-won, 2026-11-20:
   four thousand. A larger scratch canvas did not change it. So the train
   behind the tree is put back once, as one piece, not car by car.
 
-Proposed and not built: §10.40's families sawing a tree down (here they
+Proposed and not built: the first village's families sawing a tree down (here they
 carry one home); an owl; a sledding hill, a mill, an inn or a town sign
 on a phone held upright (no room); the bake in a
 worker (a worker cannot be started from `file://`, which is how several
@@ -6846,11 +6766,11 @@ art drawn in code, a clear licence for anything else; §7.3), megabytes of
 images where this is 260 KB of script, and a plate cannot be re-laid for
 a phone, lose its church at a switch, or decorate a little more each day.
 
-If the owner later wants one village: this one can take §10.40's id and
-its place in December's rotation (§4.2), and §10.40's calendar and
-windows' hours (`village-logic.js`) stay with it.
+One village (2026-12-03, §10.40): this one took the first village's id,
+name and place in December's rotation (§4.2), and the first village's
+calendar and windows' hours came with it into `village-logic.js`.
 
-#### 10.41.8 Four looks (`painted-looks.js`, owner request, 2026-12-01)
+#### 10.41.8 Four looks (`village-looks.js`, owner request, 2026-12-01)
 
 The owner, after §10.45: "apply the additional styles (lego, 2 types of
 storybook) to the painted village as options. do not break the current
@@ -6875,7 +6795,7 @@ only the step that lays the strokes is another.
   squares of 3.5 design px where any patch reaches, then softened, so a
   pool is a pool and not a mosaic. The ice's mask is read off the plates.
 - **Toy bricks.** A giant set, a stud 0.7 m: about 13 px at the pond, 6 in
-  Main Street, never under 5 (`PaintedLogic.studAt`, eight sizes a quarter
+  Main Street, never under 5 (`VillageLogic.studAt`, eight sizes a quarter
   apart). The ground is a **baseplate in perspective**: rows of studs, each
   row as deep as the ground there is foreshortened (`flatAt`), so a stud by
   the pond is a squat cylinder and one by the meetinghouse a sliver; the
@@ -6912,7 +6832,7 @@ only the step that lays the strokes is another.
   one lying surface (the sled runs) are not lines: drawn, they were the
   "grooves" of §10.41's third round again. Only the near windows are
   drawn round: from the hill a window is a touch of light.
-- **The cast takes the look** (`PaintedCast.PENS`, `inked`): while
+- **The cast takes the look** (`VillageCast.PENS`, `inked`): while
   someone is drawn, every shape filled is drawn round and every line laid
   over a wider one, in the look's ink. The painting has no pen.
 - **Cost.** A look's bake is about 1.5 s at 1280 × 714 (the painting's is
@@ -7204,7 +7124,7 @@ invented, and everything is drawn in code.
   resize: the old painting covering the window with its foot on the
   window's foot, a tap on the hut reaching the hut, one new painting once
   the window settles.
-- **A resize** (2026-11-29) works as Painted Village's (§10.41, *A
+- **A resize** (2026-11-29) works as Christmas Village's (§10.41, *A
   resize*): `W`, `H` and `bottom` are the painting on show's, the window's
   size is `view`, and until the new painting is up the old one and the
   torches, smoke and snow on it cover the window together (`fit`), the new
@@ -7426,7 +7346,7 @@ aimed, not measured).
 The owner, picking three of ten ideas: "the reading room. make it grand,
 massive university library style. be creative. be whimsical. make it
 configurable. make it fun. bonus if there are cats involved. go above and
-beyond." It was one of five meant to use Painted Village's technique ("I
+beyond." It was one of five meant to use Christmas Village's technique ("I
 love that styling"), and it does: the same plates, the same bake, the same
 light arithmetic, with two small hooks added to the bake for light of its
 own. The hall is invented (nowhere real, no institution's name); every
@@ -7481,7 +7401,7 @@ busts).
 **Where we stand.** The eye 4 m up at the south end, looking level down the
 middle, the horizon at 38.5% of the height (47% on a phone held upright;
 lowered from 43% for the taller hall, so the vault still shows): one-point perspective, the vault converging overhead and the floor
-below. The camera keeps Painted Village's depth (`z`, 1 at the bottom of the
+below. The camera keeps Christmas Village's depth (`z`, 1 at the bottom of the
 picture, `zm` metres to the unit) so Plates and the bake take it unchanged;
 a point in metres is `cam.p(x, y, D)`. A narrower screen sees wider; a phone
 held upright puts its horizon at half height.
@@ -7501,15 +7421,15 @@ right (afternoon); in summer the skylights' and clerestory's land on the
 floor too. Measured: on 10 December the floor patches' mean x is −7.1 m at
 9:30, 0 at 12:15, +7.1 m at 15:00.
 
-**The light.** Painted Village's terms, read for a room: `S` is the
+**The light.** Christmas Village's terms, read for a room: `S` is the
 daylight from everywhere, `A` the great window's light from the far end
 (DIR_A comes from there), `B` the clerestory's from up on the left; the
 air's thickness is 26 depth units, not 12 (a room's haze, not a valley's:
 the bake's new `air` option). `ReadingLogic.roomLight` gives the room's own
-colours by the sun's altitude over Painted Village's sky (which shows in
+colours by the sun's altitude over Christmas Village's sky (which shows in
 the glass), with moonlight. Lamps, chandeliers, the desk lamp, the fire and
 the tree are groups with patches, so each goes on and off by itself. Two
-hooks in `Painting.step`, both optional (Painted Village passes neither, and
+hooks in `Painting.step`, both optional (Christmas Village passes neither, and
 its output is unchanged: 326,843 strokes, as before):
 - `fx.light(T, c, t, l)`, after the lamps' patches and before the sky: the
   Reading Room adds its sun plate (a half-size grey of every patch,
@@ -7615,7 +7535,7 @@ Night, always, never) and the tree; taps on a touch screen. **Keys:** A a
 cat stirs, P a paper plane, O the owl, L the librarian, B a book flies home,
 M the time, R paint it again (C is the player's).
 
-**Cost.** About 750,000 strokes at 1600×900 on High (Painted Village has
+**Cost.** About 750,000 strokes at 1600×900 on High (Christmas Village has
 325,000: books to the vault ask for fine strokes, so the large surfaces were
 coarsened until only the near books, the tables and the rails take the
 finest passes; the spine's books turn to a mottle of their colours soon,
@@ -7626,7 +7546,7 @@ and 41.4%: the cast costs a frame what it did, 0.55 ms on the build
 machine, and the rise is the bake and the light steps with 32 more lamps).
 
 **Tests.** Unit (`tools/reading-room.test.mjs`, 11): the camera against
-Painted Village's depth; the sun south at noon, east then west, 26.6° and
+Christmas Village's depth; the sun south at noon, east then west, 26.6° and
 73.4° at the solstices; the windows; the beams left in the morning, right in
 the afternoon, every patch inside the hall, the south wall's panes separate,
 shafts in front of the eye; the light indoors; the layout and the tree in
@@ -7650,7 +7570,7 @@ hall; a lost painting painted again; a resize (the old painting covering
 the window, a tap reaching the painting where it shows, one new painting
 once the window settles).
 
-**A resize** (2026-11-29) works as Painted Village's (§10.41, *A resize*):
+**A resize** (2026-11-29) works as Christmas Village's (§10.41, *A resize*):
 `W`, `H` and `bottom` are the painting on show's, the window's size is
 `view`, and until the new painting is up the old one and the readers,
 weather and motes on it cover the window together (`fit`), the new one
@@ -7666,7 +7586,7 @@ street. Kind of like the endless scrolling of the roku app on its
 screensaver… a constant passing by of the houses, shops, factories, etc of
 a victorian era (but timeless) Christmas time street. Lots of christmas
 decorations. fun. expansive, cute", in "3 different selectable styles":
-the painting style of Painted Village, the library and Torchlight ("very
+the painting style of Christmas Village, the library and Torchlight ("very
 soft, very lit. Blurred, but very trackable"); "Lego style" ("a giant lego
 set panning by"); and, "a stretch", a well-cartooned studio style.
 
@@ -7902,7 +7822,7 @@ The painted look is this wallpaper's own, not §10.41's plates: those need
 a fixed camera and a picture lit by arithmetic as the hour turns. Here
 the hour is fixed and everything passes, so light is painted in as a
 sprite is drawn and the brush goes over it. It is softer and plainer than
-Painted Village: one kind of mark, no shadow cast by one thing on
+Christmas Village: one kind of mark, no shadow cast by one thing on
 another.
 
 Hard-won, 2026-11-30:
@@ -8337,7 +8257,7 @@ tree and stops there. Someone decorated it; you never see who.
 
 It is photographed: the lens is focused on the tree, on the foreground, or
 breathes between them, and a tap focuses where it lands. It borrows Bokeh
-Christmas's lens (`BokehOptics`, §10.47.1) and Painted Village's way of
+Christmas's lens (`BokehOptics`, §10.47.1) and Christmas Village's way of
 painting (§10.41): painted and lit, never flat fills.
 
 #### 10.48.1 The world (`lone-logic.js`)
@@ -8382,7 +8302,7 @@ Four depth layers, each painted once per layout:
 | near | 14 m | a snowy bank across the foot of the picture rising into the corners, dry stalks and seed heads, the big firs at the sides |
 | fore | 1 m | one fir bough in front of the lens, from the top corner away from the tree and mostly out of frame: twigs, sprays of needles, pads of snow lit from above and blue underneath, a cool rim along their tops and a faint warm one toward the tree |
 
-- **Two plates per layer**, as Painted Village's patches:
+- **Two plates per layer**, as Christmas Village's patches:
   - `amb`, lit by the sky and the moon: cool;
   - `warm`, lit by the tree alone, black where its light doesn't reach,
     cropped to the box its light reaches.

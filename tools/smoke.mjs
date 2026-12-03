@@ -3002,107 +3002,8 @@ const STAGE_CHECKS = {
         }],
     ],
     'christmas-village': [
-        ['alive on frame one: snow in the air, the town lit, the cast out; a tap makes a skater jump, wakes a cat, darkens a house', async () => {
-            if (!await stageWith('christmas-village', null, '&seed=7&date=2026-12-20T19:30')) return record('not ready');
-            const first = await evaluate(`(m => ({ frames: WP.host.frames.count, flakes: m.flakes.length, onScreen: m.flakes.filter(f => f.y > m.H * 0.5).length, skaters: m.skaters.length, cats: m.cats.length,
-                walkers: m.walkers.length, puffs: m.puffs.length, sledders: m.sledders.length, deer: m.deer.length, train: !!m.train, grand: !!m.scene.grand, houses: m.scene.houses.length,
-                lit: m.scene.windows.filter(w => m.isLit(w)).length, windows: m.scene.windows.length, bulbs: +(m.bulbA + m.bulbB).toFixed(2), tracks: (g => { const d = g.getImageData(0, 0, m.ice.width, m.ice.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; })(m.ice.getContext('2d', { willReadFrequently: true })),
-                farm: m.scene.farmRow.trees.length, church: !!m.scene.church, cabin: !!m.scene.cabin, store: m.scene.houses.some(h => h.style === 'store') }))(WP.stage.manager)`);
-            if (first.frames > 10) record(`the first frame came at ${first.frames}`);
-            if (first.flakes < 200 || first.onScreen < 60 || first.puffs < 10 || first.walkers < 1 || first.tracks < 500) record(`not alive on frame one: ${JSON.stringify(first)}`);
-            if (first.skaters !== 8 || first.cats !== 6 || first.sledders !== 3 || first.deer !== 3 || !first.train || !first.grand || first.houses < 5 || first.farm < 4 || !first.church || !first.cabin || !first.store) record(`the cast is missing: ${JSON.stringify(first)}`);
-            if (first.lit < first.windows * 0.4 || first.bulbs < 1) record(`a dark town at half past seven: ${JSON.stringify(first)}`);
-            const tap = async (x, y) => { await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); await sleep(120); };
-            // A skater: hold the frame's clock still for a moment by asking for the place and tapping at once.
-            let jumped = false;
-            for (let i = 0; i < 6 && !jumped; i++) {
-                const at = await evaluate(`(m => { const s = m.skaters.find(s => s.kind === 'lap' && s.state === 'skate'); s.smoke = true; return { x: s.x, y: s.y - 9 * m.L.s }; })(WP.stage.manager)`);
-                await tap(at.x, at.y);
-                jumped = await evaluate(`WP.stage.manager.skaters.some(s => s.state === 'jump' || s.hop > 0 || (s.kind === 'beginner' && s.state === 'down'))`);
-            }
-            if (!jumped) record('a tap moved no skater');
-            const cat = await evaluate(`(m => { const c = m.cats.find(c => c.state === 'sleep') || m.cats[0]; c.state = 'sleep'; c.smoke = true; return { x: c.x, y: c.y - 4 * c.k() }; })(WP.stage.manager)`);
-            await tap(cat.x, cat.y);
-            const woke = await evaluate(`(m => ({ state: m.cats.find(c => c.smoke).state, heart: m.notes.some(n => n.ch === '♥') }))(WP.stage.manager)`);
-            if (woke.state !== 'sit' || !woke.heart) record(`the cat slept through a tap: ${JSON.stringify(woke)}`);
-            // A lit house, tapped where no cat, tree or skater is: its windows go dark, and the glow is repainted.
-            const house = await evaluate(`(m => { const h = m.scene.houses.find(h => h.row === 'front' && h.style !== 'store' && m.scene.windows.some(w => w.owner === h && m.isLit(w))); h.smoke = true; return { x: h.x - h.w * 0.2, y: h.y - 8 * h.k, key: m.glowKey }; })(WP.stage.manager)`);
-            await tap(house.x, house.y);
-            await sleep(300);
-            const dark = await evaluate(`(m => { const h = m.scene.houses.find(h => h.smoke); return { forced: h.forced, lit: m.scene.windows.filter(w => w.owner === h && m.isLit(w)).length, repainted: m.glowKey !== ${JSON.stringify(house.key)} }; })(WP.stage.manager)`);
-            if (dark.forced !== false || dark.lit || !dark.repainted) record(`the house stayed lit: ${JSON.stringify(dark)}`);
-            console.log(`    christmas-village: ${first.flakes} flakes, ${first.lit} of ${first.windows} windows lit, ${first.houses} houses, ${first.walkers} out walking, ${first.tracks} px of skate marks on frame ${first.frames}`);
-            await shoot('christmas-village-evening');
-            return true;
-        }],
-        ['the windows keep their hours: dark by day, lit of an evening, mostly asleep at three, everybody up on Christmas Eve; advent decorates a little more each day', async () => {
-            const town = async (date, settings = null) => {
-                if (!await stageWith('christmas-village', settings, `&seed=7&date=${date}`)) return null;
-                return evaluate(`(m => ({ lit: m.scene.windows.filter(w => !w.cabin && m.isLit(w)).length, windows: m.scene.windows.filter(w => !w.cabin).length, dark: +m.light.dark.toFixed(2), bulbs: +(m.bulbA + m.bulbB).toFixed(2),
-                    decorated: m.scene.houses.filter(h => h.deco).length, houses: m.scene.houses.length, litTrees: [...m.scene.trees, ...m.scene.smallTrees].filter(t => t.lit).length, eve: m.season.eve, share: m.config.decorate === 'advent' ? m.season.advent : 1 }))(WP.stage.manager)`);
-            };
-            const noon = await town('2026-12-20T12:30'), evening = await town('2026-12-20T19:30'), small = await town('2026-12-20T03:00'), late = await town('2026-12-20T23:50'), eve = await town('2026-12-24T23:50');
-            if (!noon || !evening || !small || !late || !eve) return record('no boot');
-            if (noon.lit || noon.dark > 0.05) record(`windows lit at noon: ${JSON.stringify(noon)}`);
-            if (!(noon.bulbs > 0.2 && noon.bulbs < 0.6)) record(`the strings by day should glow a little: ${noon.bulbs}`);
-            if (evening.lit < evening.windows * 0.5) record(`a dark evening: ${JSON.stringify(evening)}`);
-            if (!(small.lit < evening.lit * 0.45) || small.bulbs < 1.1) record(`three in the morning: ${small.lit} lit (${evening.lit} of an evening), bulbs ${small.bulbs}`);
-            if (!eve.eve || !(eve.lit > late.lit * 1.25)) record(`Christmas Eve at ten to midnight has ${eve.lit} lit; the 20th has ${late.lit}`);
-            const first = await town('2026-12-01T19:30', { configVersion: 1, decorate: 'advent' }), mid = await town('2026-12-12T19:30', { configVersion: 1, decorate: 'advent' }), last = await town('2026-12-24T19:30', { configVersion: 1, decorate: 'advent' });
-            if (!(first.decorated < mid.decorated && mid.decorated <= last.decorated) || last.decorated !== last.houses || first.decorated > first.houses * 0.5) record(`advent: ${first.decorated}, ${mid.decorated}, ${last.decorated} of ${last.houses} houses decorated on the 1st, 12th and 24th`);
-            if (!(first.litTrees < last.litTrees)) record(`advent: ${first.litTrees} lit trees on the 1st, ${last.litTrees} on the 24th`);
-            if (evening.decorated !== evening.houses) record(`with everything up, ${evening.decorated} of ${evening.houses} houses are decorated`);
-            console.log(`    christmas-village: lit windows ${noon.lit} at noon, ${evening.lit} at 19:30, ${late.lit} at 23:50, ${small.lit} at 03:00, ${eve.lit} on Christmas Eve at 23:50 (of ${evening.windows}); advent ${first.decorated}/${mid.decorated}/${last.decorated} houses`);
-            return true;
-        }],
-        ['carollers light the house they sing to; a family saws a tree, drags it off, and a new one grows; the sleigh crosses the moon; lost canvases are baked again', async () => {
-            if (!await stageWith('christmas-village', { configVersion: 1, sky: 'night', moonPhase: 'full', carollers: 0, farmVisits: 0, sleigh: 0, villagers: 0, dogs: 0 }, '&seed=7&date=2026-12-20T19:30')) return record('not ready');
-            // Time is run forward by hand in each of these: the stage's own frames carry on underneath.
-            const carol = await evaluate(`(m => { const said = m.callCarollers(), n = m.walkers.filter(w => w.offset).length; let steps = 0; while (!m.singing.length && steps++ < 3000) m.update(0.1, true);
-                const h = m.scene.houses.find(h => h.sung > m.time), mine = h ? m.scene.windows.filter(w => w.owner === h) : [];
-                return { said, n, steps, sung: !!h, lit: mine.filter(w => m.isLit(w)).length, of: mine.length, poses: m.walkers.filter(w => w.offset && w.pose === 'sing').length }; })(WP.stage.manager)`);
-            if (!carol.said || carol.n < 4 || !carol.sung || carol.lit !== carol.of || carol.of < 4 || carol.poses < 3) record(`the carollers: ${JSON.stringify(carol)}`);
-            const farm = await evaluate(`(m => { const said = m.callFamily(), tree = m.scene.farmRow.trees.find(t => t.taken), n = m.party ? m.party.length : 0; let sawn = false, dragged = false, steps = 0, stump = 1;
-                while (m.party && steps++ < 6000) { m.update(0.1, true); if (tree.shake > 0) sawn = true; if (m.party && m.party[0].drag === tree) dragged = true; stump = Math.min(stump, tree.grown); }
-                for (let i = 0; i < 6000; i++) m.update(0.1, true);
-                return { said, n, sawn, dragged, steps, stump: +stump.toFixed(2), regrown: +tree.grown.toFixed(2), gone: !m.walkers.length }; })(WP.stage.manager)`);
-            if (!farm.said || farm.n !== 2 || !farm.sawn || !farm.dragged || farm.stump > 0.02 || !(farm.regrown > 0.9) || !farm.gone) record(`the tree farm: ${JSON.stringify(farm)}`);
-            const sleigh = await evaluate(`(m => { m.updateSky(); const said = m.callSleigh(), s = m.sleigh, moon = m.moonAt(), mid = s.at(0.5); let steps = 0; while (m.sleigh && steps++ < 400) m.update(0.1, true);
-                return { said, up: +m.moon.alt.toFixed(0), miss: +Math.hypot(mid.x - moon.x, mid.y - moon.y).toFixed(1), steps, again: m.callSleigh() }; })(WP.stage.manager)`);
-            if (!/Sleigh bells/.test(sleigh.said) || sleigh.up < 8 || sleigh.miss > 2 || sleigh.steps < 100 || sleigh.steps > 200) record(`the sleigh: ${JSON.stringify(sleigh)}`);
-            const noon = await evaluate(`(m => { const was = m.config.sky; m.config.sky = 'day'; m.pinKey = null; m.updateSky(); const said = m.callSleigh(); m.config.sky = was; m.pinKey = null; m.updateSky(); return said; })(WP.stage.manager)`);
-            if (!/Not before dark/.test(noon)) record(`a sleigh at noon: ${noon}`);
-            // The drill (SPEC §10.22): wipe the land, as a lost GPU process does.
-            const probe = `(m => m.scene.land.getContext('2d', { willReadFrequently: true }).getImageData(Math.floor(m.scene.land.width / 2), m.scene.land.height - 1, 1, 1).data[3])(WP.stage.manager)`;
-            if (await evaluate(probe) === 0) record('the land is transparent at the bottom (the loss probe would never fire)');
-            await evaluate(`(m => { m.scene.land.getContext('2d').clearRect(0, 0, m.scene.land.width, m.scene.land.height); m.lastBakeCheck = m.time - 10; })(WP.stage.manager)`);
-            if (!await waitFor(() => evaluate('WP.stage.manager.recoveries === 1'), 3000)) return record('a blank land was not noticed');
-            if (await evaluate(probe) === 0) record('baked again, but the land is still blank');
-            console.log(`    christmas-village: ${carol.n} carollers lit ${carol.lit} windows; the tree went to a stump (${farm.stump}) and grew back to ${farm.regrown}; the sleigh missed the moon's middle by ${sleigh.miss} px`);
-            return true;
-        }],
-        ['a phone held upright: the town fits above the gesture bar, with a front street; everything switched off is still a snowy valley', async () => {
-            if (!await bootStage('w=christmas-village&host=android&seed=7&date=2026-12-20T19:30', { width: 412, height: 915, deviceScaleFactor: 2 })) return record('not ready on a phone');
-            const phone = await evaluate(`(m => { const L = m.L, p = L.pond; return { inset: WP.host.insets.bottom, Hu: L.Hu, H: m.H, portrait: L.portrait, pond: +(p.cy + p.ry * 1.12).toFixed(0), front: m.scene.houses.filter(h => h.row === 'front').length,
-                lowest: Math.round(Math.max(...m.scene.trees.map(t => t.y), ...m.skaters.map(s => s.y), ...m.cats.map(c => c.y))), skatersOn: m.skaters.every(s => VillageLogic.pondR(p, s.x, s.y) < 1.02), grand: !!m.scene.grand, bridge: !!m.scene.bridge }; })(WP.stage.manager)`);
-            if (phone.inset !== 48 || phone.Hu !== phone.H - 48 || !phone.portrait) record(`the phone's layout: ${JSON.stringify(phone)}`);
-            if (phone.pond >= phone.Hu || phone.lowest > phone.Hu || !phone.skatersOn) record(`under the gesture bar: ${JSON.stringify(phone)}`);
-            if (phone.front < 2 || !phone.grand || phone.bridge) record(`the phone's town: ${JSON.stringify(phone)}`);
-            await shoot('christmas-village-phone');
-            await cdp.send('Emulation.clearDeviceMetricsOverride');
-            const off = { configVersion: 1, moon: false, stars: false, clouds: 0, aurora: 'never', sleigh: 0, snowfall: 0, village: false, smoke: false, windows: false, candles: false, lamps: false, snowman: false, lights: false, townTree: false, litTrees: 0,
-                train: false, pond: false, farm: false, cabin: false, villagers: 0, carollers: 0, sledders: 0, cats: 0, dogs: 0, callouts: false, touch: false };
-            if (!await stageWith('christmas-village', off, '&seed=7&date=2026-12-20T19:30')) return record('no boot with everything left out');
-            await sleep(600);
-            const bare = await evaluate(`(m => ({ frames: WP.host.frames.count, cast: m.skaters.length + m.walkers.length + m.cats.length + m.sledders.length + m.deer.length + m.flakes.length + m.puffs.length, houses: m.scene.houses.length,
-                windows: m.scene.windows.length, land: m.scene.land.getContext('2d', { willReadFrequently: true }).getImageData(10, m.scene.land.height - 10, 1, 1).data[3] }))(WP.stage.manager)`);
-            if (bare.frames < 5 || bare.cast || bare.houses || bare.windows || bare.land !== 255) record(`the bare valley: ${JSON.stringify(bare)}`);
-            return true;
-        }],
-    ],
-    'painted-village': [
         ['a picture on frame one that paints itself, broad strokes first; a lamp put out darkens its own pool of snow and nothing is painted again; a tap darkens a house', async () => {
-            if (!await stageWith('painted-village', { configVersion: 1, sky: 'dusk' }, '&seed=7&date=2026-12-20T16:55')) return record('not ready');
+            if (!await stageWith('christmas-village', { configVersion: 2, sky: 'dusk' }, '&seed=7&date=2026-12-20T16:55')) return record('not ready');
             const first = await evaluate(`(m => { const T = m.scene, g = T.lit.getContext('2d', { willReadFrequently: true }), d = g.getImageData(T.pw >> 1, T.ph - 20, 4, 4).data;
                 return { frames: WP.host.frames.count, progress: +T.progress.toFixed(2), done: T.done, lit: d[0] + d[1] + d[2], alpha: d[3], flakes: m.flakes.length, puffs: m.puffs.length, skaters: m.cast.skaters.length, walkers: m.cast.walkers.length, sledders: m.cast.sledders.length,
                     groups: T.groups.length, on: T.groups.filter(g => g.level > 0.5).length, kind: m.cam.kind, things: m.L.things.map(t => t.kind) }; })(WP.stage.manager)`);
@@ -3139,12 +3040,12 @@ const STAGE_CHECKS = {
             await sleep(400);
             const dark = await evaluate(`(m => m.scene.hits.find(h => h.name === ${JSON.stringify(house.name)}).groups.map(g => g.want))(WP.stage.manager)`);
             if (dark.some(Boolean)) record(`the tapped house stayed lit: ${JSON.stringify(dark)}`);
-            console.log(`    painted-village: ${painted.strokes} strokes in ${painted.ms} ms at ${painted.pw}×${painted.ph}, ${painted.patches} patches of light, ${painted.bulbs} bulbs; the snow by a lamp ${lit.r}/${lit.b} lit, ${out.r}/${out.b} out; frame one at ${first.frames}`);
-            await shoot('painted-village-dusk');
+            console.log(`    christmas-village: ${painted.strokes} strokes in ${painted.ms} ms at ${painted.pw}×${painted.ph}, ${painted.patches} patches of light, ${painted.bulbs} bulbs; the snow by a lamp ${lit.r}/${lit.b} lit, ${out.r}/${out.b} out; frame one at ${first.frames}`);
+            await shoot('christmas-village-dusk');
             return true;
         }],
         ['one painting for every hour: noon, dusk and night are the same strokes under another light; the windows keep their hours', async () => {
-            if (!await stageWith('painted-village', { configVersion: 1, sky: 'day' }, '&seed=7&date=2026-12-20T12:30')) return record('not ready');
+            if (!await stageWith('christmas-village', { configVersion: 2, sky: 'day' }, '&seed=7&date=2026-12-20T12:30')) return record('not ready');
             if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), 30000)) return record('the painting never finished');
             const at = mode => evaluate(`(m => { m.config = { ...m.config, sky: ${JSON.stringify(mode)}, moonPhase: 'full' }; m.pinKey = null; m.updateSky(); for (const g of m.scene.groups) { if (g.kind === 'lamp') g.lit = m.light.dark > 0.36; g.level = g.want = m.wantOf(g); }
                 m.dirty = 'all'; m.stepLight(performance.now(), true);
@@ -3152,7 +3053,7 @@ const STAGE_CHECKS = {
                 const mean = rows => { let r = 0, gr = 0, b = 0, n = 0; for (const y of rows) for (let x = 0; x < 16; x++) { const i = (y * 16 + x) * 4; r += d[i]; gr += d[i + 1]; b += d[i + 2]; n++; } return [Math.round(r / n), Math.round(gr / n), Math.round(b / n)]; };
                 return { sky: mean([0, 1]), snow: mean([7, 8]), on: m.scene.groups.filter(g => g.level > 0.5).length, bakes: m.bakes, strokes: m.scene.strokes, sun: +m.sun.alt.toFixed(1) }; })(WP.stage.manager)`);
             const day = await at('day'), dusk = await at('dusk'), night = await at('night');
-            await shoot('painted-village-night');
+            await shoot('christmas-village-night');
             const lum = c => c[0] + c[1] + c[2];
             if (night.bakes !== 1 || night.strokes !== day.strokes) record(`the hour repainted the picture: ${JSON.stringify(night)}`);
             // Dusk well above a full-moon night: 1.31 to 1.33 here, but 1.18 to 1.22 on CI's software canvas, where a reshuffle of the strokes alone moves it that much.
@@ -3160,11 +3061,11 @@ const STAGE_CHECKS = {
             if (!(day.sky[2] > day.sky[0] * 1.1) || !(night.snow[2] > night.snow[0] * 1.3) || !(lum(night.sky) < lum(day.sky) * 0.45)) record(`the colour by hour: day sky ${day.sky}, night sky ${night.sky}, night snow ${night.snow}`);
             if (day.on || dusk.on < 10 || night.on < 10 || !(dusk.sun < 0 && dusk.sun > -8)) record(`lights by hour: ${day.on} at noon, ${dusk.on} at dusk (sun ${dusk.sun}°), ${night.on} at night`);
             const town = async (date, settings = null) => {
-                if (!await stageWith('painted-village', settings, `&seed=7&date=${date}`)) return null;
+                if (!await stageWith('christmas-village', settings, `&seed=7&date=${date}`)) return null;
                 return evaluate(`(m => { const w = m.scene.groups.filter(g => g.kind === 'window' && !g.shop && !g.church && !g.small); return { lit: w.filter(g => g.want).length, of: w.length, lamps: m.scene.groups.filter(g => g.kind === 'lamp' && g.want).length, shop: m.scene.groups.find(g => g.shop).want, eve: m.season.eve, skaters: m.cast.skaters.length, walkers: m.cast.walkers.length, fire: m.fireOn() }; })(WP.stage.manager)`);
             };
             const noon = await town('2026-12-20T12:30'), evening = await town('2026-12-20T19:30'), small = await town('2026-12-20T03:00'), late = await town('2026-12-20T23:50'), eve = await town('2026-12-24T23:50');
-            const asleep = await town('2026-12-20T03:00', { configVersion: 1, nightLife: 'sleeps' }), awake = await town('2026-12-20T03:00', { configVersion: 1, nightLife: 'always' });
+            const asleep = await town('2026-12-20T03:00', { configVersion: 2, nightLife: 'sleeps' }), awake = await town('2026-12-20T03:00', { configVersion: 2, nightLife: 'always' });
             if (!noon || !evening || !small || !late || !eve || !asleep || !awake) return record('no boot');
             if (noon.lit || noon.lamps || noon.shop) record(`lights at noon: ${JSON.stringify(noon)}`);
             if (evening.lit < evening.of * 0.5 || evening.lamps < 3 || !evening.shop || evening.skaters < 3) record(`a dark evening: ${JSON.stringify(evening)}`);
@@ -3172,11 +3073,11 @@ const STAGE_CHECKS = {
             // Who is out at three: a few night owls by default (and their fire), nobody in a town that sleeps, everybody in one that never does.
             if (small.skaters < 2 || small.skaters >= evening.skaters || !small.fire || asleep.skaters || asleep.walkers > 1 || asleep.fire || awake.skaters < evening.skaters) record(`the small hours: ${small.skaters} skaters with night owls (fire ${small.fire}), ${asleep.skaters} and ${asleep.walkers} walkers asleep, ${awake.skaters} always, ${evening.skaters} at 19:30`);
             if (!eve.eve || !(eve.lit > late.lit)) record(`Christmas Eve at ten to midnight has ${eve.lit} floors lit; the 20th has ${late.lit}`);
-            console.log(`    painted-village: snow ${day.snow} by day, ${dusk.snow} at dusk, ${night.snow} at night, one bake; floors lit ${noon.lit} at noon, ${evening.lit} at 19:30, ${late.lit} at 23:50, ${small.lit} at 03:00, ${eve.lit} on Christmas Eve (of ${evening.of})`);
+            console.log(`    christmas-village: snow ${day.snow} by day, ${dusk.snow} at dusk, ${night.snow} at night, one bake; floors lit ${noon.lit} at noon, ${evening.lit} at 19:30, ${late.lit} at 23:50, ${small.lit} at 03:00, ${eve.lit} on Christmas Eve (of ${evening.of})`);
             return true;
         }],
         ['the lamplighter lights the lamps in turn; carollers light the house they sing to; a horse and sleigh go through the bridge; sledders climb the hill, ride down it and glide; the snowman is caught looking; a certain sleigh waits for dark', async () => {
-            if (!await stageWith('painted-village', { configVersion: 1, sky: 'night', moonPhase: 'full', carollers: 0, horse: 0, sleigh: 0, villagers: 0, skaters: 0, dogs: 0 }, '&seed=7&date=2026-12-20T19:30')) return record('not ready');
+            if (!await stageWith('christmas-village', { configVersion: 2, sky: 'night', moonPhase: 'full', carollers: 0, horse: 0, sleigh: 0, villagers: 0, skaters: 0, dogs: 0 }, '&seed=7&date=2026-12-20T19:30')) return record('not ready');
             // Time is run forward by hand: the stage's own frames carry on underneath.
             const lamps = await evaluate(`(m => { const said = m.callLamplighter(), all = m.scene.groups.filter(g => g.kind === 'lamp' && !g.bridge), order = []; let steps = 0, pole = false, dark = all.every(g => !g.lit);
                 while (m.cast.lighter && steps++ < 4000) { m.cast.update(0.1); if (m.cast.lighter && m.cast.lighter.pole > 0) pole = true; for (const g of all) if (g.lit && !order.includes(g)) order.push(g); }
@@ -3190,10 +3091,10 @@ const STAGE_CHECKS = {
             if (!carol.said || carol.n < 3 || carol.lantern !== 1 || !carol.sang || !carol.forced || carol.notes < 2 || !carol.after || !carol.left) record(`the carollers: ${JSON.stringify(carol)}`);
             const horse = await evaluate(`(m => { const said = m.callHorse(), h = m.cast.horse, road = m.L.road, x0 = h.x, bridge = m.scene.spots.bridge; let steps = 0, through = false;
                 while (m.cast.horse && steps++ < 3000) { m.cast.update(0.1); if (m.cast.horse && m.cast.horse.x > bridge.x0 && m.cast.horse.x < bridge.x1) through = true; }
-                return { said, steps, through, far: +Math.abs(road.x1 - road.x0).toFixed(0), from: +x0.toFixed(0), band: PaintedLogic.bandOf(road.z), behind: bridge.z < PaintedLogic.BANDS[PaintedLogic.bandOf(road.z)], mask: !!m.scene.masks[PaintedLogic.bandOf(road.z)], again: m.callHorse() != null }; })(WP.stage.manager)`);
+                return { said, steps, through, far: +Math.abs(road.x1 - road.x0).toFixed(0), from: +x0.toFixed(0), band: VillageLogic.bandOf(road.z), behind: bridge.z < VillageLogic.BANDS[VillageLogic.bandOf(road.z)], mask: !!m.scene.masks[VillageLogic.bandOf(road.z)], again: m.callHorse() != null }; })(WP.stage.manager)`);
             if (!/bells/.test(horse.said) || !horse.through || !horse.behind || !horse.mask || horse.steps < 60 || horse.steps > 2900) record(`the horse and sleigh: ${JSON.stringify(horse)}`);
             // A sledder, run forward: up on foot, down faster, a long glide over the flat, and always on the hill's own surface. The hill hides the street behind it.
-            const sled = await evaluate(`(m => { const c = m.cast, S = m.scene.spots.sled, K = PaintedLogic; c.sledders = []; const s = c.addSledder(false); let up = 0, down = 0, rides = 0, was = s.state, high = 0, off = 0, fast = 0, glide = 0;
+            const sled = await evaluate(`(m => { const c = m.cast, S = m.scene.spots.sled, K = VillageLogic; c.sledders = []; const s = c.addSledder(false); let up = 0, down = 0, rides = 0, was = s.state, high = 0, off = 0, fast = 0, glide = 0;
                 for (let i = 0; i < 6000 && rides < 2; i++) { c.updateSledders(0.1); const R = K.knollRim(S, s.a); if (s.state === 'climb' && rides < 2) up++; else if (s.state === 'ride') { down++; fast = Math.max(fast, s.v); glide = Math.max(glide, s.s - R); }
                     high = Math.max(high, s.y); if (s.y > S.h + 0.01 || s.y < 0 || Math.abs(s.y - K.knollAt(S, m.cam.zm, s.x, s.z)) > 1e-6 || s.a < S.a0 - 0.01 || s.a > S.a1 + 0.01) off++; if (was === 'rest' && s.state === 'climb') rides++; was = s.state; }
                 return { hill: !!S, rides, up, down, high: +high.toFixed(1), h: S && S.h, off, fast: +fast.toFixed(1), glide: +glide.toFixed(1), hides: c.hidden(S.x, 2.5), clear: c.hidden(0, 2.5) || c.hidden(S.x, S.z - 0.5) }; })(WP.stage.manager)`);
@@ -3204,11 +3105,11 @@ const STAGE_CHECKS = {
                 const was = m.config.sky; m.config = { ...m.config, sky: 'day' }; m.pinKey = null; m.updateSky(); const noon = m.callSleigh(); m.config = { ...m.config, sky: was }; m.pinKey = null; m.updateSky();
                 return { said, moon: !!moon, y: f && moon ? +Math.abs(f.y - moon.y).toFixed(1) : -1, steps, look, hold, sparks: m.cast.sparks.filter(s => s.snow).length, noon }; })(WP.stage.manager)`);
             if (!more.said || !more.moon || more.y > 1 || more.steps < 60 || more.steps > 120 || more.look !== 0 || !(more.hold > 3) || more.sparks < 10 || !/Not before dark/.test(more.noon)) record(`the sleigh, the snowman, the tree: ${JSON.stringify(more)}`);
-            console.log(`    painted-village: ${lamps.lit} lamps lit in turn in ${lamps.steps} steps; ${carol.n} carollers sang to a house; the horse crossed ${horse.far} m in ${horse.steps} steps; a sledder climbed to ${sled.high} m, reached ${sled.fast} m/s and glided ${sled.glide} m over the flat`);
+            console.log(`    christmas-village: ${lamps.lit} lamps lit in turn in ${lamps.steps} steps; ${carol.n} carollers sang to a house; the horse crossed ${horse.far} m in ${horse.steps} steps; a sledder climbed to ${sled.high} m, reached ${sled.fast} m/s and glided ${sled.glide} m over the flat`);
             return true;
         }],
         ['a train of five keeps to its track; cats go from place to place; squirrels keep to the fence and the firs; deer and bears in their glades; somebody climbs the trail and lights the cabin; and nothing is said', async () => {
-            if (!await stageWith('painted-village', { configVersion: 1, sky: 'night', moonPhase: 'full', carollers: 0, horse: 0, sleigh: 0, villagers: 0, skaters: 0, dogs: 0, sledders: 0, bears: 1 }, '&seed=7&date=2026-12-20T19:30')) return record('not ready');
+            if (!await stageWith('christmas-village', { configVersion: 2, sky: 'night', moonPhase: 'full', carollers: 0, horse: 0, sleigh: 0, villagers: 0, skaters: 0, dogs: 0, sledders: 0, bears: 1 }, '&seed=7&date=2026-12-20T19:30')) return record('not ready');
             // Whatever the wallpaper says by itself would come through here.
             await evaluate(`(m => { window.__said = []; m.host.toast = text => window.__said.push(text); })(WP.stage.manager)`);
             const train = await evaluate(`(m => { const c = m.cast, S = m.scene.spots.tree, zm = m.cam.zm, a0 = c.train.a; let off = 0, gaps = 0, puffs = 0;
@@ -3251,28 +3152,28 @@ const STAGE_CHECKS = {
                 while (c.hiker && steps++ < 2000) { c.updateHiker(0.1); if (!c.hiker) break; top = Math.min(top, h.py); big = Math.max(big, h.s); small = Math.min(small, h.s); if (Math.min(...pts.map(p => Math.hypot(p[0] - h.px, p[1] - h.py))) > 12 * m.cam.u) off++; }
                 const lit = g.forced, mill = S.mill, down = c.sendHiker(false); let back = 0; g.forced = null; while (c.hiker && back++ < 2000) c.updateHiker(0.1);
                 return { pts: pts.length, foot: pts[0].map(Math.round), door: pts[pts.length - 1].map(Math.round), cabin: [Math.round(S.cabin.x), Math.round(S.cabin.y)], steps, off, top: Math.round(top), lit, twice: !!twice, back, after: g.forced, grew: big > small * 1.5,
-                    lamps: m.scene.groups.find(g => g.name === 'trail').glass.length, mill: mill && { r: mill.r, band: PaintedLogic.bandOf(mill.z), x: Math.round(m.cam.sx(mill.x, mill.z)) }, said: window.__said }; })(WP.stage.manager)`);
+                    lamps: m.scene.groups.find(g => g.name === 'trail').glass.length, mill: mill && { r: mill.r, band: VillageLogic.bandOf(mill.z), x: Math.round(m.cam.sx(mill.x, mill.z)) }, said: window.__said }; })(WP.stage.manager)`);
             if (trail.pts < 30 || !(trail.foot[1] > trail.door[1] + 100) || Math.abs(trail.door[0] - trail.cabin[0]) > 4 || trail.off || trail.steps < 700 || trail.steps > 900 || trail.lit !== true || trail.twice || trail.back < 700 || trail.after !== null || !trail.grew || trail.lamps < 4) record(`the trail: ${JSON.stringify(trail)}`);
             if (!trail.mill || trail.mill.band < 3 || trail.mill.x < 0 || trail.mill.x > 1400) record(`the mill wheel: ${JSON.stringify(trail.mill)}`);
             // The snowman tapped, the hour run on: still nothing said by the wallpaper itself.
             const quiet = await evaluate(`(m => { const s = m.scene.hits.find(h => h.kind === 'snowman'); m.cast.look = 0.8; m.tapAt((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2); for (let i = 0; i < 600; i++) m.cast.update(0.1); return { said: window.__said, look: m.cast.look === 0 || Math.abs(m.cast.look) < 0.8, callouts: 'callouts' in m.config }; })(WP.stage.manager)`);
             if (quiet.said.length || quiet.callouts) record(`the wallpaper spoke: ${JSON.stringify(quiet)}`);
-            console.log(`    painted-village: a train ${train.length} m long on a ${train.round} m track; a cat walked ${cats.walked} m from ${cats.home} to ${cats.to}; ${small.squirrels} squirrels up to ${small.high} m; ${bears.n} bears crossed in ${bears.steps} steps; the trail climbed in ${trail.steps} steps and lit the cabin`);
+            console.log(`    christmas-village: a train ${train.length} m long on a ${train.round} m track; a cat walked ${cats.walked} m from ${cats.home} to ${cats.to}; ${small.squirrels} squirrels up to ${small.high} m; ${bears.n} bears crossed in ${bears.steps} steps; the trail climbed in ${trail.steps} steps and lit the cabin`);
             return true;
         }],
         ['a phone held upright has its own arrangement above the gesture bar; everything switched off is still a painted valley; a lost painting is painted again', async () => {
-            if (!await bootStage('w=painted-village&host=android&seed=7&date=2026-12-20T19:30', { width: 412, height: 915, deviceScaleFactor: 2 })) return record('not ready on a phone');
+            if (!await bootStage('w=christmas-village&host=android&seed=7&date=2026-12-20T19:30', { width: 412, height: 915, deviceScaleFactor: 2 })) return record('not ready on a phone');
             const phone = await evaluate(`(m => { const cam = m.cam, r = m.L.pond.rink; return { inset: WP.host.insets.bottom, Hu: cam.Hu, H: m.H, kind: cam.kind, bottom: +cam.sy(1).toFixed(1), rink: +cam.sy(r.z0).toFixed(0), things: m.L.things.map(t => t.kind),
                 lowest: Math.round(Math.max(0, ...m.cast.skaters.map(s => cam.sy(s.d / cam.zm)), ...m.cast.walkers.filter(w => w.fade > 0.5).map(w => cam.sy(w.z)))), tree: +cam.sx(m.L.tree.x, m.L.tree.z).toFixed(0), pw: m.scene.pw, ph: m.scene.ph }; })(WP.stage.manager)`);
             if (phone.inset !== 48 || phone.Hu !== phone.H - 48 || phone.kind !== 'upright' || Math.abs(phone.bottom - phone.Hu) > 1) record(`the phone's camera: ${JSON.stringify({ ...phone, things: 0 })}`);
             if (phone.rink > phone.Hu || phone.lowest > phone.Hu + 2 || phone.tree < 60 || phone.tree > 352) record(`the phone's picture: ${JSON.stringify({ ...phone, things: 0 })}`);
             if (phone.things.includes('bridge') || ['store', 'shop', 'church', 'school', 'grandTree', 'cocoaHut', 'treeFarm', 'barn', 'cabin'].some(kind => !phone.things.includes(kind)) || phone.things.filter(k => k === 'house').length < 10) record(`the phone's town: ${phone.things}`);
             if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), 30000)) record('the phone\'s painting never finished');
-            await shoot('painted-village-phone');
+            await shoot('christmas-village-phone');
             await cdp.send('Emulation.clearDeviceMetricsOverride');
-            const off = { configVersion: 1, moon: false, stars: false, clouds: 0, aurora: 'never', sleigh: 0, snowfall: 0, village: false, smoke: false, windows: false, candles: false, lamps: false, snowman: false, lights: false, townTree: false,
+            const off = { configVersion: 2, moon: false, stars: false, clouds: 0, aurora: 'never', sleigh: 0, snowfall: 0, village: false, smoke: false, windows: false, candles: false, lamps: false, snowman: false, lights: false, townTree: false,
                 train: false, pond: false, bonfire: false, cabin: false, treeFarm: false, bandstand: false, cocoa: false, sledders: 0, villagers: 0, carollers: 0, horse: 0, dogs: 0, cat: false, cats: 0, squirrels: 0, fox: false, deer: false, bears: 0, rabbits: false, cardinal: false, mice: false, touch: false };
-            if (!await stageWith('painted-village', off, '&seed=7&date=2026-12-20T19:30')) return record('no boot with everything left out');
+            if (!await stageWith('christmas-village', off, '&seed=7&date=2026-12-20T19:30')) return record('no boot with everything left out');
             if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), 30000)) return record('the bare valley never finished');
             const probe = `(m => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m.scene.paint, m.scene.pw >> 1, m.scene.ph - 2, 1, 1, 0, 0, 1, 1); return g.getImageData(0, 0, 1, 1).data[3]; })(WP.stage.manager)`;
             const bare = await evaluate(`(m => ({ frames: WP.host.frames.count, cast: m.cast.skaters.length + m.cast.walkers.length + m.cast.sledders.length + m.cast.animals.length + m.flakes.length + m.puffs.length, groups: m.scene.groups.length, lights: m.scene.lights.length, bulbs: m.scene.bulbs.length,
@@ -3282,7 +3183,7 @@ const STAGE_CHECKS = {
             await evaluate(`(m => { m.scene.paint.getContext('2d').clearRect(0, 0, m.scene.pw, m.scene.ph); m.lostCheck = 10; })(WP.stage.manager)`);
             if (!await waitFor(() => evaluate('WP.stage.manager.recoveries === 1'), 4000)) return record('a blank painting was not noticed');
             if (await evaluate(probe) !== 255 || !await evaluate('WP.stage.manager.bakes === 2')) record('noticed, but not painted again');
-            console.log(`    painted-village: upright at ${phone.pw}×${phone.ph} above a ${phone.inset} px bar; the bare valley is ${bare.strokes} strokes and ${bare.trees} trees`);
+            console.log(`    christmas-village: upright at ${phone.pw}×${phone.ph} above a ${phone.inset} px bar; the bare valley is ${bare.strokes} strokes and ${bare.trees} trees`);
             return true;
         }],
         ['four looks of one town: toy bricks, a storybook and a picture-book are baked from the plates the painting is, each its own picture, each still lit by its lamps; the cast takes the look; V goes round them, and the painting is as it was', async () => {
@@ -3291,14 +3192,14 @@ const STAGE_CHECKS = {
                 const d = T.lit.getContext('2d', { willReadFrequently: true }).getImageData(x - 30, y - 10, 60, 20).data; let r = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; b += d[i + 2]; }
                 return { r: Math.round(r / 1200), b: Math.round(b / 1200), level: +lamp.level.toFixed(2), bakes: m.bakes }; })(WP.stage.manager)`;
             for (const style of ['painted', 'bricks', 'storybook', 'picturebook']) {
-                if (!await stageWith('painted-village', { configVersion: 1, sky: 'dusk', style }, '&seed=7&date=2026-12-20T16:55')) return record(`${style}: not ready`);
+                if (!await stageWith('christmas-village', { configVersion: 2, sky: 'dusk', style }, '&seed=7&date=2026-12-20T16:55')) return record(`${style}: not ready`);
                 const first = await evaluate(`(m => ({ frames: WP.host.frames.count, progress: m.scene.progress }))(WP.stage.manager)`);
                 if (first.frames > 12) record(`${style}: no picture until frame ${first.frames}`);
                 if (!await waitFor(() => evaluate('WP.stage.manager.scene.done && !WP.stage.manager.next'), 30000)) return record(`${style}: never finished`);
                 looks[style] = await evaluate(`(m => { const T = m.scene, c = document.createElement('canvas'); c.width = 64; c.height = 36; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(T.lit, 0, 0, 64, 36);
                     return { style: T.opts.style, d: Array.from(g.getImageData(0, 0, 64, 36).data), ms: Math.round(T.ms), groups: T.groups.length, patches: T.groups.filter(g => g.patch).length, glows: T.groups.filter(g => g.glow).length, masks: T.masks.filter(Boolean).length, bulbs: T.bulbs.length, marks: T.strokes, pen: m.cast.pen && m.cast.pen.ink, skin: m.cast.skin.join() }; })(WP.stage.manager)`);
                 if (style === 'painted') continue;
-                await shoot(`painted-village-${style}`);
+                await shoot(`christmas-village-${style}`);
                 // Its lamps still light it: the snow by one lamp, with every light out and then with that lamp alone.
                 await evaluate(`(m => { for (const g of m.scene.groups) { g.forced = false; g.lit = false; } })(WP.stage.manager)`);
                 await sleep(2600);
@@ -3322,14 +3223,14 @@ const STAGE_CHECKS = {
             // V goes round them from the picture-book, back to the painting, and keeps it.
             await press('v');
             await sleep(400);
-            const said = await evaluate(`WP.stage.manager.config.style`), saved = await evaluate(`JSON.parse(localStorage.getItem('wp:painted-village') || '{}').style`);
+            const said = await evaluate(`WP.stage.manager.config.style`), saved = await evaluate(`JSON.parse(localStorage.getItem('wp:christmas-village') || '{}').style`);
             if (!await waitFor(() => evaluate(`(m => m.scene.opts.style === 'painted' && m.scene.done && !m.next)(WP.stage.manager)`), 30000)) record(`V: still ${await evaluate('WP.stage.manager.scene.opts.style')} (config ${said})`);
             else if (said !== 'painted' || !(saved === 'painted' || saved === undefined)) record(`V: the look is ${said}, saved as ${saved}`);
             else { const back = await evaluate(`(m => m.scene.strokes)(WP.stage.manager)`); if (back < 120000) record(`V back to the painting: ${back} strokes`); }
-            console.log(`    painted-village: looks ${['bricks', 'storybook', 'picturebook'].map(s => `${s} ${looks[s].ms} ms, ${diff(looks[s].d, P.d).toFixed(0)} from the painting, a lamp ${looks[s].pool.join('→')}`).join('; ')}`);
+            console.log(`    christmas-village: looks ${['bricks', 'storybook', 'picturebook'].map(s => `${s} ${looks[s].ms} ms, ${diff(looks[s].d, P.d).toFixed(0)} from the painting, a lamp ${looks[s].pool.join('→')}`).join('; ')}`);
             return true;
         }],
-        ['a resize keeps everything on the picture: the old painting and all that moves on it cover the window together, a tap lands where it looks, and one new painting comes once the window settles', () => resizeCheck('painted-village', { configVersion: 1, sky: 'dusk' }, '&seed=7&date=2026-12-20T16:55',
+        ['a resize keeps everything on the picture: the old painting and all that moves on it cover the window together, a tap lands where it looks, and one new painting comes once the window settles', () => resizeCheck('christmas-village', { configVersion: 2, sky: 'dusk' }, '&seed=7&date=2026-12-20T16:55',
             // The grand tree.
             'm => { const t = m.L.tree; return [m.cam.sx(t.x, t.z), m.cam.sy(t.z) - m.cam.sc(t.z) * t.h * 0.4]; }')],
     ],
@@ -5252,6 +5153,18 @@ async function playerSuite(catalog) {
         await open('m-cccccc');
         const inherited = await evaluate('WP.player.choice');
         return inherited === 'leaves' || record(`a new display showed ${inherited}, not the shared leaves`);
+    });
+
+    await check('a renamed wallpaper keeps its place: Painted Village\'s choice and settings open as Christmas Village, and ?w= by the old id too', async () => {
+        await fresh(`${WEB}/index.html?display=m-aaaaaa&host=windows`, { 'wp:hinted': true, 'wp:current@m-aaaaaa': 'painted-village',
+            'wp:painted-village': { configVersion: 1, sky: 'night' }, 'wp:christmas-village': { configVersion: 1, sky: 'day', scale: 1.3 } });
+        if (await playerReady() !== 'christmas-village') return record(`showed ${await evaluate('WP.player.stage.id')}`);
+        const sky = await waitFor(() => inStage('WP.stage?.manager?.config?.sky'));
+        const kept = await evaluate("JSON.stringify(Object.keys(localStorage).filter(k => !k.startsWith('wp:perf:')).sort().map(k => [k, JSON.parse(localStorage.getItem(k))]))");
+        const want = JSON.stringify([['wp:christmas-village', { configVersion: 2, sky: 'night' }], ['wp:current@m-aaaaaa', 'christmas-village'], ['wp:hinted', true]]);
+        if (sky !== 'night' || kept !== want) return record(`sky ${sky}, storage ${kept}`);
+        await fresh(`${WEB}/index.html?w=painted-village`);
+        return await playerReady() === 'christmas-village' || record(`?w=painted-village showed ${await evaluate('WP.player.stage.id')}`);
     });
 
     await check('] switches, persists and drops ?w= from the URL', async () => {

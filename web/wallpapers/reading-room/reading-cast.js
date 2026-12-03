@@ -33,10 +33,10 @@ class ReadingCast {
         this.librarian = null; this.owl = null; this.mouseA = null; this.birdA = null;
         this.chime = 0; this.strikesLeft = 0; this.jingle = 0; this.lastHour = null;
         this.random = WP.seededRandom(m.host.params?.seed ? 4321 : Math.floor(Math.random() * 1e9));
-        this.scratch = PaintedPlates.canvas(8, 8); this.sc = this.scratch.getContext('2d');
+        this.scratch = VillagePlates.canvas(8, 8); this.sc = this.scratch.getContext('2d');
         this.cells = this.T.masks.map(mask => {
             if (!mask) return null;
-            const c = PaintedPlates.canvas(48, 27).getContext('2d', { willReadFrequently: true });
+            const c = VillagePlates.canvas(48, 27).getContext('2d', { willReadFrequently: true });
             c.drawImage(mask, 0, 0, 48, 27);
             const d = c.getImageData(0, 0, 48, 27).data, out = new Uint8Array(48 * 27);
             for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] > 8 ? 1 : 0;
@@ -441,7 +441,7 @@ class ReadingCast {
 
     // Put the lit picture back over whatever is nearer than D metres, in a box (CSS px).
     restore(ctx, D, x, y, w, h) {
-        const T = this.T, k = PaintedLogic.bandOf(this.cam.z(D), this.cam.bands), mask = k >= 0 ? T.masks[k] : null;
+        const T = this.T, k = VillageLogic.bandOf(this.cam.z(D), this.cam.bands), mask = k >= 0 ? T.masks[k] : null;
         if (!mask) return;
         const m = this.m, W = m.W, H = m.H;
         x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(W - x, Math.ceil(w)); h = Math.min(H - y, Math.ceil(h));
@@ -459,7 +459,7 @@ class ReadingCast {
     glow(ctx, px, py, r, colour, a) {
         if (r < 0.5 || a < 0.01) return;
         const gr = ctx.createRadialGradient(px, py, 0, px, py, r);
-        gr.addColorStop(0, PaintedPlates.css(colour, a)); gr.addColorStop(0.35, PaintedPlates.css(colour, a * 0.3)); gr.addColorStop(1, PaintedPlates.css(colour, 0));
+        gr.addColorStop(0, VillagePlates.css(colour, a)); gr.addColorStop(0.35, VillagePlates.css(colour, a * 0.3)); gr.addColorStop(1, VillagePlates.css(colour, 0));
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
     }
 

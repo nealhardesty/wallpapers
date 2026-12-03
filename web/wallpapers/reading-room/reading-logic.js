@@ -4,8 +4,8 @@
 // does to the light indoors, where everything is put for a screen of a
 // given shape, and the cats' small decisions. No DOM in here, so
 // tools/reading-room.test.mjs runs it in Node. The light's arithmetic and
-// the brushwork are Painted Village's (painted-logic.js, painted-plates.js,
-// painted-bake.js); the sky outside the windows is its sky.
+// the brushwork are Christmas Village's (village-logic.js, village-plates.js,
+// village-bake.js); the sky outside the windows is its sky.
 //
 // The hall runs north from where we stand: x across (east to the right),
 // y up, z along it (north, away from us). We look straight down it, so the
@@ -59,7 +59,7 @@ const ReadingLogic = (() => {
 
     // ---- Where we stand ---------------------------------------------------------
     // The eye 4 m up at the south end, looking level down the middle. Depth
-    // `z` is Painted Village's: 1 at the bottom of the picture, `zm` metres
+    // `z` is Christmas Village's: 1 at the bottom of the picture, `zm` metres
     // to the unit, so its Plates and bake take this camera as they take
     // theirs. Distance D (metres along the hall) is z × zm. A narrower
     // screen sees wider, so the galleries still show.
@@ -247,7 +247,7 @@ const ReadingLogic = (() => {
     }
 
     // ---- The light indoors ------------------------------------------------------
-    // Painted Village's light for the sky in the windows (sky0..sky4, the
+    // Christmas Village's light for the sky in the windows (sky0..sky4, the
     // clouds, the stars, the moon), with the room's own over it: amb, the
     // daylight in the room from everywhere; keyA, the light of the great
     // window at the far end; keyB, the clerestory's light from up on the

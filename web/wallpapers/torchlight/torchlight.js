@@ -2,8 +2,8 @@
 // line of skiers with flaming torches snaking down the mountain in
 // switchbacks, every torch lighting the snow it passes (SPEC §10.42).
 //
-// Painted Village's method, on a mountain (painted-plates.js,
-// painted-bake.js): the picture is brush strokes laid once and lit by
+// Christmas Village's method, on a mountain (village-plates.js,
+// village-bake.js): the picture is brush strokes laid once and lit by
 // arithmetic on canvases, so the hour can turn without repainting:
 //   - a bake, in slices of a few milliseconds a frame: on a first load the
 //     picture paints itself, broad strokes first
@@ -27,7 +27,7 @@ class TorchlightAnimationManager {
         this.pointerType = 'mouse';
         this.scene = null; this.next = null;
         this.flakes = []; this.puffs = []; this.clouds = []; this.stars = [];
-        this.light = PaintedLogic.light(-20, 0);
+        this.light = VillageLogic.light(-20, 0);
         this.lightKey = '';
         this.sun = { alt: -20, x: 0.5 };
         this.moon = { alt: 30, x: 0.5, age: 10, phase: 0.3, illum: 0.5, light: 0 };
@@ -131,9 +131,9 @@ class TorchlightAnimationManager {
         const L = TorchLogic.layout(cam, config);
         const full = W * H * this.dpr * this.dpr, cap = { low: 0.8e6, medium: 1.4e6, high: 2.5e6 }[tier] || 2.5e6, k = Math.sqrt(Math.min(full, cap) / (W * H));
         const pw = Math.round(W * k / 2) * 2, ph = Math.round(H * k / 2) * 2;
-        const P = new PaintedPlates.Plates(cam, pw, ph, Math.round(W * 7 + H * 13) + 20261231, { x: L.glow.x * W, y: L.glow.y });
+        const P = new VillagePlates.Plates(cam, pw, ph, Math.round(W * 7 + H * 13) + 20261231, { x: L.glow.x * W, y: L.glow.y });
         TorchArt.compose(P, L, config);
-        const gen = PaintedBake.bake(P, { seed: Math.round(W + H * 3), brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low' });
+        const gen = VillageBake.bake(P, { seed: Math.round(W + H * 3), brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low' });
         const T = gen.next().value;
         T.track = L.track;
         this.next = { gen, T, P, L, cam, W, H, bottom };
@@ -177,7 +177,7 @@ class TorchlightAnimationManager {
     }
     // A half-size copy of the painting, for the fireworks' flash.
     halfPaint() {
-        const T = this.scene, c = PaintedPlates.canvas(Math.ceil(T.pw / 4), Math.ceil(T.ph / 4));
+        const T = this.scene, c = VillagePlates.canvas(Math.ceil(T.pw / 4), Math.ceil(T.ph / 4));
         c.getContext('2d').drawImage(T.paint, 0, 0, c.width, c.height);
         T.paintHalf = c;
     }
@@ -198,7 +198,7 @@ class TorchlightAnimationManager {
 
     paintLost() {
         try {
-            const g = this.probe ||= PaintedPlates.canvas(1, 1).getContext('2d', { willReadFrequently: true }), T = this.scene;
+            const g = this.probe ||= VillagePlates.canvas(1, 1).getContext('2d', { willReadFrequently: true }), T = this.scene;
             g.clearRect(0, 0, 1, 1); g.drawImage(T.paint, T.pw >> 1, T.ph - 2, 1, 1, 0, 0, 1, 1);
             return g.getImageData(0, 0, 1, 1).data[3] === 0;
         } catch (e) { return false; }
@@ -226,9 +226,9 @@ class TorchlightAnimationManager {
         const b = HarvestSky.bodies(date, this.pinAge());
         this.sun = b.sun; this.moon = b.moon;
         if (!this.config.moon) this.moon.light = 0;
-        this.light = PaintedLogic.light(this.sun.alt, this.moon.light);
+        this.light = VillageLogic.light(this.sun.alt, this.moon.light);
         this.hour = this.config.sky === 'night' || this.config.sky === 'dusk' ? 19.5 : date.getHours() + date.getMinutes() / 60;
-        const key = PaintedLogic.lightKey(this.light, 3) + '|' + Math.round(this.lightsOn() * 20);
+        const key = VillageLogic.lightKey(this.light, 3) + '|' + Math.round(this.lightsOn() * 20);
         if (key !== this.lightKey) { this.lightKey = key; this.dirty = 'all'; this.tintSmoke = true; }
     }
     lightsOn() { return Math.min(1, this.light.dark * 2.5); }
@@ -294,7 +294,7 @@ class TorchlightAnimationManager {
     // The sky, into the light plate at half strength: it is its own light.
     drawSky(g, l) {
         const { W } = this, cam = this.cam, u = cam.u, T = this.scene, bottom = cam.hor + 14;
-        const css = PaintedPlates.css, mix = PaintedPlates.mixc;
+        const css = VillagePlates.css, mix = VillagePlates.mixc;
         const gr = g.createLinearGradient(0, 0, 0, bottom);
         [[0, l.sky0], [0.3, l.sky1], [0.55, l.sky2], [0.78, l.sky3], [1, l.sky4]].forEach(([at, c]) => gr.addColorStop(at, css(c)));
         g.fillStyle = gr; g.fillRect(0, 0, W, bottom);
@@ -304,7 +304,7 @@ class TorchlightAnimationManager {
         if (l.stars > 0.02) for (const s of this.stars) { g.globalAlpha = s.a * l.stars * (1 - 0.6 * s.y / cam.hor); g.fillStyle = s.c; g.beginPath(); g.arc(s.x, s.y, s.r, 0, 6.2832); g.fill(); }
         g.globalAlpha = 1;
         if (this.config.moon && this.moon.alt > -3) {
-            const m = this.moon, R = 22 * u * (this.config.moonSize || 1), x = m.x * W, y = cam.hor - Math.min(60, m.alt) / 62 * (cam.hor - this.H * 0.06), up = PaintedLogic.smooth(-3, 3, m.alt), night = 0.45 + 0.55 * l.dark;
+            const m = this.moon, R = 22 * u * (this.config.moonSize || 1), x = m.x * W, y = cam.hor - Math.min(60, m.alt) / 62 * (cam.hor - this.H * 0.06), up = VillageLogic.smooth(-3, 3, m.alt), night = 0.45 + 0.55 * l.dark;
             soft(x, y, R * 7, R * 7, [0.62, 0.72, 1], 0.34 * m.illum * up * l.dark);
             g.save(); g.translate(x, y); g.globalAlpha = up * night;
             const waxing = m.phase < 0.5, k = Math.cos(m.phase * 6.2832);
@@ -433,7 +433,7 @@ class TorchlightAnimationManager {
     smokeSprite() {
         if (!this.tintSmoke && this.smokeA) return;
         this.tintSmoke = false;
-        const make = c => { const cv = PaintedPlates.canvas(48, 48), g = cv.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24); gr.addColorStop(0, PaintedPlates.css(c, 0.5)); gr.addColorStop(1, PaintedPlates.css(c, 0)); g.fillStyle = gr; g.fillRect(0, 0, 48, 48); return cv; };
+        const make = c => { const cv = VillagePlates.canvas(48, 48), g = cv.getContext('2d'), gr = g.createRadialGradient(24, 24, 0, 24, 24, 24); gr.addColorStop(0, VillagePlates.css(c, 0.5)); gr.addColorStop(1, VillagePlates.css(c, 0)); g.fillStyle = gr; g.fillRect(0, 0, 48, 48); return cv; };
         this.smokeA = make(this.light.smoke0); this.smokeB = make(this.light.smoke1);
     }
     drawSmoke(ctx) {

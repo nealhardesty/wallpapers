@@ -161,6 +161,58 @@ test('settings: diff then merge round-trips', () => {
     assert.deepEqual(plain(WP.mergeSettings(defaults, WP.diffSettings(defaults, config))), config);
 });
 
+// Storage as the page keeps it, with the migration's changes applied.
+const migrate = entries => plain(WP.migrated(entries));
+
+test('renamed: every old id names a wallpaper there is, with its settings\' configVersion now', () => {
+    for (const [old, { id, version }] of Object.entries(WP.RENAMED)) {
+        assert.equal(WP.entry(old), undefined, `${old} is gone`);
+        assert.ok(WP.entry(id), `${id} exists`);
+        let own = null;
+        vm.runInNewContext(readFileSync(join(WEB, 'wallpapers', id, 'defaults.js'), 'utf8'), { WP: { defaults: (_, values) => { own = values; } } });
+        assert.equal(own.configVersion, version, `${id}'s defaults are configVersion ${version}`);
+    }
+    assert.equal(WP.renamedId('painted-village'), 'christmas-village');
+    assert.equal(WP.renamedId('snow'), 'snow');
+    assert.equal(WP.parseParams('?w=painted-village&panel=open').w, 'christmas-village', 'an old link opens the new id');
+});
+
+test('renamed: Painted Village\'s choice, settings, state and tier memory move to christmas-village, over the flat village\'s', () => {
+    const before = {
+        'wp:current': 'painted-village', 'wp:current@m-aaaaaa': 'painted-village', 'wp:current@m-bbbbbb': 'snow',
+        'wp:painted-village': { configVersion: 1, sky: 'dusk', style: 'bricks' }, 'wp:painted-village:seen': 3, 'wp:perf:painted-village': 'Medium',
+        'wp:christmas-village': { configVersion: 1, sky: 'night', houses: 9 }, 'wp:christmas-village:old': true, 'wp:perf:christmas-village': 'High',
+        'wp:snow': { configVersion: 1, flakes: 5 }, 'wp:clock': { enabled: true },
+    };
+    const after = migrate(before);
+    assert.deepEqual(after, {
+        'wp:current': 'christmas-village', 'wp:current@m-aaaaaa': 'christmas-village', 'wp:current@m-bbbbbb': 'snow',
+        'wp:christmas-village': { configVersion: 2, sky: 'dusk', style: 'bricks' }, 'wp:christmas-village:seen': 3, 'wp:perf:christmas-village': 'Medium',
+        'wp:snow': { configVersion: 1, flakes: 5 }, 'wp:clock': { enabled: true },
+    });
+    assert.deepEqual(plain(WP.migrate(after)), {}, 'run again, nothing changes');
+});
+
+test('renamed: the flat village\'s own settings go; a fresh run and today\'s settings are left alone', () => {
+    const flat = { 'wp:current': 'christmas-village', 'wp:christmas-village': { configVersion: 1, sky: 'night', scale: 1.3 }, 'wp:perf:christmas-village': 'High' };
+    assert.deepEqual(migrate(flat), { 'wp:current': 'christmas-village', 'wp:perf:christmas-village': 'High' }, 'the choice stays: the id now means the painted village');
+    assert.deepEqual(plain(WP.migrate(migrate(flat))), {});
+    assert.deepEqual(plain(WP.migrate({})), {}, 'nothing written on a fresh run');
+    const today = { 'wp:current@m-aaaaaa': 'christmas-village', 'wp:christmas-village': { configVersion: 2, sky: 'dusk' }, 'wp:christmas-village:seen': 1 };
+    assert.deepEqual(plain(WP.migrate(today)), {});
+    // Settings from a configVersion the painted village never had don't come over; the rest of it does.
+    assert.deepEqual(migrate({ 'wp:painted-village': { configVersion: 0, sky: 'day' }, 'wp:painted-village:seen': 2 }), { 'wp:christmas-village:seen': 2 });
+});
+
+test('renamed: an imported file maps the same way, and what it drops never removes anything here', () => {
+    const old = { 'wp:current': 'painted-village', 'wp:painted-village': { configVersion: 1, snowfall: 0.6 }, 'wp:christmas-village': { configVersion: 1, sky: 'night' } };
+    assert.deepEqual(plain(WP.migrated(old)), { 'wp:current': 'christmas-village', 'wp:christmas-village': { configVersion: 2, snowfall: 0.6 } });
+    assert.deepEqual(plain(WP.migrated({ 'wp:christmas-village': { configVersion: 1, sky: 'night' }, 'wp:snow': null })), { 'wp:snow': null },
+        'the flat village\'s settings are left out, not written as a removal');
+    const fresh = { 'wp:current': 'christmas-village', 'wp:christmas-village': { configVersion: 2, sky: 'day' } };
+    assert.deepEqual(plain(WP.migrated(fresh)), fresh, 'a file from after the rename comes in as it is');
+});
+
 test('tiers: URL override, then saved mode, then Auto', () => {
     assert.equal(WP.modeOf({ override: 'low', saved: { mode: 'high' } }), 'low');
     assert.equal(WP.modeOf({ saved: { mode: 'medium' } }), 'medium');

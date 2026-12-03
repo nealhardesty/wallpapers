@@ -8,7 +8,7 @@
 // parlour window and the cats about the inn; the St Bernard and his barrel;
 // fireworks.
 //
-// A torch's light on the snow is Painted Village's moving light, done once
+// A torch's light on the snow is Christmas Village's moving light, done once
 // for all of them: a pool sprite each into one half-size canvas, the
 // painting there multiplied by it, added to the frame. Whoever is on the
 // meadow behind something has the lit picture put back over them through
@@ -25,12 +25,12 @@ class TorchCast {
         this.lit = [1, 1, 1];
         this.since = Infinity; this.ranToday = null; this.lastMinute = -1;
         this.sprites = {};
-        this.lightCanvas = PaintedPlates.canvas(8, 8); this.lc = this.lightCanvas.getContext('2d');
-        this.mixCanvas = PaintedPlates.canvas(8, 8); this.mc = this.mixCanvas.getContext('2d');
-        this.scratch = PaintedPlates.canvas(8, 8); this.sc = this.scratch.getContext('2d');
+        this.lightCanvas = VillagePlates.canvas(8, 8); this.lc = this.lightCanvas.getContext('2d');
+        this.mixCanvas = VillagePlates.canvas(8, 8); this.mc = this.mixCanvas.getContext('2d');
+        this.scratch = VillagePlates.canvas(8, 8); this.sc = this.scratch.getContext('2d');
         this.cells = T.masks.map(mask => {
             if (!mask) return null;
-            const c = PaintedPlates.canvas(48, 27).getContext('2d', { willReadFrequently: true });
+            const c = VillagePlates.canvas(48, 27).getContext('2d', { willReadFrequently: true });
             c.drawImage(mask, 0, 0, 48, 27);
             const d = c.getImageData(0, 0, 48, 27).data, out = new Uint8Array(48 * 27);
             for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] > 8 ? 1 : 0;
@@ -289,22 +289,22 @@ class TorchCast {
     sprite(name, make) { return this.sprites[name] ||= make(); }
     flameSprite() {
         return this.sprite('flame', () => {
-            const c = PaintedPlates.canvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+            const c = VillagePlates.canvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
             gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.14, 'rgba(255,214,120,0.95)'); gr.addColorStop(0.36, 'rgba(255,140,40,0.45)'); gr.addColorStop(0.7, 'rgba(220,70,20,0.12)'); gr.addColorStop(1, 'rgba(200,60,20,0)');
             g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
         });
     }
     poolSprite(key, colour) {
         return this.sprite('pool' + key, () => {
-            const c = PaintedPlates.canvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-            gr.addColorStop(0, PaintedPlates.css(colour)); gr.addColorStop(0.35, PaintedPlates.css(colour.map(v => v * 0.45))); gr.addColorStop(1, '#000');
+            const c = VillagePlates.canvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+            gr.addColorStop(0, VillagePlates.css(colour)); gr.addColorStop(0.35, VillagePlates.css(colour.map(v => v * 0.45))); gr.addColorStop(1, '#000');
             g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return c;
         });
     }
 
     // Put the lit picture back over whatever is nearer than depth z, in a box (CSS px).
     restore(ctx, z, x, y, w, h) {
-        const T = this.T, k = PaintedLogic.bandOf(z, this.L.bands), mask = k >= 0 ? T.masks[k] : null;
+        const T = this.T, k = VillageLogic.bandOf(z, this.L.bands), mask = k >= 0 ? T.masks[k] : null;
         if (!mask) return;
         const m = this.m, W = m.W, H = m.H;
         x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(W - x, Math.ceil(w)); h = Math.min(H - y, Math.ceil(h));
@@ -624,7 +624,7 @@ class TorchCast {
             const P = this.T.paintHalf, g = this.mc, X = this.mixCanvas, w = P.width, h = P.height;
             if (X.width < w || X.height < h) { X.width = Math.max(X.width, w); X.height = Math.max(X.height, h); }
             g.globalCompositeOperation = 'copy'; g.drawImage(P, 0, 0);
-            g.globalCompositeOperation = 'multiply'; g.fillStyle = PaintedPlates.css(this.flash); g.fillRect(0, 0, w, h);
+            g.globalCompositeOperation = 'multiply'; g.fillStyle = VillagePlates.css(this.flash); g.fillRect(0, 0, w, h);
             ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = this.flash[3] * 0.22 * m.light.dark;
             ctx.drawImage(X, 0, 0, w, h, 0, 0, m.W, m.H);
             ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';

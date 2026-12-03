@@ -6,6 +6,8 @@
 (function (WP) {
     'use strict';
 
+    // A renamed wallpaper's choice and settings move to its new id first (SPEC §4.2).
+    WP.store.migrate();
     const params = WP.parseParams(location.search);
     const host = WP.hostKind(params, location.protocol);
     const currentKey = WP.currentKey(params);

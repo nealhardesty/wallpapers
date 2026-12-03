@@ -439,7 +439,7 @@
             const data = JSON.parse(await file.text());
             let entries, message = 'Settings imported';
             if (data?.app === 'wallpapers' && typeof data.settings === 'object') {
-                entries = data.settings;
+                entries = WP.migrated(data.settings);   // a file from before a wallpaper was renamed
             } else {
                 // The old homepage's storage (README, "Moving from the old homepage").
                 if (!WP.importLegacy) await script('core/legacy.js');
