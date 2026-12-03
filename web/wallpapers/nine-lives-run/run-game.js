@@ -266,7 +266,7 @@ const NineGame = (() => {
             this.floaters = this.floaters.filter(f => f.t > 0);
             this.stepParticles(dt);
             const m = this.manual;
-            if (m.active && this.phase === 'play') {
+            if (m.active) {
                 if (!m.dir && !m.run) m.idle += dt;
                 if (m.idle >= MANUAL_IDLE) this.release();
             }
@@ -346,7 +346,7 @@ const NineGame = (() => {
             const x = N.nodeX(c), y = r * TILE;
             this.burst(x, fromAbove ? y : y + TILE, 'spark', 6);
             if (crate.power) {
-                this.drops.push({ k: crate.power, x, y: y - 6, vx: 26, vy: -110, ground: false, t: 0 });
+                this.drops.push({ k: crate.power, x, y: y - 6, vx: 34, vy: -110, ground: false, t: 0 });
                 this.float(N.POWERS[crate.power].name, x, y - 12);
             } else {
                 const n = crate.treats || 3;
@@ -392,6 +392,16 @@ const NineGame = (() => {
             const h = this.hero;
             for (const d of this.drops) {
                 d.t += dt;
+                if (d.ground) {
+                    // Slides off a crate (or a block) it came to rest on; settles on the ground
+                    const c = Math.floor(d.x / TILE), under = this.world.tile(c, Math.round(d.y / TILE));
+                    const slide = under === N.CRATE || under === N.USED || under === N.BLOCK;
+                    if (!slide) d.vx *= 0.8;
+                    const nx = d.x + d.vx * dt;
+                    if (Math.abs(d.vx) > 1 && !N.solidT(this.world.tile(Math.floor((nx + Math.sign(d.vx) * 3) / TILE), Math.floor((d.y - 2) / TILE)))) d.x = nx;
+                    else if (slide) d.vx = -d.vx;
+                    if (!N.supportT(this.world.tile(Math.floor(d.x / TILE), Math.round(d.y / TILE)))) d.ground = false;
+                }
                 if (!d.ground) {
                     d.vy = Math.min(N.SPRING_H * 4, d.vy + 500 * dt);
                     const nx = d.x + d.vx * dt;
@@ -879,6 +889,22 @@ const NineGame = (() => {
                 p.x += p.vx * dt; p.y += p.vy * dt;
             }
             this.particles = this.particles.filter(p => p.life > 0);
+        }
+
+        // Put the hero down on the ground at x (the smoke test's and the proofs' doorway)
+        goTo(x) {
+            const c = Math.floor(x / TILE);
+            let s = this.world.surface(c), cc = c;
+            for (let i = 1; s >= ROWS && i < 12; i++) { cc = c + i; s = this.world.surface(cc); }
+            const h = this.hero;
+            Object.assign(h, { x: N.nodeX(cc), y: s * TILE, vx: 0, vy: 0, ground: true, peak: s * TILE, act: null, warp: null });
+            this.safe = { x: h.x, y: h.y };
+            this.ai = this.freshAi();
+            this.resetTrail();
+            this.snapCamera();
+            this.biomeT = 99;
+            this.updateBiome();
+            while (this.world.maxCol * TILE < this.camX + this.view.W * 2) this.buildNow();
         }
 
         // For the smoke test and the curious

@@ -1017,6 +1017,8 @@ const NineLogic = (() => {
                 }
             }
         }
+        // Ground goes all the way down, however high the piece was lifted
+        for (let c = 0; c < w; c++) if (rows[n - 1][c] === '#') for (let rr = ROWS - 1 - shift; rr < ROWS; rr++) if (rr >= 0) t[c * ROWS + rr] = GROUND;
         // Treats sit in the middle of their tile, never inside one
         ch.items = ch.items.filter(it => !solidT(t[Math.floor(it.x / TILE) * ROWS + Math.floor(it.y / TILE)] || 0));
         const KIND = { M: 'mousehole', K: 'chute', H: 'hose', L: 'log', A: 'balloon' };

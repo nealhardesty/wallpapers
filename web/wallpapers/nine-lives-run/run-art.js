@@ -117,6 +117,8 @@ const NineArt = (() => {
             'wwwwwwww', 'wWWWWWWd', 'wWWWWWWd', 'wWW..WWd', 'wWW..WWd', 'wWWWWWWd', 'wWWWWWWd', 'dddddddd'] }],
         // Power-ups
         p_box: [{ pal: { b: '#d8a868', B: '#a87840', d: '#7c5028', t: '#e8d8b0' }, rows: ['b.b..b.b', '.bbbbbb.', 'bBBBBBBd', 'bBtttBBd', 'bBBBBBBd', 'bBBBBBBd', 'dddddddd'] }],
+        box_worn: [{ pal: { b: '#d8a868', B: '#a87840', d: '#7c5028', t: '#e8d8b0', k: '#5c3818' }, rows: [
+            'b.............b', '.b...........b.', '..bbbbbbbbbbb..', '..bBBBBBBBBBd..', '..bBttttBBBBd..', '..bBBBBBBkBBd..', '..bBBBBBBBBBd..', '..bBBBBBBBBBd..', '..ddddddddddd..'] }],
         p_balloon: [{ pal: { r: '#e83030', R: '#a81818', w: '#fcb8a8', k: '#3c3c4c' }, rows: ['.rrrr.', 'rwrrrr', 'rwrrrr', 'rrrrrR', '.rrRR.', '..RR..', '...k..', '..k...', '...k..'] }],
         p_catnip: [{ pal: { g: '#38b838', G: '#187818', l: '#78e858', b: '#c89858', B: '#8c6430' }, rows: ['.l.lg.', '..glG.', '.bbbb.', 'bbBbbb', 'bbbbbB', '.BBBB.'] }],
         p_laser: [{ pal: { k: '#3c3c4c', g: '#a8a8b8', r: '#f83838', R: '#fcb8a8' }, rows: ['.....rR', '....kr.', '...kk..', '..gk...', '.kk....', 'kg.....'] }],
@@ -143,8 +145,8 @@ const NineArt = (() => {
         bush: [{ pal: { g: '#38a838', G: '#187818', l: '#78d858' }, rows: ['..ggg...', '.glggg..', 'gllgggg.', 'ggggggGg', 'gGgggGGG'] }],
         rock: [{ pal: { g: '#a8a8a8', G: '#787878', l: '#d8d8d8' }, rows: ['..ggg.', '.glggg', 'gggggG', 'GgGGGG'] }],
         tuft: [{ pal: { g: '#38a838', l: '#78d858' }, rows: ['l.g.l', '.lgl.', 'glggl'] }],
-        cushion: [{ pal: { r: '#d84830', R: '#a02818', y: '#fcd800', w: '#f87858' }, rows: ['y.......y', '.rrrrrrr.', 'rwwrrrrrR', 'rrrrrrrRR', '.RRRRRRR.'] }],
-        mat: [{ pal: { b: '#3c78d8', B: '#1c4ca8', y: '#fcd800' }, rows: ['y.......y', 'bbbbbbbbb', 'bybbybbyb', 'BBBBBBBBB'] }],
+        cushion: [{ pal: { r: '#d84830', R: '#a02818', y: '#fcd800', w: '#f87858' }, rows: ['y.............y', '.rrrrrrrrrrrrr.', 'rwwwrrrrrrrrrrR', 'rwrrrrrrrrrrrRR', 'rrrrrrrrrrrrRRR', '.RRRRRRRRRRRRR.'] }],
+        mat: [{ pal: { b: '#3c78d8', B: '#1c4ca8', y: '#fcd800' }, rows: ['y.............y', 'bbbbbbbbbbbbbbb', 'bybbybbybbybbyb', 'bbbbbbbbbbbbbbb', 'BBBBBBBBBBBBBBB'] }],
         lamp: [{ pal: { k: '#2c2838', K: '#4c4858', y: '#fce890' }, rows: ['.kkk.', 'kyyyk', 'kyyyk', '.kkk.', '..k..', '..K..', '..k..', '..K..', '..k..', '..K..', '..k..', '..K..', '..k..', '.kkk.'] }],
         mailbox: [{ pal: { b: '#3c78d8', B: '#1c4ca8', r: '#e83030', k: '#2c2838', w: '#a87040' }, rows: ['.bbbb.r', 'bbbbbbr', 'bBBBBBr', 'bbbbbb.', '...w...', '...w...', '...w...', '..www..'] }],
         bench: [{ pal: { w: '#c8884c', W: '#8c5828', k: '#2c2838' }, rows: ['wwwwwwwwwwww', 'WWWWWWWWWWWW', '............', 'wwwwwwwwwwww', 'WWWWWWWWWWWW', '.k........k.', '.k........k.'] }],
@@ -328,7 +330,7 @@ const NineArt = (() => {
             f(c.roof2, x + w / 2 - half_ - 1, y - h - roofH + i, half_ * 2 + 2, 1);
             f(c.roof, x + w / 2 - half_, y - h - roofH + i, half_ * 2, 1);
         }
-        if (opts.snow) for (let i = 0; i < roofH; i += 1) { const k = i / roofH, hw = Math.round((w / 2 + 3) * k); f('#fcfcfc', x + w / 2 - hw - 1, y - h - roofH + i, 2, 1); f('#fcfcfc', x + w / 2 + hw - 1, y - h - roofH + i, 2, 1); if (i < 2) f('#fcfcfc', x + w / 2 - hw, y - h - roofH + i, hw * 2, 1); }
+        if (opts.snow) for (let i = 0; i < roofH; i += 1) { const k = i / roofH, hw = Math.round((w / 2 + 3) * k); f('#fcfcfc', x + w / 2 - hw - 1, y - h - roofH + i, 2, 1); f('#fcfcfc', x + w / 2 + hw - 1, y - h - roofH + i, 2, 1); if (i < roofH * 0.45) f(i % 3 === 2 ? '#d8e4f0' : '#fcfcfc', x + w / 2 - hw, y - h - roofH + i, hw * 2, 1); if (i === roofH - 1) for (let k2 = 0; k2 < w + 4; k2 += 3) f('#e8f4fc', x - 2 + k2, y - h, 1, 2 + (k2 % 2)); }
         if (opts.chimney) { f(c.roof2, x + w * 0.7, y - h - roofH * 0.8, 4, roofH * 0.6); f('#5c5c64', x + w * 0.7 - 1, y - h - roofH * 0.8, 6, 2); }
         const wins = [];
         const cols = Math.max(1, Math.floor((w - 4) / 9)), rowsN = Math.max(1, Math.floor((h - 6) / 10));
@@ -369,7 +371,13 @@ const NineArt = (() => {
         // every strip's ground line sits 44 px above its foot; the art stands on it
         const make = (k) => { const cv = canvas(LW, H), g = cv.getContext('2d'), base = H - 44; layers.push({ cv, k, base, li: layers.length }); return { g, f: painter(g, LW), base, li: layers.length - 1 }; };
         const addWins = (li, wins, from) => { for (const w of wins) lights.windows.push({ ...w, li, on: from + r() * 0.45, warm: r() < 0.8 }); };
-        const addBulbs = (li, roof) => { const { x, y, w } = roof; for (let i = 0; i <= w; i += 3) lights.bulbs.push({ li, x: x + i, y: y + 1 + ((i / 3) % 2), c: Math.floor(i / 3) % 4 }); };
+        const addBulbs = (li, roof) => {
+            // Along both slopes of a gable (or the eave of a flat roof), a bulb every 4 px
+            const { x, y, w, apex } = roof;
+            const pts = apex ? [[x, y, apex.x, apex.y], [apex.x, apex.y, x + w, y]] : [[x, y, x + w, y]];
+            let k = 0;
+            for (const [x0, y0, x1, y1] of pts) { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 4)); for (let i = 0; i < n; i++, k++) lights.bulbs.push({ li, x: Math.round(x0 + (x1 - x0) * i / n), y: Math.round(y0 + (y1 - y0) * i / n) + 1, c: k % 4 }); }
+        };
         const leafy = (spr) => (autumn || oct ? ['#e8a020', '#c86018', '#fcd060'] : spr);
         const T = { trunk: ['#7c4c20', '#5c3418'] };
         const home = N.BIOMES[biome].group === 'home';
@@ -661,7 +669,7 @@ const NineArt = (() => {
                 f(L.top2, x, y, 8, 3); f(L.top, x, y, 8, 2); f(L.hi, x, y, 8, 1);
                 f(L.edge, x + (r * 3 + c * 5) % 8, y, 1, 3);
             }
-            if (snowy && kind !== 'snow' && kind !== 'frosting') { f('#fcfcfc', x, y - 1, 8, 2); if (n % 2) f('#fcfcfc', x + n % 6, y + 1, 2, 1); }
+            if (snowy && kind !== 'snow' && kind !== 'frosting') { f('#fcfcfc', x, y - 1, 8, 3); f('#d0e0f0', x, y + 2, 8, 1); if (n % 2) f('#fcfcfc', x + n % 6, y - 2, 3, 1); if (n % 3 === 0) f('#fcfcfc', x + n % 5, y + 2, 2, 1); }
         } else if (depth === 1 && kind === 'grass') {
             for (let i = 0; i < 8; i++) if (hash(c, i, 2) % 5 === 0) f(L.top2, x + i, y, 1, 1);
         }
@@ -673,11 +681,15 @@ const NineArt = (() => {
         if (b === 'winter') { f(md, x, y, 8, 8); f(lt, x + 1, y + 1, 6, 6); f('#fcfcfc', x + 1, y + 1, 2, 1); f('#fcfcfc', x + 1, y + 1, 1, 2); f(dk, x, y + 7, 8, 1); f(dk, x + 7, y, 1, 8); }
         else if (b === 'candy') { f(md, x, y, 8, 8); f(lt, x, y, 7, 7); f('#fcfcfc', x + 1, y + 1, 2, 2); f(dk, x, y + 7, 8, 1); f(dk, x + 7, y, 1, 8); if (top) { f('#fcfcfc', x, y, 8, 2); f('#fcfcfc', x + 2, y + 2, 1, 2); f('#fcfcfc', x + 5, y + 2, 1, 1); } }
         else if (b === 'garden') {
-            // A dry-stone garden wall: two round stones a tile, staggered, moss on top
+            // A dry-stone garden wall: field stones of every size, moss on top
             f('#5c5040', x, y, 8, 8);
-            const o = (r % 2) * 4;
-            for (const sx of [-4, 0, 4]) { const px = x + sx + o; if (px < x - 3 || px > x + 7) continue; f('#b8a888', Math.max(x, px), y + 1, Math.min(3, x + 8 - Math.max(x, px)), 3); f('#d8ccb0', Math.max(x, px), y + 1, 1, 1); }
-            for (const sx of [-2, 2, 6]) { const px = x + sx - o / 2; if (px < x - 2 || px > x + 7) continue; f('#a09478', Math.max(x, px), y + 5, Math.min(3, x + 8 - Math.max(x, px)), 2); }
+            const n = hash(c, r, 21);
+            const stones = [[0, 0, 4 + n % 2, 3], [5 + n % 2, 0, 3 - n % 2, 4], [0, 4, 3, 4], [4, 4 + (n >> 3) % 2, 4, 4 - (n >> 3) % 2]];
+            stones.forEach(([sx, sy, sw, sh], i) => {
+                const col = ['#b8a888', '#a8987c', '#c4b494', '#9c8c70'][(n >> (i * 2)) % 4];
+                f(col, x + sx, y + sy, sw, sh - 1);
+                f('#d8ccb0', x + sx, y + sy, Math.max(1, sw - 2), 1);
+            });
             if (top) { f('#58a838', x, y, 8, 1); if (hash(c, r) % 2) f('#78d858', x + 2, y - 1, 3, 1); }
         } else if (b === 'fences' || b === 'market') {
             // A wooden box: two posts and slats with gaps between
