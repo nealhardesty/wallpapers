@@ -686,24 +686,99 @@ class ImpawsibleTowerAnimationManager {
         lines.forEach((l, i) => this.bankText(l, L.W / 2, y + 46 + i * 7 - (lines.length - 1) * 4, '#fcfcfc', 'center'));
     }
 
-    // Between stages: the house cut away, the villain scampering up with the sack
+    // Between stages: the house at night, from the garden (SPEC §10.49.5).
+    // The villain's shadow climbs from the room just cleared to the next,
+    // each window lighting as it passes behind, until it leans out of the
+    // last one with the sack to gloat (out of the round attic window before
+    // the last room). The hero and the friends wait on the porch, looking up.
     drawIntermission() {
-        const G = this.game, g = this.g, W = this.W, H = this.lowH;
-        const key = `${G.gameNo}:${W}:${H}:${this.config.palette}`;
-        if (this.houseKey !== key) { this.houseKey = key; this.house = TowerArt.paintHouse(this.bank, W, H, G.stages, 0, 0); }
-        g.drawImage(this.house.cv, 0, 0);
-        const k = Math.min(1, G.phaseT / 2.6), a = this.house.spots[G.stageNo], b = this.house.spots[Math.min(G.stageNo + 1, this.house.spots.length - 1)];
+        const G = this.game, g = this.g, W = this.W, H = this.lowH, t = this.time;
+        const season = this.config.seasonal ? TowerLogic.season(this.host.now()) : 'plain';
+        const key = `${G.gameNo}:${W}:${H}:${this.config.palette}:${season}:${G.stages.join()}`;
+        if (this.houseKey !== key) { this.houseKey = key; this.house = TowerArt.paintHouse(this.bank, W, H, G.stages, season); }
+        const P = this.house;
+        g.drawImage(P.cv, 0, 0);
+        // The night moving: stars, chimney smoke, the porch lamp
+        for (const s of P.stars) {
+            const v = Math.sin(t * 2.3 + s.p * 3);
+            if (v > 0.55) this.px('#fcfcfc', s.x, s.y, 1, 1);
+            if (s.big && v > 0.85) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) this.px('#a8b8e8', s.x + dx, s.y + dy, 1, 1);
+        }
+        for (let i = 0; i < 4; i++) {
+            const k = (t * 0.3 + i / 4) % 1, s = 1 + Math.round(k * 3);
+            g.globalAlpha = 0.5 * (1 - k);
+            this.px('#b8b8c8', P.chimney.x - s / 2 + Math.sin(k * 5 + i) * 2 + k * 8, P.chimney.y - k * 28, s, s);
+        }
+        g.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11) * Math.sin(t * 3);
+        this.px('#fce878', P.lamp.x - 5, P.lamp.y - 4, 11, 10);
+        g.globalAlpha = 1;
+        // The season: lights along the eaves, flickering jack-o'-lanterns, bats about the moon
+        for (const l of P.lights) this.px(['#e83030', '#fcd800', '#38d838', '#3cbcfc'][(l.c + Math.floor(t * 1.5)) % 4], l.x, l.y, 1, 1);
+        for (const [i, l] of P.lanterns.entries()) { const c = Math.sin(t * 9 + i * 2) > -0.3 ? '#fce040' : '#f8a838'; this.px(c, l.x - 1, l.y - 1, 1, 1); this.px(c, l.x + 1, l.y - 1, 1, 1); this.px(c, l.x - 1, l.y + 1, 3, 1); }
+        if (P.bats) for (let i = 0; i < 3; i++) {
+            const a = t * 0.8 + i * 2.1, x = P.moon.x + Math.cos(a) * (16 + i * 5), y = P.moon.y + 4 + Math.sin(a) * 8, f = Math.floor(t * 8 + i) % 2;
+            this.px('#140c1c', x, y, 2, 1); this.px('#140c1c', x - 2, y - f, 2, 1); this.px('#140c1c', x + 2, y - f, 2, 1);
+        }
+        // The swing, the owl, the cat on the weather vane
+        const sw = P.swing, ang = Math.sin(t * 1.5) * 0.22, sx = Math.sin(ang), sy = Math.cos(ang);
+        for (let i = 0; i < sw.len; i++) { this.px('#a89878', sw.x - 3 + sx * i, sw.y + sy * i, 1, 1); this.px('#a89878', sw.x + 3 + sx * i, sw.y + sy * i, 1, 1); }
+        this.px('#8c5c30', sw.x - 4 + sx * sw.len, sw.y + sy * sw.len, 9, 2);
+        const o = P.owl, blink = (t * 1.1) % 4 < 0.15;
+        this.px('#6c4c30', o.x - 2, o.y - 5, 5, 6); this.px('#a88858', o.x - 1, o.y - 4, 3, 3); this.px('#6c4c30', o.x - 2, o.y - 6, 1, 1); this.px('#6c4c30', o.x + 2, o.y - 6, 1, 1);
+        this.px(blink ? '#6c4c30' : '#fcd800', o.x - 1, o.y - 4, 1, 1); this.px(blink ? '#6c4c30' : '#fcd800', o.x + 1, o.y - 4, 1, 1);
+        const vf = Math.floor(t / 6) % 2 ? 1 : -1, vx0 = P.vane.x;
+        this.px('#2c2838', vx0 - 2, P.vane.y - 2, 5, 2); this.px('#2c2838', vx0 + vf * 3, P.vane.y - 4, 2, 2); this.px('#2c2838', vx0 + vf * 3 + (vf > 0 ? 1 : 0), P.vane.y - 5, 1, 1); this.px('#2c2838', vx0 - vf * 3 - (vf > 0 ? 1 : 0), P.vane.y - 4, 1, 2);
+
+        // The villain's climb: from the room just cleared to the next
+        const n = G.stages.length, from = G.stageNo, to = Math.min(from + 1, n - 1);
+        const k = Math.min(1, G.phaseT / 3.4);
+        const route = P.windows.filter(w => w.storey === to).sort((a, b) => a.x - b.x);
+        if (to === n - 1 || !route.length) route.push(P.round);
+        const startW = P.windows.filter(w => w.storey === from).sort((a, b) => a.x - b.x)[0] || route[0];
+        const across = Math.max(0, Math.min(1, (k - 0.3) / 0.45));
+        const foot = w => ({ x: w.x + w.w / 2, y: w.y + w.h });
+        let at;
+        if (k < 0.3) { const a = foot(startW), b = foot(route[0]), f = k / 0.3; at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+        else { const pos = across * (route.length - 1), i = Math.floor(pos), f = pos - i, a = foot(route[i]), b = foot(route[Math.min(i + 1, route.length - 1)]); at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+        const passed = k < 0.3 ? 0 : 1 + Math.floor(across * (route.length - 1) + 1e-6);
+        // Lit: every room climbed, and the next one window by window
+        const lit = P.windows.filter(w => w.storey <= from).concat(route.slice(0, passed));
+        for (const w of lit) g.drawImage(w.lit, w.x, w.y);
+        this.litWindows = lit.length;
+        // Someone inside twitches a curtain
+        const others = lit.filter(w => w.storey < from && w.kind !== 'turret');
+        if (others.length && (t % 2.2) < 0.45) { const w = others[Math.floor(t / 2.2) % others.length]; this.px('#c86818', w.x + 1 + (Math.floor(t * 8) % 2), w.y + 1, 1, w.h - 2); }
         const art = this.bank.villain(G.villainKey);
-        const x = a.x + 30 + Math.sin(k * Math.PI) * 20, y = a.y + (b.y - a.y) * k - Math.abs(Math.sin(G.phaseT * 10)) * 2;
-        g.drawImage(art.idle, Math.round(x - 9), Math.round(y - 19));
-        const sack = this.bank.sprite('sack'); g.drawImage(sack, Math.round(x + 4), Math.round(y - 14));
-        // The hero, peeking after it, with the friends
+        if (k < 0.78) {
+            // Its shadow, seen only through the windows
+            const shadow = this.bank.get(`shadow:${G.villainKey}`, () => this.bank.fix(QuestArt.silhouette(art.idle, '#3c1c08')));
+            g.save(); g.beginPath();
+            for (const w of lit.concat(startW)) g.rect(w.x, w.y, w.w, w.h);
+            g.clip();
+            g.drawImage(shadow, Math.round(at.x - shadow.width / 2), Math.round(at.y - shadow.height + 3 - Math.abs(Math.sin(G.phaseT * 10)) * 2));
+            g.restore();
+        } else {
+            // Leaning out of the last window with the sack, gloating
+            const w = route[route.length - 1], rise = Math.min(1, (k - 0.78) / 0.1), f = foot(w);
+            const img = P.porch.x + P.porch.w / 2 < f.x ? art.idle : art.idleL, sack = this.bank.sprite('sack');
+            g.save(); g.beginPath(); g.rect(w.x - 9, 0, w.w + 18, w.y + w.h); g.clip();
+            g.drawImage(img, Math.round(f.x - img.width / 2), Math.round(f.y + 18 - rise * 9 - img.height));
+            g.drawImage(sack, Math.round(f.x + 5), Math.round(f.y + 14 - rise * 9 - sack.height));
+            g.restore();
+            if (k > 0.84 && this.config.bubbles !== false) { const V = TowerLogic.VILLAINS[G.villainKey]; this.bubble(V.taunts[(G.gameNo + G.stageNo) % V.taunts.length], f.x, w.y - 6, '#6c2c98'); }
+        }
+        // The hero and the friends on the porch, looking up
         const hero = this.bank.hero(G.heroKey, G.variant, this.config.hat || 'none');
-        g.drawImage(hero.right[Math.floor(G.phaseT * 6) % 2], Math.round(a.x - 30), Math.round(a.y - 19));
-        for (let i = 0; i < Math.min(6, G.friends.length); i++) g.drawImage(this.bank.friend(G.friends[i]).frames[Math.floor(G.phaseT * 6 + i) % 2], Math.round(a.x - 44 - i * 9), Math.round(a.y - 10));
-        const next = TowerLogic.ROOMS[G.stages[G.stageNo + 1]].name;
-        this.bankText(`${TowerLogic.VILLAINS[G.villainKey].short} FLEES TO`, W / 2, 14, '#fcfcfc', 'center');
-        this.bankText(`${next}!`, W / 2, 22, '#fcd800', 'center');
+        const hx = P.porch.x + P.porch.w - 9, deck = P.porch.y;
+        g.drawImage(hero.up[Math.floor(G.phaseT * 2) % 2 && k > 0.78 ? 1 : 0], Math.round(hx - 8), Math.round(deck - 19));
+        for (let i = 0; i < G.friends.length; i++) {
+            const fr = this.bank.friend(G.friends[i]), x = hx - 14 - i * 9;
+            const onDeck = x > P.porch.x + 2, y = onDeck ? deck : P.porch.y + 6 + (i % 2) * 2;
+            g.drawImage(fr.frames[Math.floor(G.phaseT * 5 + i) % fr.frames.length], Math.round(onDeck ? x - 5 : P.porch.door.x - 12 - (i - Math.floor((hx - 14 - P.porch.x) / 9)) * 9), Math.round(y - 10 - (fr.fly ? 5 : 0)));
+        }
+        const next = TowerLogic.ROOMS[G.stages[to]].name;
+        this.bankText(`${TowerLogic.VILLAINS[G.villainKey].short} FLEES TO`, W / 2, 6, '#fcfcfc', 'center');
+        this.bankText(`${next}!`, W / 2, 14, '#fcd800', 'center');
     }
 
     // For the smoke test and the curious

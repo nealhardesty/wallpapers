@@ -887,7 +887,7 @@ and the commits.
 | halloween | `bloom` (medium), `grain` (high), `fogMid` (medium), `fogFar` (high) | Bats, wisps, candy, leaves × density; bats on a grid; the near fog bank is never shed; a lit jack-o'-lantern's carving glows near-white, black only when snuffed |
 | fireplace | `haze` (high), `smoke` (medium) | Coal glows baked per heat level; each log, the coal bed and the grate baked once per resize, only their glow zones' alpha changing per frame (§10.23); sparks and coals × density; the heat haze (strips of the frame drawn back a pixel aside) on High only |
 | quest | `crt` (high) | Palette proxy every tier; light map half size on Low; idles while paused; fixed 60 Hz steps (up to 20 catch-up) |
-| impawsible-tower | — | Drawn at its own pixels (about 240 tall) and blown up in one copy; the room painted once per stage, recoloured once per palette; a frame is that blit and about a hundred small sprites; hazards and particles capped by density; fixed 60 Hz steps (up to 24 catch-up). 5.1% busy on Low, 6.9% on Medium, 9.4% on High at 4× throttle (§10.49) |
+| impawsible-tower | — | Drawn at its own pixels (about 240 tall) and blown up in one copy; the room painted once per stage, recoloured once per palette; a frame is that blit and about a hundred small sprites; hazards and particles capped by density; fixed 60 Hz steps (up to 24 catch-up); between stages, the house baked once with its lit windows as small canvases. 4.2% busy on Low, 5.2% on Medium, 9.1% on High at 4× throttle (§10.49) |
 | advent | — | Doors-at-rest layer, baked glow; treat refreshes, particles and confetti × density; idles between its own capped frames (never fully still: today's treat plays) |
 | leaves | — | Drift capped at 6k (Medium) and 2k (Low), shallower banks of the same shape; falling × density |
 | matrix | `depth`, `glow` (medium) | Every glyph at sixteen brightness steps and the bloomed head baked once as a white mask per layer and tinted per hue (the rainbow's twelve cost a few fills); each layer on its own canvas where only the cells whose light or symbol changed are redrawn (a flat 1999 trail is under a hundred cells a frame; a fading trail a couple of thousand), then two blits; paced at the fps setting (30) through idleUntil; columns × density; Low drops the back layer and the bloom |
@@ -8793,8 +8793,8 @@ game's own is `TowerLogic.TITLE`.
 - **A game** is four rooms against one villain: a card (the villain, the
   sack, what it said), then each room (a banner with the level's name), a
   clear (the villain's exit, the sack bursting into confetti, a line), an
-  intermission (the house cut away, the villain scampering up to the next
-  room with the sack, the hero and friends after it), and at the end "THE
+  intermission (4.4 s: the house at night, the villain climbing to the next
+  room through its windows, §10.49.5), and at the end "THE
   TREATS ARE HOME!" with the whole trail. Nine lives (the Lives setting:
   3, 5 or 9); out of them, the villain gets away and the next one takes
   over.
@@ -8802,13 +8802,13 @@ game's own is `TowerLogic.TITLE`.
   difficulty in config just like the zelda clone"). Five steps, each
   faster, busier and less forgiving than the last:
 
-  | Difficulty | Hazards come (× the villain's pace) | Hazard speed | Hitbox slack | Lives | Autoplay misses a hazard | Autoplay looks ahead every | Measured: bonks a clear (autoplay) |
+  | Difficulty | Hazards come (× the villain's pace) | Hazard speed | Hitbox slack | Lives | Autoplay misses a hazard | Autoplay looks ahead every | Measured (autoplay, 80 minutes each, all sixteen villains) |
   |---|---|---|---|---|---|---|---|
-  | Peaceful | 0.6× | 0.85× | bonks are harmless (BOING) | setting | 2% | 3 steps | 0 |
-  | Easy | 0.75× | 0.9× | 2.5 px may brush | setting | 3% | 3 steps | 0.2 |
-  | Normal (default) | 1× | 1× | 1 px | setting | 6% | 3 steps | 1.1 |
-  | Hard | 1.4× | 1.15× | none | setting | 8% | 4 steps | 1.5 |
-  | Im-paw-sible | 1.9× | 1.3× | −1 px (a near thing counts) | three at most | 10% | 5 steps | 2.8; over 40 minutes of play 27 rooms cleared and 23 games lost, one won |
+  | Peaceful | 0.6× | 0.85× | bonks are harmless (BOING) | setting | 2% | 3 steps | 98 rooms, no bonks |
+  | Easy | 0.75× | 0.9× | 2.5 px may brush | setting | 3% | 3 steps | 78 rooms, 0.55 bonks a room, 1 game lost |
+  | Normal (default) | 1× | 1× | 1 px | setting | 6% | 3 steps | 86 rooms, 0.8 bonks a room, 1 game lost |
+  | Hard | 1.4× | 1.15× | none | setting | 8% | 4 steps | 87 rooms, 1.4 bonks a room, 3 games lost |
+  | Im-paw-sible | 2.1× | 1.35× | −1.5 px (a near thing counts) | three at most | 16% | 6 steps | 59 rooms, 2.4 bonks a room, 44 games lost and 2 won |
 
   **Hazard density** (`hazardDensity`, 0 to 200%, as Quest's enemy density)
   multiplies how often the villain and the room throw, and raises the cap
@@ -8892,6 +8892,47 @@ game's own is `TowerLogic.TITLE`.
 - Drawn at its own pixel size into a small canvas and blown up by a whole
   number in one copy (`image-rendering: pixelated`): about 190 game px
   across a phone held upright, about 240 game px tall on a wide screen.
+- **Between stages: the house** (`paintHouse`, `drawIntermission`; owner,
+  2026-12-03: "the 'house' for the cutscene animation is pretty boring...
+  make it fancier"). The house at night from the garden, a storey for each
+  room of the game:
+  - **The house:** clapboard with corner boards and a band at each floor,
+    stone at the foot; a steep slate roof with white eaves, a brick chimney,
+    a dormer, a round attic window and a cat on the weather vane; a porch
+    with posts, steps, a lamp and a red door with a cat flap and a mat;
+    shuttered windows with sills and window boxes. A wide screen adds a
+    turret to climb (a slim window a storey) and a greenhouse lean-to (also
+    there whenever the game has the greenhouse).
+  - **Windows dressed for their rooms:** checked curtains in the kitchen,
+    shelves in the pantry, a porthole in the laundry, frosted glass in the
+    bathroom, a bay window of books in the library, red curtains in the
+    living room, a star in the toy box, track in the train layout, plants
+    in the greenhouse, a Christmas tree for the tree.
+  - **The garden:** stars and a moon with its glow, far hills, grass, a
+    stone path, a picket fence with a gap for the gate, a mailbox, a tree
+    with a swing and an owl.
+  - **The story:** the rooms climbed are lit. The villain's shadow,
+    seen only through windows, climbs from the room just cleared to the
+    next (through the turret on a wide screen), each window lighting as it
+    passes; then it leans out of the last one with the sack and gloats in a
+    bubble. Before the last room it ends at the round attic window.
+    Meanwhile a curtain twitches in a lit room below, and the hero and the
+    friends wait on the porch, looking up.
+  - **The season** (`host.now()`, as the stages): December, snow on the
+    roof, the turret, the sills, the fence and the ground, lights along the
+    eaves, a wreath on the door, a lit tree in the ground floor's windows, a
+    bare tree with snow; January and February, snow without the lights;
+    October, jack-o'-lanterns on the steps, a cobweb on the porch, a purple
+    door, bats about the moon; spring and summer, flowers in the boxes;
+    autumn, orange leaves on the tree and the lawn; February's hearts, a
+    heart on the door.
+  - **Cheap:** baked once per game, size, palette and season, each window
+    twice (dark in the picture, lit as its own small canvas); a frame is the
+    picture, the lit windows laid over it, and a few dozen small fills (stars,
+    smoke, the lamp, the swing, the owl, the vane, lights or lanterns, the
+    shadow, clipped to its windows).
+  - **A phone held upright** gets taller storeys and bigger windows, so
+    the house fills the screen under the moon.
 - Hazards leave through a mousehole at each end of the ground (an arched
   trim, two eyes looking out, a little mat). The HUD sits on a small dark
   tab so its digits read on any wall.
@@ -8920,8 +8961,8 @@ game's own is `TowerLogic.TITLE`.
   T next hat, R next room, P next palette, L a laser pointer now.
 - **Cost** (§4.8): the stage is one baked canvas; a frame is that blit,
   about a hundred small sprites and one upscale. Particles and hazards are
-  capped by density. Bench at 4× throttle on a phone: 5.1% busy on Low,
-  6.9% on Medium, 9.4% on High.
+  capped by density. Bench at 4× throttle on a phone (2026-12-03, with the
+  sixteen villains): 4.2% busy on Low, 5.2% on Medium, 9.1% on High.
 - **Unit tests** (`tools/impawsible-tower.test.mjs`, 13): every handmade
   tower at eight sizes and generated levels in every room, finishable by
   every Quest hero; the layout's rules (ground, room for the villain,
@@ -8956,7 +8997,10 @@ game's own is `TowerLogic.TITLE`.
   sides, the middle sides on a desktop, nothing saved); Pixel Quest's own
   controller check (the shared file) passes on master's Quest and on this
   one alike; every villain's card, its hazards thrown and its exit drawn,
-  nothing saved; an arrow takes over and the autoplay returns after ten
+  nothing saved; between stages, the windows lit before, midway and at the
+  end of the climb (more each time), the house in the picture, dressed for
+  June (nothing), December (lights on the eaves) and October (lanterns,
+  bats), and on a phone; an arrow takes over and the autoplay returns after ten
   quiet seconds; a tap takes over; N brings the next villain each time and
   nothing is saved; December's tree (garland, tinsel, the star, the
   lights); October's pumpkins and bats; a phone held upright (one tower,

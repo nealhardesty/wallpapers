@@ -1303,6 +1303,13 @@ const STAGE_CHECKS = {
             })(WP.stage.manager)`);
             if (long.rooms < 6 || !(long.perRoom >= 0.6 && long.perRoom <= 1.6) || long.most > 2 || long.over || long.longest > long.cap) record(`friends over a long autoplay: ${JSON.stringify(long)}`);
             await shoot('impawsible-tower-trail');
+            // With friends often, the trail fills to its cap and stays there
+            const cap = await evaluate(`(m => { m.applySettings({ ...m.config, friends: 'often', difficulty: 'peaceful' }); const g = m.game; let most = 0;
+                for (let i = 0; i < 60 * 1200 && !(g.friends.length === TowerGame.CAP && g.phase === 'play' && g.hero.y < g.level.H * 0.5); i++) { g.step(); most = Math.max(most, g.friends.length); }
+                return { friends: g.friends.length, most, cap: TowerGame.CAP, phase: g.phase }; })(WP.stage.manager)`);
+            if (cap.friends !== cap.cap || cap.most > cap.cap) record(`the trail at its cap: ${JSON.stringify(cap)}`);
+            await sleep(200);
+            await shoot('impawsible-tower-trail-cap');
             console.log(`    impawsible-tower: ${long.rooms} rooms, ${long.perRoom} friends a room (at most ${long.most}), the trail at most ${long.longest} of ${long.cap}`);
             return true;
         }],
@@ -1417,6 +1424,36 @@ const STAGE_CHECKS = {
             if (months.june.some(k => ['nutcracker', 'slush', 'jester'].includes(k)) || !months.dec.includes('nutcracker') || !months.oct.includes('jester')) record(`in season: ${JSON.stringify(months)}`);
             if (await evaluate(`localStorage.getItem('wp:impawsible-tower')`) !== '{"configVersion":1,"room":"kitchen"}') record('the villain parade saved something');
             console.log(`    impawsible-tower: ${keys.length} villains drawn, each throwing its own`);
+            return true;
+        }],
+        ['between stages: the house at night, its windows lighting one by one as the villain climbs; dressed for June, December and October; a phone', async () => {
+            const inter = async (name, date, phone) => {
+                if (phone) await cdp.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2.625, mobile: true });
+                try {
+                    if (!await stageWith('impawsible-tower', { configVersion: 1, villain: 'quackers' }, `&seed=7&date=${date}${phone ? '&host=android' : ''}`)) return record(`not ready: ${name}`);
+                    await evaluate(`(g => { g.friends = ['kittenOrange', 'chick', 'puppy']; g.stageNo = 1; g.phase = 'intermission'; g.phaseT = 0.2; })(WP.stage.manager.game)`);
+                    await sleep(120);
+                    const early = await evaluate('WP.stage.manager.litWindows');
+                    await evaluate('WP.stage.manager.game.phaseT = 2.0');
+                    await sleep(120);
+                    const mid = await evaluate('WP.stage.manager.litWindows');
+                    await shoot(`impawsible-tower-house-${name}`);
+                    await evaluate('WP.stage.manager.game.phaseT = 3.7');
+                    await sleep(120);
+                    const late = await evaluate('WP.stage.manager.litWindows');
+                    await shoot(`impawsible-tower-house-${name}-gloat`);
+                    const house = await evaluate(`(P => ({ lights: P.lights.length, lanterns: P.lanterns.length, bats: P.bats, windows: P.windows.length, top: P.house.top - P.house.roofH, base: P.house.base, H: WP.stage.manager.lowH }))(WP.stage.manager.house)`);
+                    if (!(early < mid && mid < late)) record(`${name}: windows lit ${early}, ${mid}, ${late}`);
+                    if (house.windows < 7 || house.top < 16 || house.base > house.H - 10) record(`${name}: the house ${JSON.stringify(house)}`);
+                    return house;
+                } finally { if (phone) await cdp.send('Emulation.clearDeviceMetricsOverride'); }
+            };
+            const june = await inter('june', '2026-06-20'), dec = await inter('december', '2026-12-20'), oct = await inter('october', '2026-10-20');
+            await inter('phone', '2026-06-20', true);
+            if (!june || !dec || !oct) return false;
+            if (june.lights || june.lanterns || june.bats) record(`June dressed out of season: ${JSON.stringify(june)}`);
+            if (dec.lights < 10) record(`December: ${dec.lights} lights on the eaves`);
+            if (oct.lanterns < 2 || !oct.bats) record(`October: ${JSON.stringify(oct)}`);
             return true;
         }],
         ['December: the Christmas tree, garland and tinsel, the star and the lights; October: pumpkins and bats', async () => {

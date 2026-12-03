@@ -194,7 +194,7 @@ const TowerGame = (() => {
                 case 'play': this.stepPlay(dt); break;
                 case 'bonk': this.stepWorld(dt, true); this.stepBonk(dt); break;
                 case 'clear': this.stepWorld(dt, false); this.stepClear(dt); break;
-                case 'intermission': if (this.phaseT > 3.4) { this.stageNo++; this.startStage(); } break;
+                case 'intermission': if (this.phaseT > 4.4) { this.stageNo++; this.startStage(); } break;
                 case 'gameover': this.stepWorld(dt, false); if (this.phaseT > 4.5) this.newGame(); break;
                 case 'victory': this.stepWorld(dt, false); if (this.phaseT > 6) this.newGame(); break;
             }
