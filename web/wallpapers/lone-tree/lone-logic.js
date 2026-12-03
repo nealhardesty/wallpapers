@@ -365,7 +365,7 @@ const LoneLogic = (() => {
         return smooth((t - at) / 0.6);
     }
 
-    // A brush stroke's run (as Painted Village's): how far from (x, y) along
+    // A brush stroke's run (as Christmas Village's): how far from (x, y) along
     // (dx, dy) before the colour under it changes by more than tol, in steps
     // of st, up to max. data: RGBA bytes, w×h.
     function run(data, w, h, x, y, dx, dy, max, st, tol = 60) {

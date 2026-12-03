@@ -12,8 +12,8 @@
 // she means to push off, one riding a ladder, a kitten after a pen, and
 // others where it is warm.
 //
-// Painted Village's machinery paints it: the hall is filled into plates
-// (reading-art.js), brushed by painted-bake.js in slices, and lit by its
+// Christmas Village's machinery paints it: the hall is filled into plates
+// (reading-art.js), brushed by village-bake.js in slices, and lit by its
 // arithmetic, with two hooks of ours: the sun's patches on the floor and
 // the walls go into the light before the sky's, and the shafts in the air
 // over the lit picture. A frame is one blit and the cast (reading-cast.js).
@@ -134,9 +134,9 @@ class ReadingRoomAnimationManager {
         const full = W * H * this.dpr * this.dpr, cap = { low: 0.8e6, medium: 1.4e6, high: 2.5e6 }[tier] || 2.5e6, k = Math.sqrt(Math.min(full, cap) / (W * H));
         const pw = Math.round(W * k / 2) * 2, ph = Math.round(H * k / 2) * 2;
         const [gx, gy] = cam.p(0, L.glow.y, L.glow.D);
-        const P = new PaintedPlates.Plates(cam, pw, ph, Math.round(W * 7 + H * 13) + 20261124, { x: gx, y: gy });
+        const P = new VillagePlates.Plates(cam, pw, ph, Math.round(W * 7 + H * 13) + 20261124, { x: gx, y: gy });
         ReadingArt.compose(P, L, config);
-        const gen = PaintedBake.bake(P, { seed: Math.round(W + H * 3), brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low', air: 26 });
+        const gen = VillageBake.bake(P, { seed: Math.round(W + H * 3), brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low', air: 26 });
         const T = gen.next().value;
         T.windows = P.windows; T.shelves = P.shelves;
         this.next = { gen, T, P, L, cam, W, H, bottom };
@@ -151,8 +151,8 @@ class ReadingRoomAnimationManager {
         // The glass, as one path, for the weather outside and the sky.
         this.glass = new Path2D();
         for (const w of this.scene.windows) { const p = w.pts; this.glass.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) this.glass.lineTo(p[i][0], p[i][1]); this.glass.closePath(); }
-        this.sunC = PaintedPlates.canvas(this.scene.hw, this.scene.hh);
-        this.rayC = PaintedPlates.canvas(this.scene.hw, this.scene.hh);
+        this.sunC = VillagePlates.canvas(this.scene.hw, this.scene.hh);
+        this.rayC = VillagePlates.canvas(this.scene.hw, this.scene.hh);
         this.beamKey = '';
         this.buildClouds(); this.buildStars();
         this.updateSky();
@@ -186,7 +186,7 @@ class ReadingRoomAnimationManager {
 
     paintLost() {
         try {
-            const g = this.probe ||= PaintedPlates.canvas(1, 1).getContext('2d', { willReadFrequently: true }), T = this.scene;
+            const g = this.probe ||= VillagePlates.canvas(1, 1).getContext('2d', { willReadFrequently: true }), T = this.scene;
             g.clearRect(0, 0, 1, 1); g.drawImage(T.paint, T.pw >> 1, T.ph - 2, 1, 1, 0, 0, 1, 1);
             return g.getImageData(0, 0, 1, 1).data[3] === 0;
         } catch (e) { return false; }
@@ -215,7 +215,7 @@ class ReadingRoomAnimationManager {
         this.sun = b.sun; this.moon = b.moon;
         this.hour = date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600;
         this.season = this.config.season === 'live' ? ReadingLogic.seasonOf(date) : this.config.season;
-        const sky = PaintedLogic.light(this.sun.alt, this.moon.light);
+        const sky = VillageLogic.light(this.sun.alt, this.moon.light);
         this.light = ReadingLogic.roomLight(sky, this.sun.alt, this.moon.light);
         const key = ReadingLogic.lightKey(this.light, 3);
         if (key !== this.lightKey) { this.lightKey = key; this.dirty = 'all'; }
@@ -247,13 +247,13 @@ class ReadingRoomAnimationManager {
         this.shafts = [];
         const proj = p => cam.p(p[0], p[1], Math.max(0.6, p[2]));
         const nearOf = poly => Math.min(...poly.map(p => p[2]));
-        const cut = (c, D) => { const k = PaintedLogic.bandOf(cam.z(D), T.cam.bands), mask = k >= 0 ? T.masks[k] : null; if (!mask) return; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-out'; c.drawImage(mask, 0, 0); c.restore(); };
-        const layer = PaintedPlates.canvas(T.hw, T.hh), lc = layer.getContext('2d');
+        const cut = (c, D) => { const k = VillageLogic.bandOf(cam.z(D), T.cam.bands), mask = k >= 0 ? T.masks[k] : null; if (!mask) return; c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-out'; c.drawImage(mask, 0, 0); c.restore(); };
+        const layer = VillagePlates.canvas(T.hw, T.hh), lc = layer.getContext('2d');
         // Patches near to far are each cut by whatever stands nearer than they lie.
         const list = this.beams.flatMap(b => [b.floor && { poly: b.floor, k: b.k }, b.wall && { poly: b.wall, k: b.k }].filter(Boolean)).sort((a, b) => nearOf(b.poly) - nearOf(a.poly));
         for (const p of list) {
             lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, T.hw, T.hh); lc.setTransform(h, 0, 0, h, 0, 0);
-            lc.fillStyle = `rgba(255,255,255,${Math.min(1, p.k)})`; lc.beginPath(); PaintedPlates.poly(lc, p.poly.map(proj)); lc.fill();
+            lc.fillStyle = `rgba(255,255,255,${Math.min(1, p.k)})`; lc.beginPath(); VillagePlates.poly(lc, p.poly.map(proj)); lc.fill();
             cut(lc, nearOf(p.poly));
             sc.save(); sc.setTransform(1, 0, 0, 1, 0, 0); sc.globalCompositeOperation = 'lighter'; sc.drawImage(layer, 0, 0); sc.restore();
         }
@@ -268,14 +268,14 @@ class ReadingRoomAnimationManager {
             lc.setTransform(1, 0, 0, 1, 0, 0); lc.clearRect(0, 0, T.hw, T.hh); lc.setTransform(h, 0, 0, h, 0, 0);
             const gr = lc.createLinearGradient(cx(top), cy(top), cx(land), cy(land)), a = Math.min(1, b.k) * 0.16 * strong;
             gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(0.55, `rgba(255,255,255,${a * 0.55})`); gr.addColorStop(1, `rgba(255,255,255,${a * 0.18})`);
-            lc.fillStyle = gr; lc.beginPath(); PaintedPlates.poly(lc, hull); lc.fill();
+            lc.fillStyle = gr; lc.beginPath(); VillagePlates.poly(lc, hull); lc.fill();
             cut(lc, Math.max(2, Math.min(...pts.map(p => p[2]))));
             rc.save(); rc.setTransform(1, 0, 0, 1, 0, 0); rc.globalCompositeOperation = 'lighter'; rc.drawImage(layer, 0, 0); rc.restore();
             this.shafts.push({ hull, k: b.k, top: [cx(top), cy(top)], land: [cx(land), cy(land)] });
         }
         // Soft at the edges, as light is, without ctx.filter.
         for (const [cv, f] of [[this.sunC, 3], [this.rayC, 6]]) {
-            const small = PaintedPlates.canvas(T.hw / f, T.hh / f), g = small.getContext('2d'), c = cv.getContext('2d');
+            const small = VillagePlates.canvas(T.hw / f, T.hh / f), g = small.getContext('2d'), c = cv.getContext('2d');
             g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, small.width, small.height);
             c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.imageSmoothingQuality = 'high'; c.globalAlpha = 1; c.drawImage(small, 0, 0, T.hw, T.hh);
             c.globalCompositeOperation = 'source-over';
@@ -376,9 +376,9 @@ class ReadingRoomAnimationManager {
         return this.paletteRGB;
     }
 
-    // The sky through the glass, at half strength, as Painted Village keeps every light.
+    // The sky through the glass, at half strength, as Christmas Village keeps every light.
     drawSky(g, l) {
-        const { W } = this, cam = this.cam, u = cam.u, css = PaintedPlates.css, mix = PaintedPlates.mixc, bottom = cam.hor + 40 * u;
+        const { W } = this, cam = this.cam, u = cam.u, css = VillagePlates.css, mix = VillagePlates.mixc, bottom = cam.hor + 40 * u;
         const gr = g.createLinearGradient(0, 0, 0, bottom);
         [[0, l.sky0], [0.3, l.sky1], [0.55, l.sky2], [0.78, l.sky3], [1, l.sky4]].forEach(([at, c]) => gr.addColorStop(at, css(c)));
         g.fillStyle = gr; g.fillRect(0, 0, W, this.H);

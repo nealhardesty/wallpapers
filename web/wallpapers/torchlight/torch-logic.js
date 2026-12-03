@@ -3,7 +3,7 @@
 // skiers take down the mountain and along the run-out, the procession and
 // its tumbles, what they plant at the bottom, the figures they make, and
 // which evening is which. No DOM in here, so tools/torchlight.test.mjs can
-// run it in Node. The light itself is Painted Village's (PaintedLogic.light).
+// run it in Node. The light itself is Christmas Village's (VillageLogic.light).
 
 const TorchLogic = (() => {
     const clamp = (x, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x));
@@ -19,7 +19,7 @@ const TorchLogic = (() => {
     // mountain is far: it has no ground we can see, so each place on its face
     // is given the depth that puts the right air in front of it (faceZ). A
     // phone held upright stands a little higher and gives the mountain more of
-    // the picture. The same shape as PaintedLogic.camera, so its plates and
+    // the picture. The same shape as VillageLogic.camera, so its plates and
     // bake take it as it is.
     const Z_FOOT = 7.5, Z_TOP = 24;
     function camera(W, H, bottom = 0, horizon = 0.5) {

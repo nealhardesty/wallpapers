@@ -1,8 +1,8 @@
-// Painted Village's underpainting (SPEC §10.41.3, step 1). Every shape is
+// Christmas Village's underpainting (SPEC §10.41.3, step 1). Every shape is
 // filled into several plates at once:
 //   alb     its local colour, as it would be in flat daylight
 //   geo     how it stands: the row of its foot (its depth), which way it
-//           faces (PaintedLogic.CLS), how much extra air is in front of it
+//           faces (VillageLogic.CLS), how much extra air is in front of it
 //   mat     how it wants to be brushed: direction, finest stroke, material
 //   emit    what is lit from within (glass, lamp heads), still showing
 //   skym    where the sky still shows
@@ -12,8 +12,8 @@
 // picture into "everything nearer than this" for whoever walks behind it.
 // Coordinates are CSS pixels; the plates are `ps` picture pixels to one.
 
-const PaintedPlates = (() => {
-    const { clamp, CLS, footByte, angByte } = PaintedLogic;
+const VillagePlates = (() => {
+    const { clamp, CLS, footByte, angByte } = VillageLogic;
     const TAU = Math.PI * 2;
     const MAT = { SKY: 0, SNOW: 1, ROOF: 2, WALL: 3, STONE: 4, FIR: 5, FROST: 6, ICE: 7, FIG: 8, WOOD: 9, GLASS: 10 };
 

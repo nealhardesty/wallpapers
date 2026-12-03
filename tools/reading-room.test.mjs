@@ -23,7 +23,7 @@ test('camera: metres to pixels, the floor meeting the bottom of the picture, the
         assert.ok(Math.abs(cam.foot(cam.D(1)) - Hu) < 1e-6, 'depth 1 is the bottom of the usable picture');
         for (const [x, y, D] of [[3, 0, 10], [-12, 5.8, 30], [0, R.apex, 60], [7, 1, 80]]) {
             const [px, py] = cam.p(x, y, D), [qx, qy] = cam.pt(x, y, cam.z(D));
-            assert.ok(Math.abs(px - qx) < 1e-6 && Math.abs(py - qy) < 1e-6, 'p (metres) and pt (depth) agree, so Painted Village\'s plates take this camera');
+            assert.ok(Math.abs(px - qx) < 1e-6 && Math.abs(py - qy) < 1e-6, 'p (metres) and pt (depth) agree, so Christmas Village\'s plates take this camera');
         }
         assert.ok(cam.p(0, cam.eye, 50)[1] === cam.hor, 'the eye\'s height is the horizon');
         assert.ok(cam.p(0, R.apex, R.len)[1] > 0, 'the crown of the vault at the far wall is in the picture');

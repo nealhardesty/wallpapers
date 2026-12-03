@@ -1,4 +1,4 @@
-// Lone Tree (SPEC §10.48): the painting. Painted Village's method (§10.41),
+// Lone Tree (SPEC §10.48): the painting. Christmas Village's method (§10.41),
 // cut to four depth layers: every shape is filled into two plates at once,
 // `amb` (lit by the sky and the moon: cool) and `warm` (lit by the tree's
 // lights alone, black where they don't reach), then brushed, broad to fine,

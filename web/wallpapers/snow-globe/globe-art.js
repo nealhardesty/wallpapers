@@ -1,5 +1,5 @@
 // Snow Globe (SPEC §10.43): the art. Everything is painted in two steps, as
-// Painted Village is (§10.41): an underpainting (shapes filled in their
+// Christmas Village is (§10.41): an underpainting (shapes filled in their
 // colour and lit: the candle warm from one side, the window's moonlight cool
 // from above and behind) and then brushwork over it, broad to fine, each
 // stroke taking the colour under its middle and running along the form

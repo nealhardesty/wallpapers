@@ -1,4 +1,4 @@
-// Painted Village's cast: whoever moves in the picture. Skaters on the
+// Christmas Village's cast: whoever moves in the picture. Skaters on the
 // pond, villagers on the lanes, sledders on the hill, carollers with a
 // lantern, a horse and sleigh through the covered bridge, the lamplighter,
 // the toy train and its steam, the mill wheel, the bonfire's flames, cats,
@@ -10,13 +10,13 @@
 // world, and lit as the painting is: the sky's light and whichever lamps
 // are near and lit (Painting.lightAt), a few times a second each. Who is
 // behind something has the lit picture put back over them through the
-// band's mask (PaintedLogic.BANDS), so nobody walks in front of a tree
+// band's mask (VillageLogic.BANDS), so nobody walks in front of a tree
 // they are behind. A lantern or a headlamp lights the snow it passes: a
 // piece of the painting, multiplied by a pool of light, added to the frame.
 // Whoever is up in the woods (`far`) has no place on the ground: they are
 // put where the painting put their glade or their trail, in pixels.
 
-class PaintedCast {
+class VillageCast {
     constructor(m) {
         this.m = m;
         const T = this.T = m.scene, L = this.L = m.L;
@@ -33,18 +33,18 @@ class PaintedCast {
         // Which cells of each band's mask have anything in them, so that most restores are skipped.
         this.cells = T.masks.map(mask => {
             if (!mask) return null;
-            const c = PaintedPlates.canvas(48, 27).getContext('2d', { willReadFrequently: true });
+            const c = VillagePlates.canvas(48, 27).getContext('2d', { willReadFrequently: true });
             c.drawImage(mask, 0, 0, 48, 27);
             const d = c.getImageData(0, 0, 48, 27).data, out = new Uint8Array(48 * 27);
             for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] > 8 ? 1 : 0;
             return out;
         });
-        this.scratch = PaintedPlates.canvas(8, 8); this.sc = this.scratch.getContext('2d');
-        this.poolCanvas = PaintedPlates.canvas(8, 8); this.pc = this.poolCanvas.getContext('2d');
+        this.scratch = VillagePlates.canvas(8, 8); this.sc = this.scratch.getContext('2d');
+        this.poolCanvas = VillagePlates.canvas(8, 8); this.pc = this.poolCanvas.getContext('2d');
         this.pools = {};
         this.paintG = T.paint.getContext('2d'); this.litG = T.lit.getContext('2d');
-        // The look the town is drawn in (painted-looks.js): its line round everyone, and the toy bricks' yellow faces.
-        this.pen = PaintedCast.PENS[T.opts?.style] || null;
+        // The look the town is drawn in (village-looks.js): its line round everyone, and the toy bricks' yellow faces.
+        this.pen = VillageCast.PENS[T.opts?.style] || null;
         this.skin = this.pen?.skin || [0.93, 0.74, 0.62];
         this.random = WP.seededRandom(m.host.params?.seed ? 1234 : Math.floor(Math.random() * 1e9));
         this.build();
@@ -58,7 +58,7 @@ class PaintedCast {
     // ---- Who is here ------------------------------------------------------------
 
     build() {
-        const { T, L, m, cam } = this, cfg = m.config, S = T.spots, cats = PaintedCast.CATS, k = 1.9 * (cfg.catSize || 1);
+        const { T, L, m, cam } = this, cfg = m.config, S = T.spots, cats = VillageCast.CATS, k = 1.9 * (cfg.catSize || 1);
         this.animals = [];
         if (cfg.cat && S.cat) this.animals.push({ kind: 'cat', coat: cats[0], k, x: S.cat.x, z: S.cat.z, y: S.cat.y, state: 'sleep', t: 0, dir: 1 });
         // More cats, each with a place of its own to begin with: a doorstep, the fire, the foot of the grand tree.
@@ -130,24 +130,24 @@ class PaintedCast {
 
     addSkater(seed) {
         const r = this.L.pond.rink, e = r.ellipse, a = this.rr(0, 6.28), k = seed ? this.rr(0.25, 0.85) : 0.95, kid = this.random() < 0.3;
-        const coat = this.pick(PaintedCast.COATS);
+        const coat = this.pick(VillageCast.COATS);
         this.skaters.push({ kind: 'skater', x: e.cx + Math.cos(a) * e.rx * k, d: e.cy + Math.sin(a) * e.ry * k, a: a + Math.PI / 2, want: this.rr(0.3, 0.82), turn: this.random() < 0.75 ? 1 : -1, v: this.rr(3.2, 5.6) * (kid ? 0.75 : 1),
-            k: kid ? 0.68 : this.rr(0.92, 1.05), phase: this.rr(0, 6.28), coat, hat: this.pick(PaintedCast.HATS), scarf: this.random() < 0.7 ? this.pick(PaintedCast.SCARVES) : null, skirt: this.random() < 0.4, hop: 0, down: 0, mark: 0, fade: seed ? 1 : 0, lt: 0, L: [1, 1, 1, 0] });
+            k: kid ? 0.68 : this.rr(0.92, 1.05), phase: this.rr(0, 6.28), coat, hat: this.pick(VillageCast.HATS), scarf: this.random() < 0.7 ? this.pick(VillageCast.SCARVES) : null, skirt: this.random() < 0.4, hop: 0, down: 0, mark: 0, fade: seed ? 1 : 0, lt: 0, L: [1, 1, 1, 0] });
     }
 
     // Somebody small with a sled. They wait their turn at the top, ride down
     // on a heading of their own and a long way out over the flat
-    // (PaintedLogic.sled), sit a moment, then trudge back up, pulling it.
+    // (VillageLogic.sled), sit a moment, then trudge back up, pulling it.
     addSledder(seed) {
-        const S = this.T.spots.sled, a = this.rr(S.a0, S.a1), R = PaintedLogic.knollRim(S, a);
+        const S = this.T.spots.sled, a = this.rr(S.a0, S.a1), R = VillageLogic.knollRim(S, a);
         const s = { kind: 'sledder', a, next: a, s: 0.18 * R, v: 0, state: 'top', wait: this.rr(0.4, 3), x: 0, z: 0, y: 0, tilt: 0, dir: 1, k: this.rr(0.64, 0.82), phase: this.rr(0, 6.28),
-            coat: this.pick(PaintedCast.COATS), hat: this.pick(PaintedCast.HATS), scarf: this.random() < 0.7 ? this.pick(PaintedCast.SCARVES) : null, sled: this.pick([[0.72, 0.14, 0.12], [0.16, 0.34, 0.6], [0.5, 0.34, 0.2]]), fade: seed ? 1 : 0, lt: 0, L: [1, 1, 1, 0] };
+            coat: this.pick(VillageCast.COATS), hat: this.pick(VillageCast.HATS), scarf: this.random() < 0.7 ? this.pick(VillageCast.SCARVES) : null, sled: this.pick([[0.72, 0.14, 0.12], [0.16, 0.34, 0.6], [0.5, 0.34, 0.2]]), fade: seed ? 1 : 0, lt: 0, L: [1, 1, 1, 0] };
         if (seed) { const r = this.random(); if (r < 0.4) { s.state = 'ride'; s.s = this.rr(0.3, 1.1) * R; s.v = this.rr(3, 6); } else if (r < 0.8) { s.state = 'climb'; s.s = this.rr(0.3, 1.4) * R; } }
         this.sledders.push(s);
         return s;
     }
     updateSledders(dt) {
-        const S = this.T.spots.sled, cam = this.cam, K = PaintedLogic;
+        const S = this.T.spots.sled, cam = this.cam, K = VillageLogic;
         if (!S) return;
         for (let i = this.sledders.length - 1; i >= 0; i--) {
             const s = this.sledders[i], R = K.knollRim(S, s.a), top = 0.18 * R;
@@ -184,7 +184,7 @@ class PaintedCast {
         if (path.length < 2) return null;
         const kid = this.random() < 0.2;
         const w = { kind: o.kind || 'walker', x: from.x, z: from.z, path, at: 1, via: via?.name, wait: 0, v: this.rr(1.0, 1.5) * (kid ? 1.15 : 1), k: (kid ? 0.66 : this.rr(0.94, 1.06)), phase: this.rr(0, 6.28), dir: 1,
-            coat: o.coat || this.pick(PaintedCast.COATS), hat: this.pick(PaintedCast.HATS), scarf: this.random() < 0.6 ? this.pick(PaintedCast.SCARVES) : null, skirt: this.random() < 0.35, fade: from.door && !seed ? 0 : 1, lane: this.rr(-0.5, 0.5), prints: 0, lt: 0, L: [1, 1, 1, 0],
+            coat: o.coat || this.pick(VillageCast.COATS), hat: this.pick(VillageCast.HATS), scarf: this.random() < 0.6 ? this.pick(VillageCast.SCARVES) : null, skirt: this.random() < 0.35, fade: from.door && !seed ? 0 : 1, lane: this.rr(-0.5, 0.5), prints: 0, lt: 0, L: [1, 1, 1, 0],
             dog: o.kind ? null : (this.random() < Math.min(0.6, this.m.config.dogs / 30) ? { coat: this.pick([[0.62, 0.42, 0.24], [0.85, 0.82, 0.76], [0.2, 0.18, 0.18], [0.5, 0.36, 0.28]]) } : null), ...o.extra };
         if (seed) { const n = 1 + Math.floor(this.random() * (path.length - 1)), a = this.L.nodes[path[n - 1]], b = this.L.nodes[path[n]], t = this.random(); w.at = n; w.x = a.x + (b.x - a.x) * t; w.z = a.z + (b.z - a.z) * t; }
         this.walkers.push(w);
@@ -261,7 +261,7 @@ class PaintedCast {
     // Somebody on the mountain trail: up it (to the cabin) or down it.
     sendHiker(up) {
         if (!this.T.spots.trail || this.hiker) return null;
-        return this.hiker = { kind: 'walker', far: true, u: up ? 0 : 1, way: up ? 1 : -1, x: 0, z: 9, y: 0, px: 0, py: 0, s: 1, dir: 1, k: 1, phase: 0, wait: 0, wave: 0, lantern: true, coat: this.pick(PaintedCast.COATS), hat: this.pick(PaintedCast.HATS), scarf: this.pick(PaintedCast.SCARVES), fade: 0, lt: 0, L: [1, 1, 1, 0] };
+        return this.hiker = { kind: 'walker', far: true, u: up ? 0 : 1, way: up ? 1 : -1, x: 0, z: 9, y: 0, px: 0, py: 0, s: 1, dir: 1, k: 1, phase: 0, wait: 0, wave: 0, lantern: true, coat: this.pick(VillageCast.COATS), hat: this.pick(VillageCast.HATS), scarf: this.pick(VillageCast.SCARVES), fade: 0, lt: 0, L: [1, 1, 1, 0] };
     }
 
     callSleigh() {
@@ -383,7 +383,7 @@ class PaintedCast {
     hidden(x, z) {
         const S = this.T.spots.sled, cam = this.cam;
         if (!S || z < S.z) return false;
-        for (let k = -0.8; k <= 0.81; k += 0.4) { const zh = S.z + k * S.rd / cam.zm; if (zh < z && PaintedLogic.knollAt(S, cam.zm, x * zh / z, zh) > cam.eye * (1 - zh / z)) return true; }
+        for (let k = -0.8; k <= 0.81; k += 0.4) { const zh = S.z + k * S.rd / cam.zm; if (zh < z && VillageLogic.knollAt(S, cam.zm, x * zh / z, zh) > cam.eye * (1 - zh / z)) return true; }
         return false;
     }
     // A footprint: a dab in the painting, darker than the snow and never darker than a print.
@@ -461,7 +461,7 @@ class PaintedCast {
     cars() {
         const S = this.T.spots.tree, out = [];
         let back = 0;
-        for (const car of PaintedCast.TRAIN) { const a = this.train.a - (back + car.len / 2) / S.r; back += car.len + 0.3; out.push({ kind: 'car', car, a, x: S.x + Math.cos(a) * S.r, z: S.z + Math.sin(a) * S.r / this.cam.zm }); }
+        for (const car of VillageCast.TRAIN) { const a = this.train.a - (back + car.len / 2) / S.r; back += car.len + 0.3; out.push({ kind: 'car', car, a, x: S.x + Math.cos(a) * S.r, z: S.z + Math.sin(a) * S.r / this.cam.zm }); }
         return out;
     }
     updateTrain(dt) {
@@ -473,7 +473,7 @@ class PaintedCast {
         // A puff from the stack, a little behind the front of the engine.
         if (speed > 0 && (tr.puff -= dt * speed) <= 0 && this.steam.length < 9) {
             tr.puff = 0.34;
-            const a = tr.a - (PaintedCast.TRAIN[0].len - 1.0) / S.r, back = Math.sin(a) * 0.3;
+            const a = tr.a - (VillageCast.TRAIN[0].len - 1.0) / S.r, back = Math.sin(a) * 0.3;
             this.steam.push({ kind: 'steam', x: S.x + Math.cos(a) * S.r, z: S.z + Math.sin(a) * S.r / cam.zm, y: 1.7, vx: back, age: 0, life: this.rr(1.2, 1.9) });
         }
     }
@@ -511,7 +511,7 @@ class PaintedCast {
     }
 
     updateAnimals(dt) {
-        const cam = this.cam, m = this.m, clamp = PaintedLogic.clamp;
+        const cam = this.cam, m = this.m, clamp = VillageLogic.clamp;
         let gone = false;
         for (let i = this.animals.length - 1; i >= 0; i--) {
             const a = this.animals[i];
@@ -605,7 +605,7 @@ class PaintedCast {
 
     // Put the lit picture back over whatever is nearer than depth z, in a box (CSS px).
     restore(ctx, z, x, y, w, h) {
-        const T = this.T, k = PaintedLogic.bandOf(z, this.L.bands), mask = k >= 0 ? T.masks[k] : null;
+        const T = this.T, k = VillageLogic.bandOf(z, this.L.bands), mask = k >= 0 ? T.masks[k] : null;
         if (!mask) return;
         const m = this.m, W = m.W, H = m.H;
         x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(W - x, Math.ceil(w)); h = Math.min(H - y, Math.ceil(h));
@@ -628,7 +628,7 @@ class PaintedCast {
         if (m.fx.glints < 0.02 || strength < 0.02 || this.hidden(x, z)) return;
         const key = colour.join();
         let sprite = this.pools[key];
-        if (!sprite) { sprite = this.pools[key] = PaintedPlates.canvas(64, 64); const g = sprite.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, PaintedPlates.css(colour)); gr.addColorStop(0.4, PaintedPlates.css(colour.map(c => c * 0.5))); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
+        if (!sprite) { sprite = this.pools[key] = VillagePlates.canvas(64, 64); const g = sprite.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, VillagePlates.css(colour)); gr.addColorStop(0.4, VillagePlates.css(colour.map(c => c * 0.5))); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }
         const s = cam.sc(z), cx = cam.sx(x, z), cy = cam.sy(z), rx = r * s, ry = Math.max(4, rx * 0.34), ps = T.ps;
         const bx = Math.max(0, cx - rx), by = Math.max(0, cy - ry), bw = Math.min(m.W, cx + rx) - bx, bh = Math.min(m.H, cy + ry) - by;
         if (bw < 4 || bh < 2) return;
@@ -644,7 +644,7 @@ class PaintedCast {
     }
     glow(ctx, px, py, r, colour, a) {
         const gr = ctx.createRadialGradient(px, py, 0, px, py, r);
-        gr.addColorStop(0, PaintedPlates.css(colour, a)); gr.addColorStop(0.35, PaintedPlates.css(colour, a * 0.3)); gr.addColorStop(1, PaintedPlates.css(colour, 0));
+        gr.addColorStop(0, VillagePlates.css(colour, a)); gr.addColorStop(0.35, VillagePlates.css(colour, a * 0.3)); gr.addColorStop(1, VillagePlates.css(colour, 0));
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -661,7 +661,7 @@ class PaintedCast {
         if (this.train) {
             // The tree hides whatever of the train is behind it. Its cars and its steam go in as one piece for each band they are in, so each piece is put back once, not each car.
             const S = T.spots.tree, L = (this.trainL ||= [1, 1, 1, 0]), pieces = new Map();
-            for (const p of [...this.cars(), ...this.steam]) { p.L = L; const k = PaintedLogic.bandOf(p.z, this.L.bands); if (!pieces.has(k)) pieces.set(k, { kind: 'train', x: p.x, z: p.z, near: p.z < S.z, parts: [] }); pieces.get(k).parts.push(p); }
+            for (const p of [...this.cars(), ...this.steam]) { p.L = L; const k = VillageLogic.bandOf(p.z, this.L.bands); if (!pieces.has(k)) pieces.set(k, { kind: 'train', x: p.x, z: p.z, near: p.z < S.z, parts: [] }); pieces.get(k).parts.push(p); }
             for (const piece of pieces.values()) { piece.parts.sort((a, b) => b.z - a.z); list.push(piece); }
             if ((this.trainT = (this.trainT || 0) - dt) <= 0) { this.trainT = 0.3; T.lightAt(m.light, S.x, S.z - cam.dz(S.r), 0.4, L); this.trainTints = null; }
         }
@@ -876,7 +876,7 @@ class PaintedCast {
         return { P, quad, sn: Math.sign(sn), across: Math.abs(fx) };
     }
     // The train's paint in the light on it: one of its fixed colours (one of TRAIN_PAINT, by name), k times as bright. Kept until that light is next worked out.
-    paint(a, c, k) { const t = (this.trainTints ||= {}), key = c + k; return t[key] ||= this.tone(a, PaintedCast.TRAIN_PAINT[c], k); }
+    paint(a, c, k) { const t = (this.trainTints ||= {}), key = c + k; return t[key] ||= this.tone(a, VillageCast.TRAIN_PAINT[c], k); }
     // One car of the toy train: an engine with its boiler, cab, stack and
     // lamp; a tender of coal; a boxcar; a truck of parcels; a caboose.
     car(ctx, a) {
@@ -946,7 +946,7 @@ class PaintedCast {
 
     // A cat, in its own coat: curled up asleep, sitting, or off somewhere with its tail up.
     cat(ctx, a) {
-        const coat = a.coat || PaintedCast.CATS[0], c = this.tint(a, 'c', coat.c), d = this.tint(a, 'd', coat.d), w = coat.w ? this.tint(a, 'w', coat.w) : null, breathe = Math.sin(this.m.time * 1.4) * 0.012;
+        const coat = a.coat || VillageCast.CATS[0], c = this.tint(a, 'c', coat.c), d = this.tint(a, 'd', coat.d), w = coat.w ? this.tint(a, 'w', coat.w) : null, breathe = Math.sin(this.m.time * 1.4) * 0.012;
         if (a.state === 'walk') {
             const st = Math.sin(a.phase * 1.5) * 0.09;
             ctx.strokeStyle = d; ctx.lineWidth = 0.055; ctx.beginPath();
@@ -975,11 +975,11 @@ class PaintedCast {
         ctx.fillStyle = c;
         if (sit) { ctx.beginPath(); ctx.ellipse(0, 0.1, 0.075, 0.1, 0, 0, 6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(0.04, 0.23, 0.055, 0, 6.2832); ctx.fill(); ctx.beginPath(); ctx.moveTo(0, 0.26); ctx.lineTo(0.01, 0.33); ctx.lineTo(0.05, 0.27); ctx.fill(); }
         else { ctx.beginPath(); ctx.ellipse(0, 0.07, 0.125, 0.06, 0, 0, 6.2832); ctx.fill(); ctx.beginPath(); ctx.arc(0.13, 0.1, 0.05, 0, 6.2832); ctx.fill(); }
-        ctx.fillStyle = this.tint(a, 'w', PaintedCast.WHITE); ctx.beginPath(); ctx.ellipse(sit ? 0.04 : 0.02, sit ? 0.1 : 0.04, sit ? 0.035 : 0.07, sit ? 0.06 : 0.02, 0, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = this.tint(a, 'w', VillageCast.WHITE); ctx.beginPath(); ctx.ellipse(sit ? 0.04 : 0.02, sit ? 0.1 : 0.04, sit ? 0.035 : 0.07, sit ? 0.06 : 0.02, 0, 0, 6.2832); ctx.fill();
     }
     // A bear: ambling, nose down, or reared up to have a look. A cub is the same, smaller.
     bear(ctx, a) {
-        const c = this.tint(a, 'c', PaintedCast.BEAR), d = this.tint(a, 'd', PaintedCast.BEAR, 0.64), muz = this.tint(a, 'm', PaintedCast.BEAR, 2), up = a.up || 0, st = a.moving ? Math.sin(a.phase) * 0.2 : 0, nose = (a.sniff || 0) * 0.42;
+        const c = this.tint(a, 'c', VillageCast.BEAR), d = this.tint(a, 'd', VillageCast.BEAR, 0.64), muz = this.tint(a, 'm', VillageCast.BEAR, 2), up = a.up || 0, st = a.moving ? Math.sin(a.phase) * 0.2 : 0, nose = (a.sniff || 0) * 0.42;
         if (up > 0.5) {
             ctx.strokeStyle = d; ctx.lineWidth = 0.28; ctx.beginPath(); ctx.moveTo(-0.16, 0.56); ctx.lineTo(-0.2, 0.1); ctx.moveTo(0.16, 0.56); ctx.lineTo(0.18, 0.1); ctx.stroke();
             ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, 1.1, 0.46, 0.7, 0, 0, 6.2832); ctx.fill();
@@ -1014,7 +1014,7 @@ class PaintedCast {
         ctx.fillStyle = 'rgba(250,250,255,0.9)'; ctx.beginPath(); ctx.arc(-0.2, 0.14 + hop, 0.05, 0, 6.2832); ctx.fill();
     }
     deer(ctx, a) {
-        const k = a.small ? 0.72 : 1, c = this.tint(a, 'c', PaintedCast.DEER), d = this.tint(a, 'd', PaintedCast.DEER, 0.62), down = a.head || 0, st = a.state === 'go' || a.state === 'flee' || a.state === 'back' ? Math.sin(a.phase || 0) * 0.3 : 0;
+        const k = a.small ? 0.72 : 1, c = this.tint(a, 'c', VillageCast.DEER), d = this.tint(a, 'd', VillageCast.DEER, 0.62), down = a.head || 0, st = a.state === 'go' || a.state === 'flee' || a.state === 'back' ? Math.sin(a.phase || 0) * 0.3 : 0;
         ctx.save(); ctx.scale(k, k);
         // Slender legs with a knee in them, a body deep in the chest, a neck that comes down to graze.
         ctx.strokeStyle = d; ctx.lineWidth = 0.07; ctx.beginPath();
@@ -1027,7 +1027,7 @@ class PaintedCast {
         ctx.beginPath(); ctx.ellipse(hx - 0.1, hy + 0.15, 0.05, 0.12, 0.5, 0, 6.2832); ctx.fill();
         ctx.strokeStyle = d; ctx.lineWidth = 0.035;
         if (!a.small) { ctx.beginPath(); ctx.moveTo(hx, hy + 0.08); ctx.lineTo(hx - 0.06, hy + 0.42); ctx.moveTo(hx - 0.03, hy + 0.24); ctx.lineTo(hx + 0.12, hy + 0.4); ctx.moveTo(hx - 0.05, hy + 0.32); ctx.lineTo(hx - 0.18, hy + 0.46); ctx.stroke(); }
-        ctx.fillStyle = this.tint(a, 'w', PaintedCast.WHITE); ctx.beginPath(); ctx.ellipse(-0.62, 1.1, 0.08, 0.12, 0, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = this.tint(a, 'w', VillageCast.WHITE); ctx.beginPath(); ctx.ellipse(-0.62, 1.1, 0.08, 0.12, 0, 0, 6.2832); ctx.fill();
         ctx.restore();
     }
     fox(ctx, a) {
@@ -1068,19 +1068,19 @@ class PaintedCast {
         ctx.strokeStyle = '#c62424'; ctx.lineWidth = 0.1 * s; ctx.beginPath(); ctx.moveTo(S.fx - 0.24 * s, S.fy - 1.34 * s); ctx.lineTo(S.fx + 0.24 * s, S.fy - 1.34 * s); ctx.lineTo(S.fx + 0.34 * s, S.fy - 1.02 * s); ctx.stroke();
     }
 }
-PaintedCast.COATS = [[0.56, 0.16, 0.16], [0.20, 0.26, 0.46], [0.20, 0.36, 0.30], [0.48, 0.2, 0.36], [0.34, 0.22, 0.16], [0.70, 0.52, 0.2], [0.22, 0.22, 0.26], [0.62, 0.3, 0.14]];
-PaintedCast.HATS = [[0.16, 0.2, 0.36], [0.66, 0.14, 0.12], [0.2, 0.42, 0.34], [0.84, 0.78, 0.64], [0.14, 0.14, 0.16], [0.8, 0.5, 0.16]];
-PaintedCast.SCARVES = [[0.95, 0.86, 0.5], [0.8, 0.2, 0.2], [0.2, 0.42, 0.3], [0.9, 0.9, 0.94], [0.3, 0.4, 0.74]];
-PaintedCast.WHITE = [0.93, 0.92, 0.9]; PaintedCast.BEAR = [0.27, 0.19, 0.15]; PaintedCast.DEER = [0.47, 0.37, 0.29];
+VillageCast.COATS = [[0.56, 0.16, 0.16], [0.20, 0.26, 0.46], [0.20, 0.36, 0.30], [0.48, 0.2, 0.36], [0.34, 0.22, 0.16], [0.70, 0.52, 0.2], [0.22, 0.22, 0.26], [0.62, 0.3, 0.14]];
+VillageCast.HATS = [[0.16, 0.2, 0.36], [0.66, 0.14, 0.12], [0.2, 0.42, 0.34], [0.84, 0.78, 0.64], [0.14, 0.14, 0.16], [0.8, 0.5, 0.16]];
+VillageCast.SCARVES = [[0.95, 0.86, 0.5], [0.8, 0.2, 0.2], [0.2, 0.42, 0.3], [0.9, 0.9, 0.94], [0.3, 0.4, 0.74]];
+VillageCast.WHITE = [0.93, 0.92, 0.9]; VillageCast.BEAR = [0.27, 0.19, 0.15]; VillageCast.DEER = [0.47, 0.37, 0.29];
 // Cats' coats (c), their darker markings and tails (d), and a white bib for some (w). The first is the store's.
-PaintedCast.CATS = [{ c: [0.52, 0.46, 0.42], d: [0.3, 0.26, 0.26] }, { c: [0.84, 0.50, 0.20], d: [0.62, 0.32, 0.12] }, { c: [0.13, 0.12, 0.14], d: [0.08, 0.08, 0.1], w: [0.93, 0.93, 0.9] },
+VillageCast.CATS = [{ c: [0.52, 0.46, 0.42], d: [0.3, 0.26, 0.26] }, { c: [0.84, 0.50, 0.20], d: [0.62, 0.32, 0.12] }, { c: [0.13, 0.12, 0.14], d: [0.08, 0.08, 0.1], w: [0.93, 0.93, 0.9] },
     { c: [0.76, 0.64, 0.48], d: [0.34, 0.25, 0.2] }, { c: [0.36, 0.30, 0.28], d: [0.2, 0.16, 0.16], w: [0.9, 0.88, 0.84] }, { c: [0.90, 0.89, 0.86], d: [0.60, 0.58, 0.56] }];
 // The toy train, front to back, each so many metres long.
-PaintedCast.TRAIN_PAINT = { black: [0.13, 0.13, 0.16], green: [0.12, 0.34, 0.25], red: [0.64, 0.13, 0.12], snowy: [0.56, 0.58, 0.66], brass: [0.84, 0.66, 0.24], wheel: [0.5, 0.1, 0.1], coal: [0.07, 0.07, 0.08], boxcar: [0.58, 0.25, 0.15], truck: [0.16, 0.32, 0.58], parcel: [0.2, 0.5, 0.3] };
-PaintedCast.TRAIN = [{ kind: 'engine', len: 2.9 }, { kind: 'tender', len: 1.7 }, { kind: 'box', len: 2.3 }, { kind: 'gifts', len: 2.3 }, { kind: 'caboose', len: 2.2 }];
+VillageCast.TRAIN_PAINT = { black: [0.13, 0.13, 0.16], green: [0.12, 0.34, 0.25], red: [0.64, 0.13, 0.12], snowy: [0.56, 0.58, 0.66], brass: [0.84, 0.66, 0.24], wheel: [0.5, 0.1, 0.1], coal: [0.07, 0.07, 0.08], boxcar: [0.58, 0.25, 0.15], truck: [0.16, 0.32, 0.58], parcel: [0.2, 0.5, 0.3] };
+VillageCast.TRAIN = [{ kind: 'engine', len: 2.9 }, { kind: 'tender', len: 1.7 }, { kind: 'box', len: 2.3 }, { kind: 'gifts', len: 2.3 }, { kind: 'caboose', len: 2.2 }];
 // The line each look draws round whoever moves, in CSS px at a 900-pixel-high
-// picture; the toy bricks' figures have yellow faces (painted-looks.js).
-PaintedCast.PENS = {
+// picture; the toy bricks' figures have yellow faces (village-looks.js).
+VillageCast.PENS = {
     bricks: { ink: 'rgba(10,10,16,0.4)', w: 0.5, skin: [0.98, 0.8, 0.16] },
     storybook: { ink: 'rgba(66,40,24,0.85)', w: 0.85 },
     picturebook: { ink: 'rgba(22,18,38,0.95)', w: 1.3 },

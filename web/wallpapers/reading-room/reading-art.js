@@ -1,6 +1,6 @@
 // The Reading Room's underpainting (SPEC §10.44): the whole hall, filled
-// into Painted Village's plates (painted-plates.js) in metres through the
-// Reading Room's camera, for painted-bake.js to brush and light. Far to
+// into Christmas Village's plates (village-plates.js) in metres through the
+// Reading Room's camera, for village-bake.js to brush and light. Far to
 // near: the north wall and its great window and clock, the coffered vault
 // and its skylights, the floor and its runner, then bay by bay the
 // bookcases on three tiers, the galleries and their iron rails, the
@@ -12,8 +12,8 @@
 // so each can go on and off by itself.
 
 const ReadingArt = (() => {
-    const { CLS } = PaintedLogic;
-    const { MAT, poly, mixc } = PaintedPlates;
+    const { CLS } = VillageLogic;
+    const { MAT, poly, mixc } = VillagePlates;
     const RL = ReadingLogic, R = RL.ROOM, TAU = Math.PI * 2;
 
     const C = {

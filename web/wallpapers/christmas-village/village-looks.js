@@ -1,7 +1,7 @@
-// Painted Village's other looks (SPEC §10.41.8): the same town, the same
+// Christmas Village's other looks (SPEC §10.41.8): the same town, the same
 // plates and the same light, finished three more ways than with a brush.
 //
-// The bake (painted-bake.js) reads the underpainting's plates and lays a
+// The bake (village-bake.js) reads the underpainting's plates and lays a
 // first, lit picture; then, where the painted look lays its strokes, a look
 // here makes `paint` and its share of every light plate its own way:
 //   bricks       the town built of toy bricks: walls in courses, studs on
@@ -16,9 +16,9 @@
 // the lamps and the windows light it as they light the painting. Nothing
 // here runs in a frame: it is all once, at bake time, in slices.
 
-const PaintedLooks = (() => {
-    const { clamp, CLS, footOf, nearest, INKS, BRICKS, SNOWY, studAt, flatAt } = PaintedLogic;
-    const { MAT, TAU, canvas } = PaintedPlates;
+const VillageLooks = (() => {
+    const { clamp, CLS, footOf, nearest, INKS, BRICKS, SNOWY, studAt, flatAt } = VillageLogic;
+    const { MAT, TAU, canvas } = VillagePlates;
     const lying = c => c === CLS.TOP || c === CLS.TOPL || c === CLS.TOPR;
 
     // A smooth wave field, about -1..1, with features about `wl` px across.
