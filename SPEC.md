@@ -159,6 +159,8 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `cat-ornament` | cat-ornament-logic.js, cat-ornament-cats.js, cat-ornament-room.js, cat-ornament.js | ~2.5k lines | Interactive (a tap's laser dot); nine named cats on one vector rig; the roster, the pendulum, the fall and the odds (`CatOrnamentLogic`), unit-tested; follows `host.now()` (Christmas Eve and Day); keys N, B, T, Z |
 | `last-bulb` | last-bulb-logic.js, last-bulb-art.js, last-bulb.js | ~1.4k lines | Interactive (tap a bulb to jiggle it); a C9 strand whose last bulb is loose, along the rail, in rows, round the border or over a doorway; the flicker scripts, the filament and the strand's path (`LastBulbLogic`), unit-tested; follows `host.now()` (Christmas Eve and Day); keys L, O, D, N |
 | `frost` | frost-logic.js, frost-art.js, frost.js | ~1k lines | Interactive (drag to draw in the frost, tap to breathe on it); fern frost grown tip by tip on an occupancy grid, the window and the doodles (`FrostLogic`), unit-tested; follows `host.now()` (Christmas Eve and Day); keys B, D, T |
+| `bokeh-christmas` | bokeh-optics.js, bokeh-logic.js, bokeh-christmas.js | ~1.3k lines | Interactive (drag to sway the camera, tap to pull the focus toward a light); Christmas lights and nothing else, every one a soft disc through a thin lens focused just past the camera, from a hidden scene of real strands in metres (a porch, a tree in the yard, a street of festoons, a window, a row of houses, a mantel); the shared lens (`BokehOptics`: circle of confusion, aperture shapes, cat's eye, energy, fringe, onion rings, a sprite baker), the scenes, the controller's eight functions, the filament, Almost and the holiday nights (`BokehLogic`), unit-tested; follows `host.now()` (stars on Christmas Eve and Day, Silent Night at midnight, New Year's countdown and champagne); keys N, P, L, A, R (§10.47) |
+| `lone-tree` | lone-logic.js, lone-art.js, lone-animals.js, lone-tree.js (and the shared bokeh-optics.js) | ~2.5k lines | Interactive (tap to focus there); a snowy evergreen hillside at night and one fir in a clearing very brightly lit, painted in four depth layers into ambient and warm plates (its pool on the snow, the neighbours' near sides, glints, flakes lit as they pass), each baked at a few blur steps that a rack focus cross-fades; bulbs and snow as `BokehOptics` discs of their real blur; focus on the tree, the foreground or breathing; a line of footprints up to the tree; now and then a deer or a fox (skeletons on IK gaits, masked behind what stands nearer, prints that fill); follows `host.now()` (a snowy day, the blue hour, night; the lights come on at dusk bulb by bulb; Christmas Eve's star, a sleigh's tracks, presents; the moon's phase); keys R, A, L, P, N, U (§10.48) |
 | `small-christmas` | small-christmas-logic.js, small-christmas-art.js, small-christmas.js | ~800 lines | Interactive (tap the tree, the train, the floor); pixel art at its own resolution, scaled up pixelated; palettes, blink patterns, the train's oval and the hops (`SmallXmasLogic`), unit-tested; follows `host.now()` (the sleigh on Christmas Eve, presents on Christmas Day); keys T, M, L, S |
 | `christmas-village` | village-logic.js, village-art.js, village-buildings.js, village-scene.js, village-actors.js, christmas-village.js (and Harvest's harvest-sky.js) | ~3.9k lines | Interactive (tap a cat, a skater, a house, a tree, the cabin, the sky); a New England town painted in code at daylight colour and washed with the hour; the light, the calendar, the windows' hours, the layout and the skaters' steering (`VillageLogic`), unit-tested; follows `host.now()` (the real sun and moon, the church clock, Christmas Eve) (§10.40) |
 | `painted-village` | painted-logic.js, painted-plates.js, painted-art.js, painted-buildings.js, painted-bake.js, painted-looks.js, painted-cast.js, painted-village.js (and Harvest's harvest-sky.js, Christmas Village's village-logic.js) | ~4.2k lines | Interactive (tap a house, a lamp, a skater, the grand tree, the snowman, a cat, a squirrel, the deer, the bears, the cardinal, the night sky); §10.40's whole town from the hill above the pond, in metres, as about 325,000 brush strokes laid once and lit by canvas arithmetic: the sky's light, two key lights, and a patch of light for every lamp and every floor of windows; the camera, the hour's light, the layout for three shapes of screen, the sledding hill and its sleds, and the plates' arithmetic (`PaintedLogic`), unit-tested; drawn four ways from the same plates (*Drawn As*: painted, toy bricks, storybook, picture-book; `painted-looks.js`), each lit the same; follows `host.now()` (the real sun and moon, the meetinghouse clock, the lamplighter at dusk, Christmas Eve) (§10.41, §10.41.8) |
@@ -894,6 +896,8 @@ and the commits.
 | cat-ornament | `firelight` (high) | Room, the fire's and the tree's glow and the standing tree (halos, ornaments, star) one layer; bulbs twinkle over it; a still cat is a cached picture (quantized, at most every 0.15 s); a calm room paced at 15 fps (30 on a fast display) via idleUntil; physics on a 60 Hz step |
 | last-bulb | — | The wall (painted at full light, multiplied by a light map of every bulb's pool) baked lit, dark (the strand out) and, for the corner round the last bulb, lit by it too; bulbs, the tag and the plug are sprites (dark, lit with its bloom, ember); still, it sends no frames at all (idleUntil the next event); a flicker redraws only that corner; a draft swings the bulbs at 30 fps on a 60 Hz step |
 | frost | `glints` (medium) | Three canvases: the room and frost (redrawn ten times a second at most, six on a slow tier), the frame (baked once) and the snow (every frame, only while it's snowing, else idleUntil the next tenth); the room's blur, the bokeh discs and the frost's backlit colour baked per resize; frost accumulates on a mask (new ice only) and is re-tinted through it when it changes; tips capped at 9,000 × density; a render-scale change keeps the frost, rescaled; snow × density |
+| bokeh-christmas | `foreground` (medium) | One canvas: the background (the night's gradient, a vague dark shape of the place, the lights' haze, a vignette) baked per scene, size and palette, at a quarter size then blurred up once; a frame is one copy of it and a `drawImage` per lit bulb from sprites baked per colour, size bucket (×1.18 steps, capped at 164 device px and scaled up past it), fringe side and cat's-eye step (round discs one sprite turned to face the centre, shaped ones twelve directions), missing ones stood in for by the nearest baked size and baked from a queue 2 ms a frame; crowding dims bulbs whose discs pile up (worked out once per scene); bulbs × density, eased in and out over 1.5 s; snow, drops or bubbles × density, entering and leaving at the edges; discs composited with `screen` (a soft shoulder) and a baked grain tile filled over the frame; steady, on a tripod and between Almosts it sends no frames (idleUntil the next pull, scene or minute). 2.3% busy on Low, 3.6% on Medium, 7.5% on High at 4× throttle (§10.47) |
+| lone-tree | `glints` (medium) | Four depth layers painted once per layout (underpainting on frame one, brushwork in slices of about 300/fps ms, the tree's layer first), at a size capped by tier (0.8, 1.4, 2.6 megapixels), each in an ambient and a warm plate baked at three or four blur steps stored small; composited into a back and a front canvas only when the focus, the light's level, the scroll or the bake moves; a frame is two blits, the glints, the bulbs (a `BokehOptics` disc each, a glow while sharp) and the snow (× density, spawn rate too), and a visitor's strip when one is about (its sprite, masked, blurred by shrinking); still, steady and with no snow it sends no frames. 7.6% busy on Low, 16.3% on Medium, 22.3% on High at 4× throttle (§10.48) |
 | small-christmas | — | The canvas is the picture's own pixels (a few hundred across), scaled up by CSS with `image-rendering: pixelated`, so a frame is tiny; 12 fps by default (a setting), idleUntil between frames, and a frame the stage sends early (a wake for input, settings or quality) waits for its time; sky, moon and snow floor one baked layer; every sprite baked per palette; scanlines a baked overlay canvas; snow × density |
 | harvest | `mist`, `beams` (medium) | Land is one baked layer per resize; trees, leaves, apples, geese and clouds are baked sprites; the world is washed once per frame with the hour's light; leaves, apples, smoke, sparks and flocks × density; squirrels × (0.5 + 0.5 density) |
 | christmas-village | `reflections`, `aurora` (medium) | The land is one baked painting per layout, washed into a second canvas only when the hour's colour has moved a step; lit windows and lamps are one layer repainted when a window goes on or off; every string bulb is on one of two layers faded against each other (the twinkle costs two blits); the cast is a few filled shapes apiece in colours toned for the hour, the trees among them sprites toned the same way; far snow is one path of squares, near flakes a sprite. 5.4% busy on Low, 7.0% on Medium, 15.1% on High at 4× throttle |
@@ -8145,6 +8149,500 @@ go above and beyond." Every name is invented; nothing out of the book.
   the two settings, the library's lions, nothing pink; stage, every hall,
   place and sort of shop brought into view, drawn, peopled and tapped, and
   the music hall's doors with the real mouse.
+
+### 10.47 Bokeh Christmas (`bokeh-christmas`, owner request, 2026-12-02; **built 2026-12-02**)
+
+Christmas lights, bokeh only. Every light is a soft disc of colour on a dark
+night, and it must be impossible to tell what the picture is. The trick
+that makes it a photograph rather than a screensaver of circles: **there
+really is a picture.** Each seed builds a hidden scene of strands in
+metres, and it is photographed through a thin lens focused just past the
+camera, so every bulb is the disc its distance makes it. The eye reads
+real structure (rows, sagging curves, clusters, near and far, parallax as
+the camera sways) and never the thing itself.
+
+#### 10.47.1 The lens (`bokeh-optics.js`, shared)
+
+Pure functions and one sprite baker, global `BokehOptics`, no DOM until a
+Baker bakes. Written to be loaded by other wallpapers too (Lone Tree is
+next): list `bokeh-christmas/bokeh-optics.js` first in a catalog entry's
+`scripts`.
+
+| Member | What it does |
+|---|---|
+| `focalPx(focal, W, H)` | px per unit of tan: a world point (X, Y, Z) lands `focalPx · X / Z` from the centre. A full-frame diagonal (43.2 mm) maps to the screen's diagonal, so a 50 mm lens frames like one on any shape of screen |
+| `coc(d, lens)`, `cocPx(d, lens, W, H)` | The blur disc's diameter, `c = f²/N · |d − s| / (d (s − f))`, in metres on the sensor or px on screen. `lens = { focus: s, focal: f, fnumber: N }`, metres |
+| `discRadius(d, lens, W, H, floor)` | The disc's radius in px, `hypot(c/2, floor)`: never below the floor, smoothly |
+| `side(d, focus)` | −1 in front of the focus, +1 behind (which way the rim fringes) |
+| `energy(r, rRef, exponent = 1.25, min = 0.05)` | Alpha for a disc of radius r: the same light over more area is dimmer; softened from 1/r², as a bright bulb clips in a real photo |
+| `aperture(shape, { rotation, roundness, samples })` | The aperture's outline as unit points (farthest exactly 1): `round`, `hexagon` and `octagon` (blades, sides bowed by `roundness`), `snowflake`, `star`, `tree` (`SHAPES`) |
+| `area(points)` | Shoelace area (a unit circle is π) |
+| `catsEye(x, y, W, H, amount)` | Optical vignetting: `{ d, angle }`, the second circle's offset (a share of the radius, up to 0.6, growing as distance²·⁸ from the centre) and its direction, toward the centre; `eyeLevel(d)` the nearest of `EYE_STEPS` |
+| `falloff(x, y, W, H, amount = 0.35)` | Natural vignetting: brightness by position, 1 at the centre |
+| `bucket(r)`, `BUCKETS` | The baked radius for a disc (device px): ×1.18 steps from 6, capped at `BUCKET_MAX` |
+| `fringe(hex, side)` | The rim colour: amber in front, teal behind (longitudinal chromatic aberration, which real lenses show magenta and green, warmed here: no pink) |
+| `profile(bubble)`, `onionRings(amount)` | The disc's brightness from centre to rim as gradient stops (brighter rim with `bubble`, the "soap bubble"); faint alternating concentric ripples |
+| `new Baker({ shape, rotation, roundness, bubble, onion, fringe, halo, make })` | Bakes a sprite once per (colour, size bucket, side, cat's-eye step, direction) and draws it. `halo` (0..1, default 0.5) is the glow past the edge; a sprite's `pad` grows with it, and `draw` allows for it. `draw(ctx, colour, x, y, r, alpha, side, eye)` in device px (composite with `'screen'`, a soft shoulder, as Bokeh Christmas does, or `'lighter'`); `sprite(...)` returns `{ s: { c, R, pad }, rot }`; a missing size is stood in for by the nearest baked one and queued, `pump(ms)` bakes from the queue within a budget, `clear()` drops all. Round discs bake one cat's eye and turn it to face the centre; shaped ones keep their blades upright and bake the cut in twelve directions. `make(w, h)` supplies canvases (a DOM canvas by default; the tests pass a stub) |
+
+A sprite: every band of brightness follows the aperture's own outline,
+built from fills of the outline at shrinking scales. A first version filled
+a circular gradient and stroked the rim: on a hexagon that lit the corners
+and not the sides, and drew a second hexagon inside, which read as the
+facets of a cube (supervisor review, 2026-12-02). Now: the outline at full
+with an edge softened over a pixel or two (more for the card cut-outs, a
+star, a snowflake, a tree, whose edges are softer than blades'); dimmed
+inward along the outline to an even heart (`profile`: the rim brightest,
+the "soap bubble"); a band of fringe colour just inside the edge; onion
+rings as faint circles (they come from the glass); halation, the outline
+swelling past the edge, faint; and off axis the cat's-eye circle, its edge
+soft so the lemon is smooth. A touch of warm white at the heart, so a red's
+heart goes amber, not pink. No `shadowBlur`, `filter` or pixel reads.
+
+#### 10.47.2 The picture (`bokeh-logic.js`)
+
+**Scenes**, laid out by where things fall in the frame (`at(u, v, z)`: a
+share across and up, z metres off), so they fit any aspect, with strands
+built from catenaries (cosh), helices round cones (a tree's garland, the
+far side dimmer through the boughs), spirals round posts (the back hidden),
+lines, rings (a lumpy wreath), rectangles, icicle eaves, gables and net
+lights over bushes:
+
+| Kind | What's there |
+|---|---|
+| `porch` | An icicle eave, three posts wrapped, swags on the railing, a wreath, a window, neighbours' gables far off |
+| `tree` | A tree so close only its middle is in the frame, two or three far trees, bushes in nets, gables |
+| `street` | Festoons strung 2 m over our heads at eight depths, so they climb out of the top as they near; shop windows and planted trees either side |
+| `window` | A window frame bigger than the view (only its edges show), a wreath in it, the houses and a tree outside |
+| `houses` | Five or six gables and eaves at 9–34 m, a fence of swags in front, a tree |
+| `mantel` | Garland swags across a mantel, three candles (they flicker whatever the pattern), a tree off to one side, cropped, a garland over a far doorway |
+
+Often a strand passes right by the lens (0.2–0.4 m): a few huge, faint
+discs in a corner. Big structures are cropped by the frame, never framed
+whole: proofs showed a whole tree or a whole window reads at once, even
+out of focus. For the same reason nothing is iconic: a wreath is a heap of
+bulbs (`cluster`), far trees are clusters, porch posts are gone, outlines
+have bulbs out (`keep`), and every bulb is a little off its line and its
+depth, so no two discs of a strand quite match (the first proofs looked
+stamped). Each scene names where the lens rests (`rest`): 2 m for the
+porch, the street and the houses, so their lights, 11 to 70 m off, are
+small bright discs; 1.2 m for the tree, 3 m looking out of the window, 1 m
+at the mantel. One or two strands always pass right by the lens (a fifth to
+a third of the rest distance): a few huge, dim discs. A scene is rebuilt at the spacing that gives the bulbs asked
+for. Same seed, same place (a hash generator, whatever else ran).
+
+**The controller:** the eight functions of the little box (`steady`,
+`slow-fade`, `twinkle`, `chase` (sequential, four channels), `waves` (two
+channels in turn), `glow` (slo-glo), `sparkle` (bursts of flashes),
+`combination` (each of the seven for 18 s)) plus `random` (each strand its
+own). A light's channel is its place on its strand. Every light then goes
+through a **filament**: it warms in about a tenth of a second and cools in a
+quarter (exact for any dt), and its light goes as heat²·², so nothing snaps.
+
+**Palettes:** Classic C9 (in the order red, green, amber, blue, warm white along a strand, so red and blue are never neighbours, which would overlap as mauve), Warm white, Cool white, Vintage ceramic, Ice,
+Candlelight, Evergreen & gold, Fire & ice, and up to five of your own.
+Champagne is New Year's alone. A unit test checks no colour anywhere is
+pink, rose or magenta.
+
+#### 10.47.3 Focus, motion and the nights
+
+- **At rest** a 50 mm f/0.7 (`blur` scales the f-number) is focused at the
+  scene's `rest`, on nothing: the far lights are discs about 4 to 6% of the
+  diagonal across, the strands passing the lens three or four times that,
+  dim.
+- **The floor.** No disc is ever smaller than 1.6% of the screen's diagonal.
+  What keeps the picture hidden is mostly the scenes themselves: nothing
+  iconic, everything cropped, jittered and gappy. An early porch with a
+  clean wreath ring, a window frame and wrapped posts read plainly at the
+  closest Almost; without them the peak is rows of dots.
+- **Almost** (every `almostMinutes`, R for one now): the focus creeps out
+  in log distance toward the scene's median depth over 14 s, hunts back and
+  forth there for 4 s as an autofocus does, and backs off over 11 s; at its
+  closest it reaches 77% of the way (`focusAt`), and the floor does the rest.
+- **A tap** pulls the focus 60% of the way toward the light under the
+  finger for six seconds.
+- **Exposure.** Discs are drawn with `screen`: a soft shoulder, so where
+  they pile up they bloom toward a warm white instead of clipping to a flat
+  blot, as a photo's highlights roll off. Each bulb is also dimmed by how
+  many discs its own covers at rest (`2.2 / (1 + 0.45 n)`). A disc's
+  brightness falls as `(2.2 · floor / r)^0.9` (at least 0.12), so far discs
+  are luminous and near ones dim. Faint grain lies over the whole frame (a
+  baked tile, one fill).
+- **The camera** is hand-held (`drift`): a slow sway of yaw, pitch and a
+  breath of roll (the same shift for every disc) and a few centimetres of
+  travel (parallax: near discs move more). A drag moves it (the median depth
+  follows the finger) and springs back; Android's pages pan it 0.8 m.
+- **Somewhere else** (every `sceneMinutes`, N): the discs swell and dim as
+  if the focus slid far out, the place changes in the blur, and they come
+  back.
+- **In front:** snow (out of focus in front, so bigger, very faint and
+  fringed warm, falling faster the nearer), rain on the glass (drops lit by the
+  lights, sitting, now and then running down), or nothing.
+- **The nights** (`festive`, `host.now()`): Christmas Eve from 17:00 and
+  Christmas Day, a round aperture becomes a star; from 23:00 on Christmas
+  Eve to 01:00 it is **Silent Night** (candlelight, a slow fade at half
+  pace, half the sway); the last ten seconds of the year flash once a
+  second, and the first ninety of the new one are champagne, with bubbles
+  rising in front of the lens.
+- **Background:** a deep blue going warm toward the foot (`warmth`), a
+  vague dark shape of the place (a porch roof and posts, buildings either
+  side, the room's wall round a window, a warm room with a shelf and the
+  fire's glow), the lights' own haze, a vignette; all blurred, as nothing
+  behind is in focus either. It is kept very dark, so there is black between
+  the groups of lights.
+
+#### 10.47.4 Settings, keys, cost, tests
+
+Settings: colours, my colours, controller, pace, how many, brightness;
+out of focus, aperture, Almost and how often, hand-held; the hidden picture
+(or somewhere new each time) and how often it changes, in front and how
+much, the night's warmth, holiday nights, touch; under Optics, blades
+turned, colour fringe, onion rings, bright rim, cat's eye. **Keys:** N
+somewhere else, P the next function, L the next colours, A the next
+aperture, R Almost now.
+
+**Cost** (§4.8): one canvas, a background blit, a sprite per bulb and a grain fill;
+2.3% busy on Low, 3.6% on Medium, 7.5% on High at 4× throttle. Steady, on a
+tripod and between pulls it sends no frames.
+
+**Tests.** Unit (`tools/bokeh-christmas.test.mjs`, 22, including every scene resting short of its lights with something passing by the lens): the circle of
+confusion (zero at focus, its limit at infinity, scaling), the floor at any
+focus, projection on three shapes of screen, fringe sides, energy, every
+aperture outline (symmetry, bowed blades, turning), the cat's eye, profile
+and rings, buckets, the baker's cache, stand-ins and queue (on a stub
+canvas), no pink, custom colours, every scene kind deterministic with real
+structure and in frame in landscape and portrait, catenaries sag, every
+pattern in range, chase, waves, combination, random, the filament at any
+frame rate, Almost's timing, and the nights. Smoke: lights on frame one from
+a hidden porch; Almost at its closest shrinks the discs, never under the
+floor, and backs off; R; a tap pulls the focus; a drag moves the nearest
+light more than the farthest and springs back; P, L, A change and save; N
+arrives somewhere else; density thins gradually; steady on a tripod sends
+no frames and twinkling does; Christmas Eve at 23:30 is Silent Night in
+stars (and not with holiday nights off); New Year counts down to champagne.
+
+**Not done:** the scenes have no occlusion beyond a tree's and a post's far
+side; Bokeh Christmas isn't in Seasonal's December rotation (that order is
+tuned so the village falls on Christmas Eve; adding one moves it: the
+owner's call).
+
+### 10.48 Lone Tree (`lone-tree`, owner request, 2026-12-02; **built 2026-12-02**)
+
+Night (the blue hour sliding into it) in a snowy, hilly evergreen forest,
+and one fir in a small clearing on the middle slope very brightly lit with
+Christmas lights. The light is the subject, and it is what makes it real:
+a warm pool on the snow falling off into blue shadow, the near sides of the
+neighbouring firs catching it, snow glinting in the pool, flakes sparkling
+as they fall through it, a haze round the tree and its glow on the low
+cloud. A single line of footprints comes in over the slope, leads up to the
+tree and stops there. Someone decorated it; you never see who.
+
+It is photographed: the lens is focused on the tree, on the foreground, or
+breathes between them, and a tap focuses where it lands. It borrows Bokeh
+Christmas's lens (`BokehOptics`, §10.47.1) and Painted Village's way of
+painting (§10.41): painted and lit, never flat fills.
+
+#### 10.48.1 The world (`lone-logic.js`)
+
+- **In metres.** The camera stands on a rise 3.4 m up and looks level. The
+  ground falls from a bank under the camera into a hollow, then the middle
+  slope rises at about 1 in 5 to its crest 72 m away, rolling a little side
+  to side (`ground`). Beyond the crest, four far ridges (180 m to 2.2 km)
+  are silhouettes with their own haze.
+- **The camera is fitted to the screen** (`camera`). The tree (6.6 m tall,
+  38 m away) stands with its foot at 64% of the usable height (60% upright)
+  and its top 36% of it above (27% upright), 57% across (centred upright).
+  The usable height is above `host.insets.bottom`. The projection's focal
+  length in pixels gives an equivalent lens (a full-frame diagonal mapped to
+  the screen's: about 47 mm on a laptop, 56 mm on a phone), so the blur is
+  the blur a real lens of that length would give.
+- **The forest** (`layout`, seeded: the same seed is the same hillside; N
+  makes another and keeps it in `host.storage`):
+  - firs thick toward the crest and out at the sides;
+  - an open meadow in front of the tree, none in its clearing;
+  - four neighbours at the clearing's edge to catch its light;
+  - one big fir at each side of the frame, nearer, that we half see.
+- **The footprints.** One line, at an even 0.74 m stride by arc length,
+  alternating left and right, in over the slope from the left, winding up
+  to the tree. A trampled ring goes round its foot.
+- **The bulbs.** Two garlands wound up the cone and a scatter, about 150 on
+  a laptop. The far side of the tree is dimmed (seen through the boughs),
+  and the star is on top. Their light-up order runs from the foot of each
+  garland to its top, with the star last.
+- **The light** falls off as a soft inverse square (`warmAt`): about half at
+  5 m, 4% at 20 m, gone by 31 m. It lights each surface by its distance from
+  the tree and by which way it faces.
+
+#### 10.48.2 The painting (`lone-art.js`)
+
+Four depth layers, each painted once per layout:
+
+| Layer | Depth its blur is worked from | What's in it |
+|---|---|---|
+| far | 600 m | the sky (gradient, stars, the moon in its phase, strands of low cloud, the blue hour's amber band, never rose), four ridges with firs in ranks and glades |
+| mid | the tree, 38 m | the slope in strips by depth (so its rolls and its haze come out of the geometry), soft drifts, shadows, the footprints, every fir far to near with the tree among them |
+| near | 14 m | a snowy bank across the foot of the picture rising into the corners, dry stalks and seed heads, the big firs at the sides |
+| fore | 1 m | one fir bough in front of the lens, from the top corner away from the tree and mostly out of frame: twigs, sprays of needles, pads of snow lit from above and blue underneath, a cool rim along their tops and a faint warm one toward the tree |
+
+- **Two plates per layer**, as Painted Village's patches:
+  - `amb`, lit by the sky and the moon: cool;
+  - `warm`, lit by the tree alone, black where its light doesn't reach,
+    cropped to the box its light reaches.
+
+  Every shape is filled into both at once, each fir on its own pair of
+  canvases so its light falls on it alone: moonlight from the moon's side,
+  and the tree's light on the side toward the tree, falling off across it.
+  The hero tree is lit from within: its boughs glow round each bulb, the
+  snow on them most.
+- **A fir** (`firShapes`, `paintFir`) is painted tier by tier, bottom to
+  top, so each skirt hangs over the tier below it:
+  - its cast shadow on the tier below;
+  - the tier itself, light on its upper boughs falling to dark under its
+    ragged edge, where the boughs hang at their own lengths;
+  - needle tufts at the bough tips;
+  - snow loaded along the upper edges in broken pads, bright on top and
+    blue underneath, with clumps hanging from the edge.
+
+  Then comes moonlight from one side and the tree's light from the other.
+  A supervisor's review found the first build's firs flat dark cut-outs
+  with white stripes and hard scalloped tiers, the look the owner rejected
+  as 8-bit.
+- **Shadows on the snow:** each fir's from the moon (thrown toward us,
+  away from the moon), and those of the firs near the tree from its light
+  (thrown straight away from it). They are drawn at a seventh of the size
+  and laid on scaled up, so their edges are soft.
+- **Brushwork** (`brush`, a generator): four passes, broad to fine, on a
+  jittered grid. Each stroke takes the colour under its middle and runs
+  along the form until the colour under it (the two plates added, as the
+  eye sees them lit) changes (`LoneLogic.run`). It is painted into both
+  plates with the same geometry, so the warm light has the same brushwork
+  as what it lights. The silhouettes are kept.
+- **Frame one is the lit underpainting.** The tree's layer is brushed
+  first, about 300/fps ms a frame (80 ms in a thumbnail), so the strokes
+  arrive over a few seconds.
+- **The lights' colour.** The warm plate is baked in white light and
+  multiplied by the palette's pool colour (`POOL`): warm white casts amber,
+  classic a warm white, vintage a deeper amber, ice a cold blue. It is
+  multiplied over black and cut back to the plate's own alpha; multiplying
+  a soft edge over nothing would brighten it to the tint, a halo round
+  every blurred shape (found on the first build: the boughs blurred into
+  orange smears).
+- **Blur steps, baked.** Each layer is blurred once (and again when its
+  brushwork finishes, or the aperture changes) at four steps (three on
+  Low): 0, 12%, 38% and 100% of the most blur any focus from the boughs to
+  infinity can give it at this aperture.
+  - The blur is `ctx.filter` where the browser has it, else shrinking and
+    growing again (WebKit), and only while baking.
+  - Each step is stored small (a blurred picture needs few pixels).
+  - Opaque layers are filled to the edge, so they don't darken there.
+- **Looks** (`LOOKS`): night (the default), the blue hour and a grey snowy
+  day, each a palette for the same painting. Haze grows with depth, by the
+  look's visibility (900 m at night, 280 m on a snowy day).
+
+#### 10.48.3 A frame (`lone-tree.js`)
+
+- **Composited only when something moves it.** While the focus, the light's
+  level and the page scroll hold still, the layers stay composited:
+  - `back` holds far, mid and near, the haze round the tree, its glow on the
+    cloud, a vignette and the grain;
+  - `front` holds the boughs.
+
+  Each layer is drawn at the blur its depth needs at the focus (`cocR`),
+  cross-faded between the two baked steps either side. For a layer with
+  holes the blend is exact, (1 − t)·A + t·B added in a scratch canvas. Its
+  warm plate is added at the light's level (drawn twice past 1).
+- **A frame** is a blit of `back`, the glints, the bulbs, the snow behind
+  the boughs, `front`, then the snow in front of them. Bulbs, glints and
+  flakes are composited with `'screen'`: piled-up discs bloom toward white
+  rather than clip. The baker's `halo` (0.6) gives each disc its glow past
+  the edge.
+- **Boughs out of focus are a veil, not a stain.** In front of the lens the
+  lens looks past their needles, so as the bough defocuses its layer thins,
+  down to 40% at the most blur. With the bough mostly out of frame, at the
+  tree's focus it is nearly invisible but for its lit snow and rim. A
+  review found the first build's blurred boughs read as dirt on the glass.
+- **The bulbs** are `BokehOptics` discs sized by their real circle of
+  confusion over a core, with a glow sprite that fades out as they go out
+  of focus, and the star's six-point flare.
+  - They go through the controller (steady, gentle twinkle, slow fade,
+    chasing, sparkle) and a filament that warms in a tenth of a second and
+    cools in a quarter.
+  - Where the defocused tree's discs pile up, each is dimmed by how many it
+    overlaps, so the cluster doesn't clip to a white blot.
+- **The snow:** 84% of the flakes are log-uniform from 3 to 70 m (small),
+  16% from 0.5 to 3 m. Each is a disc of its real blur.
+  - The same light over a bigger disc is dimmer, as (2·size/r)^1.3.
+  - Out in the cool shadow a big disc is barely there (a further 0.4×).
+  - Near the tree in the world, or between us and it (backlit), a flake
+    takes the lights' colour and glows; its warm part never falls below
+    14% however big the disc. So the big discs are the warm ones by the
+    tree.
+  - A review found the first build's many big, flat grey discs read as soap
+    bubbles.
+  - Wind pushes it in gusts; Android's pages pan it by its depth.
+- **Glints** (effect `glints`, Medium and up): points of snow in the pool
+  flashing in turn, at the slope's blur.
+- **The camera's pan** follows `onScroll`: 0.4% of the width for the far
+  layer, 1.2% for the slope, 3% for the bank and 7% for the boughs.
+
+#### 10.48.4 Focus
+
+- **Focus** (a setting, R to cycle):
+  - *On the tree* (the default): the boughs, 1 m away, are soft dark shapes
+    about 38 px across with bright rims, and the nearest flakes are big
+    warm discs.
+  - *On the foreground*: the boughs are sharp, and the tree is a glowing
+    cluster of discs about 30 px across.
+  - *Breathing*: racks slowly between them, dwelling a set number of
+    minutes on each, each rack taking 12% of the cycle.
+- **Aperture** scales the f-number (f/1.0 at 1; 0 is everything sharp).
+  **Bokeh shape**: round, six or eight blades, snowflake, star, little tree
+  (`BokehOptics.SHAPES`).
+- **A tap focuses where it lands**, as a phone camera does, with a yellow
+  focus square that shrinks and fades. `depthAt` says what is under the
+  finger:
+  - the boughs or the bank, from small alpha maps;
+  - the tree, from its cone;
+  - the slope, its ground depth;
+  - else the hills.
+
+  The focus racks there in log distance (a time constant of 0.32 s; mode
+  changes 0.9 s), holds for 45 s, then goes back.
+
+#### 10.48.5 The hours and the days (`host.now()`)
+
+- **Time** (`sky`):
+  - *By the clock*, the default: a grey snowy day 08:45 to 15:30, the blue
+    hour 15:30 to 17:15 (and 07:00 to 08:45), night otherwise. A new hour's
+    look is painted in the background and faded in over 6 s.
+  - Or pinned: always the blue hour, always night, or always a snowy day.
+- **Daytime.** I chose the grey snowy afternoon (option one): low contrast,
+  falling snow, a heavy haze, and the tree glowing softly (its light on the
+  snow at 30%, its bulbs at 55%). Owners who want night always can choose
+  *Always night*.
+- **The lights come on at dusk.** The first time it is seen in the evening's
+  blue hour each day (kept as `wp:lone-tree:lit`), the bulbs come on one by
+  one from the foot of each garland to the top over 24 s, the star last.
+  The pool on the snow and the glow on the neighbours come up with them.
+  U plays it again.
+- **Christmas Eve** (from 17:00) and **Christmas Day** (*Christmas Eve*
+  setting):
+  - the star burns 1.6× brighter with a flare twice the size, and the light
+    is 8% brighter;
+  - a sleigh's two runner tracks and the reindeer's hoofprints appear in
+    the snow beside the clearing, in a curve that begins and ends in the
+    middle of the snow: someone landed;
+  - on the Day, presents under the tree, lit by its bulbs (no pink paper).
+- **The moon** is painted in its real phase (`moonPhase`, from a known new
+  moon), faint, high on the tree's side.
+
+#### 10.48.6 Animals (`lone-animals.js`)
+
+The owner: "would be great but ONLY if we can make them seamless (and they
+would need to be realistic, this will require thought)". Two were built and
+kept; squirrels were not.
+
+- **A deer and a fox.** Each is a skeleton in metres seen from the side, at
+  the scene's scale: about 55 px tall on a laptop for the deer, 25 px for
+  the fox.
+  - The deer: a long head tapering to a dark nose, an eye, large pointed
+    ears out and up in a V with a pale inside (the first build's two
+    ellipses made a heart, a mouse's ears), and a thick neck that runs into
+    the chest and withers. The coat is darker along the back, pale on the
+    belly, with a throat patch and a pale band at the muzzle. It has a white
+    rump, and a tail that flicks up as a white flag now and then (more when
+    alert). Its knees and hocks show as joints above thin cannons.
+  - The fox: black-backed ears, a white cheek and lower jaw, a paler
+    muzzle, a white chest, black stockings, a darker back, and a full brush
+    darkening toward its white tip.
+  - The rims are brushed edges: two passes a little apart.
+  - The legs are two-bone IK, the deer's knees forward and hocks back,
+    tapering from forearm and gaskin to cannon and pastern.
+  - Each is painted with a texture of coat dabs, a cool rim along its back
+    from the moon, and a warm rim on the side toward the tree, as strong as
+    the tree's light is where it stands.
+- **Gaits.**
+  - The deer walks in four beats, a lateral sequence, with its head carried
+    low.
+  - The fox trots in diagonal pairs, its brush level and swaying, in black
+    stockings.
+  - A foot bearing weight stays where it was put: the body and the gait's
+    phase advance together. A unit test holds it under 4 mm at 10, 30 and
+    120 fps.
+- **Behaviour.** A careful walk, then a stop with the stride dying away.
+  Then alert: head high, ears turning to sounds. Then down to browse (the
+  deer) or to sniff (the fox), nose working in the snow, head up again, and
+  on. After two or three stops it walks out.
+- **Seamless.**
+  - Each is made beyond one edge of the picture and is gone only beyond the
+    other.
+  - It walks a fixed path, the deer at 46 m (behind the tree) and the fox at
+    30 m (in front of it).
+  - It is cut by a mask baked with the painting of everything nearer than
+    that path (the firs, the tree, the bank, the big side firs), so it
+    passes behind trees.
+  - It is drawn at its own depth's blur.
+  - It is rare: the first after 1 to 2.5 minutes, then one every 3.3 to 8
+    minutes, one at a time; never in a thumbnail or under reduced motion.
+    *Animals* switches them off.
+- **Footprints** are left where each foot comes down and fill with snow
+  over 300/(0.5 + snow) seconds (5 minutes at the default snow).
+- **Squirrels: left out.** At the slope's distances one would be four to
+  eight pixels; on the bank it would be a blurred speck at the tree's
+  focus. Neither meets the bar, so there are none.
+
+#### 10.48.7 Settings, keys, cost, tests
+
+- **Settings:**
+  - the tree: lights, twinkle, brightness;
+  - the lens: focus, breathing minutes, aperture, bokeh shape, grain;
+  - the night: time, snow, wind, moon, animals, Christmas Eve, touch.
+- **Keys:** R the focus (F is fullscreen), A the bokeh shape, L the lights,
+  P the twinkle, N another hillside, U light it up again.
+- **Cost** (§4.8):
+  - Steady state is two blits and a few hundred sprites. Composites happen
+    only during racks, the light-up, a scroll, or a bake's progress.
+  - The painting is capped at 0.8, 1.4 or 2.6 megapixels by tier.
+  - Snow and its spawn rate scale with density; glints are shed below
+    Medium.
+  - With no snow, steady lights and no visitor, it sends no frames.
+  - Bench at 4× throttle on a phone: 7.6% busy on Low, 16.3% on Medium,
+    22.3% on High.
+- **Unit tests** (`tools/lone-tree.test.mjs`, 18):
+  - colour: no pink anywhere, and the pool's colour;
+  - the camera on five screens (in frame, above the inset, its focal
+    length), and the projection's inverses;
+  - the lens: sharp at the focus, the boughs and the tree blurred in turn,
+    aperture 0 sharp; blur steps covering every focus, and the step mix;
+  - the log rack at any frame rate, and breathing;
+  - the forest: deterministic, the clearing, neighbours, the footprints'
+    line (in from the side, alternating, an even stride, stopping at the
+    tree), the bulbs on the cone with the star last;
+  - light: falloff, the light-up, patterns in range, the filament;
+  - the hours, the evening's dusk, Christmas, the moon's phase (an
+    almanac's new and full moons), and a brush stroke's run;
+  - IK keeps bone lengths and bends the right way; no sliding feet at 10,
+    30 and 120 fps; four beats and diagonal pairs; a whole visit at 10 and
+    60 fps (in from out of view, never a jump, stops, head up and down to
+    the snow, out the far side out of view, prints all the way).
+- **Smoke** (`STAGE_CHECKS`):
+  - a lit painting on frame one, and the brushwork finishes;
+  - the pool warmer and brighter than the snow in shadow;
+  - a tap on the bank racks the focus there and blurs the tree, and a tap on
+    the tree brings it back;
+  - R racks to the foreground (the tree's discs big) and is saved;
+    aperture 0 is all sharp;
+  - at dusk the light-up runs part way and keeps going, is remembered, and
+    the next visit that day finds the lights on;
+  - Christmas Eve, and not with it switched off;
+  - a deer and a fox are made out of view, first seen across an edge, leave
+    prints and leave the far side; none come with animals off;
+  - density thins the snow gradually;
+  - still and steady on Low it sends no frames, and twinkling it does.
+
+**Not done:** the falling snow doesn't settle; the boughs don't move in
+the wind; the slope is one depth for its blur (a fir at 60 m blurs as one at
+38 m); the animals are side views only, so they never turn toward or away
+from us.
 
 ### 10.21 macOS: live desktop and screen saver (`mac/`, owner idea)
 
