@@ -111,7 +111,7 @@ Imported from the private homepage repo, as a **fresh copy with no git history**
 | `fishtank` | fishtank.js, fishtank.html | 139 KB | Interactive. `ctx.filter` blur and per-frame `putImageData`; the hardest on WebView. |
 | `advent` | advent.js, advent-treats.js, advent.html | 365 KB | Interactive. Date-driven; `?date=` time travel. |
 | `quest` | quest.js, quest-art.js, quest-world.js, quest-touch.js (its on-screen controller, shared with `impawsible-tower`), quest.html | 538 KB | Interactive. Playable with keys and touch when standalone. |
-| `impawsible-tower` | tower-logic.js, tower-game.js, tower-art.js, impawsible-tower.js (and Pixel Quest's quest-art.js) | ~3.7k lines | Interactive (keys and touch take over; it plays itself); a single-screen climbing game in a giant house in the spirit of Pixel Quest: Quest's heroes (cats by default), hats and companions, a villain a game (seven) with the treats at the top, a friend now and then (a full bowl of treats; six at most), Pixel Quest's on-screen controller (`quest/quest-touch.js`, shared), ten rooms and the Christmas tree in December, handmade and generated levels every hero can finish (the autoplay's own planner), seasonal dressing by `host.now()`; keys N, V, H, T, R, P, L (§10.49) |
+| `impawsible-tower` | tower-logic.js, tower-game.js, tower-art.js, impawsible-tower.js (and Pixel Quest's quest-art.js) | ~3.7k lines | Interactive (keys and touch take over; it plays itself); a single-screen climbing game in a giant house in the spirit of Pixel Quest: Quest's heroes (cats by default), hats and companions, a villain a game (sixteen, three of them seasonal) with the treats at the top, a friend now and then (a full bowl of treats; six at most), Pixel Quest's on-screen controller (`quest/quest-touch.js`, shared), ten rooms and the Christmas tree in December, handmade and generated levels every hero can finish (the autoplay's own planner), seasonal dressing by `host.now()`; keys N, V, H, T, R, P, L (§10.49) |
 | `bing` | wallpaper.js (part) | 12 KB | Image of the day, including the info overlay and the 0–7-day picker. **Imported in full**, with per-host fetching (§4.6). |
 | `blank` | — | — | Plain dark background. |
 
@@ -8686,8 +8686,13 @@ game's own is `TowerLogic.TITLE`.
   the bowl tends to bring a friend that likes it (a mouse pal for the catnip
   mouse, a calf for the hay, a drone for a bolt); any single Quest companion
   may come.
-- **Villains** (one per game, in turn; or a fixed one), each with its own
-  sprite, hazards, taunts, intro and exit:
+- **Villains** (one per game, in turn through those in season; or a fixed
+  one, any month), each with its own sprite, hazards, taunts, intro and
+  exit. Sixteen: the first seven, and nine more (owner, 2026-12-03: "we
+  need more villains"), three of them seasonal by `host.now()`
+  (`months`, `villainsFor`). A villain with a home room leads the way
+  through it: when a game tours the house and its room wasn't drawn, it
+  takes one of the four rooms' places six times in ten.
 
   | Villain | Throws | Exit |
   |---|---|---|
@@ -8698,6 +8703,15 @@ game's own is `TowerLogic.TITLE`.
   | A Very Rude Squirrel | fast bouncing acorns; shells (a slip) | blows a raspberry and leaps out |
   | The Magpie Marauder | shiny baubles that shatter into glitter, rolling bottle caps; it swoops along a floor | spots something shinier and flaps away |
   | The Dust Bunny King | big dust bunnies that split in two when they land | a draft blows him apart; the crown goes clink |
+  | Captain Quackers (a rubber-duck pirate; home: the bathroom) | bath-bubble cannonballs that bounce; soap bars that skid you | springs a leak and sinks, squeaking |
+  | The Toaster Tyrant (a crowned toaster; the kitchen) | toast popped out in hops; jam puddles (a slip) | pops itself up and out, leaving its spring |
+  | Baron von Wobble (a jelly in a spiked helmet; the pantry) | jelly cubes that bounce higher each landing; jam | wobbles so hard he wobbles off the shelf: BLORP |
+  | The Garden Gnome General (the greenhouse) | rolling flower pots that smash on the floor; watering-can drops (a slip) | freezes into a stone ornament, then tiptoes off |
+  | Lord Grumbleton (a grumpy teapot; the living room) | steam rising from the floors (a sneeze); rolling sugar cubes that dissolve | whistles into a huff and steams away |
+  | Madame Mothington (a moth in pearls; the attic) | big moths that loop the loop; falling dust clouds (a sneeze) | sees a lamp and forgets everything |
+  | The Naughty Nutcracker (December only) | rolling walnuts, shells; his jaw clacks as he throws | marches off in a huff, clacking |
+  | Sir Slush the Snowman (December and January) | snowballs that grow as they roll; drips | melts into a puddle: a carrot and two coals remain |
+  | The Jack-o'-Lantern Jester (October only; the toy box) | bouncing candy corn; peas | cartwheels away in a jingle of bells |
 
 - **Rooms**, climbing through the house in a game (four of ten, in house
   order): the kitchen (shelves, some tilted; a dripping tap and its
@@ -8918,7 +8932,13 @@ game's own is `TowerLogic.TITLE`.
   autoplay clearing stages at phone and desktop sizes with every kind of
   hero; friends earned (the bowl, a room's share, the cap of six, about one
   a room by default over whole games, often > now and then > rarely);
-  difficulty (each step faster, busier and less forgiving; a one-pixel
+  the villains (sixteen, each exit its own and drawn; every one throws
+  each of its own hazards, which then move sensibly, and its hazards are
+  what come in a minute of play; the seasonal three only in season, in
+  June's, October's, December's and January's rotation, any month by the
+  setting; Captain Quackers leads through the bathroom more than six times
+  in ten; every villain's first room finishable and beaten by the
+  autoplay); difficulty (each step faster, busier and less forgiving; a one-pixel
   brush counts on Im-paw-sible and not on Easy; lives from the setting and
   Im-paw-sible's three; nothing thrown at 0% density and over 1.4× as much
   at 200%; more bonks the harder it gets, and Im-paw-sible both cleared and
@@ -8935,7 +8955,8 @@ game's own is `TowerLogic.TITLE`.
   play resumes it, the autoplay back after ten quiet seconds, swapped
   sides, the middle sides on a desktop, nothing saved); Pixel Quest's own
   controller check (the shared file) passes on master's Quest and on this
-  one alike; an arrow takes over and the autoplay returns after ten
+  one alike; every villain's card, its hazards thrown and its exit drawn,
+  nothing saved; an arrow takes over and the autoplay returns after ten
   quiet seconds; a tap takes over; N brings the next villain each time and
   nothing is saved; December's tree (garland, tinsel, the star, the
   lights); October's pumpkins and bats; a phone held upright (one tower,

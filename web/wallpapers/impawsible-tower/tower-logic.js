@@ -150,6 +150,8 @@ const TowerLogic = (() => {
 
     // ---- Villains ----------------------------------------------------------------------
     // spawn: [hazard, weight]; every: seconds between throws at Normal.
+    // home: the room it favours when a game tours the house; months: only
+    // in rotation then (0 = January), though the setting can pick it any time.
     const VILLAINS = {
         trashpanda: {
             name: 'The Suspicious Trash Panda', short: 'TRASH PANDA', every: 2.6,
@@ -207,8 +209,82 @@ const TowerLogic = (() => {
             flee: 'A DRAFT BLOWS HIM APART. THE CROWN GOES CLINK.',
             gag: 'poof',
         },
+        quackers: {
+            name: 'Captain Quackers', short: 'CAPTAIN QUACKERS', every: 2.6, home: 'bathroom',
+            spawn: [['cannonbubble', 4], ['soap', 1.6]],
+            taunts: ['ARR! QUACK!', 'FIRE THE BUBBLES!', 'YE BE WALKIN\' THE PLANK. THE SOAP PLANK.', 'SQUEAK SQUEAK, LANDLUBBER!', 'X MARKS THE SNACKS.'],
+            intro: 'CAPTAIN QUACKERS HAS PLUNDERED THE TREATS!',
+            flee: 'SPRINGS A LEAK AND SINKS, SQUEAKING, OUT OF SIGHT',
+            gag: 'sink',
+        },
+        toaster: {
+            name: 'The Toaster Tyrant', short: 'TOASTER TYRANT', every: 2.5, home: 'kitchen',
+            spawn: [['toast', 4], ['jam', 1.4]],
+            taunts: ['ALL BOW TO THE TOAST!', 'YOU ARE TOAST. LITERALLY.', 'SETTING: TYRANNICAL.', 'POP! POP! POP!', 'JAM SIDE DOWN, ALWAYS.'],
+            intro: 'THE TOASTER TYRANT HAS SEIZED THE TREATS!',
+            flee: 'POPS ITSELF UP AND OUT, SPRING AND ALL',
+            gag: 'popup',
+        },
+        wobble: {
+            name: 'Baron von Wobble', short: 'BARON VON WOBBLE', every: 2.8, home: 'pantry',
+            spawn: [['jelly', 4], ['jam', 1]],
+            taunts: ['I DO NOT WOBBLE. I QUIVER WITH MENACE.', 'SET IN MY WAYS!', 'BOING-OING-OING.', 'A JELLY FOR EVERY OCCASION.', 'STAND STILL. I CANNOT.'],
+            intro: 'BARON VON WOBBLE HAS WOBBLED OFF WITH THE TREATS!',
+            flee: 'WOBBLES SO HARD HE WOBBLES RIGHT OFF THE SHELF',
+            gag: 'wobble',
+        },
+        gnome: {
+            name: 'The Garden Gnome General', short: 'GNOME GENERAL', every: 2.6, home: 'greenhouse',
+            spawn: [['pot', 4], ['droplet', 2]],
+            taunts: ['TROOPS! TO THE POTS!', 'HUP, TWO, THREE, FOUR!', 'I OUTRANK YOU, CAT.', 'RETREAT IS NOT IN MY VOCABULARY.', 'ATTENTION! WATERING CAN!'],
+            intro: 'THE GARDEN GNOME GENERAL HAS CAPTURED THE TREATS!',
+            flee: 'FREEZES. JUST A GARDEN ORNAMENT. THEN TIPTOES OFF.',
+            gag: 'statue',
+        },
+        grumbleton: {
+            name: 'Lord Grumbleton', short: 'LORD GRUMBLETON', every: 2.7, home: 'livingroom',
+            spawn: [['steam', 3], ['sugar', 3]],
+            taunts: ['HARRUMPH.', 'I AM STEAMING MAD!', 'ONE LUMP OR TWO? BOTH. AT YOU.', 'SHORT AND STOUT AND FURIOUS.', 'NOT MY CUP OF TEA, YOU.'],
+            intro: 'LORD GRUMBLETON IS SITTING ON THE TREATS!',
+            flee: 'WHISTLES HIMSELF INTO A HUFF AND STEAMS AWAY',
+            gag: 'boil',
+        },
+        mothington: {
+            name: 'Madame Mothington', short: 'MADAME MOTHINGTON', every: 2.8, home: 'attic',
+            spawn: [['loopmoth', 3], ['dustcloud', 2]],
+            taunts: ['DARLING, THOSE ARE MY TREATS.', 'I SIMPLY ADORE A CARDIGAN.', 'FLUTTER, FLUTTER, DEAR.', 'OH! A LAMP! ...WHERE WAS I?', 'MIND THE DUST, DARLING.'],
+            intro: 'MADAME MOTHINGTON HAS FLUTTERED OFF WITH THE TREATS!',
+            flee: 'SEES A LAMP AND FORGETS EVERYTHING',
+            gag: 'lamp',
+        },
+        nutcracker: {
+            name: 'The Naughty Nutcracker', short: 'NAUGHTY NUTCRACKER', every: 2.4, months: [11],
+            spawn: [['walnut', 5], ['shells', 1]],
+            taunts: ['CLACK! CLACK!', 'I CRACK NUTS. AND SNACKS.', 'ON THE NAUGHTY LIST AND PROUD.', 'LEFT, RIGHT, CLACK!', 'NUTS FOR EVERYONE! AT SPEED!'],
+            intro: 'THE NAUGHTY NUTCRACKER HAS CRACKED OPEN THE TREATS!',
+            flee: 'MARCHES OFF IN A HUFF. LEFT, RIGHT, CLACK.',
+            gag: 'march',
+        },
+        slush: {
+            name: 'Sir Slush the Snowman', short: 'SIR SLUSH', every: 2.6, months: [11, 0],
+            spawn: [['snowball', 5], ['droplet', 1]],
+            taunts: ['CHILL OUT.', 'SNOW WAY YOU GET THESE!', 'ICE TO MEET YOU.', 'I HAVE A HEART OF... SNOW.', 'IT IS GETTING WARM IN HERE...'],
+            intro: 'SIR SLUSH THE SNOWMAN HAS FROZEN THE TREATS!',
+            flee: 'MELTS INTO A PUDDLE. A CARROT AND TWO COALS REMAIN.',
+            gag: 'melt',
+        },
+        jester: {
+            name: 'The Jack-o\'-Lantern Jester', short: 'PUMPKIN JESTER', every: 2.4, months: [9], home: 'toybox',
+            spawn: [['candycorn', 5], ['pea', 1]],
+            taunts: ['TRICK! ALSO TRICK!', 'HEE HEE HO HO!', 'CANDY CORN FOR ALL!', 'I AM THE GOURD OF MISCHIEF.', 'JINGLE JANGLE, CATCH ME!'],
+            intro: 'THE JACK-O\'-LANTERN JESTER HAS TRICKED YOU OUT OF THE TREATS!',
+            flee: 'CARTWHEELS AWAY IN A JINGLE OF BELLS',
+            gag: 'cartwheel',
+        },
     };
     const VILLAIN_ORDER = Object.keys(VILLAINS);
+    // The villains in rotation this month: everyone, and the seasonal ones in season
+    const villainsFor = month => VILLAIN_ORDER.filter(k => !VILLAINS[k].months || VILLAINS[k].months.includes(month));
 
     // ---- Hazards -----------------------------------------------------------------------
     //   m    motion: roll, bounce, drop, fly, patrol, peel, rise
@@ -241,6 +317,22 @@ const TowerLogic = (() => {
         moth: { m: 'fly', r: 3, v: 22, eff: 'sneeze', wobble: 12 },
         ornament: { m: 'roll', r: 4, v: 38, eff: 'bonk', shatter: true },
         tennis: { m: 'bounce', r: 3, v: 48, bounce: 160, eff: 'bonk', small: true },
+        // The newer villains' (grow: a bounce grows by that much each landing,
+        // a roll grows to that radius; loop: loops the loop as it flies)
+        cannonbubble: { m: 'bounce', r: 4, v: 44, bounce: 140, eff: 'bonk' },
+        soap: { m: 'roll', r: 3, v: 58, eff: 'slip', small: true, climb: 0.2, life: 12 },
+        toast: { m: 'bounce', r: 4, v: 40, bounce: 95, eff: 'bonk', small: true, life: 9 },
+        jam: { m: 'peel', r: 3, eff: 'slip', life: 9 },
+        jelly: { m: 'bounce', r: 4, v: 34, bounce: 80, grow: 1.18, eff: 'bonk' },
+        pot: { m: 'roll', r: 4, v: 42, eff: 'bonk', climb: 0.25, shatter: true },
+        droplet: { m: 'drop', r: 2, eff: 'slip' },
+        steam: { m: 'rise', r: 4, v: 20, eff: 'sneeze', life: 3.2 },
+        sugar: { m: 'roll', r: 3, v: 50, eff: 'bonk', small: true, climb: 0.3, life: 10 },
+        loopmoth: { m: 'fly', r: 4, v: 30, eff: 'bonk', loop: true },
+        dustcloud: { m: 'drop', r: 5, eff: 'sneeze' },
+        walnut: { m: 'roll', r: 4, v: 48, eff: 'bonk', small: true, climb: 0.3, life: 16 },
+        snowball: { m: 'roll', r: 3, v: 40, eff: 'bonk', grow: 6, climb: 0.15, life: 14 },
+        candycorn: { m: 'bounce', r: 3, v: 50, bounce: 135, eff: 'bonk', small: true },
         // Distractions: harmless, but terribly interesting
         yarn: { m: 'roll', r: 3, v: 22, eff: 'none', toy: true },
     };
@@ -267,7 +359,7 @@ const TowerLogic = (() => {
 
     // Which rooms a game visits. 'tour' climbs through four of them in house
     // order; December opens on the Christmas tree. A fixed room repeats.
-    function stagesFor(setting, r, month, xmasTree = true) {
+    function stagesFor(setting, r, month, xmasTree = true, home = null) {
         if (setting && setting !== 'tour') return [setting, setting, setting, setting];
         const rooms = HOUSE.slice();
         const chosen = [];
@@ -275,6 +367,8 @@ const TowerLogic = (() => {
             const room = rooms.splice(Math.floor(r() * rooms.length), 1)[0];
             chosen.push(room);
         }
+        // A villain likes to lead the way through its own room
+        if (home && HOUSE.includes(home) && !chosen.includes(home) && r() < 0.6) chosen[Math.floor(r() * chosen.length)] = home;
         chosen.sort((a, b) => HOUSE.indexOf(a) - HOUSE.indexOf(b));
         if (month === 11 && xmasTree) chosen.splice(0, 1, 'tree');
         return chosen;
@@ -941,6 +1035,8 @@ const TowerLogic = (() => {
         if ((h.life -= dt) <= 0) { h.dead = true; return d.m === 'peel' || d.m === 'patrol' ? null : 'poof'; }
         switch (d.m) {
             case 'roll': case 'patrol': {
+                // A snowball gathers snow as it goes
+                if (d.grow) h.r = Math.min(d.grow, h.r + dt * 0.5);
                 if (h.climb >= 0) {
                     const c = L.climbs[h.climb];
                     h.y += 30 * dt;
@@ -998,7 +1094,10 @@ const TowerLogic = (() => {
                 }
                 if (h.vy > 0) {
                     const s = landOn(L, h.x, y0 + h.r, h.y + h.r);
-                    if (s) { h.y = segY(s, h.x) - h.r; h.vy = -d.bounce * (0.85 + rnd(h) * 0.3); h.seg = s.id; }
+                    if (s) {
+                        h.y = segY(s, h.x) - h.r; h.vy = -d.bounce * (h.bk || 1) * (0.85 + rnd(h) * 0.3); h.seg = s.id;
+                        if (d.grow) h.bk = Math.min(1.7, (h.bk || 1) * d.grow);
+                    }
                 }
                 break;
             }
@@ -1026,6 +1125,11 @@ const TowerLogic = (() => {
                 } else if (d.dive) {
                     h.x += h.dir * v * dt;
                     h.y = h.baseY + Math.sin(clamp((h.x - h.x0) / (h.span || 120), 0, 1) * Math.PI) * (h.depth || 30);
+                } else if (d.loop) {
+                    // Loop-the-loops along the way
+                    if (h.lx === undefined) h.lx = h.x;
+                    h.x = h.lx + h.dir * (v * h.t + Math.sin(h.t * 4) * 9);
+                    h.y = h.baseY - 9 + Math.cos(h.t * 4) * 9;
                 } else {
                     h.x += h.dir * v * dt;
                     h.y = h.baseY + Math.sin(h.t * 3 + h.s % 7) * (d.wobble || 4);
@@ -1200,7 +1304,7 @@ const TowerLogic = (() => {
     }
 
     return {
-        TITLE, STEP, G, FLOOR_GAP, HERO_W, HERO_H, BASE, MOVES, CATS, TREATS, VILLAINS, VILLAIN_ORDER, HAZARDS, ROOMS, HOUSE, RECIPES,
+        TITLE, STEP, G, FLOOR_GAP, HERO_W, HERO_H, BASE, MOVES, CATS, TREATS, VILLAINS, VILLAIN_ORDER, villainsFor, HAZARDS, ROOMS, HOUSE, RECIPES,
         mulberry, rnd, pick, clamp, moves, heroPool, treatsFor, friendFor, stagesFor, season,
         segY, onSeg, segBelow, layout, stageLevel, weakReach,
         newBody, stepBody, jumpArc, reachAt, newHazard, stepHazard, touches, edgesFor, plan, finishable,

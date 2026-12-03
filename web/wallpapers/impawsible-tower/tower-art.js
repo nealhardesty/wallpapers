@@ -226,6 +226,139 @@ const TowerArt = (() => {
             };
             return { idle: make(false), throw: make(true) };
         },
+        // A rubber duck in a pirate's hat, an eyepatch, afloat on bathwater
+        quackers() {
+            const pal = { y: '#fcd800', Y: '#d8a000', o: '#f88818', O: '#c05808', k: '#140c1c', h: '#2c2838', w: '#fcfcfc', e: '#140c1c', c: '#a8e4fc', C: '#58a8d8', g: '#fcc800' };
+            const rows = [
+                '....hhhhh.......', '...hhwhhhh......', '.ghhhhhhhhhg....', '...yyyyyyy......', '..ykkyyyyyy.....', 'ookkkyyyyyy.....',
+                'oOOyyyeyyyy.....', '...yyyyyyy....Y.', '....yyyyyyyyyYY.', '..yyyyyyyyyyyyY.', '.yyyywyyyyyyyyY.', '.yyyyyYYyyyyyyY.',
+                '.Yyyyyyyyyyyyyy.', '..YYyyyyyyyyyYY.', '...YYYYYYYYYYY..', 'c.cc.cCcc.cc.cC.'];
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp(rows, pal, 1, 3);
+                g.set(7, 9, '#fcfcfc');
+                if (up) g.stamp(['.cc.', 'cwcc', 'cccC', '.CC.'], pal, 0, 7);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A chrome toaster with a tiny crown and a terrible temper
+        toaster() {
+            const pal = { c: '#c8c8d8', C: '#888898', w: '#fcfcfc', k: '#140c1c', t: '#e8c078', T: '#a86c30', y: '#fcc800', r: '#e83030', R: '#a81818' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                const lift = up ? 3 : 0;
+                g.stamp(['tTt', 'ttt', 'ttt'], pal, 3, 5 - lift);
+                g.stamp(['tTt', 'ttt', 'ttt'], pal, 11, 5);
+                g.stamp(['y.y.y', 'yyyyy'], pal, 6, 2);
+                g.stamp([
+                    '.ccCcccccccCccc.', 'cwwccccccccccccC', 'cwkkcccccckkcccC', 'cccwkcccckwcccrC', 'cccwkcccckwcccRC', 'ccccccccccccccrC',
+                    'cccckkkkkkccccCC', 'ccckccccccckcccC', 'cccccccccccccccC', 'CCCCCCCCCCCCCCCC', '.kk..........kk.'], pal, 1, 8);
+                if (up) { g.set(2, 1, '#fcfcfc'); g.set(5, 0, '#fcfcfc'); }
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A red jelly in a spiked helmet, with a curled moustache, on a plate
+        wobble() {
+            const pal = { r: '#d83020', R: '#901410', l: '#f88850', k: '#140c1c', K: '#3c3c4c', y: '#fcc800', w: '#fcfcfc', m: '#5c3418', p: '#e8e8f0', P: '#a8a8b8' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '.......y........', '.......K........', '.....KKKKK......', '....KKyKKKK.....', '....rrrrrrr.....', '...rlrrrrrrr....',
+                    '...rlwkrrwkr....', '..rrlrrrrrrrr...', '..mmmmrrmmmmr...', '.mrrrmmmmrrrmr..', '.rlrrrrrrrrrrR..', 'rrlrrrrrrrrrrRR.',
+                    'rrrrrrrrrrrrRRR.', 'pppppppppppppppp', '.PPPPPPPPPPPPPP.'], pal, 1, 4);
+                if (up) g.stamp(['.ll.', 'lrrR', 'rrRR', '.RR.'], pal, 0, 5);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A garden gnome in a general's coat, medals and a trowel for a sword
+        gnome() {
+            const pal = { r: '#e83030', R: '#a81818', s: '#f8c8a0', k: '#140c1c', n: '#e87848', w: '#fcfcfc', W: '#c8c8d4', b: '#3c58c8', B: '#1c2c88', y: '#fcc800', g: '#a8a8b8', h: '#7c4c20', K: '#3c2c1c' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '.......r........', '......rr........', '......rRr.......', '.....rrrr.......', '....rrrrRr......', '...rrrrrrrr.....',
+                    '...ssssss.......', '...skssks.......', '..nnssssss......', '..nwwwwwww......', '..wwwwwwwww.....', '.bwwwwwWwwbb....',
+                    '.bbwwwwwbbyb....', '.bbbwWwbbbbb....', '..bbbbbbbBB.....', '..KK....KK......'], pal, 2, 3);
+                if (up) g.stamp(['gg', 'gg', '.h', '.h'], pal, 0, 9);
+                else g.stamp(['h', 'h', 'g', 'g'], pal, 14, 13);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A grumpy china teapot, blue pattern, steaming at the spout
+        grumbleton() {
+            const pal = { w: '#fcfcfc', W: '#c8c8d8', b: '#3c58c8', B: '#1c2c88', k: '#140c1c', y: '#fcc800', m: '#787888' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '.......bb.......', '.....wwwwww.....', '....bbbbbbbb....', '...wwwwwwwwww...', '..wkkwwwwwkkww..', 'W.wwkwwwwkwwwwbb',
+                    'wWwwwkwwkwwwwwwb', '.wWwwmmmmmwwwwwb', '.wwwwwwwwwwwwwwb', '..wbwbwbwbwbwwbb', '..wwwwwwwwwwwW..', '...WWWWWWWWWW...',
+                    '....bbbbbbbb....'], pal, 1, 6);
+                if (up) g.stamp(['.W.W', 'W.W.', '.W.W'], pal, 0, 3);
+                else g.stamp(['.W', 'W.'], pal, 0, 4);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A grand moth in pearls, feathery antennae, wings spread
+        mothington() {
+            const pal = { a: '#5c5040', m: '#d8ccb0', M: '#a89c80', f: '#f0e8d0', k: '#140c1c', p: '#fcfcfc', o: '#c88848' };
+            const body = half([
+                '.a......', '..a.....', '...a.ff.', '....ffff', 'mm..fkff', 'mmm.ffff', 'mMmmffff', 'mMoMpfpf',
+                'mmMmmfff', '.mmmmfff', '..mmmfff', '...mm.ff', '.....f.f']);
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp(body, pal, 1, 6);
+                if (up) { g.stamp(['m.m', '.k.'], pal, 0, 3); }
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A nutcracker soldier in a tall black hat; his jaw drops to clack
+        nutcracker() {
+            const pal = { k: '#140c1c', y: '#fcc800', s: '#f8c8a0', n: '#e83030', w: '#fcfcfc', J: '#e8e8f0', r: '#c81818', R: '#881010', b: '#3c58c8', g: '#a8a8b8' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '....kkkkkk......', '....kkkkkk......', '....kkykkk......', '....yyyyyy......', '....ssssss......', '....skssks......',
+                    '...wssnnssw.....', '...wwssssww.....', up ? '...wwkkkkww.....' : '...wwJJJJww.....', up ? '...wwJJJJww.....' : '....wJJJJw......', '...rrrrrrrr.....', '..rrryyyrrrr....',
+                    '..srryyyrrs.....', '...rrrrrrr......', '...bb..bb.......', '...kk..kk.......'], pal, 2, 3);
+                g.line(14, 9, 14, 17, '#a8a8b8'); g.set(14, 18, '#fcc800');
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A snowman in a top hat and scarf, carrot nose, twig arms
+        slush() {
+            const pal = { k: '#2c2838', r: '#e83030', w: '#fcfcfc', W: '#a8c8e8', o: '#f88818', b: '#7c4c20' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '.....kkkk.......', '.....kkkk.......', '.....rrrr.......', '....kkkkkk......', '.....wwww.......', '....wkwwkw......',
+                    '.oooowwwww......', '....wkwkwW......', '.....wwwW.......', '....rrrrrr......', up ? '...wwwwrrww..b..' : 'b..wwwwrrww..b..', up ? '.bwwwwwrwwwwb...' : '.bwwwwwrwwwwb...',
+                    '..wwwkwwwwwww...', '..wwwwwwwwwwW...', '..wwwkwwwwwWW...', '...wwwwwwwWW....'], pal, 2, 3);
+                if (up) g.stamp(['.ww.', 'wwwW', '.WW.'], pal, 0, 9);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A jack-o'-lantern in a jester's cap, bells on, diamonds below
+        jester() {
+            const pal = { o: '#f88818', O: '#c05808', k: '#140c1c', y: '#fce040', g: '#38a838', G: '#187818', p: '#7838a8', P: '#48186c', b: '#fcd800' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    'b.............b.', '.pp..........gg.', '..ppP......Ggg..', '...pppPgGggg....', '....oooGoooo....', '...oooooooooo...',
+                    '..ooykoooykooo..', '..oooooOooooOo..', '..okykykykykoO..', '...oooooooooo...', '....pgpgpgpg....', '...gpgpgpgpgp...',
+                    '...pgpgpgpgpg...', '....gpgpgpgp....', '....kk...kk.....', '...kkk...kkk....'], pal, 1, 3);
+                if (up) g.stamp(['.w.', 'yyy', 'ooo'], { w: '#fcfcfc', y: '#fcd800', o: '#f88818' }, 0, 9);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
     };
 
     // ---- Hazards, treats, power-ups ---------------------------------------------------
@@ -264,6 +397,27 @@ const TowerArt = (() => {
         henchvac: [{ pal: { r: '#e83030', R: '#a81818', g: '#a8a8b8', k: '#2c2838', y: '#fcc800' }, rows: ['....kk....', '...rrrr...', 'gggrrrrRRy', 'gkkkkkkkk.', '.k....k...'] }],
         swoop: [{ pal: { k: '#1c1c2c', w: '#fcfcfc', b: '#3c78c8', y: '#585858' }, rows: ['bb.........bb', '.bbk.....kbb.', '..bkkkkkkkb..', '...kwwwkkkk..', 'yykkk..kkkkkk', '...........kk'] },
             { pal: { k: '#1c1c2c', w: '#fcfcfc', b: '#3c78c8', y: '#585858' }, rows: ['.............', '...kkkkkkk...', 'yykkwwwkkkkkk', '.bbkkkk..bbkk', 'bb.........bb'] }],
+        // The newer villains' hazards
+        cannonbubble: [{ pal: { c: '#a8e4fc', C: '#58a8d8', w: '#fcfcfc' }, rows: ['.cccc.', 'cwwccc', 'cwcccc', 'ccccCC', 'cccCCC', '.CCCC.'] },
+            { pal: { c: '#a8e4fc', C: '#58a8d8', w: '#fcfcfc' }, rows: ['.cccc.', 'cccwwc', 'ccccwc', 'CCcccc', 'CCCccc', '.CCCC.'] }],
+        soap: [{ pal: { s: '#a8f0c8', S: '#58c898', w: '#e8fcf0' }, rows: ['.wsss.', 'wssSss', 'sssssS', '.SSSS.'] }],
+        toast: [{ pal: { t: '#a86c30', b: '#e8c078', T: '#7c4c20' }, rows: ['.tttt.', 'tbbbbt', 'tbbbbt', 'tbbbbT', '.TTTT.'] },
+            { pal: { t: '#a86c30', b: '#e8c078', T: '#7c4c20' }, rows: ['.ttttt', 'tbbbbT', 'tbbbbT', '.TTTTT'] }],
+        jam: [{ pal: { r: '#c81830', R: '#f86848', k: '#7c0c18' }, rows: ['..rr...', '.rRrrr.', 'rrrrrkr', '.rrkrr.'] }],
+        jelly: [{ pal: { g: '#58d858', l: '#b8fcb8', G: '#289828' }, rows: ['.gggg.', 'glgggg', 'glgggG', 'ggggGG', '.GGGG.'] },
+            { pal: { g: '#58d858', l: '#b8fcb8', G: '#289828' }, rows: ['.gggg..', 'glggggg', 'ggggGGG', '.GGGGG.'] }],
+        pot: [{ pal: { o: '#d86838', O: '#a84818', g: '#38b838', G: '#187818' }, rows: ['.g.gg.', '..gG..', 'oooooo', '.oooO.', '.ooOO.', '..OO..'] },
+            { pal: { o: '#d86838', O: '#a84818', g: '#38b838', G: '#187818' }, rows: ['.o....', 'ooo..g', 'oooOGg', 'ooOO.g', '.OO...'] }],
+        droplet: [{ pal: { c: '#58b8fc', w: '#e8f8fc' }, rows: ['.c.', 'ccc', 'cwc', '.c.'] }],
+        steam: [{ pal: { w: '#e8e8f0', W: '#b8b8c8' }, rows: ['.ww.w', 'wwwww', 'wWwwW', '.WW..'] }, { pal: { w: '#e8e8f0', W: '#b8b8c8' }, rows: ['w.ww.', 'wwwww', 'WwwWw', '..WW.'] }],
+        sugar: [{ pal: { w: '#fcfcfc', W: '#c8c8d8' }, rows: ['www', 'wwW', 'wWW'] }],
+        loopmoth: [{ pal: { m: '#d8ccb0', M: '#a89c80', k: '#3c3830', a: '#5c5040' }, rows: ['a.....a', '.a...a.', 'mm.k.mm', 'mMmkmMm', '.mmkmm.', '..m.m..'] },
+            { pal: { m: '#d8ccb0', M: '#a89c80', k: '#3c3830', a: '#5c5040' }, rows: ['.a...a.', '..a.a..', '...k...', 'mmmkmmm', 'MMmkmMM', '..m.m..'] }],
+        dustcloud: [{ pal: { g: '#c8c8d4', G: '#888898' }, rows: ['.gg.g.', 'gggggg', 'gGggGg', '.GGgG.'] }],
+        walnut: [{ pal: { b: '#c89858', B: '#8c6430' }, rows: ['.bbbb.', 'bBbBbb', 'bbBbBb', 'bBbbBb', '.bbbb.'] },
+            { pal: { b: '#c89858', B: '#8c6430' }, rows: ['.bbbb.', 'bbBbBb', 'bBbBbb', 'bbBbbB', '.bbbb.'] }],
+        snowball: [{ pal: { w: '#fcfcfc', W: '#a8c8e8' }, rows: ['.www.', 'wwwwW', 'wwwWW', '.WWW.'] }, { pal: { w: '#fcfcfc', W: '#a8c8e8' }, rows: ['.wwW.', 'wwwWW', 'wwwwW', '.wWW.'] }],
+        candycorn: [{ pal: { w: '#fcfcfc', o: '#f88818', y: '#fcd800' }, rows: ['..w..', '.www.', '.ooo.', 'ooooo', 'yyyyy'] }],
         // Treats (the villain's haul)
         fishcracker: [{ pal: { o: '#f89838', O: '#c86818', k: '#140c1c' }, rows: ['..ooo..o', '.ooooooo', 'okooooo.', '.ooooOOo', '..OOO..O'] }],
         tuna: [{ pal: { c: '#c8c8d8', C: '#888898', b: '#3c78d8', y: '#fcd800' }, rows: ['.cccccc.', 'Cccccccc', 'bbbbbbbb', 'bbyyybbb', 'bybbbybb', 'CCCCCCCC'] }],

@@ -1398,6 +1398,27 @@ const STAGE_CHECKS = {
             if (await evaluate(`localStorage.getItem('wp:impawsible-tower')`) !== '{"configVersion":1}') record('a key or a game changed the settings');
             return true;
         }],
+        ['every villain: its card, its own hazards and its exit draw; the seasonal ones come round only in season', async () => {
+            if (!await stageWith('impawsible-tower', { configVersion: 1, room: 'kitchen' }, '&seed=7&date=2026-06-20')) return record('not ready');
+            const keys = await evaluate('TowerLogic.VILLAIN_ORDER');
+            for (const k of keys) {
+                await evaluate(`(m => { m.applySettings({ ...m.config, villain: '${k}' }); const g = m.game; g.phase = 'card'; g.phaseT = 0; g.banner = null; })(WP.stage.manager)`);
+                await sleep(160);
+                await shoot(`impawsible-tower-villain-${k}`);
+                const thrown = await evaluate(`(m => { const g = m.game; g.phase = 'play'; g.hazards = []; for (const [kind] of TowerLogic.VILLAINS['${k}'].spawn) g.throwHazard(kind); return [...new Set(g.hazards.map(z => z.k))]; })(WP.stage.manager)`);
+                const own = await evaluate(`TowerLogic.VILLAINS['${k}'].spawn.map(([h]) => h)`);
+                if (!own.every(h => thrown.includes(h))) record(`${k} threw ${thrown.join(', ')} of ${own.join(', ')}`);
+                await sleep(250);
+                await evaluate(`(m => { const g = m.game; g.hero.x = g.villain.x - 10; g.reachTop(); })(WP.stage.manager)`);
+                await sleep(1300);
+                if (keys.indexOf(k) >= 7) await shoot(`impawsible-tower-flee-${k}`);
+            }
+            const months = await evaluate(`({ june: TowerLogic.villainsFor(5), dec: TowerLogic.villainsFor(11), oct: TowerLogic.villainsFor(9) })`);
+            if (months.june.some(k => ['nutcracker', 'slush', 'jester'].includes(k)) || !months.dec.includes('nutcracker') || !months.oct.includes('jester')) record(`in season: ${JSON.stringify(months)}`);
+            if (await evaluate(`localStorage.getItem('wp:impawsible-tower')`) !== '{"configVersion":1,"room":"kitchen"}') record('the villain parade saved something');
+            console.log(`    impawsible-tower: ${keys.length} villains drawn, each throwing its own`);
+            return true;
+        }],
         ['December: the Christmas tree, garland and tinsel, the star and the lights; October: pumpkins and bats', async () => {
             if (!await stageWith('impawsible-tower', { configVersion: 1 }, '&seed=7&date=2026-12-20')) return record('not ready in December');
             const tree = await evaluate(`(m => ({ room: m.game.room, garland: m.game.level.segs.filter(s => s.garland).length, tinsel: m.game.level.climbs.filter(c => c.kind === 'tinsel').length, star: !!m.painted.deco.star, twinkles: m.painted.deco.twinkles.length, lights: m.painted.deco.lights.length, season: m.painted.deco.season }))(WP.stage.manager)`);

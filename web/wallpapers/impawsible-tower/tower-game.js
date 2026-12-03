@@ -23,7 +23,7 @@ const TowerGame = (() => {
         easy: { spawn: 0.75, speed: 0.9, forgive: 2.5, miss: 0.03, look: 3 },
         normal: { spawn: 1, speed: 1, forgive: 1, miss: 0.06, look: 3 },
         hard: { spawn: 1.4, speed: 1.15, forgive: 0, miss: 0.08, look: 4 },
-        impawsible: { spawn: 1.9, speed: 1.3, forgive: -1, miss: 0.1, look: 5, lives: 3 },
+        impawsible: { spawn: 2.1, speed: 1.35, forgive: -1.5, miss: 0.16, look: 6, lives: 3 },
     };
     const LIVES = 9;           // cats have nine; everyone else borrows them
     const LIVES_WORDS = { 1: 'ONE', 2: 'TWO', 3: 'THREE', 4: 'FOUR', 5: 'FIVE', 6: 'SIX', 7: 'SEVEN', 8: 'EIGHT', 9: 'NINE' };
@@ -81,6 +81,8 @@ const TowerGame = (() => {
             this.newGame();
         }
 
+        // The villains in rotation now (the seasonal ones only in season)
+        villainsNow() { return T.villainsFor(this.date.getMonth()); }
         get diff() { return DIFFICULTY[this.config.difficulty] || DIFFICULTY.normal; }
         // Hazard density (0 to 2): how many the villain throws, and how often
         get hazardRate() { const d = Number(this.config.hazardDensity); return Number.isFinite(d) ? Math.max(0, d) : 1; }
@@ -93,10 +95,10 @@ const TowerGame = (() => {
             this.gameNo++;
             this.stats.games++;
             if (c.villain && c.villain !== 'rotate' && T.VILLAINS[c.villain]) this.villainKey = c.villain;
-            else this.villainKey = T.VILLAIN_ORDER[(this.villainTurn++) % T.VILLAIN_ORDER.length];
+            else { const now = this.villainsNow(); this.villainKey = now[(this.villainTurn++) % now.length]; }
             this.stats.villains.push(this.villainKey);
             this.pickHero();
-            this.stages = T.stagesFor(c.room, this.r, this.date.getMonth(), c.xmasTree !== false);
+            this.stages = T.stagesFor(c.room, this.r, this.date.getMonth(), c.xmasTree !== false, T.VILLAINS[this.villainKey].home);
             this.stageNo = 0;
             this.score = 0;
             this.lives = this.startLives;
@@ -449,6 +451,14 @@ const TowerGame = (() => {
                         const y = floorY(f + 1) + 2;
                         this.add(kind, x, y, fromLeft ? 1 : -1, { baseY: y, x0: x, span: L.W + 20, depth: Math.max(10, floorY(f) - y - 12) });
                     } else this.add(kind, x, floorY(f) - 8 - this.rand(0, 6), fromLeft ? 1 : -1, { baseY: floorY(f) - 8 - this.rand(0, 6) });
+                    break;
+                }
+                case 'rise': {
+                    // Steam: from the hero's floor or the one below, never right underfoot
+                    const f = T.clamp(heroFloor - (this.r() < 0.4 ? 1 : 0), 0, L.F);
+                    let x = this.rand(8, L.W - 8);
+                    if (Math.abs(x - this.hero.x) < 24) x = T.clamp(this.hero.x + (x < this.hero.x ? -30 : 30), 8, L.W - 8);
+                    this.add(kind, x, floorY(f) - 4, 1, {});
                     break;
                 }
                 case 'patrol': {

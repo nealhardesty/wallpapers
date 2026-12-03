@@ -221,10 +221,11 @@ class ImpawsibleTowerAnimationManager {
     save() { WP.settings.save(this.config); }
 
     nextVillain() {
-        const order = TowerLogic.VILLAIN_ORDER;
+        // In turn through the villains in rotation now (the seasonal ones in season)
+        const order = this.config.villain === 'rotate' ? this.game.villainsNow() : TowerLogic.VILLAIN_ORDER;
         const i = (order.indexOf(this.game.villainKey) + 1) % order.length;
-        if (this.config.villain !== 'rotate') { this.config = { ...this.config, villain: order[i] }; this.save(); }
-        this.game.villainTurn = order.indexOf(order[i]);
+        if (this.config.villain !== 'rotate') { this.config = { ...this.config, villain: order[i] }; this.save(); this.game.config = this.config; }
+        this.game.villainTurn = i;
         this.game.newGame();
         return TowerLogic.VILLAINS[this.game.villainKey].name;
     }
@@ -475,8 +476,10 @@ class ImpawsibleTowerAnimationManager {
         }
         let img = face > 0 ? (throwing ? art.throwL : art.idleL) : (throwing ? art.throw : art.idle);
         let bob = Math.floor(t * 3) % 2;
+        let look = null, rot = 0;
         if (v.mode === 'flee') {
             const k = G.phaseT, side = L.goal.side;
+            const toward = side > 0 ? art.idleL : art.idle;
             switch (TowerLogic.VILLAINS[G.villainKey].gag) {
                 case 'disguise': x = v.flee.x + side * k * 22; bob = Math.floor(k * 8) % 2; break;
                 case 'battery': x = v.flee.x + side * Math.max(0, k - 0.8) * 12; if (Math.floor(k * 4) % 2) this.px('#f83838', x, y - 22, 3, 3); break;
@@ -485,10 +488,35 @@ class ImpawsibleTowerAnimationManager {
                 case 'raspberry': x = v.flee.x + side * k * 40; y = v.flee.y - Math.max(0, 90 * k - 60 * k * k); break;
                 case 'shiny': x = v.flee.x + side * k * 30; y = v.flee.y - k * k * 40; img = this.bank.sprite('swoop', Math.floor(k * 8) % 2); break;
                 case 'poof': if (k > 0.6) { img = null; } break;
+                case 'sink': y = v.flee.y + Math.max(0, k - 0.6) * 16; if (k > 2.4) img = null; break;
+                case 'popup': y = v.flee.y - Math.max(0, k - 0.8) ** 2 * 140; break;
+                case 'wobble': x = v.flee.x + Math.sin(k * 28) * 2 * Math.min(1, k) + side * Math.max(0, k - 1.2) * 34; y = v.flee.y + Math.max(0, k - 1.9) ** 2 * 120; break;
+                case 'statue': if (k < 1.6) look = 'stone'; else { img = toward; x = v.flee.x + side * (k - 1.6) * 26; y = v.flee.y - Math.abs(Math.sin(k * 9)) * 2; } break;
+                case 'boil': x = v.flee.x + Math.sin(k * 30) * Math.min(1, k); y = v.flee.y - Math.max(0, k - 1) ** 2 * 50; break;
+                case 'lamp': x = v.flee.x + Math.sin(k * 5) * 12; y = v.flee.y - k * k * 14; img = Math.floor(k * 8) % 2 ? art.throw : art.idle; break;
+                case 'march': img = Math.floor(k * 4) % 2 ? (side > 0 ? art.throwL : art.throw) : toward; x = v.flee.x + side * Math.max(0, k - 0.3) * 16; bob = Math.floor(k * 6) % 2; break;
+                case 'melt': look = 'melt'; break;
+                case 'cartwheel': x = v.flee.x + side * k * 34; y = v.flee.y - 9; rot = k * 9 * side; break;
             }
             this.drawFleeGag(x, y, k, t);
         }
-        if (img) g.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1 - (bob && v.mode !== 'flee' ? 1 : 0)));
+        if (img && rot) {
+            // Head over heels
+            g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(rot); g.drawImage(img, -img.width / 2, -img.height / 2); g.restore();
+        } else if (img && look === 'melt') {
+            // Down and down into a puddle: a carrot and two coals left on top
+            const m = Math.min(1, G.phaseT / 2.4), h = Math.max(2, Math.round(img.height * (1 - m * 0.9))), w = Math.round(img.width + m * 8);
+            this.px('#a8c8e8', x - 6 - m * 6, y - 1, 12 + m * 12, 2);
+            g.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 1), w, h);
+            if (m >= 1) { this.px('#f88818', x - 3, y - 3, 3, 1); this.px('#2c2838', x + 1, y - 3, 1, 1); this.px('#2c2838', x + 3, y - 2, 1, 1); }
+        } else if (img) {
+            g.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1 - (bob && v.mode !== 'flee' ? 1 : 0)));
+            // Stock still: just a garden ornament, honest
+            if (look === 'stone') {
+                const stone = this.bank.get(`stone:${G.villainKey}`, () => this.bank.fix(QuestArt.silhouette(art.idle, '#a8a8b8')));
+                g.globalAlpha = Math.min(0.75, G.phaseT * 1.5); g.drawImage(stone, Math.round(x - img.width / 2), Math.round(y - img.height + 1)); g.globalAlpha = 1;
+            }
+        }
         if (!v.burst) this.drawSack(L.goal.x + L.goal.side * 12, L.goal.seg !== undefined ? TowerLogic.segY(L.segs[L.goal.seg], L.goal.x) : v.y, t, true);
     }
 
@@ -498,6 +526,28 @@ class ImpawsibleTowerAnimationManager {
         if (gag === 'battery' && Math.floor(k * 3) % 2) this.bankText('LOW BATTERY', x, y - 30, '#f83838', 'center');
         if (gag === 'monocle') { const s = this.bank.sprite('cheese', Math.floor(k * 8) % 2); this.g.drawImage(s, Math.round(x - s.width / 2), Math.round(y - 1)); this.px('#fcc800', x + 3, y - 14 + Math.min(20, k * k * 30), 2, 2); }
         if (gag === 'raspberry') this.bankText('PBBBT!', x, y - 26, '#e83030', 'center');
+        const v = G.villain;
+        if (gag === 'sink' && k > 0.6) {
+            for (let i = 0; i < 4; i++) this.px('#a8e4fc', x - 5 + i * 3, y - 16 - ((k * 18 + i * 5) % 16), 1, 1);
+            if (k < 1.6) this.bankText('SQUEAK!', x, y - 28, '#fcd800', 'center');
+        }
+        if (gag === 'popup' && k > 0.8) {
+            // The spring it left behind, and a boing
+            for (let i = 0; i < 4; i++) this.px('#a8a8b8', v.flee.x - 3 + (i % 2) * 4, v.flee.y - 2 - i * 2, 3, 1);
+            if (k < 1.8) this.bankText('BOING!', v.flee.x, v.flee.y - 26, '#fcfcfc', 'center');
+        }
+        if (gag === 'wobble' && k > 1.9 && k < 2.8) this.bankText('BLORP!', v.flee.x, v.flee.y - 20, '#d83020', 'center');
+        if (gag === 'boil') {
+            for (let i = 0; i < 3; i++) this.px('#e8e8f0', x - 9 - i * 2, y - 14 - i * 3 - ((k * 12) % 3), 2, 2);
+            if (k > 0.5 && k < 2) this.bankText('WHEEEE!', x, y - 28, '#fcfcfc', 'center');
+        }
+        if (gag === 'lamp') {
+            // The lamp she just can't resist, glowing above
+            const lx = v.flee.x, ly = Math.max(6, v.flee.y - 54);
+            this.g.globalAlpha = 0.25 + 0.15 * Math.sin(t * 6); this.px('#fce878', lx - 7, ly - 4, 14, 10); this.g.globalAlpha = 1;
+            this.px('#5c5040', lx, ly - 8, 1, 4); this.px('#e8c048', lx - 3, ly - 4, 7, 3); this.px('#fcfcfc', lx - 1, ly - 1, 3, 2);
+        }
+        if (gag === 'cartwheel' && Math.floor(k * 8) % 2) { this.px('#fcd800', x - 8, y - 6, 1, 1); this.px('#fcd800', x + 8, y - 12, 1, 1); this.bankText('JINGLE!', x, y - 22, '#fcd800', 'center'); }
         if (gag === 'poof') {
             if (k > 0.6 && k < 0.7 && !this.poofed) { this.poofed = true; G.burst(x, y - 8, 'dust', 16); }
             if (k < 0.5) this.poofed = false;
@@ -517,7 +567,10 @@ class ImpawsibleTowerAnimationManager {
         const fr = n > 1 ? (z.m === 'roll' ? Math.floor(Math.abs(z.x) / 4) : Math.floor(t * 8)) % n : 0;
         let img = b.sprite(z.k, fr);
         if (z.dir > 0 && ['train', 'windup', 'henchvac', 'swoop', 'stinksock'].includes(z.k)) img = b.get(`flip:${z.k}:${fr}`, () => QuestArt.flipCanvas(img));
-        const w = img.width, h = img.height;
+        // A snowball grows as it rolls
+        const grow = TowerLogic.HAZARDS[z.k].grow && z.m === 'roll' ? z.r / TowerLogic.HAZARDS[z.k].r : 1;
+        const w = Math.round(img.width * grow), h = Math.round(img.height * grow);
+        if (grow !== 1) { g.drawImage(img, Math.round(z.x - w / 2), Math.round(z.y - h / 2), w, h); return; }
         let y = z.y;
         if (z.m === 'peel' || z.rest >= 0) y = z.y + z.r - h / 2 + 1;
         g.drawImage(img, Math.round(z.x - w / 2), Math.round(y - h / 2));

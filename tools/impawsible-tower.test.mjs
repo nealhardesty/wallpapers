@@ -161,13 +161,68 @@ test('the villains take turns, a different one each game; a fixed one stays', ()
     const seen = [g.villainKey];
     for (let i = 0; i < 9; i++) { g.newGame(); seen.push(g.villainKey); }
     for (let i = 1; i < seen.length; i++) assert.notEqual(seen[i], seen[i - 1]);
-    assert.equal(new Set(seen.slice(0, 7)).size, 7, 'all seven before any comes back');
+    assert.equal(new Set(seen.slice(0, 7)).size, 7, 'seven in a row, all different');
+    const june = T.villainsFor(5), all = [];
+    const r = game();
+    for (let i = 0; i < june.length * 2; i++) { r.newGame(); all.push(r.villainKey); }
+    assert.equal(new Set(all.slice(0, june.length)).size, june.length, `all ${june.length} in season before any comes back`);
     const f = game({ villain: 'magpie' });
     f.newGame();
     assert.equal(f.villainKey, 'magpie');
     for (const [k, v] of Object.entries(T.VILLAINS)) {
         assert.ok(v.spawn.every(([h]) => T.HAZARDS[h]), `${k}'s hazards exist`);
         assert.ok(v.taunts.length >= 4 && v.flee && v.intro && v.gag, `${k} has its lines and its exit`);
+    }
+});
+
+test('the villains: each with its lines, its exit and its own hazards thrown; the seasonal ones only in season; a home room favoured; every one beaten', () => {
+    const GAGS = ['disguise', 'battery', 'monocle', 'insideout', 'raspberry', 'shiny', 'poof', 'sink', 'popup', 'wobble', 'statue', 'boil', 'lamp', 'march', 'melt', 'cartwheel'];
+    assert.ok(T.VILLAIN_ORDER.length >= 15, `${T.VILLAIN_ORDER.length} villains`);
+    assert.equal(new Set(T.VILLAIN_ORDER.map(k => T.VILLAINS[k].gag)).size, T.VILLAIN_ORDER.length, 'every villain leaves its own way');
+    for (const k of T.VILLAIN_ORDER) {
+        const v = T.VILLAINS[k];
+        assert.ok(GAGS.includes(v.gag), `${k}'s exit is drawn`);
+        assert.ok(!v.home || T.HOUSE.includes(v.home), `${k}'s home is a room`);
+        // Every hazard on its list, thrown by it, comes into play
+        for (const [kind] of v.spawn) {
+            const g = game({ villain: k, hazardDensity: 1 });
+            g.phase = 'play'; g.hazards = [];
+            g.throwHazard(kind);
+            assert.ok(g.hazards.some(z => z.k === kind), `${k} throws ${kind}`);
+            const z = g.hazards.find(z => z.k === kind);
+            for (let i = 0; i < 600 && !z.dead; i++) T.stepHazard(z, g.level, T.STEP, { x: g.hero.x, seg: g.hero.seg });
+            assert.ok(Number.isFinite(z.x) && Number.isFinite(z.y), `${kind} moves sensibly`);
+        }
+        // And over a minute of play, its hazards are what comes at the hero
+        const g = game({ villain: k, room: 'library', distractions: false });
+        const kinds = new Set();
+        run(g, 60, g => { for (const z of g.hazards) kinds.add(z.k); });
+        assert.ok(v.spawn.some(([h]) => kinds.has(h)), `${k} threw nothing of its own in a minute (${[...kinds]})`);
+    }
+    // The seasonal ones only in season
+    const seasonal = T.VILLAIN_ORDER.filter(k => T.VILLAINS[k].months);
+    assert.ok(seasonal.length >= 3);
+    assert.ok(!T.villainsFor(5).some(k => seasonal.includes(k)), 'none in June');
+    assert.ok(T.villainsFor(11).includes('nutcracker') && T.villainsFor(11).includes('slush') && !T.villainsFor(11).includes('jester'), 'December');
+    assert.ok(T.villainsFor(0).includes('slush') && !T.villainsFor(0).includes('nutcracker'), 'January keeps the snowman');
+    assert.ok(T.villainsFor(9).includes('jester') && !T.villainsFor(9).includes('slush'), 'October');
+    const dec = game({}, { date: new Date(2026, 11, 20) }), met = new Set();
+    for (let i = 0; i < 40; i++) { dec.newGame(); met.add(dec.villainKey); }
+    assert.ok(met.has('nutcracker') && met.has('slush') && !met.has('jester'), `December's rotation: ${[...met]}`);
+    const jun = game(), metJ = new Set();
+    for (let i = 0; i < 40; i++) { jun.newGame(); metJ.add(jun.villainKey); }
+    assert.ok(!seasonal.some(k => metJ.has(k)), 'June\'s rotation has no seasonal villain');
+    assert.equal(game({ villain: 'jester' }).villainKey, 'jester', 'but the setting can pick one any time');
+    // A home room, favoured when the game tours the house
+    let home = 0;
+    const duck = game({ villain: 'quackers' });
+    for (let i = 0; i < 60; i++) { duck.newGame(); if (duck.stages.includes('bathroom')) home++; }
+    assert.ok(home > 36, `Captain Quackers leads the way through the bathroom (${home} of 60)`);
+    // Every villain's rooms stay finishable, and the autoplay beats each one
+    for (const k of T.VILLAIN_ORDER) {
+        const g = new TowerGame({ W: 180, H: 379, config: { ...defaults, villain: k }, date: new Date(2026, 5, 20), seed: 3, heroes: HEROES });
+        for (const key of ['cat', 'chonker', 'knight', 'frog']) assert.ok(T.finishable(g.level, T.moves(key, HEROES[key].speed)), `${k}: ${key} can finish`);
+        assert.ok(run(g, 240, g => g.stats.clears >= 1), `the autoplay never beat ${k}'s first room`);
     }
 });
 
@@ -271,16 +326,16 @@ test('difficulty: each step faster, busier and less forgiving; hazard density; l
     // The autoplay plays to the difficulty: more bonks the harder it gets, Im-paw-sible still cleared sometimes
     const play = difficulty => {
         const t = { clears: 0, bonks: 0, overs: 0 };
-        for (let seed = 1; seed <= 4; seed++) {
+        for (let seed = 1; seed <= 6; seed++) {
             const g = new TowerGame({ W: 180, H: 379, config: { ...defaults, difficulty }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
             let ph = g.phase;
-            run(g, 240, g => { if (g.phase !== ph && (ph = g.phase) === 'gameover') t.overs++; });
+            run(g, 200, g => { if (g.phase !== ph && (ph = g.phase) === 'gameover') t.overs++; });
             t.clears += g.stats.clears; t.bonks += g.stats.bonks;
         }
         return t;
     };
     const easy = play('easy'), hard = play('hard'), nope = play('impawsible');
-    assert.ok(easy.bonks < hard.bonks && hard.bonks / hard.clears < nope.bonks / Math.max(1, nope.clears), JSON.stringify({ easy, hard, nope }));
+    assert.ok(easy.bonks < hard.bonks && hard.bonks < nope.bonks, `more bonks in the same time, the harder it gets: ${JSON.stringify({ easy, hard, nope })}`);
     assert.ok(nope.clears >= 2 && nope.overs >= 1, `Im-paw-sible: some clears, some honest failures ${JSON.stringify(nope)}`);
 });
 

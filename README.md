@@ -307,7 +307,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🔮 [Snow Globe](https://nealhardesty.github.io/wallpapers/?w=snow-globe) | 👆 | A painted snow globe on the windowsill (or alone on black): eleven scenes on a turntable, shake it, wind its music box, and the cat has a go too |
 | 🏝️ [Sky Island](https://nealhardesty.github.io/wallpapers/?w=sky-island) | 👆 | A pixel village on a floating island, new each load |
 | ⚔️ [Pixel Quest](https://nealhardesty.github.io/wallpapers/?w=quest) | 👆 | A self-playing 8-bit adventure; take over the hero |
-| 🐾 [Im-paw-sible Tower](https://nealhardesty.github.io/wallpapers/?w=impawsible-tower) | 👆 | A self-playing climbing game in a giant house: a villain took the treats to the top, and treats earn friends along the way; a Christmas tree to climb in December; take over with the keys, a tap, or Pixel Quest's on-screen controller (Settings → Playing along) |
+| 🐾 [Im-paw-sible Tower](https://nealhardesty.github.io/wallpapers/?w=impawsible-tower) | 👆 | A self-playing climbing game in a giant house: one of sixteen villains (a few only in season) took the treats to the top, and treats earn friends along the way; five difficulties up to Im-paw-sible; a Christmas tree to climb in December; take over with the keys, a tap, or Pixel Quest's on-screen controller (Settings → Playing along) |
 | 🌇 [Synthwave](https://nealhardesty.github.io/wallpapers/?w=synthwave) | | The endless neon drive |
 | 🚆 [Night Train](https://nealhardesty.github.io/wallpapers/?w=night-train) | | The view from a train at night |
 | 🛰️ [Satellites](https://nealhardesty.github.io/wallpapers/?w=satellites) | 👆 📡 | The real satellites crossing your sky |
