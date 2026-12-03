@@ -274,8 +274,14 @@ class ImpawsibleTowerAnimationManager {
         for (const l of d.lights) this.px(['#e83030', '#fcd800', '#38d838', '#3cbcfc'][(l.c + Math.floor(t * 1.5)) % 4], l.x, l.y, 2, 2);
         for (const k of d.twinkles) { const on = Math.sin(t * 2 + k.p) > -0.2; this.px(on ? ['#fce878', '#fc6858', '#78e878', '#78c8fc', '#fcfcfc'][k.c] : '#5c4818', k.x, k.y, 1, 1); }
         if (d.star) {
-            const s = d.star, pulse = Math.floor(t * 3) % 2;
-            this.px('#fcd800', s.x - 1, s.y - 4, 3, 9); this.px('#fcd800', s.x - 4, s.y - 1, 9, 3); this.px('#fce878', s.x - 2, s.y - 2, 5, 5); this.px('#fcfcfc', s.x, s.y - (pulse ? 6 : 5), 1, 1);
+            // The star: five points, a glint going round
+            const s = d.star, k = Math.floor(t * 4) % 4;
+            this.px('#c88800', s.x - 1, s.y - 7, 3, 15); this.px('#c88800', s.x - 7, s.y - 1, 15, 3);
+            this.px('#fcd800', s.x - 1, s.y - 6, 3, 13); this.px('#fcd800', s.x - 6, s.y - 1, 13, 3);
+            this.px('#fcd800', s.x - 3, s.y - 3, 7, 7); this.px('#fce878', s.x - 2, s.y - 2, 5, 5); this.px('#fcfcfc', s.x - 1, s.y - 1, 2, 2);
+            this.px('#fcd800', s.x - 4, s.y + 3, 2, 3); this.px('#fcd800', s.x + 3, s.y + 3, 2, 3);
+            const glint = [[0, -9], [9, 0], [0, 9], [-9, 0]][k];
+            this.px('#fcfcfc', s.x + glint[0], s.y + glint[1], 1, 1);
         }
         for (const f of d.fires) {
             if (f.kind === 'spin') { const a = t * 6; this.px('#fcfcfc', f.x + Math.cos(a) * 4, f.y + Math.sin(a) * 4, 2, 2); this.px('#e83030', f.x + Math.cos(a + 3) * 4, f.y + Math.sin(a + 3) * 4, 2, 2); continue; }
@@ -329,7 +335,9 @@ class ImpawsibleTowerAnimationManager {
         // The laser's red dot, just ahead
         if (G.power.laser > 0) {
             const dx = h.face * (10 + Math.sin(t * 5) * 4), dy = -Math.abs(Math.sin(t * 3)) * 4;
-            this.px('#f83838', h.x + dx, h.y - 2 + dy, 2, 2); this.px('#fcb8a8', h.x + dx, h.y - 2 + dy, 1, 1);
+            const lx = h.x + dx, ly = h.y - 3 + dy;
+            this.g.globalAlpha = 0.45; this.px('#f83818', lx - 2, ly - 1, 5, 3); this.px('#f83818', lx - 1, ly - 2, 3, 5); this.g.globalAlpha = 1;
+            this.px('#f80000', lx - 1, ly - 1, 3, 3); this.px('#fcfcfc', lx, ly, 1, 1);
         }
         if (h.act === 'bat' || h.distracted > 0) this.px('#fcfcfc', h.x + (Math.floor(t * 8) % 2 ? 6 : -7), h.y - 6, 1, 2);
     }

@@ -412,7 +412,8 @@ const TowerArt = (() => {
             // In the gap between two floors
             const f = Math.max(1, L.F - 2 - i);
             const wh = Math.max(16, Math.round(L.S - 14)), ww = L.room === 'attic' ? wh : Math.round(wh * 0.85);
-            const wx = Math.round(W * (nWin === 1 ? 0.5 : i ? 0.75 : 0.25) - ww / 2 + (r() - 0.5) * 30);
+            let wx = Math.round(W * (nWin === 1 ? 0.5 : i ? 0.75 : 0.25) - ww / 2 + (r() - 0.5) * 30);
+            if (L.room === 'tree') wx = Math.round(i ? W - ww - 14 : 12);
             const wy = Math.round(L.ys[f] + 6);
             if (L.room === 'tree' && Math.abs(wx + ww / 2 - W / 2) < (L.treeCone ? L.treeCone.half : 80)) continue;
             windowAt(g, fill, wx, wy, ww, wh, season, L.room, r, deco);
@@ -464,8 +465,8 @@ const TowerArt = (() => {
                     let x = 0;
                     while (x < W) {
                         const w = 2 + Math.floor(r() * 3), h = 12 + Math.floor(r() * 7);
-                        fill(shade(BOOK_COLOURS[Math.floor(r() * BOOK_COLOURS.length)], -0.35), x, y + 18 - h, w, h);
-                        if (r() < 0.3) fill(shade('#fcc800', -0.4), x, y + 18 - h + 3, w, 1);
+                        fill(mix(BOOK_COLOURS[Math.floor(r() * BOOK_COLOURS.length)], look.wall, 0.62), x, y + 18 - h, w, h);
+                        if (r() < 0.3) fill(mix('#fcc800', look.wall, 0.6), x, y + 18 - h + 3, w, 1);
                         x += w + (r() < 0.08 ? 4 : 0);
                     }
                     fill(look.wall2, 0, y + 18, W, 4);
@@ -677,7 +678,8 @@ const TowerArt = (() => {
         for (let y = top; y < base - 8; y++) {
             const k = (y - top) / (base - top);
             const tier = ((y - top) % 26) / 26;
-            const hw = Math.max(2, c.half * k * (0.82 + tier * 0.2));
+            // Never narrower than the garland it carries
+            const hw = Math.max(Math.min(32, (y - top) * 2), c.half * k * (0.82 + tier * 0.2));
             fill(tier < 0.5 ? '#186838' : '#105028', c.cx - hw, y, hw * 2, 1);
             if (tier > 0.9) { fill('#0c3c1c', c.cx - hw, y, hw * 2, 1); }
         }
@@ -692,11 +694,21 @@ const TowerArt = (() => {
             const col = ['#e83030', '#fcc800', '#3c78f8', '#d8d8e8', '#a858d8'][Math.floor(r() * 5)];
             fill(col, x - 1, y, 3, 3); fill('#fcfcfc', x - 1, y, 1, 1);
         }
-        for (let i = 0; i < c.half * 1.2; i++) {
-            const y = top + 6 + r() * (base - top - 20), k = (y - top) / (base - top), x = c.cx + (r() * 2 - 1) * c.half * k * 0.85;
-            deco.twinkles.push({ x: Math.round(x), y: Math.round(y), c: i % 5, p: r() * 6 });
+        // Strings of lights swagged across the boughs, sagging between
+        let n = 0;
+        for (let y0 = top + 16; y0 < base - 14; y0 += 15) {
+            const k = (y0 - top) / (base - top), hw = c.half * k * 0.86;
+            for (let x = -hw; x <= hw; x += 5) {
+                const sag = Math.sin(((x + hw) / 22) * Math.PI) ;
+                const y = y0 + Math.abs(sag) * 4 + (x / hw) * 3;
+                fill('#0c3018', c.cx + x, y - 1, 5, 1);
+                deco.twinkles.push({ x: Math.round(c.cx + x), y: Math.round(y), c: n++ % 5, p: r() * 6 });
+            }
         }
-        deco.star = { x: Math.round(c.cx), y: Math.round(top - 4) };
+        // A skirt under the tree
+        for (let i = 0; i < c.half * 0.9; i++) fill(i % 6 < 3 ? '#a81830' : '#c82840', c.cx - c.half * 0.45 + i, base - 3, 1, 3);
+        fill('#fcfcfc', c.cx - c.half * 0.45, base - 4, c.half * 0.9, 1);
+        deco.star = { x: Math.round(c.cx), y: Math.round(top - 6) };
     }
 
     // Each tower is a tall piece of furniture: posts up the sides, a top
@@ -901,7 +913,7 @@ const TowerArt = (() => {
             const wx = Math.round(W * 0.15 + r() * W * 0.6), wy = 16;
             if (L.room !== 'tree') { for (let a = 0; a < 24; a++) fill(a % 3 ? '#187838' : '#38a858', wx + Math.cos(a / 24 * 6.28) * 6, wy + Math.sin(a / 24 * 6.28) * 6, 2, 2); fill('#e83030', wx - 2, wy + 5, 5, 3); }
         }
-        if (season === 'spring' || season === 'summer') {
+        if ((season === 'spring' || season === 'summer') && L.room !== 'tree') {
             for (const [x, y] of some(Math.ceil(L.F * 0.6))) { fill('#c86838', x, y - 4, 5, 4); fill('#38a838', x + 2, y - 7, 1, 3); const c = season === 'spring' ? ['#fcd800', '#fcfcfc', '#a858d8'][Math.floor(r() * 3)] : '#fcd800'; fill(c, x + 1, y - 9, 3, 2); fill('#f88818', x + 2, y - 9, 1, 1); }
             deco.butterflies = season === 'spring';
         }

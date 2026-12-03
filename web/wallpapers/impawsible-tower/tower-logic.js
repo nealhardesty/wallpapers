@@ -465,7 +465,7 @@ const TowerLogic = (() => {
         const GAP = nT > 1 ? 26 : 0;
         const towers = [];
         if (tree) {
-            const tw = Math.min(W - 16, Math.max(150, Math.round(W * 0.62)));
+            const tw = W < 300 ? W - 10 : Math.min(W - 16, Math.max(150, Math.round(W * 0.64)));
             towers.push({ x0: Math.round((W - tw) / 2), x1: Math.round((W + tw) / 2) });
         } else {
             const tw = (W - GAP * (nT - 1)) / nT;
@@ -626,7 +626,7 @@ const TowerLogic = (() => {
     function treeTower(L, T, r) {
         const cx = (T.x0 + T.x1) / 2, half = (T.x1 - T.x0) / 2;
         let dir = r() < 0.5 ? 1 : -1;
-        L.treeCone = { cx, half, top: L.ys[L.F] - 22, base: L.yG };
+        L.treeCone = { cx, half, top: Math.max(14, L.ys[L.F] - 26), base: L.yG };
         for (let j = 1; j <= L.F; j++) {
             const y = L.ys[j];
             const k = (y - L.treeCone.top) / (L.treeCone.base - L.treeCone.top);
