@@ -178,6 +178,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `reading-room` | reading-logic.js, reading-art.js, reading-cast.js, reading-room.js (and Christmas Village's village-logic.js, village-plates.js, village-bake.js; Harvest's harvest-sky.js) | ~2.8k lines | A grand university reading room painted by Christmas Village's method (§10.44): a fixed camera down a vaulted hall of three tiers of bookcases and galleries, books to the vault, tables under green lamps, a spine of low bookcases down the middle; the real sun as a vector through 81 panes (clerestory, skylights, the great window and the paned wall behind us), each shaft's patch on the floor and the bookcases worked out in metres and laid into the light before the sky's, the shafts in the air over the lit picture, dust in them; the camera, the sun, the windows, the beams, the light indoors, the layout, the cats' choices, and how people get about (routes round the furniture, walking with planted feet, keeping right and never through each other: `ReadingLogic`), unit-tested; follows `host.now()` (the sun, the lamps lit at dusk, the clock striking, Christmas); interactive (tap a table, a cat, the owl, the librarian, the clock, a shelf, the catalogue, a window, the fire, a chandelier, the tree, the dictionary, the armillary sphere, the glass case); keys A, P, O, L, B, M, R |
 | `humbug-lane` | humbug-logic.js, humbug-pens.js, humbug-bricks.js, humbug-art.js, humbug-places.js, humbug-cast.js, humbug-lane.js | ~2.6k lines | Interactive (tap a window, a door, a cat, a dog, a squirrel, the raccoon, the carollers, the tavern, the church's tower, the great tree, a walker, the sky; drag to push the street along); a Christmas street out of an old London that never was, passing for ever: terraces of houses, fourteen kinds of shop, taverns and works, bookshops of nine sorts, a music hall, a station, a fire station, an ice works, a children's home, a library with its lions and chestnut kiosks, with a square and its great tree, a church, a park, a tree seller's lot, a frozen canal, a covered market, almshouses, an observatory and an abbey's ruined arch coming by now and then (§10.45.8), a back street over the roofs, lit hills and mountains behind, each layer at its own pace; people, carollers, cabs, carts, a horse bus and a sleigh, cats, dogs, squirrels, a raccoon, rats and robins; one street drawn four ways (painted and brushed, toy bricks, storybook, picture-book) by four pens; the street, the frame for three framings and the far country (`HumbugLogic`), unit-tested with the art drawn by a pen that only measures; always dusk or night (only the church's clock reads `host.now()`) (§10.45) |
 | `kotoba` | kotoba-logic.js, kotoba-data.js, kotoba-art.js, kotoba.js (and data/n5.js … n1.js, loaded on demand) | ~1.7k lines, plus the decks | Japanese flashcards (§10.46): kana, kana words and sentences, sign and menu kanji drawn as the signs themselves, and JLPT N5 to N1 (off by default; generated, CC BY-SA 4.0); romaji derived from the kana; no network; idle between turns; interactive (a tap turns the card); positions kept in `host.storage`; keys N, B, H, R |
+| `nine-lives-run` | run-logic.js, run-game.js, run-art.js, nine-touch.js, nine-lives-run.js (and Pixel Quest's quest-art.js and quest-touch.js, the tower's tower-logic.js and tower-art.js) | ~4k lines | Interactive (keys, taps and drags, or the on-screen controller take over; it strolls by itself); an endless side-scrolling pixel stroll through thirteen biomes, home to Pixel Quest's lands and round: Quest's heroes (cats by default) with the tower's moves, hats, rare friends, crates of treats, six power-ups, mouse holes and other ways about, naps at the end of each stretch, nine lives, day and night by the real hour and seasonal dressing by `host.now()`; every chunk proved passable for every hero; keys N, B, H, V, T, P (§10.50) |
 
 About 1.7 MB of JavaScript in total. **Not imported:** links, weather, clocks,
 search/omniprompt, custom links, status bar, Docker/nginx, the homepage's
@@ -935,6 +936,7 @@ and the commits.
 | baseball | — | The canvas is the picture's own pixels (about 3 CSS px each on a laptop), scaled up pixelated; the park (sky, stands, crowd, turf, fence) is one bake per game, size and light, with the crowd on its feet a second; the scoreboard and all the captions are two more canvases redrawn only when their words change; a frame blits those and draws about thirty men of a dozen rectangles each. The crowd, fireworks, confetti and rain follow density |
 | wayfarer | `shadows`, `mirror` (medium) | *(Upgraded 2026-11-15, §10.38: fine scenery within 18 m of the road in the 3×3 squares about the traveller on High, 9 m on Medium, none on Low; fine houses on High only; the finest figures for the traveller and the nearest four townsfolk on High, one on Medium, none on Low; lite animals beyond 16 m, 6.5 m on Medium, always on Low; townsfolk drawn to 160, 55 and 30 m; measured 427k/206k/71k triangles a frame on an open road and 447k/223k/101k at worst in a grand city's square; the deep forest, added 2026-11-16, 445k/216k/77k in a far orbit in autumn.)* WebGL: the land as squares of triangles built on the main thread as the walk reaches them (in steps of a few things at a time, 3 ms of building a frame at most, so even a city's square never holds a frame up) and drawn in one call each. High: 7×7 near squares of 64 m inside 9×9 coarse 256 m squares, land drawn to 1040 m, shadows from a 2048² picture 110 m across. Medium: 5×5 inside 7×7, to 790 m, a fifth of the trees and a third of the small plants gone, shadows 1024² over 70 m. Low: 5×5 inside 5×5, to 530 m, half the trees and two thirds of the plants gone, the near ground 4 m to a cell instead of 2, a third fewer townsfolk, no shadows, no clouds in the water. Far squares carry houses with their trimmings left off and a third of the trees as four or ten triangles each. Everyone who moves and is in front of the camera is posed on the main thread into one buffer (2,000 to 12,000 triangles) and drawn in one call. The shadow picture holds only what stands on the ground in the squares its box touches, depth in three bytes, compiled out when shed (after fading). Triangles a frame, shadow pass included, at 1280×800 (forest at night / city by day / lake): High 307k / 278k / 204k, Medium 143k / 198k / 115k, Low 103k / 101k / 57k (on a software renderer; before the second pass it was 436k / 444k / 358k, 293k / 299k / 262k and 214k / 198k / 130k). The GPU is watched by the wallpaper itself (late frames give up shadows, then render scale to 0.4, then the outer rings of squares); software renderers start there. No WebGL: 30 slices of ground, the road and the nearest trees and houses as cut-outs, in 2D |
 | ski-run | `shadows`, `sparkle` (medium) | WebGL with instancing: 61 chunks of ground mesh at four levels of detail, built one or two a frame as the run goes by; trees as instances of 15 models, sorted into batches and culled on the main thread each frame (a few thousand), their detail distances and far thinning × density; riders and the lift stamped into one soup; one shadow map (2048 High, 1024 Medium), compiled out when shed (after fading); spray and flakes × density. The ground's grid thins by tier (113, 69 or 49 columns); far riders are stamped from plainer parts; trees are re-batched every 2 to 4 frames. About 75, 230 and 420 thousand triangles a frame on Low, Medium and High in some 100 draw calls (§10.39). The GPU is watched by the wallpaper itself, as Ice Patrol's. No WebGL: some 550 strips of slope, the trees and the riders a frame in 2D |
+| nine-lives-run | — | Drawn at its own pixels (about 208 tall, 184 across a phone held upright) and blown up in one copy; three parallax strips a biome (480 px, repeating) and each terrain chunk painted once, recoloured once per palette; a frame is a stretched sky strip, the strips, two or three chunk canvases and a few dozen sprites; critters, weather and particles scaled by an eased density; gap columns and crate lists worked out once per chunk; fixed 60 Hz steps (up to 20 catch-up); each new chunk proved one move set a step. 8.2% busy on Low, 5.3% on Medium, 9.5% on High at 4× throttle (§10.50) |
 
 #### In the panel
 
@@ -9009,6 +9011,217 @@ game's own is `TowerLogic.TITLE`.
 **Not done:** no sound; the friends don't help (they only follow); the
 autoplay's forward look ignores hazards it hasn't met yet (a bauble about
 to fall from the ceiling), which is half of why it sometimes gets bonked.
+
+### 10.50 Nine Lives Run (`nine-lives-run`, owner request, 2026-12-03; **built 2026-12-03**)
+
+An endless, side-scrolling pixel platformer in the spirit of Pixel Quest
+and Im-paw-sible Tower, as a wallpaper: a hero (a cat, unless you say
+otherwise) strolls from the garden over the backyard fences and the
+rooftops, through the park, the market and the town at night, out into
+Pixel Quest's lands and round again, for ever. No story, no bosses, no
+score to beat: a calm, ever-changing scenic run, calm enough to sit behind a
+desktop. It plays itself; the owner can take over whenever they like.
+
+It is our own game in the genre. Nothing from any particular game: no
+plumbers, mushrooms that grow you, fire flowers, invincibility stars, green
+pipes, question blocks, turtle shells, walking mushrooms, flagpoles or
+castles with a princess, and no copied layouts, music or names. What you
+bonk are yarn crates (gift boxes in December and the candy lands, urns in
+the desert, coconut crates on the islands, pumpkins in Spooky Hollow);
+what you collect are the hero's own treats; ways about are mouse holes,
+laundry chutes, garden hoses, hollow logs and hot-air balloons; a stretch
+ends with a nap on a cushion or a mat in a sunbeam.
+
+The owner's decisions: worlds a mix of home and Quest's lands, flowing
+endlessly with transitions; a leisurely stroll by default (pace setting),
+a proper platformer's pace when someone steers; no story; the whole Quest
+roster playable, cats by default, with the tower's moves; friends rare
+(one every few minutes, five at most); whimsy and living-world moments;
+day and night by the real hour and seasons by the calendar.
+
+#### 10.50.1 The journey (`run-logic.js`)
+
+- **Thirteen biomes, in order:** The Garden, Backyard Fences, Rooftops at
+  Dusk, The Park, Market Street, The Town at Night (home), then Classic
+  Meadows, Deep Woods, Sun-Baked Desert, Island Hopping, Winter Wonderland,
+  Candy Kingdom and Spooky Hollow (Quest's world themes), and round to the
+  garden. Each biome is two **stretches** of three chunks; a stretch ends in
+  a nap. In December Winter Wonderland comes round three times a loop (after
+  the rooftops and after the town too); in October Spooky Hollow twice.
+  `route` holds the journey to one biome.
+- **Each biome** has its own palette and ground (grass, fence panels, slate
+  roofs, cobbles, sand, beach, snow, frosting), blocks (a dry-stone wall,
+  wooden boxes, chimney stone, sandstone, ice, candy, mossy stone), ledges
+  (planter shelves, fence planks, gutters, awnings, branches, docks, wafers),
+  what lies in its gaps (a pond, a backyard with a kennel, a dark alley with
+  eyes, a canal, a stream, a ravine, quicksand, the sea, icy water, a cocoa
+  river, mist), three parallax strips (§10.50.5), critters, things the
+  autoplay stops for, weather and a line or two the hero says on arriving.
+- **Critters** (`FOES`; they walk, hop, fly, float, stand or pop up): Quest's
+  monsters (slime, bat, bee, sock, goose, octo, boar, mushroom, acorn, spore
+  puff, cactus, tumbleweed, sand shark, crab, snowman, penguin, gummy,
+  cupcake, gingerbread, ghost, skeleton, pumpkin head, wisp), recoloured where
+  they'd be pink, and our own: a garden snail, a beetle, a crow, a squirrel,
+  a pigeon, a moth, a runaway shopping cart, a gull. A pounce from above
+  bops one off with a treat; a cactus can't be pounced on.
+- **Power-ups** (from crates): a cardboard box worn as armour (takes one hit),
+  a balloon (floaty jumps), catnip (zoomies: faster, afterimages), a laser
+  pointer (a dash after the dot, swatting critters on the way), a treat
+  magnet (treats drift to you) and a jingle bell (critters scatter, nothing
+  hurts). The HUD shows the one in hand and its time.
+- **Ways about** (warps the planner knows): a mouse hole through a wall too
+  tall for the weakest jumper, a hollow log, a laundry chute down off a
+  roof, a garden hose that squirts you over a pond, a hot-air balloon over a
+  wide one. The pond and the balloon's lake always have stepping stones too.
+- **Seasons and the sky:** `season(date)` is the tower's. December: snow on
+  roofs and ground, Christmas lights along the houses' gables (twinkling,
+  glowing after dark), wreaths, gift-box crates at home; October: pumpkins
+  and jack-o'-lanterns on porches and in gardens, autumn trees; spring:
+  blossom and tulips; November: falling leaves. `darkness(hour)` gives the
+  sky by the real hour (night, dawn, day, golden hour, dusk); a biome's
+  `mood` is the least darkness it shows (the rooftops are always at least
+  dusk, the town and Spooky Hollow at least night). `sky: day | night`
+  overrides the clock.
+
+#### 10.50.2 The world and its proof
+
+- **Tiles** (8 px; 24 rows, the view adds sky above): ground, blocks, one-way
+  ledges, springs, crates (full and spent). The world is chunks side by side,
+  each built in its own columns and placed (`place`) into the world's.
+- **The generator** (`genChunk`, seeded) lays pieces left to right: flat
+  runs (treats, a critter, something to stop for), steps of one or two tiles,
+  gaps of two or three (with an arc of treats), ledges, rows of crates, little
+  block staircases, a spring under a high ledge of treats, and the biome's
+  way about. Chunks start and end flat at their entry and exit heights, so
+  they join; a stretch's last chunk ends with a flat run and the nap.
+- **Set pieces** (`SET_PIECES`, two per biome, named: The Vegetable Patch,
+  The Hose and the Pond, The Long Fence, Up the Shed, Chimney Row, Down the
+  Chute, The Duck Pond, The Bandstand, Awning Alley, The Fish Stall,
+  Lamplight Lane, The Clock Steps, The Balloon Field, Buttercup Hill, The
+  Hollow Log, Branch Walk, The Oasis, The Sandstone Steps, Hop Skip and a
+  Boat, The Lighthouse Breeze, The Ice Steps, The Snowy Log, Gumdrop Hops,
+  The Wafer Bridge, The Creaky Gate, The Old Oak), drawn as character maps,
+  lifted to meet the ground (which then reaches the bottom); one a stretch.
+- **Proof:** before anyone walks on it, every chunk is proved passable
+  (`passable`: the planner, start to end, in a world of that chunk with flat
+  ground either side) for every distinct move set among Quest's heroes
+  (nineteen): the current hero's first, then one move set a step, well
+  before the chunk comes into view. A failure builds it again from the next
+  seed (plain ground after ten tries, never seen). The tests and the smoke
+  test prove it again for every hero.
+
+#### 10.50.3 Physics and the planner
+
+- **Physics** (`stepBody`, fixed 60 Hz): one body on the tile grid, with the
+  tower's per-hero moves (`TowerLogic.moves`) and jumps half as high again
+  (`JUMP_K`): the cat jumps high, the chonker hops, the Maine Coon jumps
+  tallest, the frog leaps far, the robot hovers, the duck and the wizard
+  flutter, the astronaut floats. Head bonks on crates, landing on one from a
+  height pops it too; springs; one-way ledges; coyote time for a human only.
+- **The planner** (`edgesFrom`, `search`): standing spots, and the moves
+  between them: walks, walking off an edge, jumps in eight shapes (steering
+  all the way or for a while, waiting first, straight up, back) and warps.
+  Every jump and walk-off is simulated with the real physics, and only
+  counts if from a pixel and a half either side it still lands somewhere.
+  Jumps cost more than walking, so the stroll strolls. Moves are cached per
+  chunk and per move set (power-ups have their own).
+
+#### 10.50.4 The game and the autoplay (`run-game.js`)
+
+- **Nine lives**; a fall or a bump costs one, cheerfully ("SPLASH!", "I
+  MEANT TO DO THAT."), and the hero comes back blinking at the last safe
+  spot. A hundred treats bring a life back. Out of lives: a nap, "NINE NEW
+  LIVES!", and the trip begins again in the garden, friends kept.
+- **Naps:** at the end of each stretch the hero curls up on the cushion (a
+  mat in the open lands) in a sunbeam, friends curled round it, while a
+  tally counts up the stretch's treats, crates, pounces and new friends;
+  then strolls on. Anyone steering can wake it after a moment.
+- **Friends:** one joins the trail every 150 to 300 seconds of journey
+  (`friendFor` the hero's treats, as the tower picks them), five at most.
+- **The autoplay** (`think`): plans to the farthest spot ahead, detouring to
+  bonk a crate close by; follows the route, snapping to the takeoff pixel
+  before each jump; before walking on, runs the critters near it forward
+  against what it means to do (`careful`, `foresee`) and pounces, hops over,
+  waits for something moving to pass or backs off. At a stroll it stops for
+  things: sniffs flowers (sometimes sneezes), naps in sunbeams, watches a
+  butterfly (which circles its head), peers into a pond (a fish jumps),
+  chases a leaf, looks at the moon at night. Human mistakes, by difficulty:
+  now and then it looks at a cloud and strolls off an edge, or blunders into
+  a critter. A watchdog replans if it stands still too long. Pace: stroll
+  (0.45 of a run), trot (0.7), dash; a human always gets full speed.
+- **Taking over:** arrows or WASD, Space or Up to jump, Down into a mouse
+  hole or a chute (a blinking arrow shows where), Shift or X to run, Esc to
+  hand back; a tap jumps, a drag steers (up jumps, down goes in) through
+  `host.gestures`, so Android's page swipes never count ("Taps jump, drags
+  steer" turns it off). Ten quiet seconds and the stroll resumes.
+- **The on-screen controller** is Pixel Quest's shared `QuestTouch`
+  (`quest/quest-touch.js`, `nine-touch.js` gives it this game's buttons):
+  the pad walks (up jumps, down goes in), jump, run (tap on, tap off), a paw
+  to hand back to the stroll, pause, settings; `touchControls` (off by
+  default), `touchScale`, `touchPosition`, `touchSwap`, as Quest's. Pad
+  presses never reach the page; at the bottom, the play area shrinks by the
+  controller's measured height so the ground stays above it.
+- **Difficulty** like Quest's: Peaceful (critters harmless), Easy, Normal,
+  Hard (more critters, faster); `enemyDensity` 0 to 200%; game speed.
+
+#### 10.50.5 The picture (`run-art.js`, `nine-lives-run.js`)
+
+- Drawn at its own pixels, about 208 tall on a wide screen (wider), 184
+  across a phone held upright (taller, more sky), and blown up by a whole
+  number in one copy (`image-rendering: pixelated`). Heroes, hats, friends
+  and treats are composed by the tower's `TowerArt.Bank` from `QuestArt`;
+  Quest's monsters as Quest bakes them; everything new is character maps
+  traced with Quest's outline. Palettes are Quest's ten.
+- **Parallax:** three strips a biome (far, middle, near; 480 px, repeating;
+  houses with windows, skylines, mountains and a castle, a treeline and tall
+  trunks, mesas and a pyramid, the sea with sails and a lighthouse, snowy
+  peaks and cabins, candy mountains and lollipops, a haunted house and
+  graves), plus the sky and drifting clouds; `onScroll` pans them. Between
+  biomes the new scenery sweeps in from the right behind a ragged edge (the
+  near strip first), the sky crossfades, and the terrain mixes column by
+  column across the transition chunk.
+- **The living world:** birds that take off as you pass, butterflies, ducks
+  and jumping fish, washing flapping on the lines, a mail carrier who walks
+  by and says good morning, bats at dusk, fireflies at night, neighbours'
+  windows lighting one by one as the sky darkens, lamps glowing, snow
+  settling on the hero's hat (shaken off on landing), light rain under a
+  grey sky, falling petals or leaves, sand, sprinkles, mist. All scaled by
+  density.
+- **Night:** a wash over everything, then what glows: windows, lamps,
+  Christmas lights, fireflies, stars and the moon, a glint round the hero.
+- **HUD** (Hidden, Subtle by default, Full): lives, treats, the power-up and
+  its time; Full adds the biome, the stretch, steps and the friends. The
+  biome's name comes up as a banner on arriving.
+
+#### 10.50.6 Settings, keys, cost, tests
+
+- **Settings:** hero pool, look, hat, friends; pace, where (the journey or
+  one biome), sky, seasonal dressing, weather, wildlife; difficulty, critter
+  density, game speed; palette, HUD, speech bubbles; keyboard, touch, the
+  on-screen controller and its size, place and side.
+- **Keys:** N a new journey, B on to the next biome now, H next hero, V next
+  look, T next hat, P next palette.
+- **Cost** (§4.8): 8.2% busy on Low, 5.3% on Medium, 9.5% on High at 4×
+  throttle on a phone.
+- **Unit tests** (`tools/nine-lives-run.test.mjs`, 15): generated chunks
+  seeded and passable by every move set; every set piece square, reaching
+  the ground and passable at three heights; the warps (the chonker takes the
+  mouse hole); the moves; crates, the box, ledges and springs; critters
+  turning, hopping, pounced and bumped; the journey's order, transitions,
+  naps, set pieces and seasons; the sky by the hour and the moods; whole
+  journeys by the autoplay (distance, biomes, naps, acts, few lives lost,
+  every chunk proved); pace; taking over and the stroll's return; friends
+  rare and capped; nine lives and the restart; Peaceful, density 0, the
+  laser and the bell; B.
+- **Smoke** (`STAGE_CHECKS`): alive on frame one, strolling on for 150 s over
+  chunks every hero can cross; a transition between biomes; a key takes over
+  and the stroll resumes; the controller comes with its setting, a press
+  moves the hero and the ground stays above it on a phone; a nap and its
+  tally; friends rare and capped; December's lights, October's pumpkins, the
+  sky at noon, dusk and night; Game Boy is green.
+
+**Not done:** no sound; friends only follow; moving platforms (the boats
+are scenery); the planner never drops down through a ledge.
 
 ### 10.21 macOS: live desktop and screen saver (`mac/`, owner idea)
 

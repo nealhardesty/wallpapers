@@ -337,6 +337,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🎩 [Humbug Lane](https://nealhardesty.github.io/wallpapers/?w=humbug-lane) | 👆 | A Christmas street out of an old London that never ends, drawn four ways: painted, toy bricks, storybook, picture-book. Bookshops of every sort, a library with stone lions, a music hall, a station, a frozen canal and more |
 | 🎴 [Kotoba](https://nealhardesty.github.io/wallpapers/?w=kotoba) | 👆 | Japanese flashcards: kana, words, sentences, sign and menu kanji, JLPT N5 to N1 |
 | 🖼️ [Bing Image of the Day](https://nealhardesty.github.io/wallpapers/?w=bing) | 📡 | Bing's photo of the day, with its credit |
+| 🐈 [Nine Lives Run](https://nealhardesty.github.io/wallpapers/?w=nine-lives-run) | 👆 | An endless pixel stroll: a cat ambles from the garden over the fences and rooftops, through the park, the market and the town at night, out into Pixel Quest's lands and round again, sniffing flowers, bonking crates of treats and napping at the end of each stretch; day and night by the clock, lights in December; take over with the keys, a tap or the on-screen controller |
 
 Each one's full story is in SPEC.md §2 and §10.
 
