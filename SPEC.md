@@ -8781,9 +8781,28 @@ game's own is `TowerLogic.TITLE`.
   clear (the villain's exit, the sack bursting into confetti, a line), an
   intermission (the house cut away, the villain scampering up to the next
   room with the sack, the hero and friends after it), and at the end "THE
-  TREATS ARE HOME!" with the whole trail. Nine lives; out of them, the
-  villain gets away and the next one takes over. Peaceful makes bonks
-  harmless; Hard throws more, faster.
+  TREATS ARE HOME!" with the whole trail. Nine lives (the Lives setting:
+  3, 5 or 9); out of them, the villain gets away and the next one takes
+  over.
+- **Difficulty** (`DIFFICULTY`; owner, 2026-12-03: "some way to control the
+  difficulty in config just like the zelda clone"). Five steps, each
+  faster, busier and less forgiving than the last:
+
+  | Difficulty | Hazards come (× the villain's pace) | Hazard speed | Hitbox slack | Lives | Autoplay misses a hazard | Autoplay looks ahead every | Measured: bonks a clear (autoplay) |
+  |---|---|---|---|---|---|---|---|
+  | Peaceful | 0.6× | 0.85× | bonks are harmless (BOING) | setting | 2% | 3 steps | 0 |
+  | Easy | 0.75× | 0.9× | 2.5 px may brush | setting | 3% | 3 steps | 0.2 |
+  | Normal (default) | 1× | 1× | 1 px | setting | 6% | 3 steps | 1.1 |
+  | Hard | 1.4× | 1.15× | none | setting | 8% | 4 steps | 1.5 |
+  | Im-paw-sible | 1.9× | 1.3× | −1 px (a near thing counts) | three at most | 10% | 5 steps | 2.8; over 40 minutes of play 27 rooms cleared and 23 games lost, one won |
+
+  **Hazard density** (`hazardDensity`, 0 to 200%, as Quest's enemy density)
+  multiplies how often the villain and the room throw, and raises the cap
+  on hazards in play above 100%; at 0 the villain only taunts (the yarn
+  still rolls by). Difficulty, density and lives are new keys or a new
+  value, so saved settings carry over with no `configVersion` bump; Lives
+  takes effect from the next game. Every level stays finishable on every
+  setting: hazards never change the level, only the odds.
 - **Friends are earned** (`FRIENDS`, `feed`; owner, 2026-12-03: "we gain
   kitten companions wayyy too fast"). Every treat scores 100 and goes in the
   bowl (the thin gold bar under the HUD); a full bowl brings a friend with
@@ -8880,7 +8899,8 @@ game's own is `TowerLogic.TITLE`.
 - **Settings:** the hero pool, look and hat; the villain (in turn or one),
   the rooms (up through the house, or one), handmade or generated levels,
   the December tree, seasonal dressing; difficulty, game speed,
-  distractions, new friends; palette, HUD, speech bubbles; keyboard, touch
+  hazard density, lives, distractions, new friends; palette, HUD, speech
+  bubbles; keyboard, touch
   and the on-screen controller (on, size, position, sides).
 - **Keys:** N new game (the next villain), V next villain, H next hero,
   T next hat, R next room, P next palette, L a laser pointer now.
@@ -8898,7 +8918,11 @@ game's own is `TowerLogic.TITLE`.
   autoplay clearing stages at phone and desktop sizes with every kind of
   hero; friends earned (the bowl, a room's share, the cap of six, about one
   a room by default over whole games, often > now and then > rarely);
-  villains in turn; house order and the
+  difficulty (each step faster, busier and less forgiving; a one-pixel
+  brush counts on Im-paw-sible and not on Easy; lives from the setting and
+  Im-paw-sible's three; nothing thrown at 0% density and over 1.4× as much
+  at 200%; more bonks the harder it gets, and Im-paw-sible both cleared and
+  lost); villains in turn; house order and the
   December tree; taking over and the autoplay's return; the chonker, the
   coon, Peaceful and the laser; and that the autoplay gets bonked, has near
   misses and gets distracted, but mostly gets there.

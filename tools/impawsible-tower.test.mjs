@@ -242,6 +242,48 @@ test('the autoplay is human: it gets bonked now and then, has near misses, and g
     assert.ok(totals.nearMisses > 0 && totals.distractions > 0, JSON.stringify(totals));
 });
 
+test('difficulty: each step faster, busier and less forgiving; hazard density; lives; Im-paw-sible clears now and then and fails honestly', () => {
+    const order = ['peaceful', 'easy', 'normal', 'hard', 'impawsible'], D = TowerGame.DIFFICULTY;
+    assert.deepEqual(Object.keys(D), order);
+    for (let i = 1; i < order.length; i++) {
+        const a = D[order[i - 1]], b = D[order[i]];
+        assert.ok(b.spawn > a.spawn && b.speed > a.speed && b.forgive <= a.forgive && b.miss >= a.miss, `${order[i]} is harder than ${order[i - 1]}`);
+    }
+    // The hitbox: a hazard brushing the hero by a pixel counts on Hard, not on Easy
+    const brush = difficulty => {
+        const g = game({ difficulty, hero: 'cat' });
+        g.phase = 'play'; g.hero.invuln = 0;
+        const h = g.hero, z = g.add('cheese', h.x + T.HERO_W / 2 + T.HAZARDS.cheese.r, h.y - 6, 1, { air: false, seg: h.seg });
+        g.hit(z);
+        return g.lives;
+    };
+    assert.equal(brush('easy'), TowerGame.LIVES, 'Easy forgives a brush');
+    assert.equal(brush('impawsible'), 2, 'Im-paw-sible does not (three lives, one gone)');
+    // Lives: the setting, and Im-paw-sible's three at most
+    assert.equal(game({ lives: 3 }).lives, 3);
+    assert.equal(game({ lives: 5 }).lives, 5);
+    assert.equal(game({ difficulty: 'impawsible', lives: 9 }).lives, 3);
+    // Hazard density: none at 0 (the villain only taunts), about twice as many at 2
+    const thrown = hazardDensity => { const g = game({ hazardDensity, distractions: false }); let n = 0, seen = new Set(); run(g, 90, g => { for (const z of g.hazards) if (!seen.has(z.id)) { seen.add(z.id); n++; } }); return { n, taunts: g.timers.taunt }; };
+    const none = thrown(0), some = thrown(1), lots = thrown(2);
+    assert.equal(none.n, 0, 'nothing thrown at 0%');
+    assert.ok(lots.n > some.n * 1.4, `200% throws more: ${some.n} then ${lots.n}`);
+    // The autoplay plays to the difficulty: more bonks the harder it gets, Im-paw-sible still cleared sometimes
+    const play = difficulty => {
+        const t = { clears: 0, bonks: 0, overs: 0 };
+        for (let seed = 1; seed <= 4; seed++) {
+            const g = new TowerGame({ W: 180, H: 379, config: { ...defaults, difficulty }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+            let ph = g.phase;
+            run(g, 240, g => { if (g.phase !== ph && (ph = g.phase) === 'gameover') t.overs++; });
+            t.clears += g.stats.clears; t.bonks += g.stats.bonks;
+        }
+        return t;
+    };
+    const easy = play('easy'), hard = play('hard'), nope = play('impawsible');
+    assert.ok(easy.bonks < hard.bonks && hard.bonks / hard.clears < nope.bonks / Math.max(1, nope.clears), JSON.stringify({ easy, hard, nope }));
+    assert.ok(nope.clears >= 2 && nope.overs >= 1, `Im-paw-sible: some clears, some honest failures ${JSON.stringify(nope)}`);
+});
+
 test('defaults: plain values, and the hero pool reads them', () => {
     for (const v of Object.values(defaults)) assert.ok(['string', 'number', 'boolean'].includes(typeof v));
     assert.deepEqual(T.heroPool('cats', KEYS), ['cat', 'chonker', 'coon']);

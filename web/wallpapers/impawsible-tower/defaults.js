@@ -16,7 +16,9 @@ WP.defaults('impawsible-tower', {
     seasonal: true,        // pumpkins in October, lights in December...
 
     // Challenge
-    difficulty: 'normal',  // peaceful | easy | normal | hard
+    difficulty: 'normal',  // peaceful | easy | normal | hard | impawsible
+    hazardDensity: 1,      // 0 (the villain only taunts) to 2
+    lives: 9,              // 3 | 5 | 9 (Im-paw-sible allows three at most)
     gameSpeed: 1,
     distractions: true,    // yarn and string: very tempting
     friends: 'sometimes',  // often | sometimes (about one a stage) | rarely

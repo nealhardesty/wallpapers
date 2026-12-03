@@ -13,13 +13,20 @@ const TowerGame = (() => {
     const T = TowerLogic;
     const STEP = T.STEP;
 
+    // spawn: how often hazards come (× the villain's own pace); speed: how
+    // fast they move; forgive: px of a hazard that may brush the hero before
+    // it counts (below zero, a near thing counts); lives: the most a game
+    // starts with, whatever the Lives setting; miss: how often the autoplay
+    // fails to notice a hazard; look: steps between its looks ahead.
     const DIFFICULTY = {
-        peaceful: { spawn: 0.7, speed: 0.85, miss: 0.02, harmless: true },
-        easy: { spawn: 0.6, speed: 0.9, miss: 0.03 },
-        normal: { spawn: 1, speed: 1, miss: 0.06 },
-        hard: { spawn: 1.45, speed: 1.15, miss: 0.08 },
+        peaceful: { spawn: 0.6, speed: 0.85, forgive: 3, miss: 0.02, look: 3, harmless: true },
+        easy: { spawn: 0.75, speed: 0.9, forgive: 2.5, miss: 0.03, look: 3 },
+        normal: { spawn: 1, speed: 1, forgive: 1, miss: 0.06, look: 3 },
+        hard: { spawn: 1.4, speed: 1.15, forgive: 0, miss: 0.08, look: 4 },
+        impawsible: { spawn: 1.9, speed: 1.3, forgive: -1, miss: 0.1, look: 5, lives: 3 },
     };
     const LIVES = 9;           // cats have nine; everyone else borrows them
+    const LIVES_WORDS = { 1: 'ONE', 2: 'TWO', 3: 'THREE', 4: 'FOUR', 5: 'FIVE', 6: 'SIX', 7: 'SEVEN', 8: 'EIGHT', 9: 'NINE' };
     const MANUAL_IDLE = 10;    // seconds without input before the autoplay takes over again
     const TRAIL = 720;         // steps of the hero's path kept for the friends behind
     const GAP = 11;            // steps between friends in the trail
@@ -75,6 +82,9 @@ const TowerGame = (() => {
         }
 
         get diff() { return DIFFICULTY[this.config.difficulty] || DIFFICULTY.normal; }
+        // Hazard density (0 to 2): how many the villain throws, and how often
+        get hazardRate() { const d = Number(this.config.hazardDensity); return Number.isFinite(d) ? Math.max(0, d) : 1; }
+        get startLives() { return Math.min(Number(this.config.lives) || LIVES, this.diff.lives || LIVES); }
         rand(a = 0, b = 1) { return a + (b - a) * this.r(); }
 
         // ---- Games and stages --------------------------------------------------------
@@ -89,7 +99,7 @@ const TowerGame = (() => {
             this.stages = T.stagesFor(c.room, this.r, this.date.getMonth(), c.xmasTree !== false);
             this.stageNo = 0;
             this.score = 0;
-            this.lives = LIVES;
+            this.lives = this.startLives;
             this.friends = [];
             this.collected = 0;
             this.bowl = 0;
@@ -331,7 +341,7 @@ const TowerGame = (() => {
             h.flat = Math.max(0, h.flat - dt);
             this.recordTrail();
             if (this.phaseT > 1.5) {
-                if (this.lives <= 0) { this.phase = 'gameover'; this.phaseT = 0; this.banner = { text: 'OUT OF LIVES (ALL NINE)', sub: 'THE VILLAIN GETS AWAY... FOR NOW', t: 4.4 }; this.saveBest(); return; }
+                if (this.lives <= 0) { this.phase = 'gameover'; this.phaseT = 0; this.banner = { text: `OUT OF LIVES (ALL ${LIVES_WORDS[this.startLives] || this.startLives})`, sub: 'THE VILLAIN GETS AWAY... FOR NOW', t: 4.4 }; this.saveBest(); return; }
                 this.phase = 'play'; this.phaseT = 0;
                 h.invuln = 2.2; h.stun = 0; h.slipT = 0;
                 if (h.state === 'climb' || h.state === 'air') { const s = T.segBelow(this.level, h.x, h.y - 1) || this.level.segs[0]; h.state = 'ground'; h.seg = s.id; h.y = T.segY(s, h.x); }
@@ -382,14 +392,14 @@ const TowerGame = (() => {
 
         // ---- Hazards -------------------------------------------------------------------
         spawn(dt) {
-            const d = this.diff, V = T.VILLAINS[this.villainKey], L = this.level;
-            if ((this.timers.villain -= dt * d.spawn) <= 0 && this.villain.mode === 'perch') {
+            const d = this.diff, V = T.VILLAINS[this.villainKey], L = this.level, rate = d.spawn * this.hazardRate;
+            if ((this.timers.villain -= dt * rate) <= 0 && this.villain.mode === 'perch') {
                 this.timers.villain = V.every * (0.7 + this.r() * 0.6);
                 const kind = weighted(this.r, V.spawn);
                 this.throwHazard(kind);
             }
             const R = T.ROOMS[this.room];
-            if (R.hazard && (this.timers.room -= dt * d.spawn) <= 0) {
+            if (R.hazard && (this.timers.room -= dt * rate) <= 0) {
                 this.timers.room = R.hazard[1] * (0.7 + this.r() * 0.6);
                 this.roomHazard(R.hazard[0]);
             }
@@ -402,7 +412,7 @@ const TowerGame = (() => {
         add(kind, x, y, dir, extra) {
             const H = T.HAZARDS[kind];
             if (H.one && this.hazards.some(z => z.k === kind)) return null;
-            const cap = Math.max(4, Math.round(16 * this.density));
+            const cap = Math.max(4, Math.round(16 * this.density * Math.max(1, this.hazardRate)));
             if (this.hazards.length >= cap && !H.toy) return null;
             const z = T.newHazard(kind, x, y, dir, (this.r() * 4294967296) >>> 0, extra);
             z.id = this.ids++;
@@ -507,7 +517,7 @@ const TowerGame = (() => {
             if (this.phase !== 'play') return;
             // The laser's dot leads the hero into a swat
             if (this.power.laser > 0 && !H.toy && T.touches(z, h.x + h.face * 6, h.y, 6)) { this.swat(z); return; }
-            if (!T.touches(z, h.x, h.y)) {
+            if (!T.touches(z, h.x, h.y, -this.diff.forgive)) {
                 if (H.eff === 'bonk' && T.touches(z, h.x, h.y, 5) && !this.ai.near?.has(z.id)) {
                     (this.ai.near = this.ai.near || new Set()).add(z.id);
                     this.stats.nearMisses++;
@@ -736,7 +746,7 @@ const TowerGame = (() => {
             // Only look every few steps; reuse the verdict between
             ai.hold = (ai.hold || 0) - 1;
             if (ai.hold > 0 && ai.verdict && !want.commit) return ai.verdict.inp ? { ...ai.verdict.inp } : want;
-            ai.hold = 3;
+            ai.hold = this.diff.look;
             const go = want.commit ? want : { ...want };
             const horizon = want.commit && (want.commit.type === 'climb') ? Math.min(2.2, this.climbTime(want.commit) + 0.4) : 1.0;
             const tGo = this.danger(go, horizon);
