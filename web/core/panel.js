@@ -45,9 +45,11 @@
         document.head.append(element);
     });
     // settingsScripts (catalog): data the schema is built from, such as World
-    // Clock's cities, loaded first.
+    // Clock's cities, loaded first. Data two wallpapers share (Pixel Quest's
+    // art, for the tower and Nine Lives Run) loads once.
+    const shared = {};     // path → Promise
     const load = id => loaded[id] ??= (async () => {
-        for (const file of WP.entry(id)?.settingsScripts || []) await script(`wallpapers/${file}`);
+        for (const file of WP.entry(id)?.settingsScripts || []) await (shared[file] ??= script(`wallpapers/${file}`));
         for (const file of ['defaults.js', 'settings.js']) await script(`wallpapers/${id}/${file}`);
     })();
 

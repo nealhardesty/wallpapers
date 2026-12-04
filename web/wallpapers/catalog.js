@@ -483,6 +483,20 @@
           ] },
         { id: 'bing', name: 'Bing Image of the Day', icon: '🖼️', accent: '#8ab4ff', scripts: ['bing/bing.js'],
           make: host => new BingWallpaperManager(host), cost: 'none', network: ['www.bing.com'] },
+        // Nine Lives Run (SPEC §10.50): an endless side-scrolling stroll, Pixel Quest's cast, the tower's moves.
+        { id: 'nine-lives-run', name: 'Nine Lives Run', icon: '🐈', accent: '#7fd36b', background: '#3cbcfc',
+          scripts: ['quest/quest-art.js', 'impawsible-tower/tower-logic.js', 'impawsible-tower/tower-art.js',
+              'quest/quest-touch.js', 'nine-lives-run/run-logic.js', 'nine-lives-run/run-game.js', 'nine-lives-run/run-art.js', 'nine-lives-run/nine-touch.js', 'nine-lives-run/nine-lives-run.js'],
+          settingsScripts: ['quest/quest-art.js'],
+          make: host => new NineLivesRunAnimationManager(host), cost: 'low', interactive: true,
+          keys: [
+              { keys: ['n'], label: 'A new journey (from the garden)', run: m => m.newJourney() },
+              { keys: ['b'], label: 'On to the next biome', run: m => m.nextBiome() },
+              { keys: ['h'], label: 'Next hero', run: m => m.nextHero() },
+              { keys: ['v'], label: 'Next look', run: m => m.nextLook() },
+              { keys: ['t'], label: 'Next hat', run: m => m.nextHat() },
+              { keys: ['p'], label: 'Next palette', run: m => m.nextPalette() },
+          ] },
     ];
 
     // Helpers for the declared keys above; they run in the stage.

@@ -533,6 +533,26 @@
         "busy": 1.4
       }
     },
+    "nine-lives-run": {
+      "low": {
+        "fps": 20,
+        "p50": 1.2,
+        "p95": 2.1,
+        "busy": 4.8
+      },
+      "medium": {
+        "fps": 30,
+        "p50": 1.1,
+        "p95": 2,
+        "busy": 5.8
+      },
+      "high": {
+        "fps": 60,
+        "p50": 0.8,
+        "p95": 1.2,
+        "busy": 8
+      }
+    },
     "northern-lights": {
       "low": {
         "fps": 10,
