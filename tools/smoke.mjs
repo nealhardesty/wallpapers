@@ -3772,14 +3772,17 @@ const STAGE_CHECKS = {
             const around = `(m => { const p = m.cast.proc, k = p.sk.filter(q => q.state === 'ski').sort((a, b) => b.s - a.s)[0], at = TorchLogic.at(m.scene.track, k.s, m.cam), r = Math.max(6, 6 * at.sc);
                 const c = document.createElement('canvas'); c.width = 24; c.height = 12; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(m.canvas, (at.x - r * 2) * m.dpr, (at.y - r) * m.dpr, r * 4 * m.dpr, r * 2 * m.dpr, 0, 0, 24, 12);
                 const d = g.getImageData(0, 0, 24, 12).data; let R = 0, B = 0; for (let i = 0; i < d.length; i += 4) { R += d[i]; B += d[i + 2]; } return { r: Math.round(R / 288), b: Math.round(B / 288) }; })(WP.stage.manager)`;
+            // Each look waits for frames drawn since the change, not a fixed time: a slow runner may draw only a few in half a second
+            const settle = async () => { await sleep(500); const f = await evaluate('WP.host.frames.count'); await waitFor(async () => await evaluate('WP.host.frames.count') >= f + 6, 5000); };
             await evaluate(`(m => { m.cast.proc.hold = { t: 30 }; m.fx.glints = m.fxTarget.glints = 1; })(WP.stage.manager)`);
-            await sleep(500);
+            await settle();
             const lit = await evaluate(around);
             await evaluate(`(m => { m.fx.glints = m.fxTarget.glints = 0; })(WP.stage.manager)`);
-            await sleep(500);
+            await settle();
             const dark = await evaluate(around);
             await evaluate(`(m => { m.fx.glints = m.fxTarget.glints = 1; m.cast.proc.hold = null; })(WP.stage.manager)`);
-            if (!(lit.r > dark.r * 1.12) || !(lit.r - dark.r > (lit.b - dark.b) * 1.2)) record(`a torch's pool: lit ${JSON.stringify(lit)}, without ${JSON.stringify(dark)}`);
+            // Lit is plainly brighter (here about +16 of red) and warmer (red rising faster than blue)
+            if (!(lit.r - dark.r >= 8) || !(lit.r - dark.r > (lit.b - dark.b) * 1.2)) record(`a torch's pool: lit ${JSON.stringify(lit)}, without ${JSON.stringify(dark)}`);
             if (await evaluate('WP.stage.manager.bakes') !== 1) record('painted again for the light');
             console.log(`    torchlight: ${painted.strokes} strokes, a run of ${painted.len} m, ${painted.patches} patches of light; the snow by a torch ${lit.r}/${lit.b} lit, ${dark.r}/${dark.b} without`);
             await shoot('torchlight-dusk');

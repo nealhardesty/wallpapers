@@ -678,9 +678,12 @@ const TowerGame = (() => {
             if (h.state === 'air') {
                 // Planned mid-bounce on a springy spot: being on it is the walk
                 // there, and the bounce is already under way
+                // Come down on a springy spot that was the step's end: that's arriving
+                if (ai.started && ai.started.to?.seg === h.seg && L.segs[h.seg]?.bouncy && ai.started.type !== 'bounce') { ai.k++; ai.started = null; ai.held = 0; st = ai.route[ai.k]; }
                 if (!ai.started && L.segs[h.seg]?.bouncy) {
                     while (st && st.type === 'walk' && st.to.seg === h.seg) st = ai.route[++ai.k];
-                    if (st && st.type === 'bounce' && st.from.seg === h.seg) { ai.started = st; ai.bounced = false; }
+                    // (just come down on it: that was the bounce, so steer now)
+                    if (st && st.type === 'bounce' && st.from.seg === h.seg) { ai.started = st; ai.bounced = !!h.landed?.bounce; }
                 }
                 // Steer for the landing
                 if (st && st.type === 'bounce' && !ai.bounced) return { dir: toward(st.from.x, 1) };

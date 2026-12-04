@@ -8800,9 +8800,19 @@ game's own is `TowerLogic.TITLE`.
   A hop across a gap is followed along that arc (`landsFirst`): if it comes
   down on another shelf first (one overhead for a high jumper, the shelf
   beside a seam for a hop down), the edge goes there instead, with `aim`
-  saying where to steer. Before that, a third of the planned hops (two
-  thirds of the astronaut's) landed somewhere else; now 95% land where
-  planned, and the tests hold it above 90%. Dijkstra over the ports.
+  saying where to steer. Then every hop and bounce is tried in the physics
+  itself (`tryHop`), taken off and steered the way the autoplay does, from
+  both ends of the 1.5 px it may stop short or long of its spot: one that
+  lands somewhere else goes there, one that lands two ways takes off from
+  a spot a few pixels along where it doesn't, and one that comes back to
+  where it started (a wizard's float that falls short) is dropped. Nothing
+  leaves a springy spot but its bounces and a level step-off, and the
+  step-off only where no shelf within the bounce would catch you on the
+  way down. A third of the planned hops (two thirds of the astronaut's)
+  used to land somewhere else; now all do, and the tests hold it above
+  99% (a wizard, a duck and the robot among the heroes tried). The moves
+  cost about 6 ms a level to build (50 at most), once, behind the title
+  card. Dijkstra over the ports.
 
 #### 10.49.4 The game and the autoplay (`tower-game.js`)
 
@@ -8874,11 +8884,15 @@ game's own is `TowerLogic.TITLE`.
   across a seam where two shelves overlap counts as done once it's there;
   a climbable can be taken from a shelf level with its foot (at a seam the
   hero may still count as on the neighbour); and on a springy spot with
-  nothing planned it plans mid-bounce and steers off.
+  nothing planned it plans mid-bounce and steers off. Coming down on a
+  springy spot that a step ends on is arriving there, and the bounce it
+  came down into is the one it steers.
   Sweeping every hero over every room at eight sizes and twelve seeds (240 s
   each), the rooms it failed to clear fell from 618 of 25,344 to 126
   (kitchen 64 to 5, the Christmas tree 104 to 58), and with the garland
-  repair to 68 (the tree to none).
+  repair to 68 (the tree to none). With every hop tried in the physics
+  and the springy spots fixed, 12, none of them loops: slow heroes losing
+  their lives to a busy top shelf on Normal.
 - **Taking over:** arrows or WASD move and climb, Space jumps, Esc gives it
   back, Enter pauses; a tap jumps and a drag steers and climbs
   (`host.gestures`, so Android's page swipes never count; "Taps jump, drags

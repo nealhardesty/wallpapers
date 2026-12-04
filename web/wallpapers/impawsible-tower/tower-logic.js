@@ -1236,6 +1236,12 @@ const TowerLogic = (() => {
                 // Touching or overlapping at the same height: walk across
                 const m = gapR >= -1 && gapR <= 1 ? A.x1 : gapL >= -1 && gapL <= 1 ? A.x0 : (lo + hi) / 2;
                 if (Math.abs(segY(A, m) - segY(B, m)) <= 3) {
+                    // Off a springy spot you can't walk, only bounce and steer:
+                    // a shelf overhead within the bounce catches you on the way down
+                    if (A.bouncy) {
+                        const bx = clamp(m + (B.x0 + B.x1 > A.x0 + A.x1 ? 4 : -4), B.x0, B.x1), y = segY(B, bx);
+                        if (L.segs.some(q => q !== A && q !== B && !q.ledge && onSeg(q, bx) && segY(q, bx) < y - 2 && segY(q, bx) > y - 80)) continue;
+                    }
                     E.push({ type: 'walk', a: { seg: A.id, x: clamp(m, A.x0, A.x1) }, b: { seg: B.id, x: clamp(m, B.x0 + 0.5, B.x1 - 0.5) }, cost: 0.02 });
                     continue;
                 }
@@ -1287,8 +1293,53 @@ const TowerLogic = (() => {
             const fall = segY(B, x) - segY(A, side < 0 ? A.x0 : A.x1);
             E.push({ type: 'fall', a: { seg: A.id, x: side < 0 ? A.x0 + 0.5 : A.x1 - 0.5 }, b: { seg: B.id, x }, cost: 0.4 + (fall > M.safeFall ? 4 : 0), side });
         }
-        L._edges[key] = E;
-        return E;
+        // Every hop across is tried in the physics, taken off and steered the
+        // way the autoplay does, from either end of where it may stand when
+        // it goes (it stops within a step or so of the spot): one that comes
+        // down somewhere else goes there, one that comes back down where it
+        // started (a float that falls short) or lands two ways goes nowhere
+        const tryHop = (e, from, x0, aim) => {
+            const A = L.segs[e.a.seg], bounce = e.type === 'bounce';
+            const b = newBody(clamp(x0, A.x0, A.x1), segY(A, clamp(x0, A.x0, A.x1)), A.id);
+            // A bounce starts from coming down on the springy spot
+            if (bounce) { b.state = 'air'; b.y -= 4; b.peak = b.y; b.vy = 0; }
+            let inp = bounce ? { dir: 0 } : { jump: true, dir: Math.abs(aim - from) > 4 ? Math.sign(aim - from) : 0 };
+            let sprung = !bounce;
+            for (let k = 0; k < 600; k++) {
+                b.landed = null;
+                stepBody(b, inp, L, M, STEP);
+                if (!sprung) { if (b.landed && b.landed.seg === A.id) sprung = true; else if (b.landed) return { seg: b.landed.seg, x: b.x, y: b.y }; inp = { dir: 0 }; continue; }
+                inp = { dir: Math.abs(aim - b.x) > 2 ? Math.sign(aim - b.x) : 0 };
+                if (b.state === 'climb') return null;
+                if (k > 2 && b.landed) return { seg: b.landed.seg, x: b.x, y: b.y };
+            }
+            return null;
+        };
+        for (let i = 0; i < E.length; i++) {
+            const e = E[i];
+            if (e.type !== 'bounce' && (e.type !== 'jump' || e.a.x === e.b.x)) continue;
+            const B = L.segs[e.b.seg], m = Math.min(3, (B.x1 - B.x0) / 2), aim = e.aim ?? Math.min(Math.max(e.b.x, B.x0 + m), B.x1 - m);
+            const A = L.segs[e.a.seg], slack = e.type === 'bounce' ? 1 : 1.5;
+            // If where it lands hangs on just where it goes from, a take-off
+            // a little way along where it doesn't
+            let found = null;
+            for (const d of [0, -3, 3, -6, 6]) {
+                const x = e.a.x + d;
+                if (d && (x < A.x0 + 1 || x > A.x1 - 1)) continue;
+                const p = tryHop(e, x, x - slack, aim), q = tryHop(e, x, x + slack, aim);
+                if (p && q && p.seg === q.seg && p.seg !== A.id) { found = { x, p, q }; break; }
+            }
+            if (!found) { E[i] = null; continue; }
+            const { x, p, q } = found;
+            if (p.seg === e.b.seg && x === e.a.x) continue;
+            const C = L.segs[p.seg];
+            E[i] = { ...e, a: { seg: A.id, x }, b: { seg: C.id, x: clamp((p.x + q.x) / 2, C.x0, C.x1) }, rise: segY(A, x) - p.y, aim };
+        }
+        // A springy spot never lets you stand, so nothing leaves it that needs
+        // a run-up or a take-off: only its bounces, and stepping off level
+        const out = E.filter(e => e && (!L.segs[e.a.seg].bouncy || e.type === 'bounce' || e.type === 'walk' || e.type === 'climb'));
+        L._edges[key] = out;
+        return out;
     }
 
     function plan(L, M, from, to) {
