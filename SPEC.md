@@ -8770,7 +8770,13 @@ game's own is `TowerLogic.TITLE`.
   for springy spots. Shelves are repaired before bridges: a bridge has
   nothing under it to climb from, so repairing it first stretched it across
   the next tower's shelves, a long runway the hazards never stopped rolling
-  down (the knight's endless kitchen, fixed 2026-12-04). Then the planner proves it: the tests run every
+  down (the knight's endless kitchen, fixed 2026-12-04). A climbable may
+  reach the lost shelf or anything it walks to (`weakGroup`): the tree's
+  garland pieces are each 9 to 16 px, too short for tinsel 5 px in from
+  both ends, so repair used to stretch one flat under the rest of its
+  swag, a branch the hero paced along beneath the garland the planner
+  thought it was on (34 of 96 generated trees). Garland takes tinsel 2 px
+  in from its ends, since its pieces run on into each other. Then the planner proves it: the tests run every
   handmade tower at eight sizes and over 500 generated levels for every
   Quest hero.
 
@@ -8871,7 +8877,8 @@ game's own is `TowerLogic.TITLE`.
   nothing planned it plans mid-bounce and steers off.
   Sweeping every hero over every room at eight sizes and twelve seeds (240 s
   each), the rooms it failed to clear fell from 618 of 25,344 to 126
-  (kitchen 64 to 5, the Christmas tree 104 to 58).
+  (kitchen 64 to 5, the Christmas tree 104 to 58), and with the garland
+  repair to 68 (the tree to none).
 - **Taking over:** arrows or WASD move and climb, Space jumps, Esc gives it
   back, Enter pauses; a tap jumps and a drag steers and climbs
   (`host.gestures`, so Android's page swipes never count; "Taps jump, drags
