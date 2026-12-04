@@ -27,7 +27,8 @@ const NineArt = (() => {
         c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h));
         return c;
     }
-    const hash = (a, b = 0, s = 0) => QA.hash2(a | 0, b | 0, s);
+    // A 32-bit unsigned hash of a position (Quest's hash2 gives a fraction)
+    const hash = (a, b = 0, s = 0) => Math.floor(QA.hash2(a | 0, b | 0, s) * 4294967296) >>> 0;
     const grid = (rows, pal) => new PixelGrid(rows[0].length + 2, rows.length + 2).stamp(rows, pal, 1, 1);
 
     // ---- Each biome's look ---------------------------------------------------------------
@@ -239,14 +240,32 @@ const NineArt = (() => {
     }
     function cloudSprite(bank, w, seed) {
         return bank.get(`cloud:${w}:${seed}`, () => {
-            const h = Math.round(w * 0.42), cv = canvas(w, h), g = cv.getContext('2d');
+            const h = Math.round(w * 0.46), cv = canvas(w, h), g = cv.getContext('2d');
             const r = QA.mulberry32(seed);
             const puffs = [];
-            for (let i = 0; i < 5; i++) puffs.push([w * (0.15 + i * 0.17 + r() * 0.05), h * (0.55 - Math.sin(i / 4 * Math.PI) * 0.25), h * (0.3 + Math.sin(i / 4 * Math.PI) * 0.18 + r() * 0.08)]);
-            const disc = (c, dy) => { g.fillStyle = c; for (const [x, y, rr] of puffs) for (let yy = -rr; yy <= rr; yy++) { const ww = Math.sqrt(rr * rr - yy * yy); g.fillRect(Math.round(x - ww), Math.round(y + yy + dy), Math.round(ww * 2), 1); } };
-            disc('#c8d8f0', 1.5);
-            disc('#fcfcfc', 0);
-            g.fillStyle = '#c8d8f0'; g.fillRect(Math.round(w * 0.12), Math.round(h * 0.8), Math.round(w * 0.76), 1);
+            const n = 4 + Math.floor(r() * 3);
+            for (let i = 0; i < n; i++) puffs.push([w * (0.14 + i / (n - 1) * 0.72 + (r() - 0.5) * 0.06), h * (0.58 - Math.sin(i / (n - 1) * Math.PI) * 0.26 + (r() - 0.5) * 0.08), h * (0.24 + Math.sin(i / (n - 1) * Math.PI) * 0.2 + r() * 0.06)]);
+            const disc = (c, dx, dy, k = 1) => { g.fillStyle = c; for (const [x, y, rr0] of puffs) { const rr = rr0 * k; for (let yy = -rr; yy <= rr; yy++) { const ww = Math.sqrt(rr * rr - yy * yy); g.fillRect(Math.round(x - ww + dx), Math.round(y + yy + dy), Math.round(ww * 2), 1); } } };
+            disc('#a8b8d8', 0, 2);          // the shadowed underside
+            disc('#dce6f6', 0, 1);
+            disc('#fcfcfc', -1, -1, 0.82);   // lit from above
+            g.fillStyle = '#a8b8d8'; g.fillRect(Math.round(w * 0.1), Math.round(h * 0.84), Math.round(w * 0.8), 1);
+            return bank.fix(cv);
+        });
+    }
+    // Soil below the ground: earth, stones with a highlight, roots near the top
+    // of grassy places; a darker one for the far bank of a gap
+    function soilTile(bank, biome, far = false) {
+        return bank.get(`soil:${biome}:${far}`, () => {
+            const L = LOOK[biome] || LOOK.garden, cv = canvas(32, 32), g = cv.getContext('2d'), f = painter(g);
+            const base = far ? shade(L.dirt2, -0.28) : L.dirt2, mid = far ? shade(L.dirt2, -0.14) : L.dirt, hi = far ? L.dirt2 : L.dirt3;
+            f(base, 0, 0, 32, 32);
+            for (let i = 0; i < 40; i++) { const n = hash(i, 17, biome.length); f(mid, n % 32, (n >> 6) % 32, 1 + (n >> 12) % 3, 1); }
+            for (let i = 0; i < 5; i++) {
+                const n = hash(i, 23, biome.charCodeAt(0)), x = n % 28, y = (n >> 7) % 28, w = 3 + (n >> 13) % 3, h = 2 + (n >> 16) % 2;
+                f(shade(base, -0.25), x, y + 1, w, h); f(mid, x, y, w, h); f(hi, x, y, Math.max(1, w - 2), 1);
+            }
+            if (L.ground === 'grass' && !far) for (let i = 0; i < 3; i++) { let x = 4 + i * 11, y = 2 + i * 9; for (let k = 0; k < 9; k++) { f(shade(base, -0.3), x, y, 1, 1); x += (hash(i, k) % 3) - 1; y += 1; } }
             return bank.fix(cv);
         });
     }
@@ -283,15 +302,42 @@ const NineArt = (() => {
         return pts;
     }
     // Trees, all standing on `y`
+    // A broadleaf tree: a trunk that forks, and a crown of five to seven
+    // shaded clusters, lit from the upper left, speckled with shadow and light
     function roundTree(f, x, y, s, leaf, dark, light, trunk, opts = {}) {
-        const th = Math.round(s * 0.55), tw = Math.max(2, Math.round(s * 0.18));
-        f(trunk[0], x - tw / 2, y - th, tw, th); f(trunk[1], x + tw / 2 - 1, y - th, 1, th);
-        const cy = y - th - s * 0.42;
-        blob(f, x + 1, cy + 2, s * 0.62, s * 0.52, dark);
-        blob(f, x, cy, s * 0.6, s * 0.5, leaf);
-        blob(f, x - s * 0.18, cy - s * 0.16, s * 0.3, s * 0.24, light);
+        x = Math.round(x); y = Math.round(y);
+        const th = Math.round(s * 0.5), tw = Math.max(2, Math.round(s * 0.16));
+        const bark = opts.birch ? ['#e8e4dc', '#9c988c'] : trunk;
+        f(bark[0], x - tw / 2, y - th, tw, th); f(bark[1], x + tw / 2 - 1, y - th, 1, th);
+        if (opts.birch) for (let i = 2; i < th; i += 3) f('#3c3830', x - tw / 2 + (i % 2), y - th + i, 2, 1);
+        f(bark[0], x - tw / 2 - 2, y - th - 2, 2, 3); f(bark[0], x + tw / 2, y - th - 3, 2, 3);
+        const cy = y - th - s * 0.38, n = 5 + (hash(x, s) % 3);
+        const lobes = [[0, 0, 0.42]];
+        for (let i = 0; i < n; i++) {
+            const a = Math.PI * (0.95 + i / (n - 1) * 1.1) + ((hash(x, i, 7) % 100) / 100 - 0.5) * 0.5;
+            lobes.push([Math.cos(a) * s * 0.36, Math.sin(a) * s * 0.3 + s * 0.08, 0.26 + (hash(i, x, 8) % 100) / 100 * 0.1]);
+        }
+        for (const [dx, dy, r] of lobes) blob(f, x + dx + 1, cy + dy + 2, s * r, s * r * 0.86, dark);
+        for (const [dx, dy, r] of lobes) blob(f, x + dx, cy + dy, s * r, s * r * 0.86, leaf);
+        for (const [dx, dy, r] of lobes) blob(f, x + dx - s * r * 0.3, cy + dy - s * r * 0.32, s * r * 0.45, s * r * 0.36, light);
+        // shadow speckles low and right, light ones high and left
+        for (let i = 0; i < s * 1.4; i++) {
+            const a = (hash(x, i, 3) % 1000) / 1000 * Math.PI * 2, d = (hash(i, x, 4) % 100) / 100 * s * 0.5;
+            const px = x + Math.cos(a) * d, py = cy + Math.sin(a) * d * 0.8;
+            f(Math.cos(a) + Math.sin(a) > 0.3 ? dark : light, px, py, 1, 1);
+        }
         if (opts.blossom) for (let i = 0; i < s * 3; i++) { const a = hash(x, i, 5) / 0xffffffff * Math.PI * 2, d = (hash(x, i, 6) % 100) / 100 * s * 0.5; f(i % 3 ? opts.blossom : '#fcf8d8', x + Math.cos(a) * d * 1.1, cy + Math.sin(a) * d * 0.9, 1, 1); }
-        if (opts.fruit) for (let i = 0; i < 4; i++) f(opts.fruit, x - s * 0.3 + (hash(x, i) % Math.max(1, Math.round(s * 0.6))), cy - s * 0.1 + (hash(i, x) % Math.max(1, Math.round(s * 0.4))), 2, 2);
+        if (opts.fruit) for (let i = 0; i < 6; i++) { const fx = x - s * 0.34 + (hash(x, i) % Math.max(1, Math.round(s * 0.68))), fy = cy - s * 0.12 + (hash(i, x) % Math.max(1, Math.round(s * 0.42))); f(opts.fruit, fx, fy, 2, 2); f('#fcfcfc', fx, fy, 1, 1); }
+    }
+    // A candy tree: a striped trunk and a round puff
+    function candyTree(f, x, y, s, puff, puff2) {
+        const th = Math.round(s * 0.6);
+        for (let i = 0; i < th; i++) f(i % 4 < 2 ? '#e83030' : '#fcfcfc', x - 1, y - i, 3, 1);
+        const cy = y - th - s * 0.3;
+        blob(f, x + 1, cy + 1, s * 0.42, s * 0.36, puff2);
+        blob(f, x, cy, s * 0.4, s * 0.34, puff);
+        blob(f, x - s * 0.12, cy - s * 0.12, s * 0.14, s * 0.1, '#fcfcfc');
+        for (let i = 0; i < 8; i++) f(['#e83030', '#fcd800', '#3c78d8', '#58d838'][i % 4], x - s * 0.3 + (hash(x, i) % Math.round(s * 0.6)), cy - s * 0.2 + (hash(i, x) % Math.round(s * 0.4)), 1, 1);
     }
     function pine(f, x, y, s, leaf, dark, trunk, snow) {
         f(trunk, x - 1, y - s * 0.22, 3, s * 0.22);
@@ -302,8 +348,11 @@ const NineArt = (() => {
                 const w = tw * (k / (s * 0.32));
                 f(dark, x - w, ty - s * 0.32 + k, w * 2 + 1, 1);
                 f(leaf, x - w, ty - s * 0.32 + k, w + 1, 1);
+                if (k % 3 === 2) f(dark, x - w * 0.6, ty - s * 0.32 + k, 1, 1);
             }
-            if (snow) { f(snow, x - tw * 0.9, ty, tw * 1.8, 1); f(snow, x - 1, ty - s * 0.32, 3, 1); }
+            // a drooping lower edge, shadow under it
+            for (let k = -tw; k <= tw; k += 2) f(dark, x + k, ty + (Math.abs(k) % 4 === 0 ? 1 : 0), 1, 1);
+            if (snow) { f(snow, x - tw * 0.9, ty - 1, tw * 1.8, 1); f(snow, x - tw * 0.5, ty - 2, tw, 1); f(snow, x - 1, ty - s * 0.32, 3, 1); }
         }
     }
     function palm(f, x, y, s, leaf, dark, trunk, trunk2) {
@@ -334,21 +383,29 @@ const NineArt = (() => {
         if (opts.chimney) { f(c.roof2, x + w * 0.7, y - h - roofH * 0.8, 4, roofH * 0.6); f('#5c5c64', x + w * 0.7 - 1, y - h - roofH * 0.8, 6, 2); }
         const wins = [];
         const cols = Math.max(1, Math.floor((w - 4) / 9)), rowsN = Math.max(1, Math.floor((h - 6) / 10));
+        const span = (cols - 1) * 9, x0 = Math.round(x + w / 2 - span / 2 - 2.5);
+        const seed = hash(Math.round(x), Math.round(w), 31);
         for (let ry = 0; ry < rowsN; ry++) for (let cx = 0; cx < cols; cx++) {
-            const wx = x + 4 + cx * ((w - 8) / Math.max(1, cols - 0.0001)) - (cols === 1 ? 0 : 0), wy = y - h + 4 + ry * 10;
+            const wx = x0 + cx * 9, wy = y - h + 4 + ry * 10;
             if (ry === rowsN - 1 && cx === Math.floor(cols / 2) && opts.door !== false) continue;
-            const ww = 5, wh = 6;
+            const ww = 5, wh = 6, k = hash(cx, ry, seed);
             f(c.frame || '#fcfcfc', wx - 1, wy - 1, ww + 2, wh + 2);
             f(opts.dark ? '#283048' : '#5888c0', wx, wy, ww, wh);
             f(opts.dark ? '#384060' : '#98c8f0', wx, wy, 2, 2);
+            if (!opts.dark && k % 3 === 0) { f('#fcf0d8', wx, wy, 1, wh); f('#fcf0d8', wx + ww - 1, wy, 1, wh); }     // curtains
+            if (!opts.dark && k % 7 === 1) { f('#383040', wx + 1, wy + 3, 3, 3); f('#383040', wx + 1, wy + 2, 1, 1); f('#383040', wx + 3, wy + 2, 1, 1); f('#fcd800', wx + 2, wy + 4, 1, 1); }   // a cat looking out
+            if (!opts.dark && ry === rowsN - 1 && k % 2 === 0) { f('#8c5c30', wx - 1, wy + wh + 1, ww + 2, 2); for (let i = 0; i < ww + 2; i += 2) f(['#e83030', '#fcd800', '#fcfcfc'][(i + k) % 3], wx - 1 + i, wy + wh, 1, 1); }   // a window box
             wins.push({ x: wx, y: wy, w: ww, h: wh });
         }
         if (opts.door !== false) {
-            const dx = x + w / 2 - 3, dh = Math.min(9, h - 2);
-            f(c.door || '#7c4c20', dx, y - dh, 6, dh); f('#fcd800', dx + 4, y - dh / 2, 1, 1);
+            const dx = Math.round(x + w / 2 - 3), dh = Math.min(9, h - 2);
+            f(c.door || '#7c4c20', dx, y - dh, 6, dh); f(shade(c.door || '#7c4c20', -0.3), dx + 5, y - dh, 1, dh); f('#fcd800', dx + 4, y - dh / 2, 1, 1);
+            // a little porch roof on two posts, a step and a mat
+            if (!opts.dark && w > 30) { f(c.roof2, dx - 3, y - dh - 3, 12, 2); f(c.roof, dx - 2, y - dh - 3, 10, 1); f('#fcfcfc', dx - 3, y - dh - 1, 1, dh + 1); f('#fcfcfc', dx + 8, y - dh - 1, 1, dh + 1); f('#b8b0a0', dx - 1, y - 1, 8, 1); }
             if (opts.wreath) { f('#187818', dx + 1, y - dh + 1, 4, 4); f('#38a838', dx + 2, y - dh + 1, 2, 1); f('#e83030', dx + 2, y - dh + 4, 2, 1); }
         }
-        return { wins, roof: { x: x - 3, y: y - h, w: w + 6, apex: { x: x + w / 2, y: y - h - roofH } } };
+        const smoke = opts.chimney ? { x: Math.round(x + w * 0.7 + 2), y: Math.round(y - h - roofH * 0.8 - 1) } : null;
+        return { wins, smoke, roof: { x: x - 3, y: y - h, w: w + 6, apex: { x: x + w / 2, y: y - h - roofH } } };        return { wins, roof: { x: x - 3, y: y - h, w: w + 6, apex: { x: x + w / 2, y: y - h - roofH } } };
     }
 
     // ---- The parallax strips: three per biome --------------------------------------------------
@@ -366,7 +423,7 @@ const NineArt = (() => {
         const r = QA.mulberry32(QA.hash2(biome.length * 97, biome.charCodeAt(0) * 31, 7));
         const xmas = season === 'christmas', oct = season === 'halloween', spring = season === 'spring', autumn = season === 'autumn';
         const snowy = xmas || season === 'winter';
-        const lights = { windows: [], bulbs: [], lamps: [], pumpkins: 0 };
+        const lights = { windows: [], bulbs: [], lamps: [], pumpkins: 0, smoke: [] };
         const H = 320, layers = [];
         // every strip's ground line sits 44 px above its foot; the art stands on it
         const make = (k) => { const cv = canvas(LW, H), g = cv.getContext('2d'), base = H - 44; layers.push({ cv, k, base, li: layers.length }); return { g, f: painter(g, LW), base, li: layers.length - 1 }; };
@@ -391,7 +448,7 @@ const NineArt = (() => {
             for (let i = 0; i < nh; i++) {
                 const w = 36 + Math.round(r() * 16), h = 28 + Math.round(r() * 14), x = Math.round(i * LW / nh + r() * 16);
                 const hs = house(mid.f, x, mid.base - 2, w, h, HOUSE_COLS[(i + (biome === 'fences' ? 2 : 0)) % HOUSE_COLS.length], { chimney: r() < 0.6, snow: snowy, wreath: xmas });
-                addWins(mid.li, hs.wins, 0.25);
+                addWins(mid.li, hs.wins, 0.25); if (hs.smoke) lights.smoke.push({ li: mid.li, ...hs.smoke });
                 if (xmas) addBulbs(mid.li, hs.roof);
                 if (oct) { stampImg(mid.g, bank.spr('jack'), x + w / 2 + 4, mid.base - 8, LW); stampImg(mid.g, bank.spr('pumpkin'), x + 2, mid.base - 7, LW); lights.pumpkins += 2; }
             }
@@ -402,7 +459,7 @@ const NineArt = (() => {
             // Near: hedges, bushes, flowers, a tree or two
             const hedge = biome === 'fences' ? '#4ca840' : '#38a838';
             hills(near.f, LW, near.base, 6, [[6, 3, 0], [13, 2, 1]], 0, hedge, '#78d858', r);
-            for (let i = 0; i < 4; i++) roundTree(near.f, (i + 0.3) * LW / 4 + r() * 30, near.base - 4, 34 + r() * 12, ...leafy(['#30a030', '#187818', '#68c848']), T.trunk, { blossom: spring ? '#fcfcfc' : null, fruit: !spring && !autumn && biome === 'garden' && i % 2 ? '#e83030' : null });
+            for (let i = 0; i < 4; i++) roundTree(near.f, (i + 0.3) * LW / 4 + r() * 30, near.base - 4, 34 + r() * 12, ...leafy(['#30a030', '#187818', '#68c848']), T.trunk, { blossom: spring ? '#fcfcfc' : null, fruit: !spring && !autumn && biome === 'garden' && i % 2 ? '#e83030' : null, birch: biome === 'park' && i === 2 });
             for (let i = 0; i < 40; i++) near.f(['#e83030', '#fcd800', '#fcfcfc', '#78a8fc'][i % 4], r() * LW, near.base - 2 - r() * 6, 1, 1);
             near.f('#30a030', 0, near.base, LW, H);
             if (biome === 'fences') {
@@ -529,7 +586,7 @@ const NineArt = (() => {
             far.f('#a8b8e0', 0, far.base, LW, H);
             hills(mid.f, LW, mid.base, 16, [[3, 6, 0], [8, 2, 1]], 0, '#e8f0fc', '#fcfcfc', r);
             for (let i = 0; i < 12; i++) pine(mid.f, (i + r()) * LW / 12, mid.base - 14 + r() * 4, 32 + r() * 14, '#287848', '#185838', '#5c3c20', '#fcfcfc');
-            for (let i = 0; i < 2; i++) { const x = (i + 0.3) * LW / 2 + r() * 40; const hs = house(mid.f, x, mid.base - 10, 38, 24, { wall: '#a86c38', wall2: '#7c4c20', roof: '#fcfcfc', roof2: '#c8d8e8', frame: '#5c3418', door: '#5c3418' }, { chimney: true, snow: true, wreath: xmas }); addWins(1, hs.wins, 0.05); if (xmas) addBulbs(1, hs.roof); }
+            for (let i = 0; i < 2; i++) { const x = (i + 0.3) * LW / 2 + r() * 40; const hs = house(mid.f, x, mid.base - 10, 38, 24, { wall: '#a86c38', wall2: '#7c4c20', roof: '#fcfcfc', roof2: '#c8d8e8', frame: '#5c3418', door: '#5c3418' }, { chimney: true, snow: true, wreath: xmas }); addWins(1, hs.wins, 0.05); if (hs.smoke) lights.smoke.push({ li: 1, ...hs.smoke }); if (xmas) addBulbs(1, hs.roof); }
             hills(near.f, LW, near.base, 6, [[6, 3, 0], [13, 2, 1]], 0, '#fcfcfc', '#ffffff', r);
             for (let i = 0; i < 5; i++) pine(near.f, (i + r()) * LW / 5, near.base - 4, 40 + r() * 16, '#2c8c58', '#1c6c40', '#5c3c20', '#fcfcfc');
             stampImg(near.g, bank.spr('snowman_s'), LW * 0.4, near.base - 13, LW);
@@ -540,9 +597,10 @@ const NineArt = (() => {
             far.f('#c8b8f0', 0, far.base, LW, H);
             hills(mid.f, LW, mid.base, 16, [[3, 7, 0], [7, 3, 1]], 0, '#a8e8d0', '#fcfcfc', r);
             for (let i = 0; i < 7; i++) { const x = (i + r()) * LW / 7, h = 22 + r() * 14, rr = 6 + Math.round(r() * 3); mid.f('#e8e0d0', x, mid.base - 16 - h, 2, h); const cy = mid.base - 16 - h - rr; blob(mid.f, x + 1, cy, rr, rr, ['#fcd800', '#58b8f0', '#78d858', '#f88818'][i % 4]); for (let a = 0; a < 18; a++) { const t = a / 18 * Math.PI * 4, d = a / 18 * rr; mid.f('#fcfcfc', x + 1 + Math.cos(t) * d, cy + Math.sin(t) * d, 1, 1); } }
-            for (let i = 0; i < 2; i++) { const x = (i + 0.3) * LW / 2 + r() * 40; const hs = house(mid.f, x, mid.base - 10, 34, 24, { wall: '#c87838', wall2: '#8c4c18', roof: '#fcfcfc', roof2: '#e8e0d0', frame: '#fcfcfc', door: '#e83030' }, { snow: false }); addWins(1, hs.wins, 0.2); for (let k = 0; k < 26; k += 4) mid.f(['#e83030', '#58d838', '#fcd800'][k / 4 % 3], x + k, mid.base - 25, 2, 2); }
+            for (let i = 0; i < 2; i++) { const x = (i + 0.3) * LW / 2 + r() * 40; const hs = house(mid.f, x, mid.base - 10, 34, 24, { wall: '#c87838', wall2: '#8c4c18', roof: '#fcfcfc', roof2: '#e8e0d0', frame: '#fcfcfc', door: '#e83030' }, { snow: false }); addWins(1, hs.wins, 0.2); if (hs.smoke) lights.smoke.push({ li: 1, ...hs.smoke }); for (let k = 0; k < 26; k += 4) mid.f(['#e83030', '#58d838', '#fcd800'][k / 4 % 3], x + k, mid.base - 25, 2, 2); }
             hills(near.f, LW, near.base, 6, [[5, 3, 0], [11, 2, 1]], 0, '#fcfcfc', null, r);
-            for (let i = 0; i < 8; i++) stampImg(near.g, bank.spr('cane'), (i + r()) * LW / 8, near.base - 12, LW);
+            for (let i = 0; i < 4; i++) candyTree(near.f, (i + r()) * LW / 4, near.base - 2, 26 + r() * 10, ['#a8f0d8', '#fcd890', '#c8b8f0', '#fce8a8'][i], ['#58b898', '#c8a050', '#9888c8', '#d8b878'][i]);
+            for (let i = 0; i < 6; i++) stampImg(near.g, bank.spr('cane'), (i + r()) * LW / 6, near.base - 12, LW);
             for (let i = 0; i < 10; i++) { const x = r() * LW, c = ['#58d838', '#fcd800', '#3c78d8', '#f88818', '#a858d8'][i % 5]; blob(near.f, x, near.base - 2, 5, 4, c); near.f('#fcfcfc', x - 2, near.base - 5, 2, 1); }
             near.f('#a8f0d8', 0, near.base, LW, H);
         } else {
@@ -589,10 +647,19 @@ const NineArt = (() => {
                     const top = !N.solidT(tile(c, r - 1)) && tile(c, r - 1) !== N.PLAT;
                     if (top && surf < 0) surf = r;
                     groundTile(f, L, b, c, r, x, y, top, !N.solidT(tile(c - 1, r)), !N.solidT(tile(c + 1, r)), r - surf, snowy);
-                } else if (t === N.BLOCK) blockTile(f, L, b, c, r, x, y, !N.solidT(tile(c, r - 1)), snowy);
-                else if (t === N.PLAT) ledgeTile(f, L, b, c, r, x, y, tile(c - 1, r) !== N.PLAT, tile(c + 1, r) !== N.PLAT, snowy);
+                } else if (t === N.BLOCK) {
+                    // a block standing in a gap is a stepping stone: a rock, a post, a boat, a floe...
+                    if (tile(c, ROWS - 1) !== N.GROUND) stoneTile(f, L, b, c, r, x, y, tile(c, r - 1) !== N.BLOCK, snowy);
+                    else blockTile(f, L, b, c, r, x, y, !N.solidT(tile(c, r - 1)), snowy);
+                } else if (t === N.PLAT) ledgeTile(f, L, b, c, r, x, y, tile(c - 1, r) !== N.PLAT, tile(c + 1, r) !== N.PLAT, snowy);
                 else if (t === N.SPRING) springTile(f, b, x, y);
             }
+        }
+        // Floating ledges look meant: a shelf held up by two balloons, a bow in the middle
+        for (let r = 1; r < ROWS; r++) for (let c = ch.x0; c < ch.x0 + w; c++) {
+            if (tile(c, r) !== N.PLAT || tile(c - 1, r) === N.PLAT) continue;
+            let e = c; while (tile(e + 1, r) === N.PLAT) e++;
+            ledgeDecor(f, styleOf(ch, c), X(c), X(e) + TILE, r * TILE, hash(c, r, 41));
         }
         // The biome's ways about
         for (const wp of ch.warps) warpPaint(f, g, bank, ch, wp, X, W);
@@ -633,14 +700,20 @@ const NineArt = (() => {
             // Slates in staggered rows, a ridge along the top
             f(L.dirt, x, y, 8, 8);
             const off = (r % 2) * 4;
-            for (let i = -4; i < 8; i += 8) { f(L.dirt3, x + i + off, y, 7, 3); f(L.dirt2, x + i + off, y + 3, 8, 1); f(L.dirt3, x + i + off + 4, y + 4, 7, 3); f(L.dirt2, x + i + off + 4, y + 7, 8, 1); }
+            // scalloped slates: rounded bottoms, a light top edge, staggered rows
+            for (let row = 0; row < 2; row++) for (let i = -4; i < 8; i += 4) {
+                const sx = x + i + ((r * 2 + row) % 2) * 2, sy = y + row * 4;
+                f(L.dirt3, sx, sy, 4, 3); f(L.hi, sx, sy, 3, 1); f(L.dirt2, sx, sy + 3, 4, 1); f(L.edge, sx + 3, sy, 1, 3);
+            }
             if (top) { f(L.top, x, y, 8, 3); f(L.hi, x, y, 8, 1); f(L.edge, x, y + 3, 8, 1); if (snowy) f('#fcfcfc', x, y - 1, 8, 2); }
             if (openL) f(L.edge, x, y, 1, 8);
             if (openR) f(L.edge, x + 7, y, 1, 8);
             return;
         }
-        // Earth with speckles and stones, a surface on top
-        f(L.dirt, x, y, 8, 8);
+        // Earth with speckles, stones and roots, darker deeper down
+        f(depth > 3 ? mix(L.dirt, L.dirt2, Math.min(0.6, (depth - 3) * 0.15)) : L.dirt, x, y, 8, 8);
+        if (n % 9 === 3 && depth > 0) { f(L.dirt2, x + 1 + n % 4, y + 3, 4, 3); f(L.dirt3, x + 1 + n % 4, y + 3, 3, 1); f(L.edge, x + 1 + n % 4, y + 6, 4, 1); }
+        if (kind === 'grass' && depth >= 1 && depth <= 2 && n % 4 === 1) { let rx = x + n % 6; for (let k = 0; k < 6; k++) { f(L.edge, rx, y + k, 1, 1); rx += (hash(c, k) % 3) - 1; } }
         if (n % 4 === 0) f(L.dirt2, x + (n >> 3) % 6, y + (n >> 6) % 6, 2, 1);
         if (n % 5 === 1) f(L.dirt3, x + (n >> 4) % 6, y + (n >> 7) % 6, 1, 1);
         if (n % 7 === 2) { f(L.dirt2, x + (n >> 5) % 5, y + 2 + (n >> 8) % 4, 3, 2); f(L.dirt3, x + (n >> 5) % 5, y + 2 + (n >> 8) % 4, 1, 1); }
@@ -650,16 +723,24 @@ const NineArt = (() => {
         if (top) {
             if (kind === 'grass') {
                 f(L.top2, x, y, 8, 4); f(L.top, x, y, 8, 3); f(L.hi, x, y, 8, 1);
-                // blades dipping into the earth
+                // blades dipping into the earth, and sticking up out of the grass
                 for (let i = 0; i < 8; i++) if (hash(c, i, 2) % 3 === 0) f(L.top2, x + i, y + 4, 1, 1 + hash(i, c) % 2);
-                if (n % 3 === 0) f(L.hi, x + n % 7, y - 1, 1, 1);
+                for (let i = 0; i < 8; i++) { const k = hash(c, i, 9) % 7; if (k === 0) f(L.top, x + i, y - 2, 1, 2); else if (k === 1) f(L.hi, x + i, y - 1, 1, 1); }
+                if (n % 11 === 0) { f(['#fcfcfc', '#fcd800', '#e83030'][n % 3], x + 3, y - 2, 1, 1); f(L.top2, x + 3, y - 1, 1, 1); }
+                if (n % 13 === 5) { f('#a8a098', x + 5, y + 5, 2, 1); f('#d8d0c8', x + 5, y + 5, 1, 1); }
             } else if (kind === 'sand' || kind === 'beach') {
                 f(L.top, x, y, 8, 3); f(L.hi, x, y, 8, 1);
                 if (n % 3 === 0) f(L.top2, x + n % 6, y + 2, 2, 1);
+                // ripples in the sand
+                f(L.top2, x + (c % 2) * 3, y + 1, 3, 1);
+                if (n % 5 === 0) f(L.hi, x + n % 6, y - 1, 2, 1);
                 if (kind === 'beach' && n % 4 === 0) { f('#58b838', x + n % 6, y - 2, 1, 2); f('#58b838', x + n % 6 + 1, y - 1, 1, 1); }
             } else if (kind === 'snow') {
                 f(L.top2, x, y, 8, 4); f(L.top, x, y, 8, 3); f('#ffffff', x, y, 8, 1);
                 for (let i = 0; i < 8; i++) if (hash(c, i, 4) % 3 === 0) f(L.top2, x + i, y + 4, 1, 1);
+                // drifts: soft mounds along the top
+                const dh = Math.round(1.5 + Math.sin(c * 0.9) * 1.5);
+                if (dh > 0) { f('#fcfcfc', x, y - dh, 8, dh); f('#e8f0fc', x, y - dh, 8, 1); }
             } else if (kind === 'frosting') {
                 f(L.top, x, y, 8, 3); f(L.top2, x, y + 3, 8, 1);
                 // drips
@@ -709,7 +790,8 @@ const NineArt = (() => {
         } else {
             // Stone: a rounded block with a light corner
             f(dk, x, y, 8, 8); f(md, x, y, 7, 7); f(lt, x + 1, y + 1, 4, 2); f(lt, x + 1, y + 1, 2, 4);
-            if (b === 'woods' || b === 'spooky') if (hash(c, r) % 2) f(b === 'woods' ? '#38a838' : '#58786c', x, y, 8, 2);
+            if (b === 'woods' && hash(c, r) % 2) f('#38a838', x, y, 8, 2);
+            if (b === 'spooky' && top) { f('#9c9cac', x + 1, y - 2, 6, 2); f('#9c9cac', x + 2, y - 3, 4, 1); f('#3c3c4c', x + 3, y - 2, 2, 1); f('#3c3c4c', x + 2, y + 1, 4, 1); f('#3c3c4c', x + 3, y, 2, 4); }
         }
         if (top && snowy && b !== 'winter') f('#fcfcfc', x, y - 1, 8, 2);
     }
@@ -743,8 +825,78 @@ const NineArt = (() => {
     function springTile(f, b, x, y) {
         // A coiled spring with a red pad (a mattress spring, a gumdrop in the candy lands)
         if (b === 'candy') { f('#58d838', x, y + 2, 8, 6); f('#a8f088', x + 1, y + 2, 4, 2); f('#fcfcfc', x + 2, y + 3, 1, 1); return; }
+        if (b === 'market') { for (let i = 0; i < 8; i++) f(i % 4 < 2 ? '#e83030' : '#fcfcfc', x + i, y + 1, 1, 3); f('#a81818', x, y + 4, 8, 1); f('#7c5c48', x + 1, y + 5, 1, 3); f('#7c5c48', x + 6, y + 5, 1, 3); return; }
         f('#e83030', x, y, 8, 2); f('#a81818', x, y + 2, 8, 1);
         for (let i = 3; i < 8; i += 2) { f('#c8c8d8', x + 1, y + i, 6, 1); f('#787888', x + 1 + ((i >> 1) % 2) * 5, y + i, 1, 1); }
+    }
+    // Stepping stones, by biome, standing in the water of a gap
+    function stoneTile(f, L, b, c, r, x, y, top, snowy) {
+        const n = hash(c, r, 51);
+        if (b === 'islands') {
+            // a little boat: a hull, a stripe, a mast on the top tile
+            f('#a85c28', x, y + (top ? 3 : 0), 8, top ? 5 : 4); f('#fcfcfc', x, y + (top ? 5 : 1), 8, 1); f('#6c3414', x, y + (top ? 7 : 3), 8, 1);
+            if (top) { f('#7c5c48', x + 3, y - 6, 1, 9); f('#fcfcfc', x + 4, y - 6, 3, 4); f('#e83030', x + 4, y - 6, 3, 1); }
+            return;
+        }
+        if (b === 'desert') { f('#c88448', x, y, 8, 8); f('#f0b878', x, y, 7, 7); f('#fcd8a8', x, y, 7, 1); if (top) { f('#f8c890', x - 1, y, 10, 2); f('#fcd8a8', x - 1, y, 10, 1); } if (n % 3 === 0) f('#c88448', x + 2, y + 4, 3, 1); return; }
+        if (b === 'winter') { f('#c8f0fc', x, y, 8, 8); f('#fcfcfc', x, y, 8, 2); f('#88c8e8', x + 7, y, 1, 8); f('#a8e0f8', x + 1, y + 3, 3, 1); return; }
+        if (b === 'candy') { blob(f, x + 4, y + 4, 4, 4, ['#58d838', '#fcd800', '#3c78d8', '#f88818'][c % 4]); if (top) f('#fcfcfc', x + 2, y + 1, 2, 1); return; }
+        if (b === 'spooky') { f('#8c8c9c', x, y + (top ? 1 : 0), 8, 8); if (top) { f('#8c8c9c', x + 1, y, 6, 1); f('#5c5c6c', x + 3, y + 3, 2, 1); f('#5c5c6c', x + 3, y + 2, 1, 3); } f('#5c5c6c', x + 7, y, 1, 8); return; }
+        if (b === 'fences' || b === 'market' || b === 'nighttown' || b === 'rooftops') { f('#8c5c30', x + 1, y, 6, 8); f('#a87040', x + 1, y, 2, 8); if (top) { f('#c89058', x, y, 8, 2); f('#6c4418', x, y + 2, 8, 1); } return; }
+        if (b === 'woods') { f('#7c5430', x, y, 8, 8); f('#5c3c20', x + 6, y, 2, 8); if (top) { f('#c8a070', x, y, 8, 2); f('#a87c50', x + 2, y, 4, 1); f('#38a838', x + 5, y - 1, 3, 1); } return; }
+        // a rounded rock with moss on top
+        f('#686878', x, y, 8, 8); f('#9c9cac', x, y, 7, 7); f('#c8c8d4', x + 1, y + (top ? 2 : 0), 3, 2);
+        if (top) { f('#9c9cac', x + 1, y, 6, 1); f('#58a838', x + 1, y, 5, 1); if (n % 2) f('#78d858', x + 2, y - 1, 2, 1); }
+        if (snowy && top) f('#fcfcfc', x, y - 1, 8, 2);
+    }
+    // What a floating ledge wears, by biome
+    function ledgeDecor(f, b, x0, x1, y, n) {
+        const mid = Math.round((x0 + x1) / 2);
+        if (['garden', 'park', 'fences', 'meadow', 'islands', 'desert', 'candy'].includes(b)) {
+            // two balloons hold it up, and a bow in the middle
+            const cols = ['#e83030', '#fcd800', '#3c78d8', '#58d838', '#f88818'];
+            for (const [bx, k] of [[x0 + 1, 0], [x1 - 2, 1]]) {
+                f('#5c5c6c', bx, y - 9, 1, 9);
+                const c = cols[(n + k * 2) % cols.length];
+                f(c, bx - 2, y - 15, 5, 5); f(c, bx - 1, y - 16, 3, 1); f(c, bx - 1, y - 10, 3, 1); f('#fcfcfc', bx - 1, y - 14, 1, 2); f(c, bx, y - 9, 1, 1);
+            }
+            f('#e83030', mid - 3, y - 2, 2, 2); f('#e83030', mid + 1, y - 2, 2, 2); f('#a81818', mid - 1, y - 1, 2, 2);
+        } else if (b === 'spooky' || b === 'nighttown') {
+            // a little lantern hanging under it
+            f('#2c2838', mid, y + 4, 1, 3); f('#2c2838', mid - 2, y + 7, 5, 5); f('#fce890', mid - 1, y + 8, 3, 3);
+        } else if (b === 'winter') {
+            f('#fcfcfc', x0, y - 2, x1 - x0, 2); f('#fcfcfc', x0 + 2, y - 3, Math.max(1, x1 - x0 - 4), 1);
+        }
+    }
+    // The foreground strip: tall grass, flowers, posts, reeds... sliding by in
+    // front of everything, at the foot of the picture (LW wide, 48 tall)
+    function paintForeground(bank, biome, season) {
+        const cv = canvas(LW, 48), g = cv.getContext('2d'), f = painter(g, LW);
+        const r = QA.mulberry32(biome.length * 131 + 7);
+        const grass = (x, h, c1, c2) => { for (let i = 0; i < 7; i++) { const bx = x + i * 2 - 6, bh = h * (0.5 + ((i * 37) % 10) / 20); let px = bx; for (let k = 0; k < bh; k++) { f(i % 2 ? c1 : c2, px, 47 - k, 1, 1); if (k % 5 === 4) px += (i % 3) - 1; } } };
+        const flower = (x, h, c) => { f('#287818', x, 48 - h, 1, h); f(c, x - 1, 47 - h, 3, 3); f('#fcd800', x, 48 - h, 1, 1); };
+        const L = LOOK[biome];
+        for (let i = 0; i < 5; i++) {
+            const x = Math.round((i + 0.3 + r() * 0.4) * LW / 5);
+            switch (biome) {
+                case 'garden': case 'park': case 'meadow':
+                    grass(x, 18 + r() * 14, '#289818', '#58c838');
+                    if (r() < 0.7) flower(x + 6, 14 + r() * 12, season === 'halloween' ? '#f88818' : ['#e83030', '#fcfcfc', '#fcd800', '#78a8fc'][i % 4]);
+                    if (biome === 'park' && i === 2) for (let k = 0; k < 4; k++) { f('#5c4c28', x + 14 + k * 3, 20, 1, 28); f('#7c4c20', x + 13 + k * 3, 16, 3, 5); }
+                    break;
+                case 'fences': case 'rooftops': case 'nighttown': case 'market':
+                    if (i % 2 === 0) { f(L.top2, x, 14, 6, 34); f(L.hi, x, 14, 2, 34); f(L.edge, x + 5, 14, 1, 34); f(L.top, x - 1, 12, 8, 3); }
+                    else grass(x, 12 + r() * 8, '#38883c', '#58a848');
+                    break;
+                case 'woods': for (let k = 0; k < 9; k++) f(k % 2 ? '#2c8c38' : '#186c28', x - k, 30 + k * 2, k * 2 + 1, 2); grass(x + 10, 20, '#186c28', '#2c8c38'); break;
+                case 'desert': if (i % 2) { f('#58b838', x, 22, 4, 26); f('#287818', x + 3, 22, 1, 26); f('#58b838', x - 4, 30, 4, 2); f('#58b838', x - 4, 26, 2, 4); } else grass(x, 10, '#c8a058', '#a87c38'); break;
+                case 'islands': grass(x, 20 + r() * 10, '#78a838', '#a8c858'); break;
+                case 'winter': blob(f, x, 44, 9, 6, '#fcfcfc'); blob(f, x - 3, 41, 4, 3, '#ffffff'); f('#287848', x + 4, 36, 2, 3); break;
+                case 'candy': { const c = ['#e83030', '#fcfcfc']; for (let k = 0; k < 30; k++) f(c[Math.floor(k / 3) % 2], x, 18 + k, 3, 1); for (let k = 0; k < 6; k++) f(c[k % 2], x + k, 18 - Math.sin(k / 5 * Math.PI) * 5, 3, 2); break; }
+                case 'spooky': grass(x, 16, '#2c4c3c', '#3c5c4c'); if (i % 2) { f('#1c1828', x + 8, 10, 2, 38); f('#1c1828', x + 3, 18, 12, 2); } break;
+            }
+        }
+        return bank.fix(cv);
     }
     function warpPaint(f, g, bank, ch, wp, X, W) {
         const x = X(wp.c), y = wp.r * TILE;
@@ -832,7 +984,7 @@ const NineArt = (() => {
         }
     }
 
-    return { LW, LOOK, S, FOE_PAL, Bank, skyColours, skyStrip, cloudSprite, paintLayers, paintChunk, styleOf, painter, blob, balloonBig, canvas };
+    return { LW, LOOK, S, FOE_PAL, Bank, skyColours, skyStrip, cloudSprite, soilTile, paintForeground, paintLayers, paintChunk, styleOf, painter, blob, balloonBig, canvas };
 })();
 
 if (typeof module !== 'undefined') module.exports = NineArt;

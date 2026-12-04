@@ -936,7 +936,7 @@ and the commits.
 | baseball | — | The canvas is the picture's own pixels (about 3 CSS px each on a laptop), scaled up pixelated; the park (sky, stands, crowd, turf, fence) is one bake per game, size and light, with the crowd on its feet a second; the scoreboard and all the captions are two more canvases redrawn only when their words change; a frame blits those and draws about thirty men of a dozen rectangles each. The crowd, fireworks, confetti and rain follow density |
 | wayfarer | `shadows`, `mirror` (medium) | *(Upgraded 2026-11-15, §10.38: fine scenery within 18 m of the road in the 3×3 squares about the traveller on High, 9 m on Medium, none on Low; fine houses on High only; the finest figures for the traveller and the nearest four townsfolk on High, one on Medium, none on Low; lite animals beyond 16 m, 6.5 m on Medium, always on Low; townsfolk drawn to 160, 55 and 30 m; measured 427k/206k/71k triangles a frame on an open road and 447k/223k/101k at worst in a grand city's square; the deep forest, added 2026-11-16, 445k/216k/77k in a far orbit in autumn.)* WebGL: the land as squares of triangles built on the main thread as the walk reaches them (in steps of a few things at a time, 3 ms of building a frame at most, so even a city's square never holds a frame up) and drawn in one call each. High: 7×7 near squares of 64 m inside 9×9 coarse 256 m squares, land drawn to 1040 m, shadows from a 2048² picture 110 m across. Medium: 5×5 inside 7×7, to 790 m, a fifth of the trees and a third of the small plants gone, shadows 1024² over 70 m. Low: 5×5 inside 5×5, to 530 m, half the trees and two thirds of the plants gone, the near ground 4 m to a cell instead of 2, a third fewer townsfolk, no shadows, no clouds in the water. Far squares carry houses with their trimmings left off and a third of the trees as four or ten triangles each. Everyone who moves and is in front of the camera is posed on the main thread into one buffer (2,000 to 12,000 triangles) and drawn in one call. The shadow picture holds only what stands on the ground in the squares its box touches, depth in three bytes, compiled out when shed (after fading). Triangles a frame, shadow pass included, at 1280×800 (forest at night / city by day / lake): High 307k / 278k / 204k, Medium 143k / 198k / 115k, Low 103k / 101k / 57k (on a software renderer; before the second pass it was 436k / 444k / 358k, 293k / 299k / 262k and 214k / 198k / 130k). The GPU is watched by the wallpaper itself (late frames give up shadows, then render scale to 0.4, then the outer rings of squares); software renderers start there. No WebGL: 30 slices of ground, the road and the nearest trees and houses as cut-outs, in 2D |
 | ski-run | `shadows`, `sparkle` (medium) | WebGL with instancing: 61 chunks of ground mesh at four levels of detail, built one or two a frame as the run goes by; trees as instances of 15 models, sorted into batches and culled on the main thread each frame (a few thousand), their detail distances and far thinning × density; riders and the lift stamped into one soup; one shadow map (2048 High, 1024 Medium), compiled out when shed (after fading); spray and flakes × density. The ground's grid thins by tier (113, 69 or 49 columns); far riders are stamped from plainer parts; trees are re-batched every 2 to 4 frames. About 75, 230 and 420 thousand triangles a frame on Low, Medium and High in some 100 draw calls (§10.39). The GPU is watched by the wallpaper itself, as Ice Patrol's. No WebGL: some 550 strips of slope, the trees and the riders a frame in 2D |
-| nine-lives-run | — | Drawn at its own pixels (about 208 tall, 184 across a phone held upright) and blown up in one copy; three parallax strips a biome (480 px, repeating) and each terrain chunk painted once, recoloured once per palette; a frame is a stretched sky strip, the strips, two or three chunk canvases and a few dozen sprites; critters, weather and particles scaled by an eased density; gap columns and crate lists worked out once per chunk; fixed 60 Hz steps (up to 20 catch-up); each new chunk proved one move set a step. 8.2% busy on Low, 5.3% on Medium, 9.5% on High at 4× throttle (§10.50) |
+| nine-lives-run | — | Drawn at its own pixels (cozy: about 164 tall, 148 across a phone held upright; classic and roomy smaller) and blown up in one copy; three parallax strips a biome (480 px, repeating) and each terrain chunk painted once, recoloured once per palette; a frame is a stretched sky strip, the strips, two or three chunk canvases and a few dozen sprites; critters, weather and particles scaled by an eased density; gap columns and crate lists worked out once per chunk; fixed 60 Hz steps (up to 20 catch-up); each new chunk proved one move set a step. 4.8% busy on Low, 5.8% on Medium, 8.0% on High at 4× throttle (§10.50) |
 
 #### In the panel
 
@@ -9166,9 +9166,15 @@ day and night by the real hour and seasons by the calendar.
 
 #### 10.50.5 The picture (`run-art.js`, `nine-lives-run.js`)
 
-- Drawn at its own pixels, about 208 tall on a wide screen (wider), 184
-  across a phone held upright (taller, more sky), and blown up by a whole
-  number in one copy (`image-rendering: pixelated`). Heroes, hats, friends
+- Drawn at its own pixels and blown up by a whole number in one copy
+  (`image-rendering: pixelated`). `zoom` is the pixel size, like Quest's
+  room size: cozy (the default; about 164 game px tall on a wide screen,
+  148 across a phone held upright), classic (208, 184) or roomy (256, 228).
+  On a wide screen the world's foot is the bottom of the play area; held
+  upright, the usual ground sits about 62% of the way down, with the sky,
+  the strips, a flock going over, a kite and a hot-air balloon above and
+  soil (stones, roots) below. The camera follows the hero up when it climbs
+  above the top of a cozy view. Heroes, hats, friends
   and treats are composed by the tower's `TowerArt.Bank` from `QuestArt`;
   Quest's monsters as Quest bakes them; everything new is character maps
   traced with Quest's outline. Palettes are Quest's ten.
@@ -9180,15 +9186,36 @@ day and night by the real hour and seasons by the calendar.
   biomes the new scenery sweeps in from the right behind a ragged edge (the
   near strip first), the sky crossfades, and the terrain mixes column by
   column across the transition chunk.
-- **The living world:** birds that take off as you pass, butterflies, ducks
+- **Gaps** are proper gaps: behind the ground the far bank's soil (or a
+  backyard, or an alley), and in front of the hero the water two tiles below
+  the lower bank, with ripples, lily pads and the bank's edge; a block
+  standing in a gap is a stepping stone in the biome's way (a mossy rock, a
+  boat, an ice floe, a gumdrop, a sandstone pillar, a stump, a tombstone, a
+  piling).
+- **Trees** are crowns of shaded clusters lit from the upper left (apple
+  trees, birches, pines with drooping tiers, palms, candy trees); clouds are
+  three-toned; houses have porches, window boxes, curtains, a cat at a
+  window and smoke from the chimneys; floating ledges are shelves held up by
+  two balloons with a bow; the ground's edge has blades, flowers, pebbles,
+  drifts, ripples or drips; and a foreground strip (tall grass, flowers,
+  posts, reeds, ferns) slides by in front at a wide screen's foot.
+- **The generator's pieces** include hills (dunes, snowy hills), little
+  islands across water, two-tier terraces, and each biome leans on its own
+  (fence-top gaps, chimney stacks, island hops, awnings to bounce on in the
+  market, which its springs become).
+- **The living world:** birds that take off as you pass, a cat on the garden
+  fence that turns to watch you, butterflies, ducks
   and jumping fish, washing flapping on the lines, a mail carrier who walks
   by and says good morning, bats at dusk, fireflies at night, neighbours'
   windows lighting one by one as the sky darkens, lamps glowing, snow
   settling on the hero's hat (shaken off on landing), light rain under a
   grey sky, falling petals or leaves, sand, sprinkles, mist. All scaled by
   density.
-- **Night:** a wash over everything, then what glows: windows, lamps,
-  Christmas lights, fireflies, stars and the moon, a glint round the hero.
+- **Night, in depth:** the sky and each strip are darkened (each strip from
+  a copy made once per step of darkness) and what glows on a strip (windows,
+  lamps, Christmas lights) is drawn just after it, so nearer trees hide it;
+  stars and the moon sit behind the strips; fireflies and a glint round the
+  hero go in front.
 - **HUD** (Hidden, Subtle by default, Full): lives, treats, the power-up and
   its time; Full adds the biome, the stretch, steps and the friends. The
   biome's name comes up as a banner on arriving.
@@ -9197,11 +9224,11 @@ day and night by the real hour and seasons by the calendar.
 
 - **Settings:** hero pool, look, hat, friends; pace, where (the journey or
   one biome), sky, seasonal dressing, weather, wildlife; difficulty, critter
-  density, game speed; palette, HUD, speech bubbles; keyboard, touch, the
+  density, game speed; palette, pixel size (zoom), HUD, speech bubbles; keyboard, touch, the
   on-screen controller and its size, place and side.
 - **Keys:** N a new journey, B on to the next biome now, H next hero, V next
   look, T next hat, P next palette.
-- **Cost** (§4.8): 8.2% busy on Low, 5.3% on Medium, 9.5% on High at 4×
+- **Cost** (§4.8): 4.8% busy on Low, 5.8% on Medium, 8.0% on High at 4×
   throttle on a phone.
 - **Unit tests** (`tools/nine-lives-run.test.mjs`, 15): generated chunks
   seeded and passable by every move set; every set piece square, reaching

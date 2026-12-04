@@ -95,6 +95,8 @@ class NineLivesRunAnimationManager {
             for (let i = 0; i < 60 * 3; i++) this.game.step();
             this.game.snapCamera();
             this.seedCritters();
+            // The thumbnail: a few friends already trailing along
+            if (this.host.params.thumb) { for (const k of ['kittenOrange', 'chick', 'kittenTux']) this.game.addFriend(k); this.game.bubbles = []; for (let i = 0; i < 60 * 3; i++) this.game.step(); this.game.snapCamera(); }
             const B = NineLogic.BIOMES[this.game.biome];
             this.game.banner = { text: B.name.toUpperCase(), sub: 'A STROLL BEGINS', t: 3.6 };
             this.overcast = null;
@@ -107,14 +109,22 @@ class NineLivesRunAnimationManager {
         const cw = Math.max(1, Math.round(innerWidth * dpr)), ch = Math.max(1, Math.round(innerHeight * dpr));
         const reserve = Math.max(this.host.insets.bottom || 0, this.touch?.height() || 0);
         const inset = Math.round(reserve * dpr);
-        const portrait = innerWidth < innerHeight * 0.85;
-        let s = Math.max(1, portrait ? Math.round(cw / 184) : Math.round((ch - inset) / 208));
-        while (s > 1 && (ch - inset) / s < NineLogic.ROWS * NineLogic.TILE + 8) s--;
+        const portrait = this.portrait = innerWidth < innerHeight * 0.85;
+        // Zoom (cozy: big pixels, the default): [game px across a phone held upright, game px tall on a wide screen]
+        const Z = { cozy: [148, 164], classic: [184, 208], roomy: [228, 256] }[this.config.zoom] || [148, 164];
+        const s = Math.max(1, portrait ? Math.round(cw / Z[0]) : Math.round((ch - inset) / Z[1]));
+        const T = NineLogic.TILE, R = NineLogic.ROWS;
         this.s = s;
         this.canvas.width = cw; this.canvas.height = ch;
         this.W = Math.ceil(cw / s); this.lowH = Math.ceil(ch / s);
-        this.playH = Math.max(NineLogic.ROWS * NineLogic.TILE, Math.floor((ch - inset) / s));
-        this.worldTop = this.playH - NineLogic.ROWS * NineLogic.TILE;
+        this.playH = Math.floor((ch - inset) / s);             // nothing to stand on below this
+        // Where the world sits: on a wide screen its foot on the bottom of the play area; held
+        // upright, the usual ground (four tiles up) about 62% of the way down, sky and scenery
+        // above, soil below
+        const groundY = portrait ? Math.round(this.lowH * 0.62) : this.playH - 4 * T;
+        this.baseTop = Math.min(this.playH - R * T, groundY - (R - 4) * T);
+        this.camY = 0;
+        this.worldTop = this.baseTop;
         this.low.width = this.W; this.low.height = this.lowH;
         this.g.imageSmoothingEnabled = false;
         this.ctx.imageSmoothingEnabled = false;
@@ -170,7 +180,8 @@ class NineLivesRunAnimationManager {
         if (!this.game) return;
         this.game.config = config;
         const changed = keys => keys.some(k => JSON.stringify(before[k]) !== JSON.stringify(config[k]));
-        if (changed(['palette'])) { this.bank = new NineArt.Bank(config.palette); this.chunkArt.clear(); this.layerArt.clear(); this.skyKey = null; }
+        if (changed(['palette'])) { this.bank = new NineArt.Bank(config.palette); this.chunkArt.clear(); this.layerArt.clear(); this.fgArt = null; this.skyKey = null; }
+        if (changed(['zoom'])) this.layout();
         if (changed(['touchControls', 'touchScale', 'touchPosition', 'touchSwap'])) { if (!this.host.params.thumb) this.touch.mount(config, this.host.insets.bottom || 0); this.layout(); }
         if (changed(['seasonal'])) { this.chunkArt.clear(); this.layerArt.clear(); }
         if (changed(['hero', 'heroVariant', 'route', 'difficulty', 'enemyDensity'])) { this.newGame(true); }
@@ -277,9 +288,15 @@ class NineLivesRunAnimationManager {
 
     draw(dt) {
         const g = this.g, G = this.game, t = this.time;
+        // Follow the hero up when it climbs above the top of a cozy view; ease back down
+        const want = Math.max(0, 14 - (G.hero.y - 26 + this.baseTop));
+        this.camY += (want - this.camY) * Math.min(1, dt * 4 || 1);
+        this.worldTop = this.baseTop + Math.round(this.camY);
         const b = this.blend();
         const dark = G.dark;
         this.drawSky(b, dark, t);
+        if (dark > 0.02) { g.globalAlpha = this.nightShade(); this.px('#0c1030', 0, 0, this.W, this.lowH); g.globalAlpha = 1; }
+        this.drawStars(b, dark, t);
         this.drawLayers(b, t);
         this.drawWorld(t);
         this.drawCritters(t, 'back');
@@ -287,17 +304,14 @@ class NineLivesRunAnimationManager {
         this.drawFoes(t);
         this.drawFriends(t);
         this.drawHero(t);
-        this.drawPits(t);
+        this.drawPits(t, 'front');
         this.drawCritters(t, 'front');
+        this.drawForeground();
+
         this.drawParticles();
         this.drawWeather(t);
-        // Night falls: a wash over everything, then whatever glows
-        if (dark > 0.02) {
-            g.globalAlpha = Math.min(0.52, dark * 0.52);
-            this.px('#0c1030', 0, 0, this.W, this.lowH);
-            g.globalAlpha = 1;
-            this.drawGlow(b, dark, t);
-        }
+        // Night: what glows in front of everything
+        if (dark > 0.02) this.drawGlowFront(dark, t);
         this.drawWords(t);
         this.drawHud();
         if (G.phase === 'nap') this.drawTally();
@@ -341,6 +355,33 @@ class NineLivesRunAnimationManager {
             g.drawImage(cl, Math.round(x), Math.round(y));
         }
         g.globalAlpha = 1;
+        this.drawSkyLife(dark, t);
+    }
+    // Up in a tall sky, by day: a flock going over, a kite on the wind, a
+    // hot-air balloon drifting (more of it the more sky there is)
+    drawSkyLife(dark, t) {
+        if (dark > 0.55 || this.config.critters === false) return;
+        const g = this.g, room = this.horizon() - 70;
+        if (room < 20) return;
+        g.globalAlpha = 1 - dark;
+        // a flock in a loose V, flapping
+        const span = this.W + 160, fx = ((t * 9 - this.game.camX * 0.04) % span + span) % span - 80, fy = 18 + room * 0.3 + Math.sin(t * 0.3) * 6;
+        for (let i = 0; i < 7; i++) {
+            const k = Math.abs(i - 3), x = fx - k * 7, y = fy + k * 4 + (i < 3 ? 0 : 1), up = Math.floor(t * 6 + i) % 2;
+            this.px('#3c3c58', x - 2, y - up, 2, 1); this.px('#3c3c58', x, y, 1, 1); this.px('#3c3c58', x + 1, y - up, 2, 1);
+        }
+        if (room > 90) {
+            // a kite, its tail streaming
+            const kx = this.W * 0.72 + Math.sin(t * 0.4) * 14, ky = 26 + room * 0.15 + Math.sin(t * 0.9) * 5;
+            for (let k = 0; k < 5; k++) { this.px('#e83030', kx - k, ky + k, k * 2 + 1, 1); this.px('#fcd800', kx - k, ky + 10 - k, k * 2 + 1, 1); }
+            this.px('#fcfcfc', kx, ky, 1, 10);
+            for (let k = 0; k < 9; k++) this.px(k % 3 ? '#3c78d8' : '#fcfcfc', kx + Math.round(Math.sin(t * 3 + k * 0.7) * 2), ky + 11 + k * 2, 2, 1);
+            // a hot-air balloon, drifting slowly across
+            const bb = this.bank.get('balloonbig', () => NineArt.balloonBig(this.bank));
+            const bspan = this.W + 60, bx = ((t * 3 + 40 - this.game.camX * 0.03) % bspan + bspan) % bspan - 30, by = 30 + room * 0.45 + Math.sin(t * 0.5) * 4;
+            g.drawImage(bb, Math.round(bx), Math.round(by));
+        }
+        g.globalAlpha = 1;
     }
     disc(cx, cy, r, c) { for (let y = -r; y <= r; y++) { const w = Math.round(Math.sqrt(r * r - y * y)); this.px(c, cx - w, cy + y, w * 2, 1); } }
 
@@ -372,9 +413,25 @@ class NineLivesRunAnimationManager {
         const g = this.g, hz = this.horizon();
         const off = ((this.game.camX * l.k + this.scroll * 60 * (l.li + 1)) % NineArt.LW + NineArt.LW) % NineArt.LW;
         const y = Math.round(hz - l.base + [-10, -4, 2][l.li]);
-        if (l.fillTop && y > 0) this.px(l.fillTop, 0, 0, this.W, y + 1);       // the woods' canopy goes all the way up
-        for (let x = -off; x < this.W; x += NineArt.LW) { g.drawImage(l.cv, Math.round(x), y); this.drawBulbs(L, l, Math.round(x), y, t); }
+        if (l.fillTop && y > 0) { this.px(l.fillTop, 0, 0, this.W, y + 1); if (this.game.dark > 0.02) { g.globalAlpha = this.nightShade(); this.px('#0c1030', 0, 0, this.W, y + 1); g.globalAlpha = 1; } }       // the woods' canopy goes all the way up
+        const cv = this.darkCopy(l.cv, l);
+        for (let x = -off; x < this.W; x += NineArt.LW) { g.drawImage(cv, Math.round(x), y); this.drawLayerLights(L, l, Math.round(x), y, t); this.drawBulbs(L, l, Math.round(x), y, t, this.game.dark > 0.3); }
         this.drawLayerLife(L, l, biome, -off, y, t);
+    }
+
+    // The foreground: tall grass, flowers, posts sliding by fast at the foot of
+    // the picture, partly in front of the hero, for depth
+    drawForeground() {
+        const G = this.game, b = this.blend();
+        if (this.portrait) return;          // held upright the soil sits below; the foot of the picture isn't near
+        const biome = b.k > 0.5 ? b.b : b.a;
+        const key = `${biome}:${this.season()}`;
+        this.fgArt = this.fgArt || new Map();
+        let img = this.fgArt.get(key);
+        if (!img) { img = NineArt.paintForeground(this.bank, biome, this.season()); this.fgArt.set(key, img); }
+        const off = ((G.camX * 1.35 + this.scroll * 200) % NineArt.LW + NineArt.LW) % NineArt.LW;
+        const y = this.worldTop + NineLogic.ROWS * NineLogic.TILE - img.height + (this.portrait ? 4 : 10);
+        for (let x = -off; x < this.W; x += NineArt.LW) this.g.drawImage(img, Math.round(x), Math.round(y));
     }
 
     // Christmas lights on the houses: twinkling, and glowing once it's dark
@@ -393,6 +450,31 @@ class NineLivesRunAnimationManager {
 
     // Things that move on a strip: the washing on the lines
     drawLayerLife(L, l, biome, x0, y0, t) {
+        // Chimney smoke, curling up and drifting
+        if (L.lights.smoke) for (const sm of L.lights.smoke) {
+            if (sm.li !== l.li) continue;
+            for (let x = x0; x < this.W; x += NineArt.LW) {
+                const sx = x + sm.x, sy = y0 + sm.y;
+                if (sx < -20 || sx > this.W + 20) continue;
+                for (let i = 0; i < 4; i++) {
+                    const k = ((t * 0.35 + i / 4) % 1), r = 1 + Math.round(k * 2.5);
+                    this.g.globalAlpha = 0.5 * (1 - k);
+                    this.disc(sx + Math.sin(t + i * 2) * 2 + k * 10, sy - k * 22, r, '#e8e8f0');
+                }
+                this.g.globalAlpha = 1;
+            }
+        }
+        // A cat on the garden fence, watching you go by
+        if (biome === 'garden' && l.li === 1) {
+            const art = this.bank.friend('kittenGray');
+            for (let x = x0; x < this.W; x += NineArt.LW) {
+                const cx = Math.round(x + NineArt.LW * 0.62), cy = y0 + l.base - 18;
+                if (cx < -12 || cx > this.W + 12) continue;
+                const img = this.game.hero.x - this.game.camX > cx ? art.frames[0] : art.flipped[0];
+                this.g.drawImage(img, cx - 5, cy);
+                if (Math.floor(t * 0.5) % 6 === 0) this.px('#3c3c4c', cx - 3 + (img === art.frames[0] ? 6 : 0), cy + 2, 1, 1);
+            }
+        }
         if (biome !== 'fences' || l.li !== 1) return;
         for (let x = x0; x < this.W; x += NineArt.LW) {
             for (let i = 0; i < 3; i++) {
@@ -409,64 +491,98 @@ class NineLivesRunAnimationManager {
     drawWorld(t) {
         const g = this.g, G = this.game, W = G.world, T = NineLogic.TILE, camX = Math.round(G.camX);
         const season = this.season();
+        this.drawSoil();
+        this.drawPits(t, 'back');
         for (const ch of W.chunks) {
             const x = ch.x0 * T - camX;
             if (x > this.W || x + ch.w * T < 0) continue;
             let art = this.chunkArt.get(ch);
             if (!art) { art = NineArt.paintChunk(this.bank, ch, W, season); this.chunkArt.set(ch, art); }
-            g.drawImage(art, x, this.worldTop);
+            g.drawImage(this.darkCopy(art, art), x, this.worldTop);
         }
         for (const ch of [...this.chunkArt.keys()]) if (!W.chunks.includes(ch)) this.chunkArt.delete(ch);
-        // Below the world (under a gesture bar or the controller): more ground
-        if (this.lowH > this.playH) this.px(NineArt.LOOK[G.biome || 'garden'].dirt2, 0, this.playH, this.W, this.lowH - this.playH);
     }
 
-    // Gaps: the pond, the yard, the alley, the sea... drawn after the hero, so a
-    // fall goes in with a splash rather than past the water
-    drawPits(t) {
-        const g = this.g, G = this.game, W = G.world, T = NineLogic.TILE, camX = Math.round(G.camX), top = this.worldTop;
+    // Under the world: soil, stones and roots, all the way down (under a phone's
+    // gesture bar and the controller too), sliding with the ground
+    drawSoil() {
+        const top = this.worldTop + NineLogic.ROWS * NineLogic.TILE;
+        if (top >= this.lowH) return;
+        const img = NineArt.soilTile(this.bank, this.game.biome || 'garden'), w = img.width;
+        const off = ((Math.round(this.game.camX) % w) + w) % w;
+        for (let y = top; y < this.lowH; y += img.height) for (let x = -off; x < this.W; x += w) this.g.drawImage(img, x, y);
+        if (this.game.dark > 0.02) { this.g.globalAlpha = this.nightShade(); this.px('#0c1030', 0, top, this.W, this.lowH - top); this.g.globalAlpha = 1; }
+    }
+
+    // Gaps. Behind the ground, the far bank of soil (or a yard, or an alley);
+    // in front of the hero, the water at a sensible depth, so a fall goes in with
+    // a splash. A gap column is one with no ground at the foot of the world;
+    // stepping stones stand in the water.
+    drawPits(t, part) {
+        const g = this.g, G = this.game, W = G.world, T = NineLogic.TILE, R = NineLogic.ROWS, camX = Math.round(G.camX), top = this.worldTop;
         const c0 = Math.floor(camX / T) - 1, c1 = c0 + Math.ceil(this.W / T) + 2;
-        const bottom = top + NineLogic.ROWS * T;
+        const bottom = top + R * T;
+        const open = c => W.tile(c, R - 1) !== NineLogic.GROUND;
         for (let c = c0; c <= c1; c++) {
-            if (!NineLogic.isGap(W, c)) continue;
-            // the run of gap columns, and the banks either side
-            let a = c, z = c;
-            while (z + 1 <= c1 + 8 && NineLogic.isGap(W, z + 1)) z++;
-            const bank = Math.max(W.surface(a - 1), W.surface(z + 1));
+            if (!open(c)) continue;
+            let z = c;
+            while (z + 1 <= c1 + 8 && open(z + 1)) z++;
+            const sl = W.surface(c - 1), sr = W.surface(z + 1);
+            const bank = Math.max(sl < R ? sl : 0, sr < R ? sr : 0), high = Math.min(sl, sr);
             const b = NineArt.styleOf(W.chunkAt(c) || { biome: G.biome }, c), L = NineArt.LOOK[b];
             const kind = L.pitKind;
-            const lvl = Math.min(bottom - 6, top + (bank + 2) * T - 2);
-            for (let cc = a; cc <= z; cc++) {
+            const lvl = Math.min(bottom - 5, top + (bank + 2) * T - 2);
+            const night = this.nightShade();
+            for (let cc = c; cc <= z; cc++) {
                 const x = cc * T - camX;
                 if (x < -T || x > this.W) continue;
-                if (kind === 'yard') {
-                    // A backyard below the fence: lawn, and now and then a kennel
-                    this.px(L.pit[0], x, bottom - 10, T, this.lowH);
-                    this.px(L.pit[2], x, bottom - 10, T, 1);
-                    if (cc % 9 === 0) { this.px('#a84830', x, bottom - 18, 8, 3); this.px('#c87848', x + 1, bottom - 15, 6, 6); this.px('#140c1c', x + 3, bottom - 12, 2, 3); }
-                } else if (kind === 'alley') {
-                    this.px(L.pit[0], x, lvl - 4, T, this.lowH);
-                    if (cc % 7 === 3 && Math.floor(t * 0.7 + cc) % 5) { this.px('#fce800', x + 2, lvl + 6, 1, 1); this.px('#fce800', x + 5, lvl + 6, 1, 1); }
-                } else if (kind === 'mist' || kind === 'ravine') {
-                    g.globalAlpha = 0.9; this.px(L.pit[1], x, lvl, T, this.lowH); g.globalAlpha = 1;
+                if (night > 0.01 && part === 'front' && kind !== 'yard' && kind !== 'alley') { g.globalAlpha = night * 0.9; this.px('#0c1030', x, lvl - 2, T, bottom - lvl + 2); g.globalAlpha = 1; }
+                if (night > 0.01 && part === 'back') { /* shaded below, after it's drawn */ }
+                if (part === 'back') {
+                    const y0 = top + high * T + 2;
+                    if (kind === 'yard') {
+                        // A backyard far below the fence: boards, a lawn, now and then a kennel
+                        this.px('#94603a', x, y0, T, bottom - y0); this.px('#7c4c2c', x + (cc % 2) * 4, y0, 1, bottom - y0);
+                        this.px(L.pit[0], x, bottom - 10, T, 10); this.px(L.pit[2], x, bottom - 10, T, 1);
+                        if (cc % 9 === 0) { this.px('#a84830', x, bottom - 18, 8, 3); this.px('#c87848', x + 1, bottom - 15, 6, 6); this.px('#140c1c', x + 3, bottom - 12, 2, 3); }
+                    } else if (kind === 'alley') {
+                        this.px(L.pit[0], x, y0, T, bottom - y0);
+                        this.px('#2c2840', x + 2, y0 + 6 + (cc % 3) * 9, 4, 5);
+                        if (cc % 7 === 3 && Math.floor(t * 0.7 + cc) % 5) { this.px('#fce800', x + 2, bottom - 14, 1, 1); this.px('#fce800', x + 5, bottom - 14, 1, 1); }
+                    } else {
+                        // the far bank: soil, darker, its own stones
+                        const img = NineArt.soilTile(this.bank, b, true);
+                        g.save(); g.beginPath(); g.rect(x, y0, T, bottom - y0); g.clip();
+                        for (let y = y0 - ((y0 - top) % img.height); y < bottom; y += img.height) g.drawImage(img, x - (((cc * T) % img.width) + img.width) % img.width, y);
+                        g.restore();
+                        this.px(L.edge, x, y0, T, 1);
+                    }
+                    if (night > 0.01) { g.globalAlpha = night; this.px('#0c1030', x, top + high * T + 2, T, bottom - (top + high * T + 2)); g.globalAlpha = 1; }
+                    continue;
+                }
+                if (kind === 'yard' || kind === 'alley') continue;
+                if (kind === 'mist' || kind === 'ravine') {
+                    g.globalAlpha = 0.85; this.px(L.pit[1], x, lvl, T, bottom - lvl); g.globalAlpha = 1;
                     for (let i = 0; i < 2; i++) { const mx = x + ((t * 6 + cc * 5 + i * 4) % 10) - 2; this.px(L.pit[2], mx, lvl - 1 - i * 2, 4, 1); }
                     if (kind === 'ravine' && cc % 3 === 0) { this.px('#2c5c28', x + 1, lvl - 3, 3, 3); this.px('#e83030', x + 2, lvl - 3, 1, 1); }
-                } else {
-                    g.globalAlpha = 0.92;
-                    this.px(L.pit[1], x, lvl, T, this.lowH);
-                    this.px(L.pit[0], x, lvl, T, 3);
-                    g.globalAlpha = 1;
-                    const wave = Math.floor(t * 4 + cc * 1.7) % 8;
-                    this.px(L.pit[2], x + wave, lvl, 2, 1);
-                    if (kind === 'pond' && cc % 5 === 2) { this.px('#38a838', x + 1, lvl + 1, 4, 2); this.px('#78d858', x + 2, lvl + 1, 2, 1); }
-                    if ((kind === 'sea' || kind === 'stream') && Math.floor(t * 2 + cc) % 6 === 0) this.px('#fcfcfc', x + 3, lvl - 1, 3, 1);
-                    if (kind === 'quicksand' && Math.floor(t * 1.5 + cc) % 4 === 0) this.px(L.pit[1], x + (cc * 3) % 6, lvl + 3, 2, 1);
+                    continue;
                 }
+                g.globalAlpha = 0.88;
+                this.px(L.pit[1], x, lvl + 2, T, bottom - lvl - 2);
+                this.px(L.pit[0], x, lvl, T, 2);
+                g.globalAlpha = 1;
+                // ripples, and the bank's edge in the water
+                const wave = Math.floor(t * 3 + cc * 1.7) % 10;
+                if (wave < 7) this.px(L.pit[2], x + wave, lvl, 2, 1);
+                if (Math.floor(t * 1.3 + cc * 0.9) % 4 === 0) this.px(L.pit[0], x + (cc * 5) % 6, lvl + 4, 2, 1);
+                if (cc === c) this.px(L.edge, x, lvl, 1, bottom - lvl);
+                if (cc === z) this.px(L.edge, x + T - 1, lvl, 1, bottom - lvl);
+                if (kind === 'pond' && cc % 3 === 1) { this.px('#38a838', x + 1, lvl - 1, 5, 2); this.px('#78d858', x + 2, lvl - 1, 2, 1); if (cc % 6 === 1) this.px('#fcfcfc', x + 4, lvl - 2, 1, 1); }
+                if ((kind === 'sea' || kind === 'stream') && Math.floor(t * 2 + cc) % 6 === 0) this.px('#fcfcfc', x + 3, lvl - 1, 3, 1);
+                if (kind === 'quicksand' && Math.floor(t * 1.5 + cc) % 4 === 0) this.px(L.pit[1], x + (cc * 3) % 6, lvl + 3, 2, 1);
             }
             c = z;
         }
-        // Below the world (under a gesture bar or the controller): solid ground, gaps or not
-        if (this.lowH > this.playH) this.px(NineArt.LOOK[G.biome || 'garden'].dirt2, 0, this.playH, this.W, this.lowH - this.playH);
     }
 
     // A shaft of sunlight, slanting down to a sunny spot (baked once per height)
@@ -791,52 +907,58 @@ class NineLivesRunAnimationManager {
                 case 'leaves': this.px(['#e8a020', '#c86018', '#fcd060'][Math.floor(p.s * 3) % 3], p.x, p.y, 2, Math.floor(p.t * 4) % 2 + 1); break;
                 case 'sand': this.px('#f0d0a0', p.x, p.y, 3, 1); break;
                 case 'sprinkles': this.px(['#e83030', '#58d838', '#fcd800', '#3c78d8', '#fcfcfc'][Math.floor(p.s * 5) % 5], p.x, p.y, 1, 2); break;
-                case 'mist': g.globalAlpha = 0.18; this.px('#d8c8f0', p.x, p.y, 70, 6); g.globalAlpha = 1; break;
+                case 'mist': g.globalAlpha = 0.1; for (let k = 0; k < 4; k++) { const w = 70 - k * 14, d = Math.round(Math.sin(p.t * 0.5 + k) * 6); this.px('#d8c8f0', p.x + k * 7 + d, p.y - k * 2, w, 2); this.px('#d8c8f0', p.x + k * 5 - d, p.y + 2 + k * 2, w + 8, 2); } g.globalAlpha = 1; break;
             }
         }
     }
 
     // What glows after dark: windows coming on one by one, lamps, lights, fireflies, stars, the moon
-    drawGlow(b, dark, t) {
-        const g = this.g, hz = this.horizon();
-        // Stars and the moon, in the sky above the horizon
-        if (dark > 0.45) {
-            g.globalAlpha = Math.min(1, (dark - 0.45) * 3);
-            for (let i = 0; i < 40; i++) {
-                const x = (i * 97 + 13) % this.W, y = (i * 53 + 7) % Math.max(10, hz - 70);
-                if (Math.sin(t * 2 + i * 1.7) > -0.6) this.px(i % 7 ? '#fcfcfc' : '#fce890', x, y, 1, 1);
-            }
-            const hr = this.skyHourAt(b.k > 0.5 ? b.b : b.a), k = ((hr + 4) % 24) / 12;
-            const mx = this.W * (0.15 + Math.min(1, k) * 0.7), my = 22 + Math.abs(k - 0.5) * 50;
-            this.disc(mx, my, 6, '#fcf4c8'); this.disc(mx + 3, my - 2, 5, '#0c1030'); this.disc(mx - 3, my - 2, 1, '#e8e0b0');
-            g.globalAlpha = 1;
+    // Night, in depth. The sky and each strip are darkened (each strip from a
+    // copy made once per step of darkness), and what glows on a strip is drawn
+    // right after it, so nearer strips hide it; the world and its sprites get
+    // the wash after, then fireflies and a glint round the hero.
+    nightShade() { return Math.min(0.52, this.game.dark * 0.52); }
+    darkCopy(cv, owner) {
+        const a = this.nightShade(), key = Math.round(a * 40);
+        if (!key) return cv;
+        if (owner.darkKey !== key || !owner.darkCv) {
+            const c = owner.darkCv && owner.darkCv.width === cv.width ? owner.darkCv : NineArt.canvas(cv.width, cv.height);
+            const d = c.getContext('2d');
+            d.globalCompositeOperation = 'copy'; d.drawImage(cv, 0, 0);
+            d.globalCompositeOperation = 'source-atop'; d.globalAlpha = key / 40; d.fillStyle = this.bank.css('#0c1030'); d.fillRect(0, 0, c.width, c.height);
+            d.globalAlpha = 1; d.globalCompositeOperation = 'source-over';
+            owner.darkCv = c; owner.darkKey = key;
         }
+        return owner.darkCv;
+    }
+    drawStars(b, dark, t) {
+        const g = this.g, hz = this.horizon();
+        if (dark <= 0.45) return;
+        g.globalAlpha = Math.min(1, (dark - 0.45) * 3);
+        for (let i = 0; i < 40; i++) {
+            const x = (i * 97 + 13) % this.W, y = (i * 53 + 7) % Math.max(10, hz - 40);
+            if (Math.sin(t * 2 + i * 1.7) > -0.6) this.px(i % 7 ? '#fcfcfc' : '#fce890', x, y, 1, 1);
+        }
+        const hr = this.skyHourAt(b.k > 0.5 ? b.b : b.a), k = ((hr + 4) % 24) / 12;
+        const mx = this.W * (0.15 + Math.min(1, k) * 0.7), my = 22 + Math.abs(k - 0.5) * 50;
+        this.disc(mx, my, 6, '#fcf4c8'); this.disc(mx + 3, my - 2, 5, this.skyShadeColour || '#0c1030'); this.disc(mx - 3, my - 2, 1, '#e8e0b0');
+        g.globalAlpha = 1;
+    }
+    drawLayerLights(L, l, x0, y0, t) {
+        const g = this.g, dark = this.game.dark;
+        if (dark <= 0.02) return;
         const glow = (x, y, r) => { g.globalAlpha = 0.16 * Math.min(1, dark * 1.6); this.disc(x, y, r, '#fce890'); this.disc(x, y, Math.round(r * 0.6), '#fce890'); g.globalAlpha = 1; };
-        const mixed = b.b !== b.a && b.k > 0.01;
-        const draw = (biome, alpha) => {
-            const L = this.layersFor(biome);
-            for (const l of L.layers) this.clipped(l.li, mixed ? b.k : 0, biome === b.b && mixed, () => {
-                const off = ((this.game.camX * l.k + this.scroll * 60 * (l.li + 1)) % NineArt.LW + NineArt.LW) % NineArt.LW;
-                const y0 = Math.round(hz - l.base + [-10, -4, 2][l.li]);
-                for (let x0 = -off; x0 < this.W; x0 += NineArt.LW) {
-                    g.globalAlpha = alpha;
-                    for (const w of L.lights.windows) if (w.li === l.li && dark >= w.on) {
-                        const x = x0 + w.x, y = y0 + w.y;
-                        if (x < -6 || x > this.W) continue;
-                        this.px(w.warm ? '#fce890' : '#c8e0fc', x, y, w.w, w.h);
-                        if (w.w > 3) this.px('#f8c848', x, y + w.h - 2, w.w, 2);
-                    }
-                    for (const lp of L.lights.lamps) if (lp.li === l.li && lp.r) { const x = x0 + lp.x, y = y0 + lp.y; if (x > -20 && x < this.W + 20) glow(x, y, lp.r); }
-                    this.drawBulbs(L, l, x0, y0, t, true);
-                    g.globalAlpha = 1;
-                }
-            });
-        };
-        draw(b.a, 1);
-        if (b.b !== b.a && b.k > 0.01) draw(b.b, 1);
-        // Fireflies, and the jack-o'-lanterns' faces
+        for (const w of L.lights.windows) if (w.li === l.li && dark >= w.on) {
+            const x = x0 + w.x, y = y0 + w.y;
+            if (x < -6 || x > this.W) continue;
+            this.px(w.warm ? '#fce890' : '#c8e0fc', x, y, w.w, w.h);
+            if (w.w > 3) this.px('#f8c848', x, y + w.h - 2, w.w, 2);
+        }
+        for (const lp of L.lights.lamps) if (lp.li === l.li && lp.r) { const x = x0 + lp.x, y = y0 + lp.y; if (x > -20 && x < this.W + 20) glow(x, y, lp.r); }
+    }
+    drawGlowFront(dark, t) {
+        const g = this.g;
         for (const c of this.critters) if (c.k === 'firefly' && Math.sin(c.t * 2.5) > 0) { const x = c.x - this.game.camX, y = c.y + this.worldTop; g.globalAlpha = 0.35; this.px('#d8fc68', x - 1, y - 1, 3, 3); g.globalAlpha = 1; this.px('#f8fcb0', x, y, 1, 1); }
-        // The hero's eyes catch the light: a glint, so it's never lost in the dark
         const h = this.game.hero;
         if (dark > 0.6 && !h.splash) { g.globalAlpha = 0.25; this.disc(h.x - this.game.camX, h.y + this.worldTop - 9, 9, '#fce8b0'); g.globalAlpha = 1; }
     }
@@ -861,7 +983,7 @@ class NineLivesRunAnimationManager {
     drawWords(t) {
         const G = this.game, h = G.hero, camX = Math.round(G.camX), top = this.worldTop;
         if (this.config.bubbles !== false) for (const bb of G.bubbles) if (bb.who === 'hero' && !h.splash) this.bubble(bb.text, h.x, h.y - (G.phase === 'nap' ? 14 : 22));
-        for (const f of G.floaters) this.text(f.text, f.x - camX, f.y + top, '#fce878', 'center');
+        if (!this.host.params.thumb) for (const f of G.floaters) this.text(f.text, f.x - camX, f.y + top, '#fce878', 'center');
         if (G.banner && this.config.hud !== 'off' && !this.host.params.thumb) {
             const y = Math.round(Math.min(this.lowH * 0.22, 46));
             const w = Math.max(G.banner.text.length, (G.banner.sub || '').length) * 4 + 12;

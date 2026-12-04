@@ -91,6 +91,14 @@ const NineLogic = (() => {
     };
     const JOURNEY = ['garden', 'fences', 'rooftops', 'park', 'market', 'nighttown', 'meadow', 'woods', 'desert', 'islands', 'winter', 'candy', 'spooky'];
     const STRETCHES_PER_BIOME = 2, CHUNKS_PER_STRETCH = 3;
+    // Extra weight on the pieces each biome is known for
+    const PIECES = {
+        garden: ['terrace', 'ledge', 'crates'], fences: ['gap', 'gap', 'pit2'], rooftops: ['stack', 'stack', 'step', 'gap'],
+        park: ['islands', 'islands', 'ledge'], market: ['spring', 'spring', 'ledge', 'crates'], nighttown: ['step', 'ledge', 'terrace'],
+        meadow: ['hill', 'hill', 'crates'], woods: ['terrace', 'terrace', 'ledge'], desert: ['hill', 'hill', 'hill', 'stack'],
+        islands: ['islands', 'islands', 'islands', 'gap'], winter: ['hill', 'hill', 'islands'], candy: ['spring', 'islands', 'terrace'],
+        spooky: ['stack', 'step', 'terrace'],
+    };
 
     // The order for a month: December brings Winter Wonderland round more
     // often (after the rooftops and after the town too); October, Spooky Hollow.
@@ -571,7 +579,9 @@ const NineLogic = (() => {
         const treatsK = spec.treats ?? 1;
         const lead = 4, tail = spec.stretchEnd ? 12 : 4;
         let c = lead, h = spec.entry;
-        const pieces = ['flat', 'flat', 'step', 'gap', 'ledge', 'crates', 'stack', 'gap', 'step', 'spring', 'pit2', 'warp'];
+        // Every biome strolls its own way: dunes and snowy hills, fence-top gaps,
+        // chimney stacks, island hops, awnings to bounce on
+        const pieces = ['flat', 'flat', 'step', 'gap', 'ledge', 'crates', 'stack', 'gap', 'step', 'spring', 'pit2', 'warp', 'hill', 'islands', 'terrace', ...(PIECES[biome] || [])];
         let lastPiece = '';
         while (c < w - tail - 2) {
             let p = pick(r, pieces);
@@ -643,6 +653,40 @@ const NineLogic = (() => {
                 const row = Math.max(3, ROWS - h - 8);
                 for (let i = 0; i < 4; i++) { at(c + 2 + i, row, PLAT); ch.items.push({ k: 'treat', x: nodeX(c + 2 + i), y: row * TILE - 6 }); }
                 ch.props.push({ k: 'ledge', c: c + 2, r: row, w: 4 });
+                c += n;
+            } else if (p === 'hill' && room > 14) {
+                // A hill: up a tile at a time, a flat top with treats, down again
+                const up = 2 + Math.floor(r() * 3), run = 2 + Math.floor(r() * 2), top = 2 + Math.floor(r() * 4);
+                const peak = clamp(h + up, MIN_H, MAX_H);
+                let hh = h, k = 0;
+                while (hh < peak) { hh++; for (let i = 0; i < run; i++) setCol(c + k++, hh); }
+                for (let i = 0; i < top; i++) { setCol(c + k, hh); if (r() < 0.8 * treatsK) ch.items.push({ k: 'treat', x: nodeX(c + k), y: (ROWS - hh) * TILE - 6 }); k++; }
+                if (r() < 0.6) ch.pois.push({ k: pick(r, B.pois), x: nodeX(c + k - 1), y: (ROWS - hh) * TILE });
+                const end = clamp(h + (r() < 0.5 ? 0 : pick(r, [-1, 1])), MIN_H, MAX_H);
+                while (hh > end) { hh--; for (let i = 0; i < run; i++) setCol(c + k++, hh); }
+                h = hh;
+                c += k;
+            } else if (p === 'islands' && room > 14) {
+                // A run of little islands (stepping stones, boats, floes...) across water
+                const n = 2 + Math.floor(r() * 2), row = ROWS - h;
+                let k = 0;
+                setCol(c + k++, h);
+                for (let i = 0; i < n; i++) {
+                    for (let g = 0; g < 2; g++) setCol(c + k++, 0);
+                    const iw = 1 + Math.floor(r() * 2);
+                    for (let j = 0; j < iw; j++) { setCol(c + k, 0); at(c + k, row, BLOCK); at(c + k, row + 1, BLOCK); if (r() < 0.7 * treatsK) ch.items.push({ k: 'treat', x: nodeX(c + k), y: row * TILE - 14 }); k++; }
+                }
+                for (let g = 0; g < 2; g++) setCol(c + k++, 0);
+                for (let i = 0; i < 3; i++) setCol(c + k++, h);
+                c += k;
+            } else if (p === 'terrace' && room > 12) {
+                // Ledges in two tiers, treats (and maybe a crate) up top
+                const n = 10;
+                for (let i = 0; i < n; i++) setCol(c + i, h);
+                const lo = ROWS - h - 3, hi = ROWS - h - 6;
+                for (let i = 1; i < 5; i++) at(c + i, lo, PLAT);
+                for (let i = 4; i < 8; i++) { at(c + i, hi, PLAT); if (r() < 0.9 * treatsK) ch.items.push({ k: 'treat', x: nodeX(c + i), y: hi * TILE - 6 }); }
+                if (hi - 4 > 2 && r() < 0.5) { at(c + 6, hi - 4, CRATE); ch.crates[`${c + 6},${hi - 4}`] = r() < (spec.powerK ?? 0.18) ? { power: pick(r, POWER_ORDER) } : { treats: 3 + Math.floor(r() * 3) }; }
                 c += n;
             } else if (p === 'warp') {
                 c = warpPiece(ch, B, r, c, h, setCol, at, room);

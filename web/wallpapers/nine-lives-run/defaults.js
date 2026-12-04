@@ -24,6 +24,7 @@ WP.defaults('nine-lives-run', {
 
     // Look
     palette: 'none',
+    zoom: 'cozy',          // cozy (big pixels) | classic | roomy
     hud: 'subtle',         // off | subtle | full
     bubbles: true,
 
