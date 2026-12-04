@@ -771,7 +771,11 @@ const TowerLogic = (() => {
     function repair(L, r) {
         for (let guard = 0; guard < 60; guard++) {
             const seen = weakReach(L);
-            const lost = L.segs.filter(s => !s.ledge && !seen.has(s.id)).sort((a, b) => b.y0 - a.y0);
+            // Lowest first, but shelves before bridges: a bridge has nothing
+            // under it to climb from, so it would be stretched over the
+            // tower's own shelves (a long runway for the hazards) when the
+            // shelf it meets just needs a climbable.
+            const lost = L.segs.filter(s => !s.ledge && !seen.has(s.id)).sort((a, b) => (a.bridge ? 1 : 0) - (b.bridge ? 1 : 0) || b.y0 - a.y0);
             if (!lost.length) return;
             const u = lost[0];
             // Something reachable below it, overlapping: put a climbable there
@@ -931,7 +935,9 @@ const TowerLogic = (() => {
             if (inp.up || inp.down) {
                 for (const c of L.climbs) {
                     if (Math.abs(c.x - b.x) > 4) continue;
-                    if ((inp.up && c.sBot === b.seg) || (inp.down && c.sTop === b.seg)) {
+                    // From its own shelf, or one level with it (where two shelves
+                    // meet, the hero may still count as on the other one)
+                    if ((inp.up && (c.sBot === b.seg || Math.abs(c.bot - b.y) < 1.5)) || (inp.down && (c.sTop === b.seg || Math.abs(c.top - b.y) < 1.5))) {
                         b.state = 'climb'; b.climb = c.id; b.x = c.x; b.vx = 0;
                         return b;
                     }
@@ -1007,6 +1013,24 @@ const TowerLogic = (() => {
             arc.push([b.x - 1000, 1000 - b.y]);
         }
         return arc;
+    }
+    // Does a jump from A at ax, steered to bx, come down on some other shelf
+    // before B? Follows the arc (stopping over bx once it gets there) and
+    // returns { seg, x } where it lands instead, or null.
+    function landsFirst(L, arc, A, B, ax, bx) {
+        const y0 = segY(A, ax), yB = segY(B, bx), span = Math.abs(bx - ax), side = Math.sign(bx - ax);
+        let py = y0;
+        for (const [dx, h] of arc) {
+            const x = ax + side * Math.min(dx, span), y = y0 - h;
+            if (y > py) for (const s of L.segs) {
+                if (s === B || !onSeg(s, x)) continue;
+                const sy = segY(s, x);
+                if (sy >= py && sy < y && sy < yB - 1) return { seg: s, x: clamp(x, s.x0 + 0.5, s.x1 - 0.5) };
+            }
+            if (y >= yB && onSeg(B, x)) return null;
+            py = y;
+        }
+        return null;
     }
     // How far a running jump carries, landing `rise` px higher (negative: lower)
     function reachAt(arc, rise) {
@@ -1220,7 +1244,13 @@ const TowerLogic = (() => {
                 const reach = reachAt(arc, rise + 2);
                 if (reach > 0 && reach * 0.85 >= Math.abs(bx - ax)) {
                     const blocked = L.segs.some(s => s !== A && s !== B && s.x0 < Math.max(ax, bx) && s.x1 > Math.min(ax, bx) && segY(s, (ax + bx) / 2) < Math.max(segY(A, ax), segY(B, bx)) + 2 && segY(s, (ax + bx) / 2) > Math.min(segY(A, ax), segY(B, bx)) - apex);
-                    if (!blocked || gap < 20) E.push({ type: 'jump', a: { seg: A.id, x: ax }, b: { seg: B.id, x: bx }, cost: 0.6 + air * 0.2, rise, side });
+                    if (!blocked || gap < 20) {
+                        // A short hop may pass close to things; if it comes down
+                        // on one of them first, that's where it goes
+                        const c = landsFirst(L, arc, A, B, ax, bx);
+                        if (!c) E.push({ type: 'jump', a: { seg: A.id, x: ax }, b: { seg: B.id, x: bx }, cost: 0.6 + air * 0.2, rise, side });
+                        else if (c.seg !== A) E.push({ type: 'jump', a: { seg: A.id, x: ax }, b: { seg: c.seg.id, x: c.x }, cost: 0.6 + air * 0.2, rise: segY(A, ax) - segY(c.seg, c.x), side, aim: bx });
+                    }
                 }
             }
             // A springy spot launches you up to anything within reach above
@@ -1283,7 +1313,7 @@ const TowerLogic = (() => {
         const steps = [];
         for (let p = dst; p !== src; p = prev[p]) {
             const e = via[p];
-            if (e) steps.push({ type: e.type, from: { ...e.a }, to: { ...e.b }, c: e.c, dir: e.dir, side: e.side });
+            if (e) steps.push({ type: e.type, from: { ...e.a }, to: { ...e.b }, c: e.c, dir: e.dir, side: e.side, aim: e.aim });
             else steps.push({ type: 'walk', to: { seg: ports[p].seg, x: ports[p].x } });
         }
         steps.reverse();
