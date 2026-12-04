@@ -636,7 +636,9 @@ const TowerGame = (() => {
             if (h.state === 'climb' && (!ai.route || ai.k >= ai.route.length || ai.route[ai.k].type !== 'climb')) return this.safely(ai.climbDir > 0 ? { down: true } : { up: true }, dt);
             // A route
             if ((ai.replan -= dt) <= 0 || !ai.route || ai.k >= ai.route.length) {
-                if (h.state === 'ground') this.replan();
+                // (a springy spot never lets you stand: plan from it mid-bounce,
+                // or it bounces on the spot forever)
+                if (h.state === 'ground' || (h.state === 'air' && L.segs[h.seg]?.bouncy && (!ai.route || ai.k >= ai.route.length))) this.replan();
                 else if (!ai.route) return { dir: 0 };
             }
             if (!ai.route || ai.k >= ai.route.length) return { dir: 0 };
@@ -674,6 +676,12 @@ const TowerGame = (() => {
             let st = ai.route[ai.k];
             const toward = (x, slack = 1) => Math.abs(x - h.x) > slack ? Math.sign(x - h.x) : 0;
             if (h.state === 'air') {
+                // Planned mid-bounce on a springy spot: being on it is the walk
+                // there, and the bounce is already under way
+                if (!ai.started && L.segs[h.seg]?.bouncy) {
+                    while (st && st.type === 'walk' && st.to.seg === h.seg) st = ai.route[++ai.k];
+                    if (st && st.type === 'bounce' && st.from.seg === h.seg) { ai.started = st; ai.bounced = false; }
+                }
                 // Steer for the landing
                 if (st && st.type === 'bounce' && !ai.bounced) return { dir: toward(st.from.x, 1) };
                 if (st && st.to) {
@@ -705,9 +713,11 @@ const TowerGame = (() => {
             if (st.type === 'walk') {
                 const okSeg = h.seg === st.to.seg || (st.from && h.seg === st.from.seg) || Math.abs(T.segY(L.segs[st.to.seg], h.x) - h.y) < 4;
                 if (!okSeg) { ai.route = null; return { dir: 0 }; }
-                // At the hand-off, step across (unless it's a seam with nowhere
-                // to step: the shelves overlap there and the hero stands on both)
-                if (st.from && h.seg === st.from.seg && Math.abs(st.from.x - h.x) <= 1.2 && Math.abs(st.to.x - st.from.x) > 1.2) return { dir: Math.sign(st.to.x - h.x) || 0 };
+                // At the hand-off, step across (unless it's already underfoot:
+                // where two shelves overlap the hero stands on both, and stepping
+                // "across" just goes back and forth over the seam)
+                const to = L.segs[st.to.seg], across = T.onSeg(to, h.x) && Math.abs(T.segY(to, h.x) - h.y) <= 1;
+                if (st.from && h.seg === st.from.seg && Math.abs(st.from.x - h.x) <= 1.2 && !across) return { dir: Math.sign(st.to.x - h.x) || 0 };
                 const d = toward(st.to.x, 1.2);
                 if (!d) { ai.k++; return { dir: 0 }; }
                 return { dir: d };

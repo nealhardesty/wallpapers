@@ -124,6 +124,14 @@ test('the autoplay never stalls: the levels where it used to go round in circles
         const g = new TowerGame({ W, H, config: { ...defaults, hero, room: 'kitchen' }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
         assert.ok(run(g, 240, g => g.stats.clears >= 1), `${W}×${H} seed ${seed} (${hero}): no clear in 240 s; it used to stall on ${why}`);
     }
+    // Whole games on Peaceful: nothing can stop it, so it must keep climbing
+    for (const [W, H, seed, why] of [
+        [700, 280, 8, 'a climbable at the seam between two shelves, the hero counted as on the other one'],
+        [411, 257, 5, 'a drum, bouncing on the spot with nothing planned'],
+    ]) {
+        const g = new TowerGame({ W, H, config: { ...defaults, friends: 'often', difficulty: 'peaceful' }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+        assert.ok(run(g, 900, g => g.stats.clears >= 4), `${W}×${H} seed ${seed}: ${g.stats.clears} rooms in 900 s on Peaceful; it used to stall on ${why}`);
+    }
     // Repairs make shelves reachable without laying a bridge over another tower's shelves
     for (const room of ROOMS.filter(r => r !== 'tree')) for (const [W, H] of SIZES) for (let seed = 1; seed <= 6; seed++) {
         const L = T.layout({ W, H, room, seed: seed * 7919, generated: true });

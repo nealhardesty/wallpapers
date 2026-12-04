@@ -8864,11 +8864,14 @@ game's own is `TowerLogic.TITLE`.
   back by hazards for ten seconds without finishing a step (a slow hero on
   a long shelf with toast streaming down it), it takes its chances for
   three ("NOW OR NEVER!"): it goes, hopping what it can. In the air it
-  steers for a spot well onto the landing, not its very edge, and a step
-  across a seam where two shelves overlap counts as done once it's there.
+  steers for a spot well onto the landing, not its very edge; a step
+  across a seam where two shelves overlap counts as done once it's there;
+  a climbable can be taken from a shelf level with its foot (at a seam the
+  hero may still count as on the neighbour); and on a springy spot with
+  nothing planned it plans mid-bounce and steers off.
   Sweeping every hero over every room at eight sizes and twelve seeds (240 s
-  each), the rooms it failed to clear fell from 618 of 25,344 to 161
-  (kitchen 64 to 5; most of what's left is the Christmas tree).
+  each), the rooms it failed to clear fell from 618 of 25,344 to 126
+  (kitchen 64 to 5, the Christmas tree 104 to 58).
 - **Taking over:** arrows or WASD move and climb, Space jumps, Esc gives it
   back, Enter pauses; a tap jumps and a drag steers and climbs
   (`host.gestures`, so Android's page swipes never count; "Taps jump, drags

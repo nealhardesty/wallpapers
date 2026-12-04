@@ -935,7 +935,9 @@ const TowerLogic = (() => {
             if (inp.up || inp.down) {
                 for (const c of L.climbs) {
                     if (Math.abs(c.x - b.x) > 4) continue;
-                    if ((inp.up && c.sBot === b.seg) || (inp.down && c.sTop === b.seg)) {
+                    // From its own shelf, or one level with it (where two shelves
+                    // meet, the hero may still count as on the other one)
+                    if ((inp.up && (c.sBot === b.seg || Math.abs(c.bot - b.y) < 1.5)) || (inp.down && (c.sTop === b.seg || Math.abs(c.top - b.y) < 1.5))) {
                         b.state = 'climb'; b.climb = c.id; b.x = c.x; b.vx = 0;
                         return b;
                     }
