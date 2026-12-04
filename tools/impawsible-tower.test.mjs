@@ -124,6 +124,21 @@ test('the autoplay never stalls: the levels where it used to go round in circles
         const g = new TowerGame({ W, H, config: { ...defaults, hero, room: 'kitchen' }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
         assert.ok(run(g, 240, g => g.stats.clears >= 1), `${W}×${H} seed ${seed} (${hero}): no clear in 240 s; it used to stall on ${why}`);
     }
+    // The Christmas tree: garland too short for the repair's tinsel, so it
+    // was stretched flat under the rest of its swag, a branch the hero
+    // walked along beneath the garland the planner thought it was on
+    for (const [W, H, seed, hero] of [[180, 379, 5, 'astronaut'], [512, 288, 4, 'knight'], [233, 410, 6, 'coon']]) {
+        const g = new TowerGame({ W, H, config: { ...defaults, hero, room: 'tree' }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+        assert.ok(run(g, 240, g => g.stats.clears >= 1), `tree ${W}×${H} seed ${seed} (${hero}): no clear in 240 s; it used to pace under the garland`);
+    }
+    for (const [W, H] of SIZES) for (let seed = 1; seed <= 12; seed++) {
+        const L = T.layout({ W, H, room: 'tree', seed: seed * 7919, generated: true });
+        const g = L.segs.filter(s => s.garland);
+        for (const a of g) for (const b of g) if (a.id < b.id && a.floor === b.floor) {
+            const over = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+            assert.ok(over <= 1, `tree ${W}×${H} seed ${seed}: garland ${a.id} and ${b.id} overlap by ${over}px (stretched by the repair)`);
+        }
+    }
     // Whole games on Peaceful: nothing can stop it, so it must keep climbing
     for (const [W, H, seed, why] of [
         [700, 280, 8, 'a climbable at the seam between two shelves, the hero counted as on the other one'],

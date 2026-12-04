@@ -653,13 +653,16 @@ const TowerLogic = (() => {
     }
     // Climbables wanted at an x between floor j-1 and j: snapped to where a
     // segment sits on both floors, or dropped (repair adds what's missing).
+    // How far inside both ends a climbable stands; garland pieces run on
+    // into the next piece, so the tinsel can hang near where they meet
+    const inset = s => s.garland ? 2 : 5;
     function placePending(L) {
         for (const p of L.pendingClimbs || []) {
             const below = L.segs.filter(s => (s.floor === p.floor - 1) && !s.ledge && (s.tower === p.tower || s.ground));
             const above = L.segs.filter(s => s.floor === p.floor && !s.ledge && s.tower === p.tower);
             let best = null, bd = Infinity;
             for (const a of above) for (const b of below) {
-                const lo = Math.max(a.x0, b.x0) + 5, hi = Math.min(a.x1, b.x1) - 5;
+                const lo = Math.max(a.x0 + inset(a), b.x0 + inset(b)), hi = Math.min(a.x1 - inset(a), b.x1 - inset(b));
                 if (lo > hi) continue;
                 const x = clamp(p.x, lo, hi), d = Math.abs(x - p.x);
                 if (d < bd) { bd = d; best = { x, a, b }; }
@@ -757,16 +760,24 @@ const TowerLogic = (() => {
         const seen = new Set([L.start.seg]), queue = [L.start.seg];
         const adj = L.segs.map(() => []);
         for (const c of L.climbs) { adj[c.sBot].push(c.sTop); adj[c.sTop].push(c.sBot); }
-        for (const a of L.segs) for (const b of L.segs) {
-            if (a === b || a.ledge || b.ledge) continue;
-            const gap = Math.max(b.x0 - a.x1, a.x0 - b.x1);
-            if (gap > 12) continue;
-            const m = gap <= 0 ? (Math.max(a.x0, b.x0) + Math.min(a.x1, b.x1)) / 2 : null;
-            const ya = m !== null ? segY(a, m) : gap === b.x0 - a.x1 ? a.y1 : a.y0, yb = m !== null ? segY(b, m) : gap === b.x0 - a.x1 ? b.y0 : b.y1;
-            if (Math.abs(ya - yb) <= 3) adj[a.id].push(b.id);
-        }
+        for (const a of L.segs) for (const b of L.segs) if (weakLink(a, b)) adj[a.id].push(b.id);
         while (queue.length) { const s = queue.shift(); for (const n of adj[s]) if (!seen.has(n)) { seen.add(n); queue.push(n); } }
         return seen;
+    }
+    // Walk or hop across, no climbing
+    function weakLink(a, b) {
+        if (a === b || a.ledge || b.ledge) return false;
+        const gap = Math.max(b.x0 - a.x1, a.x0 - b.x1);
+        if (gap > 12) return false;
+        const m = gap <= 0 ? (Math.max(a.x0, b.x0) + Math.min(a.x1, b.x1)) / 2 : null;
+        const ya = m !== null ? segY(a, m) : gap === b.x0 - a.x1 ? a.y1 : a.y0, yb = m !== null ? segY(b, m) : gap === b.x0 - a.x1 ? b.y0 : b.y1;
+        return Math.abs(ya - yb) <= 3;
+    }
+    // Everything reachable from s without climbing (a swag's pieces, say)
+    function weakGroup(L, s, seen) {
+        const group = [s];
+        for (let i = 0; i < group.length; i++) for (const b of L.segs) if (!seen.has(b.id) && !group.includes(b) && weakLink(group[i], b)) group.push(b);
+        return group;
     }
     function repair(L, r) {
         for (let guard = 0; guard < 60; guard++) {
@@ -782,17 +793,22 @@ const TowerLogic = (() => {
             const cands = L.segs.filter(s => seen.has(s.id) && !s.ledge && Math.min(s.y0, s.y1) > Math.max(u.y0, u.y1) + 6 && Math.min(s.y0, s.y1) - Math.max(u.y0, u.y1) < L.S * 1.6)
                 .sort((a, b) => Math.min(a.y0, a.y1) - Math.min(b.y0, b.y1));
             let done = false;
-            for (const d of cands) {
-                const lo = Math.max(u.x0, d.x0) + 5, hi = Math.min(u.x1, d.x1) - 5;
-                if (lo > hi) continue;
-                // Nothing in between to climb through
-                const x = lo + (hi - lo) * (0.3 + r() * 0.4);
-                const yt = segY(u, x), yb = segY(d, x);
-                const blocked = L.segs.some(s => s !== u && s !== d && !s.ledge && onSeg(s, x) && segY(s, x) > yt + 2 && segY(s, x) < yb - 2);
-                if (blocked) continue;
-                addClimb(L, x, d, u);
-                done = true;
-                break;
+            // The climbable may reach it, or anything it walks to: a swag's
+            // pieces are each too short, but the swag isn't
+            for (const t of weakGroup(L, u, seen)) {
+                for (const d of cands) {
+                    const lo = Math.max(t.x0 + inset(t), d.x0 + inset(d)), hi = Math.min(t.x1 - inset(t), d.x1 - inset(d));
+                    if (lo > hi || Math.min(d.y0, d.y1) <= Math.max(t.y0, t.y1) + 6) continue;
+                    // Nothing in between to climb through
+                    const x = lo + (hi - lo) * (0.3 + r() * 0.4);
+                    const yt = segY(t, x), yb = segY(d, x);
+                    const blocked = L.segs.some(s => s !== t && s !== d && !s.ledge && onSeg(s, x) && segY(s, x) > yt + 2 && segY(s, x) < yb - 2);
+                    if (blocked) continue;
+                    addClimb(L, x, d, t);
+                    done = true;
+                    break;
+                }
+                if (done) break;
             }
             if (!done) {
                 // Nothing overlaps: widen it toward the nearest reachable one below
