@@ -8767,7 +8767,10 @@ game's own is `TowerLogic.TITLE`.
 - **Repair, then proof:** `repair` adds climbables until every shelf is
   reachable by the weakest climber (walks, climbs, hops a 12 px gap), which
   is all a level may ask; climbables are re-seated after shelves are split
-  for springy spots. Then the planner proves it: the tests run every
+  for springy spots. Shelves are repaired before bridges: a bridge has
+  nothing under it to climb from, so repairing it first stretched it across
+  the next tower's shelves, a long runway the hazards never stopped rolling
+  down (the knight's endless kitchen, fixed 2026-12-04). Then the planner proves it: the tests run every
   handmade tower at eight sizes and over 500 generated levels for every
   Quest hero.
 
@@ -8788,7 +8791,12 @@ game's own is `TowerLogic.TITLE`.
   jumping (straight up through a shelf, or across a gap, up or down), drops,
   walking off ends and bounces, each jump checked against the hero's own
   arc (`jumpArc`, simulated with `stepBody`, so hover and flutter count).
-  Dijkstra over the ports.
+  A hop across a gap is followed along that arc (`landsFirst`): if it comes
+  down on another shelf first (one overhead for a high jumper, the shelf
+  beside a seam for a hop down), the edge goes there instead, with `aim`
+  saying where to steer. Before that, a third of the planned hops (two
+  thirds of the astronaut's) landed somewhere else; now 95% land where
+  planned, and the tests hold it above 90%. Dijkstra over the ports.
 
 #### 10.49.4 The game and the autoplay (`tower-game.js`)
 
@@ -8852,7 +8860,15 @@ game's own is `TowerLogic.TITLE`.
   looks both ways before a climb, grooms when it's safe, stares up at the
   villain near the top, has near misses, misses a hazard now and then
   (`miss`, by difficulty) and gets bonked (pancaked, stars, a funny line,
-  back up blinking). A watchdog replans if it stands still too long.
+  back up blinking). A watchdog replans if it stands still too long. Held
+  back by hazards for ten seconds without finishing a step (a slow hero on
+  a long shelf with toast streaming down it), it takes its chances for
+  three ("NOW OR NEVER!"): it goes, hopping what it can. In the air it
+  steers for a spot well onto the landing, not its very edge, and a step
+  across a seam where two shelves overlap counts as done once it's there.
+  Sweeping every hero over every room at eight sizes and twelve seeds (240 s
+  each), the rooms it failed to clear fell from 618 of 25,344 to 161
+  (kitchen 64 to 5; most of what's left is the Christmas tree).
 - **Taking over:** arrows or WASD move and climb, Space jumps, Esc gives it
   back, Enter pauses; a tap jumps and a drag steers and climbs
   (`host.gestures`, so Android's page swipes never count; "Taps jump, drags

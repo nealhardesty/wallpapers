@@ -28,6 +28,8 @@ const TowerGame = (() => {
     const LIVES = 9;           // cats have nine; everyone else borrows them
     const LIVES_WORDS = { 1: 'ONE', 2: 'TWO', 3: 'THREE', 4: 'FOUR', 5: 'FIVE', 6: 'SIX', 7: 'SEVEN', 8: 'EIGHT', 9: 'NINE' };
     const MANUAL_IDLE = 10;    // seconds without input before the autoplay takes over again
+    const BOLD_AFTER = 10;     // seconds held back by hazards without getting anywhere before the autoplay chances it
+    const BOLD_FOR = 3;        // ...and for how long it does
     const TRAIL = 720;         // steps of the hero's path kept for the friends behind
     const GAP = 11;            // steps between friends in the trail
     // Friends are earned: treats fill a bowl, and a full bowl brings one
@@ -49,6 +51,7 @@ const TowerGame = (() => {
         near: ['!!', 'YIKES!', 'CLOSE ONE!', 'WHOA!'],
         groom: ['*LICK LICK*', '*TIDIES WHISKERS*', '*GROOM*'],
         stare: ['...', 'I SEE YOU.', 'GRRR.', 'HMM.'],
+        bold: ['FORTUNE FAVOURS THE BOLD!', 'NOW OR NEVER!', 'CHAAARGE!', 'HERE GOES NOTHING!'],
         bat: ['!!!', 'MUST. BAT.', 'STRING!!', 'BALL!!'],
         laser: ['THE DOT!', 'RED DOT!!', 'GET IT!'],
         catnip: ['ZOOMIES!', 'WHEEE!', 'NYOOOM!'],
@@ -152,7 +155,7 @@ const TowerGame = (() => {
             this.villain = { x: L.goal.x, y: T.segY(g, L.goal.x), face: -L.goal.side, mode: 'perch', t: 0, throwT: 1.5, frame: 0, flee: null };
             this.timers = { villain: 1.2, room: 3 + this.r() * 3, toy: 18 + this.r() * 14, taunt: 5 + this.r() * 4 };
             this.power = { laser: 0, catnip: 0, dot: null };
-            this.ai = { route: null, k: 0, target: null, replan: 0, wait: 0, act: null, calm: 8 + this.r() * 10, blind: new Set(), seen: new Set(), lastSeg: -1, hold: 0, stuck: 0, lastX: 0 };
+            this.ai = { route: null, k: 0, target: null, replan: 0, wait: 0, act: null, calm: 8 + this.r() * 10, blind: new Set(), seen: new Set(), lastSeg: -1, hold: 0, stuck: 0, lastX: 0, held: 0, bold: 0 };
             this.puddleT = 0;
         }
 
@@ -350,7 +353,7 @@ const TowerGame = (() => {
                 this.hazards = this.hazards.filter(z => Math.abs(z.x - h.x) > 34 || Math.abs(z.y - h.y) > 30);
                 this.say('hero', T.pick(this.r, QUIPS.bonked), 1.8);
                 this.burst(h.x, h.y - 8, 'star', 6);
-                this.ai.route = null;
+                this.ai.route = null; this.ai.held = 0; this.ai.bold = 0;
             }
         }
 
@@ -673,7 +676,13 @@ const TowerGame = (() => {
             if (h.state === 'air') {
                 // Steer for the landing
                 if (st && st.type === 'bounce' && !ai.bounced) return { dir: toward(st.from.x, 1) };
-                if (st && st.to) return { dir: toward(st.to.x, 2) };
+                if (st && st.to) {
+                    // Somewhere well onto the landing, not its very edge
+                    // (or, for a hop that comes down on the way, where it was aimed)
+                    if (st.aim !== undefined) return { dir: toward(st.aim, 2) };
+                    const to = L.segs[st.to.seg], m = Math.min(3, (to.x1 - to.x0) / 2);
+                    return { dir: toward(Math.min(Math.max(st.to.x, to.x0 + m), to.x1 - m), 2) };
+                }
                 return { dir: 0 };
             }
             if (h.state === 'climb') {
@@ -684,7 +693,7 @@ const TowerGame = (() => {
             // On the ground: did the last step finish?
             if (ai.started) {
                 const s = ai.route[ai.k];
-                if (h.seg === s.to.seg) { ai.k++; ai.started = null; if (ai.k >= ai.route.length) return { dir: 0 }; st = ai.route[ai.k]; }
+                if (h.seg === s.to.seg) { ai.k++; ai.started = null; ai.held = 0; if (ai.k >= ai.route.length) return { dir: 0 }; st = ai.route[ai.k]; }
                 else if (h.seg === s.from.seg && (ai.tries = (ai.tries || 0) + 1) < 40) {
                     // Still on the way off (walking to the edge, or the jump didn't take)
                     if (s.type === 'fall') return { dir: s.side };
@@ -696,7 +705,9 @@ const TowerGame = (() => {
             if (st.type === 'walk') {
                 const okSeg = h.seg === st.to.seg || (st.from && h.seg === st.from.seg) || Math.abs(T.segY(L.segs[st.to.seg], h.x) - h.y) < 4;
                 if (!okSeg) { ai.route = null; return { dir: 0 }; }
-                if (st.from && h.seg === st.from.seg && Math.abs(st.from.x - h.x) <= 1.2) return { dir: Math.sign(st.to.x - h.x) || 0 };
+                // At the hand-off, step across (unless it's a seam with nowhere
+                // to step: the shelves overlap there and the hero stands on both)
+                if (st.from && h.seg === st.from.seg && Math.abs(st.from.x - h.x) <= 1.2 && Math.abs(st.to.x - st.from.x) > 1.2) return { dir: Math.sign(st.to.x - h.x) || 0 };
                 const d = toward(st.to.x, 1.2);
                 if (!d) { ai.k++; return { dir: 0 }; }
                 return { dir: d };
@@ -712,7 +723,7 @@ const TowerGame = (() => {
             const commit = { step: st };
             switch (st.type) {
                 case 'climb': commit.inp = st.dir < 0 ? { up: true } : { down: true }; break;
-                case 'jump': commit.inp = { jump: true, dir: Math.abs(st.to.x - st.from.x) > 4 ? Math.sign(st.to.x - st.from.x) : 0 }; break;
+                case 'jump': { const ax = st.aim ?? st.to.x; commit.inp = { jump: true, dir: Math.abs(ax - st.from.x) > 4 ? Math.sign(ax - st.from.x) : 0 }; break; }
                 case 'bounce': commit.inp = { jump: true, dir: 0 }; break;
                 case 'drop': commit.inp = { down: true }; break;
                 case 'fall': commit.inp = { dir: st.side }; break;
@@ -753,9 +764,16 @@ const TowerGame = (() => {
                 if (this.r() < this.diff.miss) ai.blind.add(z.id);
             }
             if (h.state === 'air') return want;
+            // Held back too long by a stream of hazards (a slow hero on a long
+            // shelf): a few seconds of taking its chances, hopping what it can
+            if (ai.bold > 0) ai.bold -= dt;
+            else if (ai.held > BOLD_AFTER && h.state === 'ground') {
+                ai.held = 0; ai.bold = BOLD_FOR; ai.verdict = null;
+                this.say('hero', T.pick(this.r, QUIPS.bold), 1.4);
+            }
             // Only look every few steps; reuse the verdict between
             ai.hold = (ai.hold || 0) - 1;
-            if (ai.hold > 0 && ai.verdict && !want.commit) return ai.verdict.inp ? { ...ai.verdict.inp } : want;
+            if (ai.hold > 0 && ai.verdict && !want.commit) { ai.held += dt; return ai.verdict.inp ? { ...ai.verdict.inp } : want; }
             ai.hold = this.diff.look;
             const go = want.commit ? want : { ...want };
             const horizon = want.commit && (want.commit.type === 'climb') ? Math.min(2.2, this.climbTime(want.commit) + 0.4) : 1.0;
@@ -773,6 +791,7 @@ const TowerGame = (() => {
                 // A hop over it
                 const hop = { jump: true, dir: want.dir || 0 };
                 const tHop = this.danger(hop, 1.0);
+                if (ai.bold > 0) return tHop > tGo && tGo < 0.45 ? hop : want;
                 if (tHop >= 1.0 && tGo < 0.45) {
                     if (tGo < 0.25) this.stats.closeCalls = (this.stats.closeCalls || 0) + 1;
                     return hop;
@@ -784,6 +803,7 @@ const TowerGame = (() => {
                 const best = tWait >= tBack ? { dir: 0 } : back;
                 ai.verdict = { inp: best };
                 if (Math.max(tWait, tBack) < 0.3 && tHop > tGo) return hop;
+                ai.held += dt;
                 return best;
             }
             if (h.state === 'climb') {

@@ -112,6 +112,50 @@ test('autoplay: climbs, collects, and clears stages, at a phone\'s size and a de
     }
 });
 
+test('the autoplay never stalls: the levels where it used to go round in circles', () => {
+    // [W, H, seed, hero, what went wrong]
+    for (const [W, H, seed, hero, why] of [
+        [700, 280, 1, 'knight', 'a bridge stretched over a whole tower: a runway the flowerpots never stopped rolling down'],
+        [512, 288, 6, 'knight', 'a long shelf with toast streaming along it: backed off forever'],
+        [512, 288, 7, 'cat', 'a seam between two shelves: stepped back and forth across it, and a hop down that always landed on a ledge'],
+        [700, 280, 8, 'chonker', 'walked off the end for a ledge and fell past it'],
+        [700, 280, 7, 'coon', 'a hop down that came down on the shelf overhead'],
+    ]) {
+        const g = new TowerGame({ W, H, config: { ...defaults, hero, room: 'kitchen' }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+        assert.ok(run(g, 240, g => g.stats.clears >= 1), `${W}×${H} seed ${seed} (${hero}): no clear in 240 s; it used to stall on ${why}`);
+    }
+    // Repairs make shelves reachable without laying a bridge over another tower's shelves
+    for (const room of ROOMS.filter(r => r !== 'tree')) for (const [W, H] of SIZES) for (let seed = 1; seed <= 6; seed++) {
+        const L = T.layout({ W, H, room, seed: seed * 7919, generated: true });
+        for (const b of L.segs.filter(s => s.bridge)) for (const s of L.segs) {
+            if (s === b || s.bridge || s.ledge || Math.abs(s.y0 - b.y0) > 3) continue;
+            const over = Math.min(s.x1, b.x1) - Math.max(s.x0, b.x0);
+            assert.ok(over <= 4, `${room} ${W}×${H} seed ${seed}: bridge ${b.id} lies ${over}px over shelf ${s.id}`);
+        }
+    }
+});
+
+test('the planner\'s hops land where it thinks: a hop that comes down on another shelf first goes there', () => {
+    let n = 0, ok = 0;
+    for (const room of ['kitchen', 'bathroom', 'tree']) for (const [W, H] of [[180, 379], [700, 280]]) for (const hero of ['cat', 'coon', 'astronaut']) {
+        const L = T.layout({ W, H, room, seed: 23, generated: true }), M = T.moves(hero, HEROES[hero].speed);
+        for (const e of T.edgesFor(L, M)) {
+            if (e.type !== 'jump' || e.a.x === e.b.x) continue;
+            // Take off and steer the way the autoplay does
+            const B = L.segs[e.b.seg], aim = e.aim ?? Math.min(Math.max(e.b.x, B.x0 + 3), B.x1 - 3);
+            const b = T.newBody(e.a.x, T.segY(L.segs[e.a.seg], e.a.x), e.a.seg);
+            let inp = { jump: true, dir: Math.abs((e.aim ?? e.b.x) - e.a.x) > 4 ? Math.sign((e.aim ?? e.b.x) - e.a.x) : 0 };
+            for (let i = 0; i < 400; i++) {
+                T.stepBody(b, inp, L, M, T.STEP);
+                inp = { dir: Math.abs(aim - b.x) > 2 ? Math.sign(aim - b.x) : 0 };
+                if (b.state === 'ground' && i > 2) break;
+            }
+            n++; if (b.seg === e.b.seg) ok++;
+        }
+    }
+    assert.ok(n > 500 && ok / n > 0.9, `${ok} of ${n} hops landed where planned`);
+});
+
 test('friends are earned: a full bowl brings one, about one a room by default, at most two, the trail stops at six', () => {
     // The bowl itself: six treats to a friend, a room's share, the cap
     const g = game();
