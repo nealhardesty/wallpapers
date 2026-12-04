@@ -16,9 +16,12 @@ WP.defaults('impawsible-tower', {
     seasonal: true,        // pumpkins in October, lights in December...
 
     // Challenge
-    difficulty: 'normal',  // peaceful | easy | normal | hard
+    difficulty: 'normal',  // peaceful | easy | normal | hard | impawsible
+    hazardDensity: 1,      // 0 (the villain only taunts) to 2
+    lives: 9,              // 3 | 5 | 9 (Im-paw-sible allows three at most)
     gameSpeed: 1,
     distractions: true,    // yarn and string: very tempting
+    friends: 'sometimes',  // often | sometimes (about one a stage) | rarely
 
     // Look
     palette: 'none',
@@ -28,4 +31,10 @@ WP.defaults('impawsible-tower', {
     // Playing along
     keyboard: true,
     touch: true,
+
+    // On-screen touch controller (Pixel Quest's): off until someone asks for it
+    touchControls: false,
+    touchScale: 1.0,
+    touchPosition: 'bottom',   // bottom | middle | top
+    touchSwap: false,          // D-pad on the right instead
 });

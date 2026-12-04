@@ -110,8 +110,8 @@ Imported from the private homepage repo, as a **fresh copy with no git history**
 | `matrix` | matrix-logic.js, matrix.js | ~800 lines | Rebuilt 2026-11-11 as the film's code (§10.32): fixed cells lit by a passing wave, the 1999 glyphs as strokes (`MatrixLogic`), unit-tested; keys R, L, H; tap to splash |
 | `fishtank` | fishtank.js, fishtank.html | 139 KB | Interactive. `ctx.filter` blur and per-frame `putImageData`; the hardest on WebView. |
 | `advent` | advent.js, advent-treats.js, advent.html | 365 KB | Interactive. Date-driven; `?date=` time travel. |
-| `quest` | quest.js, quest-art.js, quest-world.js, quest.html | 538 KB | Interactive. Playable with keys and touch when standalone. |
-| `impawsible-tower` | tower-logic.js, tower-game.js, tower-art.js, impawsible-tower.js (and Pixel Quest's quest-art.js) | ~3.7k lines | Interactive (keys and touch take over; it plays itself); a single-screen climbing game in a giant house in the spirit of Pixel Quest: Quest's heroes (cats by default), hats and companions, a villain a game (seven) with the treats at the top, a friend for every treat, ten rooms and the Christmas tree in December, handmade and generated levels every hero can finish (the autoplay's own planner), seasonal dressing by `host.now()`; keys N, V, H, T, R, P, L (§10.49) |
+| `quest` | quest.js, quest-art.js, quest-world.js, quest-touch.js (its on-screen controller, shared with `impawsible-tower`), quest.html | 538 KB | Interactive. Playable with keys and touch when standalone. |
+| `impawsible-tower` | tower-logic.js, tower-game.js, tower-art.js, impawsible-tower.js (and Pixel Quest's quest-art.js) | ~3.7k lines | Interactive (keys and touch take over; it plays itself); a single-screen climbing game in a giant house in the spirit of Pixel Quest: Quest's heroes (cats by default), hats and companions, a villain a game (sixteen, three of them seasonal) with the treats at the top, a friend now and then (a full bowl of treats; six at most), Pixel Quest's on-screen controller (`quest/quest-touch.js`, shared), ten rooms and the Christmas tree in December, handmade and generated levels every hero can finish (the autoplay's own planner), seasonal dressing by `host.now()`; keys N, V, H, T, R, P, L (§10.49) |
 | `bing` | wallpaper.js (part) | 12 KB | Image of the day, including the info overlay and the 0–7-day picker. **Imported in full**, with per-host fetching (§4.6). |
 | `blank` | — | — | Plain dark background. |
 
@@ -887,7 +887,7 @@ and the commits.
 | halloween | `bloom` (medium), `grain` (high), `fogMid` (medium), `fogFar` (high) | Bats, wisps, candy, leaves × density; bats on a grid; the near fog bank is never shed; a lit jack-o'-lantern's carving glows near-white, black only when snuffed |
 | fireplace | `haze` (high), `smoke` (medium) | Coal glows baked per heat level; each log, the coal bed and the grate baked once per resize, only their glow zones' alpha changing per frame (§10.23); sparks and coals × density; the heat haze (strips of the frame drawn back a pixel aside) on High only |
 | quest | `crt` (high) | Palette proxy every tier; light map half size on Low; idles while paused; fixed 60 Hz steps (up to 20 catch-up) |
-| impawsible-tower | — | Drawn at its own pixels (about 240 tall) and blown up in one copy; the room painted once per stage, recoloured once per palette; a frame is that blit and about a hundred small sprites; hazards and particles capped by density; fixed 60 Hz steps (up to 24 catch-up). 5.1% busy on Low, 6.9% on Medium, 9.4% on High at 4× throttle (§10.49) |
+| impawsible-tower | — | Drawn at its own pixels (about 240 tall) and blown up in one copy; the room painted once per stage, recoloured once per palette; a frame is that blit and about a hundred small sprites; hazards and particles capped by density; fixed 60 Hz steps (up to 24 catch-up); between stages, the house baked once with its lit windows as small canvases. 4.2% busy on Low, 5.2% on Medium, 9.1% on High at 4× throttle (§10.49) |
 | advent | — | Doors-at-rest layer, baked glow; treat refreshes, particles and confetti × density; idles between its own capped frames (never fully still: today's treat plays) |
 | leaves | — | Drift capped at 6k (Medium) and 2k (Low), shallower banks of the same shape; falling × density |
 | matrix | `depth`, `glow` (medium) | Every glyph at sixteen brightness steps and the bloomed head baked once as a white mask per layer and tinted per hue (the rainbow's twelve cost a few fills); each layer on its own canvas where only the cells whose light or symbol changed are redrawn (a flat 1999 trail is under a hundred cells a frame; a fading trail a couple of thousand), then two blits; paced at the fps setting (30) through idleUntil; columns × density; Low drops the back layer and the bloom |
@@ -8653,8 +8653,8 @@ A whimsical single-screen climbing game in a giant house, seen as a cat
 sees it, in the spirit of Pixel Quest (its heroes, hats, companions,
 palettes and model of play). A villain has run off with the treats and
 climbed to the top of something tall; the hero climbs after it, collecting
-treats on the way, and **every treat brings a friend** (one of Quest's
-companions) to the trail behind. At the top the villain flees with a gag
+treats on the way; treats fill a bowl, and **a full bowl brings a friend**
+(one of Quest's companions) to the trail behind, about one a room. At the top the villain flees with a gag
 of its own and the next room begins. It plays itself; the owner takes over
 whenever they like. It is our own game in the genre: no ape, no barrels, no
 girders, no heights in metres; every room, hazard, character and line is
@@ -8682,11 +8682,17 @@ game's own is `TowerLogic.TITLE`.
   salmon bites and a catnip mouse for the cats; Quest's fish for the
   penguin and otter, carrots for the bunny, bolts and batteries for the
   robot, hay and milk for the cow, bones for the dog, bread for the duck,
-  bugs for the frog; Quest's icons where they exist. Each treat tends to
-  bring a friend that likes it (a mouse pal for the catnip mouse, a calf for
-  the hay, a drone for a bolt); any single Quest companion may come.
-- **Villains** (one per game, in turn; or a fixed one), each with its own
-  sprite, hazards, taunts, intro and exit:
+  bugs for the frog; Quest's icons where they exist. The treat that fills
+  the bowl tends to bring a friend that likes it (a mouse pal for the catnip
+  mouse, a calf for the hay, a drone for a bolt); any single Quest companion
+  may come.
+- **Villains** (one per game, in turn through those in season; or a fixed
+  one, any month), each with its own sprite, hazards, taunts, intro and
+  exit. Sixteen: the first seven, and nine more (owner, 2026-12-03: "we
+  need more villains"), three of them seasonal by `host.now()`
+  (`months`, `villainsFor`). A villain with a home room leads the way
+  through it: when a game tours the house and its room wasn't drawn, it
+  takes one of the four rooms' places six times in ten.
 
   | Villain | Throws | Exit |
   |---|---|---|
@@ -8697,6 +8703,15 @@ game's own is `TowerLogic.TITLE`.
   | A Very Rude Squirrel | fast bouncing acorns; shells (a slip) | blows a raspberry and leaps out |
   | The Magpie Marauder | shiny baubles that shatter into glitter, rolling bottle caps; it swoops along a floor | spots something shinier and flaps away |
   | The Dust Bunny King | big dust bunnies that split in two when they land | a draft blows him apart; the crown goes clink |
+  | Captain Quackers (a rubber-duck pirate; home: the bathroom) | bath-bubble cannonballs that bounce; soap bars that skid you | springs a leak and sinks, squeaking |
+  | The Toaster Tyrant (a crowned toaster; the kitchen) | toast popped out in hops; jam puddles (a slip) | pops itself up and out, leaving its spring |
+  | Baron von Wobble (a jelly in a spiked helmet; the pantry) | jelly cubes that bounce higher each landing; jam | wobbles so hard he wobbles off the shelf: BLORP |
+  | The Garden Gnome General (the greenhouse) | rolling flower pots that smash on the floor; watering-can drops (a slip) | freezes into a stone ornament, then tiptoes off |
+  | Lord Grumbleton (a grumpy teapot; the living room) | steam rising from the floors (a sneeze); rolling sugar cubes that dissolve | whistles into a huff and steams away |
+  | Madame Mothington (a moth in pearls; the attic) | big moths that loop the loop; falling dust clouds (a sneeze) | sees a lamp and forgets everything |
+  | The Naughty Nutcracker (December only) | rolling walnuts, shells; his jaw clacks as he throws | marches off in a huff, clacking |
+  | Sir Slush the Snowman (December and January) | snowballs that grow as they roll; drips | melts into a puddle: a carrot and two coals remain |
+  | The Jack-o'-Lantern Jester (October only; the toy box) | bouncing candy corn; peas | cartwheels away in a jingle of bells |
 
 - **Rooms**, climbing through the house in a game (four of ten, in house
   order): the kitchen (shelves, some tilted; a dripping tap and its
@@ -8778,11 +8793,48 @@ game's own is `TowerLogic.TITLE`.
 - **A game** is four rooms against one villain: a card (the villain, the
   sack, what it said), then each room (a banner with the level's name), a
   clear (the villain's exit, the sack bursting into confetti, a line), an
-  intermission (the house cut away, the villain scampering up to the next
-  room with the sack, the hero and friends after it), and at the end "THE
-  TREATS ARE HOME!" with the whole trail. Nine lives; out of them, the
-  villain gets away and the next one takes over. Peaceful makes bonks
-  harmless; Hard throws more, faster.
+  intermission (4.4 s: the house at night, the villain climbing to the next
+  room through its windows, §10.49.5), and at the end "THE
+  TREATS ARE HOME!" with the whole trail. Nine lives (the Lives setting:
+  3, 5 or 9); out of them, the villain gets away and the next one takes
+  over.
+- **Difficulty** (`DIFFICULTY`; owner, 2026-12-03: "some way to control the
+  difficulty in config just like the zelda clone"). Five steps, each
+  faster, busier and less forgiving than the last:
+
+  | Difficulty | Hazards come (× the villain's pace) | Hazard speed | Hitbox slack | Lives | Autoplay misses a hazard | Autoplay looks ahead every | Measured (autoplay, 80 minutes each, all sixteen villains) |
+  |---|---|---|---|---|---|---|---|
+  | Peaceful | 0.6× | 0.85× | bonks are harmless (BOING) | setting | 2% | 3 steps | 98 rooms, no bonks |
+  | Easy | 0.75× | 0.9× | 2.5 px may brush | setting | 3% | 3 steps | 78 rooms, 0.55 bonks a room, 1 game lost |
+  | Normal (default) | 1× | 1× | 1 px | setting | 6% | 3 steps | 86 rooms, 0.8 bonks a room, 1 game lost |
+  | Hard | 1.4× | 1.15× | none | setting | 8% | 4 steps | 87 rooms, 1.4 bonks a room, 3 games lost |
+  | Im-paw-sible | 2.1× | 1.35× | −1.5 px (a near thing counts) | three at most | 16% | 6 steps | 59 rooms, 2.4 bonks a room, 44 games lost and 2 won |
+
+  **Hazard density** (`hazardDensity`, 0 to 200%, as Quest's enemy density)
+  multiplies how often the villain and the room throw, and raises the cap
+  on hazards in play above 100%; at 0 the villain only taunts (the yarn
+  still rolls by). Difficulty, density and lives are new keys or a new
+  value, so saved settings carry over with no `configVersion` bump; Lives
+  takes effect from the next game. Every level stays finishable on every
+  setting: hazards never change the level, only the odds.
+- **Friends are earned** (`FRIENDS`, `feed`; owner, 2026-12-03: "we gain
+  kitten companions wayyy too fast"). Every treat scores 100 and goes in the
+  bowl (the thin gold bar under the HUD); a full bowl brings a friend with
+  "+1 FRIEND!" and confetti, any other treat says "+100". A level has six to
+  eight treats and the autoplay eats most, so the default comes to about one
+  friend a room. A room gives at most its share; a bowl that fills after
+  that waits, full, for the next room. The trail stops at six (`CAP`): past
+  it a treat only scores. Friends stay for the whole game; a new game starts
+  with none. The setting *New friends*:
+
+  | Setting | Treats to a friend | Most in one room | Measured (autoplay, per room) |
+  |---|---|---|---|
+  | Often | 3 | 3 | about 1.6 |
+  | Now and then (default) | 6 | 2 | about 1.0 to 1.2 |
+  | Rarely | 12 | 1 | about 0.5 |
+
+  `friends` is a new key, so saved settings carry over with no
+  `configVersion` bump (§4.1): an old save simply gets the default.
 - **Power-ups:** a laser pointer (for six seconds the hero chases the red
   dot and swats whatever is in its path; L gives one any time) and catnip
   (zoomies: faster, a little higher, afterimages).
@@ -8800,9 +8852,37 @@ game's own is `TowerLogic.TITLE`.
   (`miss`, by difficulty) and gets bonked (pancaked, stars, a funny line,
   back up blinking). A watchdog replans if it stands still too long.
 - **Taking over:** arrows or WASD move and climb, Space jumps, Esc gives it
-  back; a tap jumps and a drag steers and climbs (`host.gestures`, so
-  Android's page swipes never count; "Taps jump, drags steer" turns touch
-  off). After ten seconds without input the autoplay takes over again.
+  back, Enter pauses; a tap jumps and a drag steers and climbs
+  (`host.gestures`, so Android's page swipes never count; "Taps jump, drags
+  steer" turns touch off). After ten seconds without input the autoplay
+  takes over again.
+- **The on-screen controller** (owner, 2026-12-03: "touch controls for the
+  im-paw-sible [tower] just like pixel quest"): Pixel Quest's own, shared as
+  `quest/quest-touch.js` (`QuestTouch.create`), which both wallpapers load;
+  Quest builds its pad and buttons from it unchanged. Same settings, names
+  and defaults as Quest: `touchControls` (off), `touchScale`,
+  `touchPosition` (bottom, middle or top corners), `touchSwap`. It comes and
+  goes live from the panel (`applySettings`).
+  - **The pad:** the whole 3×3 grid takes the pointer, with a dead zone and
+    diagonals; sliding between directions changes direction without
+    lifting, and pointer capture keeps a wandering thumb steering. Left and
+    right walk; up climbs where there is something to climb (it never
+    jumps); down climbs down or drops through a shelf.
+  - **Buttons:** Jump (the big one); the paw hands the hero back to the
+    autoplay at once (Esc's job, since touch has no Esc); pause and
+    settings above, as in Quest. Any press takes over exactly as a key does,
+    and unpauses.
+  - **No conflicts:** the tower creates it with `isolate`, so a press on
+    the pad never reaches the page: never a tap, a drag, or the stage's
+    corner long-press. Buttons already stop their presses. With the
+    controller off, taps and drags work as before.
+  - **Layout:** at the bottom it sits above `host.insets.bottom` (Android's
+    gesture bar), and the play area shrinks by its measured height, so the
+    ground, the mouseholes and the hero stay above it over the floor. At
+    the top the HUD moves down below it; at the middle sides nothing moves.
+  - **Pause** (the button or Enter): nothing steps, the screen dims with
+    PAUSED, and no frames come (`host.idleUntil()`) until something
+    resumes.
 - **High scores** per hero in `host.storage` (`best`), shown with the Full
   HUD. The HUD (lives, friends; with Full, the score, the best and the
   stage) is Subtle by default, or hidden.
@@ -8812,6 +8892,47 @@ game's own is `TowerLogic.TITLE`.
 - Drawn at its own pixel size into a small canvas and blown up by a whole
   number in one copy (`image-rendering: pixelated`): about 190 game px
   across a phone held upright, about 240 game px tall on a wide screen.
+- **Between stages: the house** (`paintHouse`, `drawIntermission`; owner,
+  2026-12-03: "the 'house' for the cutscene animation is pretty boring...
+  make it fancier"). The house at night from the garden, a storey for each
+  room of the game:
+  - **The house:** clapboard with corner boards and a band at each floor,
+    stone at the foot; a steep slate roof with white eaves, a brick chimney,
+    a dormer, a round attic window and a cat on the weather vane; a porch
+    with posts, steps, a lamp and a red door with a cat flap and a mat;
+    shuttered windows with sills and window boxes. A wide screen adds a
+    turret to climb (a slim window a storey) and a greenhouse lean-to (also
+    there whenever the game has the greenhouse).
+  - **Windows dressed for their rooms:** checked curtains in the kitchen,
+    shelves in the pantry, a porthole in the laundry, frosted glass in the
+    bathroom, a bay window of books in the library, red curtains in the
+    living room, a star in the toy box, track in the train layout, plants
+    in the greenhouse, a Christmas tree for the tree.
+  - **The garden:** stars and a moon with its glow, far hills, grass, a
+    stone path, a picket fence with a gap for the gate, a mailbox, a tree
+    with a swing and an owl.
+  - **The story:** the rooms climbed are lit. The villain's shadow,
+    seen only through windows, climbs from the room just cleared to the
+    next (through the turret on a wide screen), each window lighting as it
+    passes; then it leans out of the last one with the sack and gloats in a
+    bubble. Before the last room it ends at the round attic window.
+    Meanwhile a curtain twitches in a lit room below, and the hero and the
+    friends wait on the porch, looking up.
+  - **The season** (`host.now()`, as the stages): December, snow on the
+    roof, the turret, the sills, the fence and the ground, lights along the
+    eaves, a wreath on the door, a lit tree in the ground floor's windows, a
+    bare tree with snow; January and February, snow without the lights;
+    October, jack-o'-lanterns on the steps, a cobweb on the porch, a purple
+    door, bats about the moon; spring and summer, flowers in the boxes;
+    autumn, orange leaves on the tree and the lawn; February's hearts, a
+    heart on the door.
+  - **Cheap:** baked once per game, size, palette and season, each window
+    twice (dark in the picture, lit as its own small canvas); a frame is the
+    picture, the lit windows laid over it, and a few dozen small fills (stars,
+    smoke, the lamp, the swing, the owl, the vane, lights or lanterns, the
+    shadow, clipped to its windows).
+  - **A phone held upright** gets taller storeys and bigger windows, so
+    the house fills the screen under the moon.
 - Hazards leave through a mousehole at each end of the ground (an arched
   trim, two eyes looking out, a little mat). The HUD sits on a small dark
   tab so its digits read on any wall.
@@ -8833,13 +8954,15 @@ game's own is `TowerLogic.TITLE`.
 - **Settings:** the hero pool, look and hat; the villain (in turn or one),
   the rooms (up through the house, or one), handmade or generated levels,
   the December tree, seasonal dressing; difficulty, game speed,
-  distractions; palette, HUD, speech bubbles; keyboard and touch.
+  hazard density, lives, distractions, new friends; palette, HUD, speech
+  bubbles; keyboard, touch
+  and the on-screen controller (on, size, position, sides).
 - **Keys:** N new game (the next villain), V next villain, H next hero,
   T next hat, R next room, P next palette, L a laser pointer now.
 - **Cost** (§4.8): the stage is one baked canvas; a frame is that blit,
   about a hundred small sprites and one upscale. Particles and hazards are
-  capped by density. Bench at 4× throttle on a phone: 5.1% busy on Low,
-  6.9% on Medium, 9.4% on High.
+  capped by density. Bench at 4× throttle on a phone (2026-12-03, with the
+  sixteen villains): 4.2% busy on Low, 5.2% on Medium, 9.1% on High.
 - **Unit tests** (`tools/impawsible-tower.test.mjs`, 13): every handmade
   tower at eight sizes and generated levels in every room, finishable by
   every Quest hero; the layout's rules (ground, room for the villain,
@@ -8848,13 +8971,36 @@ game's own is `TowerLogic.TITLE`.
   astronaut's float, the duck's soft landings, the penguin's slide); hazards
   rolling down floor by floor, splitting, shattering, bouncing; the
   autoplay clearing stages at phone and desktop sizes with every kind of
-  hero; a friend for every treat; villains in turn; house order and the
+  hero; friends earned (the bowl, a room's share, the cap of six, about one
+  a room by default over whole games, often > now and then > rarely);
+  the villains (sixteen, each exit its own and drawn; every one throws
+  each of its own hazards, which then move sensibly, and its hazards are
+  what come in a minute of play; the seasonal three only in season, in
+  June's, October's, December's and January's rotation, any month by the
+  setting; Captain Quackers leads through the bathroom more than six times
+  in ten; every villain's first room finishable and beaten by the
+  autoplay); difficulty (each step faster, busier and less forgiving; a one-pixel
+  brush counts on Im-paw-sible and not on Easy; lives from the setting and
+  Im-paw-sible's three; nothing thrown at 0% density and over 1.4× as much
+  at 200%; more bonks the harder it gets, and Im-paw-sible both cleared and
+  lost); villains in turn; house order and the
   December tree; taking over and the autoplay's return; the chonker, the
   coon, Peaceful and the laser; and that the autoplay gets bonked, has near
   misses and gets distracted, but mostly gets there.
 - **Smoke** (`STAGE_CHECKS`): alive on frame one; the autoplay climbs every
-  floor and clears the stage with a friend for every treat, on a level every
-  hero can finish; an arrow takes over and the autoplay returns after ten
+  floor and clears the stage, on a level every hero can finish; fifteen
+  minutes of autoplay come to about one friend a room, never more than two
+  in one, the trail never past six; the on-screen controller (on and off
+  live, the play area above it on a phone, the pad takes over and walks and
+  is never also a tap, the jump button jumps once, pause stops the game and
+  play resumes it, the autoplay back after ten quiet seconds, swapped
+  sides, the middle sides on a desktop, nothing saved); Pixel Quest's own
+  controller check (the shared file) passes on master's Quest and on this
+  one alike; every villain's card, its hazards thrown and its exit drawn,
+  nothing saved; between stages, the windows lit before, midway and at the
+  end of the climb (more each time), the house in the picture, dressed for
+  June (nothing), December (lights on the eaves) and October (lanterns,
+  bats), and on a phone; an arrow takes over and the autoplay returns after ten
   quiet seconds; a tap takes over; N brings the next villain each time and
   nothing is saved; December's tree (garland, tinsel, the star, the
   lights); October's pumpkins and bats; a phone held upright (one tower,

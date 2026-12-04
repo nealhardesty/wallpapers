@@ -226,6 +226,139 @@ const TowerArt = (() => {
             };
             return { idle: make(false), throw: make(true) };
         },
+        // A rubber duck in a pirate's hat, an eyepatch, afloat on bathwater
+        quackers() {
+            const pal = { y: '#fcd800', Y: '#d8a000', o: '#f88818', O: '#c05808', k: '#140c1c', h: '#2c2838', w: '#fcfcfc', e: '#140c1c', c: '#a8e4fc', C: '#58a8d8', g: '#fcc800' };
+            const rows = [
+                '....hhhhh.......', '...hhwhhhh......', '.ghhhhhhhhhg....', '...yyyyyyy......', '..ykkyyyyyy.....', 'ookkkyyyyyy.....',
+                'oOOyyyeyyyy.....', '...yyyyyyy....Y.', '....yyyyyyyyyYY.', '..yyyyyyyyyyyyY.', '.yyyywyyyyyyyyY.', '.yyyyyYYyyyyyyY.',
+                '.Yyyyyyyyyyyyyy.', '..YYyyyyyyyyyYY.', '...YYYYYYYYYYY..', 'c.cc.cCcc.cc.cC.'];
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp(rows, pal, 1, 3);
+                g.set(7, 9, '#fcfcfc');
+                if (up) g.stamp(['.cc.', 'cwcc', 'cccC', '.CC.'], pal, 0, 7);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A chrome toaster with a tiny crown and a terrible temper
+        toaster() {
+            const pal = { c: '#c8c8d8', C: '#888898', w: '#fcfcfc', k: '#140c1c', t: '#e8c078', T: '#a86c30', y: '#fcc800', r: '#e83030', R: '#a81818' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                const lift = up ? 3 : 0;
+                g.stamp(['tTt', 'ttt', 'ttt'], pal, 3, 5 - lift);
+                g.stamp(['tTt', 'ttt', 'ttt'], pal, 11, 5);
+                g.stamp(['y.y.y', 'yyyyy'], pal, 6, 2);
+                g.stamp([
+                    '.ccCcccccccCccc.', 'cwwccccccccccccC', 'cwkkcccccckkcccC', 'cccwkcccckwcccrC', 'cccwkcccckwcccRC', 'ccccccccccccccrC',
+                    'cccckkkkkkccccCC', 'ccckccccccckcccC', 'cccccccccccccccC', 'CCCCCCCCCCCCCCCC', '.kk..........kk.'], pal, 1, 8);
+                if (up) { g.set(2, 1, '#fcfcfc'); g.set(5, 0, '#fcfcfc'); }
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A red jelly in a spiked helmet, with a curled moustache, on a plate
+        wobble() {
+            const pal = { r: '#d83020', R: '#901410', l: '#f88850', k: '#140c1c', K: '#3c3c4c', y: '#fcc800', w: '#fcfcfc', m: '#5c3418', p: '#e8e8f0', P: '#a8a8b8' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '.......y........', '.......K........', '.....KKKKK......', '....KKyKKKK.....', '....rrrrrrr.....', '...rlrrrrrrr....',
+                    '...rlwkrrwkr....', '..rrlrrrrrrrr...', '..mmmmrrmmmmr...', '.mrrrmmmmrrrmr..', '.rlrrrrrrrrrrR..', 'rrlrrrrrrrrrrRR.',
+                    'rrrrrrrrrrrrRRR.', 'pppppppppppppppp', '.PPPPPPPPPPPPPP.'], pal, 1, 4);
+                if (up) g.stamp(['.ll.', 'lrrR', 'rrRR', '.RR.'], pal, 0, 5);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A garden gnome in a general's coat, medals and a trowel for a sword
+        gnome() {
+            const pal = { r: '#e83030', R: '#a81818', s: '#f8c8a0', k: '#140c1c', n: '#e87848', w: '#fcfcfc', W: '#c8c8d4', b: '#3c58c8', B: '#1c2c88', y: '#fcc800', g: '#a8a8b8', h: '#7c4c20', K: '#3c2c1c' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '.......r........', '......rr........', '......rRr.......', '.....rrrr.......', '....rrrrRr......', '...rrrrrrrr.....',
+                    '...ssssss.......', '...skssks.......', '..nnssssss......', '..nwwwwwww......', '..wwwwwwwww.....', '.bwwwwwWwwbb....',
+                    '.bbwwwwwbbyb....', '.bbbwWwbbbbb....', '..bbbbbbbBB.....', '..KK....KK......'], pal, 2, 3);
+                if (up) g.stamp(['gg', 'gg', '.h', '.h'], pal, 0, 9);
+                else g.stamp(['h', 'h', 'g', 'g'], pal, 14, 13);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A grumpy china teapot, blue pattern, steaming at the spout
+        grumbleton() {
+            const pal = { w: '#fcfcfc', W: '#c8c8d8', b: '#3c58c8', B: '#1c2c88', k: '#140c1c', y: '#fcc800', m: '#787888' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '.......bb.......', '.....wwwwww.....', '....bbbbbbbb....', '...wwwwwwwwww...', '..wkkwwwwwkkww..', 'W.wwkwwwwkwwwwbb',
+                    'wWwwwkwwkwwwwwwb', '.wWwwmmmmmwwwwwb', '.wwwwwwwwwwwwwwb', '..wbwbwbwbwbwwbb', '..wwwwwwwwwwwW..', '...WWWWWWWWWW...',
+                    '....bbbbbbbb....'], pal, 1, 6);
+                if (up) g.stamp(['.W.W', 'W.W.', '.W.W'], pal, 0, 3);
+                else g.stamp(['.W', 'W.'], pal, 0, 4);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A grand moth in pearls, feathery antennae, wings spread
+        mothington() {
+            const pal = { a: '#5c5040', m: '#d8ccb0', M: '#a89c80', f: '#f0e8d0', k: '#140c1c', p: '#fcfcfc', o: '#c88848' };
+            const body = half([
+                '.a......', '..a.....', '...a.ff.', '....ffff', 'mm..fkff', 'mmm.ffff', 'mMmmffff', 'mMoMpfpf',
+                'mmMmmfff', '.mmmmfff', '..mmmfff', '...mm.ff', '.....f.f']);
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp(body, pal, 1, 6);
+                if (up) { g.stamp(['m.m', '.k.'], pal, 0, 3); }
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A nutcracker soldier in a tall black hat; his jaw drops to clack
+        nutcracker() {
+            const pal = { k: '#140c1c', y: '#fcc800', s: '#f8c8a0', n: '#e83030', w: '#fcfcfc', J: '#e8e8f0', r: '#c81818', R: '#881010', b: '#3c58c8', g: '#a8a8b8' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '....kkkkkk......', '....kkkkkk......', '....kkykkk......', '....yyyyyy......', '....ssssss......', '....skssks......',
+                    '...wssnnssw.....', '...wwssssww.....', up ? '...wwkkkkww.....' : '...wwJJJJww.....', up ? '...wwJJJJww.....' : '....wJJJJw......', '...rrrrrrrr.....', '..rrryyyrrrr....',
+                    '..srryyyrrs.....', '...rrrrrrr......', '...bb..bb.......', '...kk..kk.......'], pal, 2, 3);
+                g.line(14, 9, 14, 17, '#a8a8b8'); g.set(14, 18, '#fcc800');
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A snowman in a top hat and scarf, carrot nose, twig arms
+        slush() {
+            const pal = { k: '#2c2838', r: '#e83030', w: '#fcfcfc', W: '#a8c8e8', o: '#f88818', b: '#7c4c20' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    '.....kkkk.......', '.....kkkk.......', '.....rrrr.......', '....kkkkkk......', '.....wwww.......', '....wkwwkw......',
+                    '.oooowwwww......', '....wkwkwW......', '.....wwwW.......', '....rrrrrr......', up ? '...wwwwrrww..b..' : 'b..wwwwrrww..b..', up ? '.bwwwwwrwwwwb...' : '.bwwwwwrwwwwb...',
+                    '..wwwkwwwwwww...', '..wwwwwwwwwwW...', '..wwwkwwwwwWW...', '...wwwwwwwWW....'], pal, 2, 3);
+                if (up) g.stamp(['.ww.', 'wwwW', '.WW.'], pal, 0, 9);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
+        // A jack-o'-lantern in a jester's cap, bells on, diamonds below
+        jester() {
+            const pal = { o: '#f88818', O: '#c05808', k: '#140c1c', y: '#fce040', g: '#38a838', G: '#187818', p: '#7838a8', P: '#48186c', b: '#fcd800' };
+            const make = up => {
+                const g = new PixelGrid(18, 20);
+                g.stamp([
+                    'b.............b.', '.pp..........gg.', '..ppP......Ggg..', '...pppPgGggg....', '....oooGoooo....', '...oooooooooo...',
+                    '..ooykoooykooo..', '..oooooOooooOo..', '..okykykykykoO..', '...oooooooooo...', '....pgpgpgpg....', '...gpgpgpgpgp...',
+                    '...pgpgpgpgpg...', '....gpgpgpgp....', '....kk...kk.....', '...kkk...kkk....'], pal, 1, 3);
+                if (up) g.stamp(['.w.', 'yyy', 'ooo'], { w: '#fcfcfc', y: '#fcd800', o: '#f88818' }, 0, 9);
+                return g.outline(OUT).toCanvas();
+            };
+            return { idle: make(false), throw: make(true) };
+        },
     };
 
     // ---- Hazards, treats, power-ups ---------------------------------------------------
@@ -264,6 +397,27 @@ const TowerArt = (() => {
         henchvac: [{ pal: { r: '#e83030', R: '#a81818', g: '#a8a8b8', k: '#2c2838', y: '#fcc800' }, rows: ['....kk....', '...rrrr...', 'gggrrrrRRy', 'gkkkkkkkk.', '.k....k...'] }],
         swoop: [{ pal: { k: '#1c1c2c', w: '#fcfcfc', b: '#3c78c8', y: '#585858' }, rows: ['bb.........bb', '.bbk.....kbb.', '..bkkkkkkkb..', '...kwwwkkkk..', 'yykkk..kkkkkk', '...........kk'] },
             { pal: { k: '#1c1c2c', w: '#fcfcfc', b: '#3c78c8', y: '#585858' }, rows: ['.............', '...kkkkkkk...', 'yykkwwwkkkkkk', '.bbkkkk..bbkk', 'bb.........bb'] }],
+        // The newer villains' hazards
+        cannonbubble: [{ pal: { c: '#a8e4fc', C: '#58a8d8', w: '#fcfcfc' }, rows: ['.cccc.', 'cwwccc', 'cwcccc', 'ccccCC', 'cccCCC', '.CCCC.'] },
+            { pal: { c: '#a8e4fc', C: '#58a8d8', w: '#fcfcfc' }, rows: ['.cccc.', 'cccwwc', 'ccccwc', 'CCcccc', 'CCCccc', '.CCCC.'] }],
+        soap: [{ pal: { s: '#a8f0c8', S: '#58c898', w: '#e8fcf0' }, rows: ['.wsss.', 'wssSss', 'sssssS', '.SSSS.'] }],
+        toast: [{ pal: { t: '#a86c30', b: '#e8c078', T: '#7c4c20' }, rows: ['.tttt.', 'tbbbbt', 'tbbbbt', 'tbbbbT', '.TTTT.'] },
+            { pal: { t: '#a86c30', b: '#e8c078', T: '#7c4c20' }, rows: ['.ttttt', 'tbbbbT', 'tbbbbT', '.TTTTT'] }],
+        jam: [{ pal: { r: '#c81830', R: '#f86848', k: '#7c0c18' }, rows: ['..rr...', '.rRrrr.', 'rrrrrkr', '.rrkrr.'] }],
+        jelly: [{ pal: { g: '#58d858', l: '#b8fcb8', G: '#289828' }, rows: ['.gggg.', 'glgggg', 'glgggG', 'ggggGG', '.GGGG.'] },
+            { pal: { g: '#58d858', l: '#b8fcb8', G: '#289828' }, rows: ['.gggg..', 'glggggg', 'ggggGGG', '.GGGGG.'] }],
+        pot: [{ pal: { o: '#d86838', O: '#a84818', g: '#38b838', G: '#187818' }, rows: ['.g.gg.', '..gG..', 'oooooo', '.oooO.', '.ooOO.', '..OO..'] },
+            { pal: { o: '#d86838', O: '#a84818', g: '#38b838', G: '#187818' }, rows: ['.o....', 'ooo..g', 'oooOGg', 'ooOO.g', '.OO...'] }],
+        droplet: [{ pal: { c: '#58b8fc', w: '#e8f8fc' }, rows: ['.c.', 'ccc', 'cwc', '.c.'] }],
+        steam: [{ pal: { w: '#e8e8f0', W: '#b8b8c8' }, rows: ['.ww.w', 'wwwww', 'wWwwW', '.WW..'] }, { pal: { w: '#e8e8f0', W: '#b8b8c8' }, rows: ['w.ww.', 'wwwww', 'WwwWw', '..WW.'] }],
+        sugar: [{ pal: { w: '#fcfcfc', W: '#c8c8d8' }, rows: ['www', 'wwW', 'wWW'] }],
+        loopmoth: [{ pal: { m: '#d8ccb0', M: '#a89c80', k: '#3c3830', a: '#5c5040' }, rows: ['a.....a', '.a...a.', 'mm.k.mm', 'mMmkmMm', '.mmkmm.', '..m.m..'] },
+            { pal: { m: '#d8ccb0', M: '#a89c80', k: '#3c3830', a: '#5c5040' }, rows: ['.a...a.', '..a.a..', '...k...', 'mmmkmmm', 'MMmkmMM', '..m.m..'] }],
+        dustcloud: [{ pal: { g: '#c8c8d4', G: '#888898' }, rows: ['.gg.g.', 'gggggg', 'gGggGg', '.GGgG.'] }],
+        walnut: [{ pal: { b: '#c89858', B: '#8c6430' }, rows: ['.bbbb.', 'bBbBbb', 'bbBbBb', 'bBbbBb', '.bbbb.'] },
+            { pal: { b: '#c89858', B: '#8c6430' }, rows: ['.bbbb.', 'bbBbBb', 'bBbBbb', 'bbBbbB', '.bbbb.'] }],
+        snowball: [{ pal: { w: '#fcfcfc', W: '#a8c8e8' }, rows: ['.www.', 'wwwwW', 'wwwWW', '.WWW.'] }, { pal: { w: '#fcfcfc', W: '#a8c8e8' }, rows: ['.wwW.', 'wwwWW', 'wwwwW', '.wWW.'] }],
+        candycorn: [{ pal: { w: '#fcfcfc', o: '#f88818', y: '#fcd800' }, rows: ['..w..', '.www.', '.ooo.', 'ooooo', 'yyyyy'] }],
         // Treats (the villain's haul)
         fishcracker: [{ pal: { o: '#f89838', O: '#c86818', k: '#140c1c' }, rows: ['..ooo..o', '.ooooooo', 'okooooo.', '.ooooOOo', '..OOO..O'] }],
         tuna: [{ pal: { c: '#c8c8d8', C: '#888898', b: '#3c78d8', y: '#fcd800' }, rows: ['.cccccc.', 'Cccccccc', 'bbbbbbbb', 'bbyyybbb', 'bybbbybb', 'CCCCCCCC'] }],
@@ -983,28 +1137,262 @@ const TowerArt = (() => {
         if (season === 'hearts') for (let x = 6; x < W; x += 16) { const y = 6 + Math.round(Math.sin(x / 16) * 2); fill('#e83030', x, y, 2, 2); fill('#e83030', x + 3, y, 2, 2); fill('#e83030', x, y + 1, 5, 2); fill('#e83030', x + 1, y + 3, 3, 1); fill('#e83030', x + 2, y + 4, 1, 1); }
     }
 
-    // ---- The intermission's picture: the house, cut away ----------------------------
-    function paintHouse(bank, W, H, rooms, from, to) {
+    // ---- Between stages: the house at night, from the garden -------------------------
+    // Baked once per game, size, palette and season: sky, moon, hills, the
+    // garden (path, picket fence, mailbox, a tree with a swing), the house
+    // (a storey for each room of the game, its windows dressed for that
+    // room, shutters and window boxes, a porch with steps, a lamp and a door
+    // with a cat flap, a steep roof with a chimney, a dormer, a round attic
+    // window and a cat weather vane; a turret to climb on a wide screen; a
+    // greenhouse lean-to), and the season's dressing. Each window comes
+    // twice: dark in the picture, and lit as its own little canvas, so the
+    // frame only lays lit windows over it. Everything that moves is drawn by
+    // the manager from the anchors returned here.
+    function paintHouse(bank, W, H, rooms, season = 'plain') {
         const cv = canvas(W, H), g = cv.getContext('2d');
-        const fill = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-        for (let y = 0; y < H; y += 2) fill(mix('#1c2c5c', '#3c5c9c', y / H), 0, y, W, 2);
-        const r = QA.mulberry32(W * 31 + H);
-        for (let i = 0; i < W * H / 900; i++) fill(r() < 0.2 ? '#fce878' : '#d8e0fc', r() * W, r() * H * 0.7, 1, 1);
-        fill('#fcf4c8', W * 0.8, 16, 10, 10); fill(mix('#1c2c5c', '#3c5c9c', 0.06), W * 0.8 + 3, 15, 8, 8);
-        const n = rooms.length, hw = Math.min(W * 0.5, 120), rh = Math.min(28, (H - 50) / (n + 0.5)), x = Math.round(W / 2 - hw / 2), base = H - 18;
-        fill('#2c7c2c', 0, base, W, H - base);
-        const spots = [];
-        for (let i = 0; i < n; i++) {
-            const y = base - (i + 1) * rh, look = ROOM_LOOK[rooms[i]] || ROOM_LOOK.kitchen;
-            fill(look.wall, x, y, hw, rh); fill(look.plat[0], x, y + rh - 3, hw, 3); fill(shade(look.wall, -0.3), x, y, 2, rh); fill(shade(look.wall, -0.3), x + hw - 2, y, 2, rh);
-            fill('#fce8a8', x + 8, y + 6, 8, 8); fill('#fce8a8', x + hw - 16, y + 6, 8, 8);
-            spots.push({ x: x + hw / 2, y: y + rh - 3 });
+        const fill = (c, x, y, w, h) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
+        const disc = (cx, cy, rr, c, gg = g) => { gg.fillStyle = c; for (let y = -rr; y <= rr; y++) { const w = Math.round(Math.sqrt(Math.max(0, rr * rr - y * y))); gg.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } };
+        const r = QA.mulberry32(W * 31 + H * 7 + rooms.length * 13 + rooms.join('').length);
+        const snowy = season === 'christmas' || season === 'winter';
+        const n = rooms.length, wide = W >= 300;
+        const out = { windows: [], stars: [], lights: [], lanterns: [], bats: season === 'halloween' };
+
+        // Sky, stars, the moon with its glow, far hills
+        for (let y = 0; y < H; y += 2) fill(mix('#0c1430', '#2c3c74', y / H), 0, y, W, 2);
+        for (let i = 0; i < W * H / 420; i++) {
+            const x = Math.floor(r() * W), y = Math.floor(r() * H * 0.62), big = r() < 0.12;
+            fill(r() < 0.2 ? '#fce878' : '#d8e0fc', x, y, 1, 1);
+            if (big || r() < 0.2) out.stars.push({ x, y, p: r() * 6, big });
         }
+        const moon = out.moon = { x: Math.round(W * (wide ? 0.86 : 0.84)), y: Math.round(Math.min(34, H * 0.09) + 4) };
+        g.globalAlpha = 0.07; disc(moon.x, moon.y, 13, '#fcf4c8'); g.globalAlpha = 0.12; disc(moon.x, moon.y, 9, '#fcf4c8'); g.globalAlpha = 1;
+        disc(moon.x, moon.y, 6, '#fcf4c8'); disc(moon.x - 2, moon.y - 1, 1, '#e0d4a0'); disc(moon.x + 2, moon.y + 2, 1, '#e0d4a0'); fill('#e0d4a0', moon.x + 1, moon.y - 3, 1, 1);
+        const base = H - Math.max(18, Math.round(H * 0.1));
+        for (let x = 0; x < W; x++) {
+            const hy = base - 18 - Math.round(Math.sin(x / 23 + 1) * 6 + Math.sin(x / 9) * 2);
+            fill('#18244c', x, hy, 1, base - hy);
+        }
+        // The ground: grass, or snow
+        fill(snowy ? '#d8e4f4' : '#1c4c24', 0, base, W, H - base);
+        for (let i = 0; i < W * (H - base) / 14; i++) fill(snowy ? '#fcfcfc' : '#2c6430', r() * W, base + 1 + r() * (H - base), 1, 1);
+
+        // The house: its size from the screen
+        const hw = Math.round(Math.min(W * (wide ? 0.4 : 0.6), 156));
+        let roofH = Math.round(hw * 0.44);
+        const tall = H > W * 1.3;   // a phone held upright: taller storeys, less sky
+        const rh = Math.max(20, Math.min(tall ? 62 : 40, Math.floor((base - (tall ? H * 0.24 : 34) - roofH * 0.8) / n)));
         const top = base - n * rh;
-        for (let i = 0; i < hw / 2 + 8; i++) fill('#a84830', x - 8 + i, top - i * 0.6, hw + 16 - i * 2, 1);
-        fill('#7c3020', x + hw - 30, top - 26, 10, 18);
+        roofH = Math.max(18, Math.min(roofH, top - 22));
+        const hx = Math.round(W * (wide ? 0.45 : 0.43) - hw / 2), cx = hx + hw / 2;
+        out.house = { x: hx, w: hw, top, base, rh, roofH };
+
+        // A turret to climb, on a wide screen; a greenhouse lean-to on the other side
+        const turret = wide ? { x: hx - 16, w: 20, top: top - Math.round(roofH * 0.55) } : null;
+        if (turret) {
+            fill('#c8b888', turret.x, turret.top, turret.w, base - turret.top);
+            for (let y = turret.top + 2; y < base; y += 3) fill('#b0a070', turret.x, y, turret.w, 1);
+            fill('#a89868', turret.x + turret.w - 3, turret.top, 3, base - turret.top);
+            for (let i = 0; i < 22; i++) { const w = Math.round((turret.w + 4) * (1 - i / 22)); fill(i % 3 ? '#44445c' : '#34344a', turret.x + turret.w / 2 - w / 2, turret.top - i, w, 1); }
+            if (snowy) for (let i = 2; i < 16; i++) { const w = Math.round((turret.w + 4) * (1 - i / 22)); fill('#fcfcfc', turret.x + turret.w / 2 - w / 2, turret.top - i, 1, 1); }
+            fill('#5c5040', turret.x + turret.w / 2, turret.top - 27, 1, 6); fill('#e83030', turret.x + turret.w / 2 + 1, turret.top - 27, 4, 2);
+        }
+        if (rooms.includes('greenhouse') || wide) {
+            const lx = hx + hw, lw = Math.min(18, Math.max(10, W - lx - 40)), lh = Math.round(rh * 0.85);
+            if (lw >= 10) {
+                for (let i = 0; i < lh; i++) fill('#3c6c7c', lx, base - i, Math.round(lw * (1 - i / lh / 2)), 1);
+                for (let x = lx + 3; x < lx + lw; x += 4) fill('#a8c8c8', x, base - lh, 1, lh);
+                for (let i = 0; i < 6; i++) disc(lx + 3 + r() * (lw - 6), base - 3 - r() * 5, 1 + Math.floor(r() * 2), r() < 0.5 ? '#38a838' : '#58c848');
+                fill('#e8e8e8', lx, base - lh, Math.round(lw / 2), 1);
+                if (snowy) fill('#fcfcfc', lx, base - lh - 1, Math.round(lw / 2), 1);
+            }
+        }
+
+        // Walls: clapboard, corner boards, a band at each floor, stone at the foot
+        fill('#d8c898', hx, top, hw, base - top);
+        for (let y = top + 2; y < base; y += 3) fill('#c4b484', hx, y, hw, 1);
+        fill('#b8a878', hx + hw - 4, top, 4, base - top);
+        fill('#f0e8d0', hx, top, 2, base - top); fill('#f0e8d0', hx + hw - 2, top, 2, base - top);
+        for (let i = 1; i < n; i++) fill('#f0e8d0', hx, base - i * rh - 1, hw, 2);
+        fill('#6c6878', hx - 1, base - 4, hw + 2, 4);
+        for (let x = hx; x < hx + hw; x += 5) fill('#545060', x + (x % 2), base - 2, 1, 2);
+
+        // The roof: steep, slate, white eaves; snow in winter
+        const eave = 5, apexY = top - roofH;
+        for (let i = 0; i <= roofH; i++) {
+            const half = (hw / 2 + eave) * (1 - i / roofH), y = top - i;
+            fill(i % 3 === 0 ? '#383850' : '#4c4c68', cx - half, y, half * 2, 1);
+            if (i % 3 === 1) for (let x = Math.round(cx - half) + (i % 6 === 1 ? 2 : 0); x < cx + half; x += 5) fill('#40405a', x, y, 1, 2);
+            fill('#f0e8d0', cx - half, y, 1, 1); fill('#f0e8d0', cx + half - 1, y, 1, 1);
+            if (snowy && i > roofH * 0.15) { fill('#fcfcfc', cx - half + 1, y - 1, 2, 1); fill('#fcfcfc', cx + half - 3, y - 1, 2, 1); }
+        }
+        fill('#f0e8d0', cx - hw / 2 - eave, top, hw + eave * 2, 2);
+        if (snowy) { for (let i = 0; i < Math.round(roofH * 0.25); i++) { const half = (hw / 2 + eave) * (i / roofH); fill('#fcfcfc', cx - half, apexY + i, half * 2, 1); } for (let x = hx - eave + 2; x < hx + hw + eave; x += 4 + Math.floor(r() * 3)) fill('#d8f0fc', x, top + 2, 1, 1 + Math.floor(r() * 3)); }
+        const slopeY = x => top - roofH * (1 - Math.abs(x - cx) / (hw / 2 + eave));
+        // The chimney, on the left slope
+        const chx = Math.round(hx + hw * 0.24), chTop = Math.round(slopeY(chx) - 12);
+        fill('#8c3c28', chx, chTop, 8, slopeY(chx + 8) - chTop + 2);
+        for (let y = chTop + 2; y < slopeY(chx); y += 3) { fill('#6c2c1c', chx, y, 8, 1); fill('#6c2c1c', chx + ((y / 3) % 2 ? 2 : 5), y - 2, 1, 2); }
+        fill('#5c5868', chx - 1, chTop - 2, 10, 2);
+        if (snowy) fill('#fcfcfc', chx - 1, chTop - 3, 10, 1);
+        out.chimney = { x: chx + 4, y: chTop - 3 };
+        // A dormer on the right slope
+        const dx = Math.round(cx + hw * 0.2), dy = Math.round(slopeY(dx) + 5), dw = 9, dh = 8;
+        if (dy + dh < top - 2) {
+            fill('#d8c898', dx, dy, dw, dh); fill('#f0e8d0', dx, dy, 1, dh); fill('#f0e8d0', dx + dw - 1, dy, 1, dh);
+            for (let i = 0; i < 5; i++) fill('#383850', dx - 1 + i, dy - 1 - i, dw + 2 - i * 2, 1);
+            if (snowy) fill('#fcfcfc', dx + 3, dy - 5, 3, 1);
+            out.windows.push(win(dx + 2, dy + 2, dw - 4, dh - 3, n - 1, 'dormer'));
+        }
+        // The round attic window in the gable, and the cat on the weather vane
+        const round = { x: Math.round(cx), y: Math.round(top - roofH * 0.38), r: Math.max(3, Math.min(6, Math.round(roofH * 0.15))) };
+        disc(round.x, round.y, round.r + 1, '#f0e8d0');
+        out.round = win(round.x - round.r, round.y - round.r, round.r * 2 + 1, round.r * 2 + 1, n, 'round');
+        fill('#5c5868', cx, apexY - 9, 1, 9); fill('#5c5868', cx - 3, apexY - 4, 7, 1); fill('#5c5868', cx - 3, apexY - 5, 1, 1);
+        out.vane = { x: Math.round(cx), y: apexY - 9 };
+
+        // Each storey's windows: shutters, sills and boxes; a porch on the ground
+        const porch = { x: Math.round(hx + hw * 0.12), w: Math.round(hw * 0.56) };
+        porch.door = { x: Math.round(porch.x + porch.w * 0.36), w: 8, h: Math.min(15, Math.round(rh * 0.62)) };
+        for (let i = 0; i < n; i++) {
+            const y0 = base - (i + 1) * rh, room = rooms[i];
+            const ww = Math.max(6, Math.min(tall ? 15 : 11, Math.round(rh * 0.34))), wh = Math.max(8, Math.min(26, Math.round(rh * 0.5)));
+            let xs;
+            if (i === 0) xs = wide ? [porch.door.x - 14, porch.x + porch.w + 6, porch.x + porch.w + 22] : [porch.x + porch.w + 6];
+            else { const k = wide ? 3 : 2; xs = []; for (let j = 0; j < k; j++) xs.push(Math.round(hx + hw * (j + 0.5) / k - ww / 2)); }
+            for (const x of xs) {
+                if (x < hx + 4 || x + ww > hx + hw - 4) continue;
+                const y = y0 + Math.round((rh - wh) / 2) - (i === 0 ? 2 : 0);
+                const bay = room === 'library' && x === xs[Math.floor(xs.length / 2)];
+                if (bay) { fill('#c4b484', x - 3, y - 2, ww + 6, wh + 5); for (let k = 0; k < 3; k++) fill('#383850', x - 3 + k, y - 3 - k, ww + 6 - k * 2, 1); }
+                // Shutters
+                if (!bay && room !== 'laundry') for (const sx of [x - 4, x + ww + 1]) { fill('#2c5c40', sx, y, 3, wh); for (let yy = y + 1; yy < y + wh; yy += 2) fill('#1c4430', sx, yy, 3, 1); }
+                const w = win(x, y, ww, wh, i, room === 'laundry' ? 'porthole' : room);
+                out.windows.push(w);
+                // Sill and window box, dressed for the season
+                fill('#f0e8d0', x - 1, y + wh, ww + 2, 1);
+                if (snowy) fill('#fcfcfc', x - 1, y + wh - 1, ww + 2, 1);
+                if (i > 0 || wide) {
+                    fill('#7c4c20', x, y + wh + 1, ww, 2);
+                    const bloom = { spring: ['#fcd800', '#fcfcfc', '#a858d8'], summer: ['#e83030', '#fcd800', '#fcfcfc'], autumn: ['#f88818', '#c85818', '#fcd800'], hearts: ['#e83030', '#fcfcfc'], christmas: ['#e83030'], halloween: ['#f88818'] }[season];
+                    for (let xx = x; xx < x + ww; xx += 2) {
+                        fill(snowy ? '#fcfcfc' : '#2c7c38', xx, y + wh, 2, 1);
+                        if (bloom && r() < 0.7) fill(bloom[Math.floor(r() * bloom.length)], xx + (r() < 0.5 ? 0 : 1), y + wh - 1, 1, 1);
+                    }
+                }
+            }
+            // A slim window in the turret for every storey
+            if (turret) out.windows.push(win(turret.x + turret.w / 2 - 2, y0 + Math.round(rh * 0.25), 4, Math.round(rh * 0.45), i, 'turret'));
+        }
+
+        // The porch: deck, steps, posts and roof, the door, its cat flap, the lamp
+        const deckY = base - 3;
+        fill('#8c6438', porch.x, deckY, porch.w, 3); fill('#6c4c28', porch.x, deckY + 2, porch.w, 1);
+        const pr = Math.round(rh * 0.82);
+        for (const px of [porch.x, porch.x + porch.w - 2]) fill('#f0e8d0', px, deckY - pr, 2, pr);
+        for (let i = 0; i < 4; i++) fill(i % 2 ? '#a84830' : '#8c3828', porch.x - 3 + i, deckY - pr - i, porch.w + 6 - i * 2, 1);
+        if (snowy) fill('#fcfcfc', porch.x - 1, deckY - pr - 4, porch.w + 2, 1);
+        const D = porch.door, dy0 = deckY - D.h;
+        fill('#f0e8d0', D.x - 1, dy0 - 1, D.w + 2, D.h + 1);
+        fill(season === 'halloween' ? '#5c2c78' : '#a83020', D.x, dy0, D.w, D.h);
+        fill('#882418', D.x + 1, dy0 + 2, D.w - 2, 1); fill('#882418', D.x + 1, dy0 + Math.round(D.h / 2), D.w - 2, 1);
+        fill('#fcd800', D.x + D.w - 2, dy0 + Math.round(D.h * 0.55), 1, 1);
+        fill('#3c1c14', D.x + 2, deckY - 4, 4, 4); fill('#a83020', D.x + 2, deckY - 4, 4, 1);   // the cat flap
+        fill('#8c5c30', D.x - 1, deckY, D.w + 2, 1);
+        if (season === 'christmas') { disc(D.x + D.w / 2, dy0 + 4, 3, '#2c7c38'); disc(D.x + D.w / 2, dy0 + 4, 1, season === 'christmas' ? '#a83020' : '#882418'); fill('#e83030', D.x + D.w / 2 - 1, dy0 + 6, 3, 2); }
+        if (season === 'hearts') { fill('#e83030', D.x + 2, dy0 + 3, 1, 1); fill('#e83030', D.x + 4, dy0 + 3, 1, 1); fill('#e83030', D.x + 2, dy0 + 4, 3, 1); fill('#e83030', D.x + 3, dy0 + 5, 1, 1); }
+        out.lamp = { x: D.x + D.w + 3, y: dy0 + 3 };
+        fill('#3c3848', out.lamp.x - 1, out.lamp.y - 2, 3, 1); fill('#fce878', out.lamp.x - 1, out.lamp.y - 1, 3, 3); fill('#3c3848', out.lamp.x - 1, out.lamp.y + 2, 3, 1);
+        // Steps down to the path
+        for (let i = 0; i < 3; i++) fill(i % 2 ? '#8c8898' : '#a8a4b4', D.x - 3 - i, base + i * 2 - 1, D.w + 6 + i * 2, 2);
+        out.porch = { x: porch.x, w: porch.w, y: deckY, door: D };
+        // Bushes along the foot
+        for (const bx of [hx + 3, porch.x + porch.w + 2, hx + hw - 8]) if (bx < hx + hw - 4) { disc(bx + 3, base - 3, 3, '#1c5c2c'); disc(bx + 5, base - 4, 2, '#2c7c38'); if (snowy) fill('#fcfcfc', bx + 2, base - 7, 4, 1); }
+        if (season === 'halloween') {
+            // Jack-o'-lanterns on the steps, and a web in the porch's corner
+            for (const [lx, ly] of [[D.x - 8, base], [D.x + D.w + 7, base + 1], [D.x - 10, base + 4]]) { disc(lx, ly, 3, '#f88818'); fill('#c05808', lx, ly - 3, 1, 7); fill('#2c7c38', lx, ly - 4, 2, 1); fill('#3c1c08', lx - 1, ly - 1, 1, 1); fill('#3c1c08', lx + 1, ly - 1, 1, 1); fill('#3c1c08', lx - 1, ly + 1, 3, 1); out.lanterns.push({ x: lx, y: ly }); }
+            for (let i = 0; i < 6; i++) { fill('#c8c8d4', porch.x + 2 + i, deckY - pr + 1 + i, 1, 1); fill('#c8c8d4', porch.x + 2, deckY - pr + 1 + i, 1, 1); fill('#c8c8d4', porch.x + 2 + i, deckY - pr + 1, 1, 1); }
+        }
+        // Lights along the eaves at Christmas
+        if (season === 'christmas') for (let i = 2; i < roofH - 2; i += 3) {
+            const half = (hw / 2 + eave) * (1 - i / roofH);
+            out.lights.push({ x: Math.round(cx - half + 1), y: top - i + 1, c: i % 4 }, { x: Math.round(cx + half - 2), y: top - i + 1, c: (i + 2) % 4 });
+        }
+
+        // The garden path, the picket fence and its gate gap, the mailbox
+        const pathX = D.x + D.w / 2;
+        for (let y = base + 5; y < H; y += 3) { const w = 6 + (y - base) * 0.6; fill(snowy ? '#b8c4d8' : '#8c8478', pathX - w / 2, y, w, 2); fill(snowy ? '#a8b4c8' : '#6c6458', pathX - w / 2 + 2, y + 1, 2, 1); }
+        const fenceY = Math.round(base + (H - base) * 0.6);
+        for (let x = 1; x < W; x += 4) {
+            if (Math.abs(x - pathX) < 7) continue;
+            fill('#e8e4d8', x, fenceY - 7, 2, 8); fill('#e8e4d8', x, fenceY - 8, 1, 1);
+            if (snowy) fill('#fcfcfc', x, fenceY - 9, 2, 1);
+        }
+        for (const ry of [fenceY - 5, fenceY - 2]) for (let x = 0; x < W; x++) if (Math.abs(x - pathX) >= 7) fill('#c8c4b8', x, ry, 1, 1);
+        const mbx = Math.round(pathX - 28);
+        fill('#6c4c28', mbx + 2, fenceY - 14, 1, 8); fill('#3c58c8', mbx, fenceY - 17, 6, 4); fill('#2c3c98', mbx, fenceY - 14, 6, 1); fill('#e83030', mbx + 6, fenceY - 19, 1, 4);
+        if (snowy) fill('#fcfcfc', mbx, fenceY - 18, 6, 1);
+
+        // The tree, with its swing and a branch for the owl
+        const tx = Math.round(Math.min(W - 14, hx + hw + Math.max(26, (W - hx - hw) * 0.55)));
+        const ty = Math.round(base - Math.min(70, rh * 2.4));
+        fill('#4c3020', tx - 2, ty, 4, base - ty); fill('#3c2418', tx + 1, ty, 1, base - ty);
+        const branch = { x0: tx - 18, y: ty + 10 };
+        for (let x = branch.x0; x < tx; x++) fill('#4c3020', x, branch.y - Math.round((tx - x) * 0.15), 1, 2);
+        if (snowy) {
+            for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (r() - 0.5) * 2.2, len = 8 + r() * 12; for (let k = 0; k < len; k++) fill('#4c3020', tx + Math.cos(a) * k, ty + Math.sin(a) * k, 1, 1); fill('#fcfcfc', tx + Math.cos(a) * len, ty + Math.sin(a) * len - 1, 2, 1); }
+            fill('#fcfcfc', branch.x0, branch.y - 3, tx - branch.x0, 1);
+        } else {
+            const leaf = season === 'autumn' ? ['#c85818', '#f88818', '#fcb818'] : ['#1c5c2c', '#2c7c38', '#3c8c3c'];
+            for (let i = 0; i < 16; i++) disc(tx + (r() - 0.5) * 26, ty - 4 - r() * 16, 4 + Math.floor(r() * 4), leaf[i % 3]);
+            if (season === 'autumn') for (let i = 0; i < 10; i++) fill(leaf[i % 3], tx - 14 + r() * 28, base + 1 + r() * 4, 2, 1);
+        }
+        out.swing = { x: branch.x0 + 5, y: branch.y, len: Math.max(10, base - 6 - branch.y) };
+        out.owl = { x: tx + (snowy ? -6 : 5), y: snowy ? branch.y - 2 : ty - 8 };
+
         bank.fix(cv);
-        return { cv, spots };
+        for (const w of out.windows.concat(out.round)) w.lit = bank.fix(w.lit);
+        out.cv = cv;
+        return out;
+
+        // One window: dark into the picture, and its lit self as a canvas
+        function win(x, y, w, h, storey, kind) {
+            x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+            const paint = (gg, ox, oy, lit) => {
+                const f = (c, a, b, ww, hh) => { gg.fillStyle = c; gg.fillRect(ox + a, oy + b, ww, hh); };
+                const glass = lit ? '#fcd878' : kind === 'bathroom' ? '#34446c' : '#1c2448', deep = lit ? '#f8a838' : '#141c38', shape = lit ? '#c86818' : '#101830';
+                if (kind === 'round' || kind === 'porthole') {
+                    const rr = Math.floor(w / 2);
+                    disc(ox + rr, oy + rr, rr, glass, gg);
+                    if (kind === 'porthole') { disc(ox + rr, oy + rr, Math.max(1, rr - 2), deep, gg); }
+                    f('#f0e8d0', rr, 0, 1, h); f('#f0e8d0', 0, rr, w, 1);
+                    return;
+                }
+                f(glass, 0, 0, w, h);
+                f(deep, 0, Math.round(h * 0.6), w, h - Math.round(h * 0.6));
+                // What each room shows in its window
+                if (kind === 'kitchen') for (let a = 0; a < w; a += 2) f(a % 4 ? '#fcfcfc' : '#e83030', a, 0, 2, 2);
+                if (kind === 'pantry') { f(shape, 0, Math.round(h * 0.45), w, 1); for (let a = 1; a < w - 1; a += 3) f(shape, a, Math.round(h * 0.45) - 2, 2, 2); }
+                if (kind === 'livingroom') { f('#a83020', 0, 0, 2, h); f('#a83020', w - 2, 0, 2, h); }
+                if (kind === 'library') for (let a = 0; a < w; a += 2) f(['#3c78d8', '#e83030', '#38a838', '#c88818'][a % 4], a, h - 4, 1, 3);
+                if (kind === 'toybox') { f(lit ? '#fcfcfc' : '#2c3458', Math.round(w / 2), 2, 1, 3); f(lit ? '#fcfcfc' : '#2c3458', Math.round(w / 2) - 1, 3, 3, 1); }
+                if (kind === 'trainset') f(shape, 0, h - 3, w, 1);
+                if (kind === 'greenhouse') for (let a = 0; a < w; a += 3) f(lit ? '#38a838' : '#14301c', a, h - 3 - (a % 2), 2, 3);
+                if (kind === 'attic' || kind === 'dormer') f(shape, 1, 1, 1, 1);
+                if (kind === 'tree' || (season === 'christmas' && storey === 0 && kind !== 'turret')) {
+                    // A Christmas tree in the window, lit when the room is
+                    const mx = Math.floor(w / 2);
+                    for (let a = 0; a < h - 2; a++) { const hw2 = Math.floor(a * 0.45); f(lit ? '#2c7c38' : '#14341c', mx - hw2, 1 + a, hw2 * 2 + 1, 1); }
+                    if (lit) for (let a = 2; a < h - 3; a += 2) f(['#e83030', '#fcd800', '#3cbcfc'][a % 3], mx + ((a * 3) % 3) - 1, a + 1, 1, 1);
+                    f(lit ? '#fcd800' : '#3c3418', mx, 0, 1, 1);
+                }
+                if (kind !== 'turret') { f('#f0e8d0', Math.floor(w / 2), 0, 1, h); f('#f0e8d0', 0, Math.floor(h / 2), w, 1); }
+            };
+            g.fillStyle = '#f0e8d0'; if (kind !== 'round' && kind !== 'porthole') g.fillRect(x - 1, y - 1, w + 2, h + 2);
+            paint(g, x, y, false);
+            const lit = canvas(w, h);
+            paint(lit.getContext('2d'), 0, 0, true);
+            return { x, y, w, h, storey, kind, lit };
+        }
     }
 
     return { FILTERS, mapper, recolorCanvas, recolorCss, Bank, text, paintStage, paintHouse, SPRITES, VILLAIN_ART, ROOM_LOOK, composeFigure };

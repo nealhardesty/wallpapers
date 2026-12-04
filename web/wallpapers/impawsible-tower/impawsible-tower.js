@@ -3,8 +3,9 @@
 // giant house, in the spirit of Pixel Quest. A villain has run off with the
 // treats and climbed to the top of something tall; a hero climbs after it,
 // collecting treats, and every treat brings a friend to the trail behind.
-// It plays itself; arrows or WASD and Space, or a tap and a drag, take over
-// at once, and the autoplay comes back after ten quiet seconds.
+// It plays itself; arrows or WASD and Space, a tap and a drag, or Pixel
+// Quest's on-screen controller take over at once, and the autoplay comes
+// back after ten quiet seconds. Enter or the controller's button pauses.
 //
 // The game is drawn at its own pixel size (a few hundred pixels across) into
 // a small canvas and blown up by a whole number in one copy. The rules are
@@ -22,6 +23,8 @@ class ImpawsibleTowerAnimationManager {
         this.acc = 0;
         this.time = 0;
         this.frames = 0;
+        this.paused = false;
+        this.touch = null;
     }
 
     // ---- Lifecycle ------------------------------------------------------------------------
@@ -36,6 +39,7 @@ class ImpawsibleTowerAnimationManager {
         this.low = document.createElement('canvas');
         this.g = this.low.getContext('2d');
         this.bank = new TowerArt.Bank(this.config.palette);
+        this.setupTouch();
         this.layout();
         this.newGame(true);
         this.listen();
@@ -49,6 +53,7 @@ class ImpawsibleTowerAnimationManager {
         cancelAnimationFrame(this.frameId);
         for (const off of this.listeners) off();
         this.listeners = [];
+        this.destroyTouch();
         this.canvas.remove();
         this.canvas = this.ctx = null;
     }
@@ -76,7 +81,8 @@ class ImpawsibleTowerAnimationManager {
     layout() {
         const dpr = window.devicePixelRatio || 1;
         const cw = Math.max(1, Math.round(innerWidth * dpr)), ch = Math.max(1, Math.round(innerHeight * dpr));
-        const inset = Math.round((this.host.insets.bottom || 0) * dpr);
+        // The controller at the bottom sits over the floor, below the ground
+        const inset = Math.round(Math.max(this.host.insets.bottom || 0, this.touchReserve()) * dpr);
         const portrait = innerWidth < innerHeight * 0.85;
         const s = Math.max(1, portrait ? Math.round(cw / 190) : Math.round((ch - inset) / 240));
         this.s = s;
@@ -102,10 +108,12 @@ class ImpawsibleTowerAnimationManager {
         };
         on(document, 'keydown', e => {
             if (!this.config.keyboard || e.metaKey || e.ctrlKey || e.altKey || e.target?.closest?.('input, select, textarea')) return;
-            if (e.key === 'Escape') { this.keys.clear(); this.game.release(); return; }
+            if (e.key === 'Escape') { this.keys.clear(); this.game.release(); this.setPaused(false); return; }
+            if (e.key === 'Enter') { e.preventDefault(); this.setPaused(!this.paused); return; }
             const k = MAP[e.key] || MAP[e.key.toLowerCase?.()];
             if (!k) return;
             e.preventDefault();
+            this.setPaused(false);
             if (k === 'jump') { if (!e.repeat) this.game.input({ jump: true }); return; }
             this.keys.add(k);
             push();
@@ -124,8 +132,8 @@ class ImpawsibleTowerAnimationManager {
             this.game.input({ dir: Math.abs(dx) > dead && Math.abs(dx) > Math.abs(dy) * 0.6 ? Math.sign(dx) : 0, up: dy < -dead && Math.abs(dy) > Math.abs(dx) * 0.6, down: dy > dead && Math.abs(dy) > Math.abs(dx) * 0.6 });
         };
         this.listeners.push(this.host.gestures({
-            tap: () => { if (this.config.touch) this.game.input({ jump: true }); },
-            start: (x, y) => { if (this.config.touch) from = { x, y }; },
+            tap: () => { if (this.config.touch) { this.setPaused(false); this.game.input({ jump: true }); } },
+            start: (x, y) => { if (this.config.touch) { from = { x, y }; this.setPaused(false); } },
             move: (x, y) => { if (this.config.touch && from) steer(x, y); },
             end: () => { if (from) { from = null; this.game.input({ dir: 0, up: false, down: false }); } },
         }));
@@ -140,15 +148,84 @@ class ImpawsibleTowerAnimationManager {
         const changed = keys => keys.some(k => JSON.stringify(before[k]) !== JSON.stringify(config[k]));
         if (changed(['palette'])) { this.bank = new TowerArt.Bank(config.palette); this.stageKey = null; }
         if (changed(['seasonal'])) this.stageKey = null;
+        if (changed(['touchControls', 'touchScale', 'touchPosition', 'touchSwap'])) { this.setupTouch(); this.layout(); }
         if (changed(['hero', 'heroVariant', 'villain', 'room', 'levels', 'xmasTree'])) this.newGame(true);
+    }
+
+    // ---- The on-screen controller (Pixel Quest's, quest/quest-touch.js) ------------------------
+    // The pad walks and climbs (up only climbs where there's something to
+    // climb; down drops through a shelf); the big button jumps; the paw
+    // gives the hero back to the autoplay; pause and settings sit above.
+    setupTouch() {
+        this.destroyTouch();
+        const c = this.config;
+        if (!c.touchControls || this.host.params.thumb) return;
+        const game = () => this.game;
+        const take = () => this.setPaused(false);
+        const ctl = QuestTouch.create({
+            id: 'tower-touch',
+            settings: c,
+            isolate: true,                        // a thumb on the pad is never also a tap or a drag
+            bottom: this.host.insets.bottom || 0, // and never on Android's gesture bar
+            pad: {
+                press: take,
+                move: () => {},
+                set: d => game().input({ dir: (d.right ? 1 : 0) - (d.left ? 1 : 0), up: d.up, down: d.down }),
+                release: () => { const m = game().manual; m.dir = 0; m.up = m.down = false; },
+            },
+            rows: [
+                [
+                    { name: 'pause', cls: 'qt-mini', glyph: '\u23f8\ufe0f', label: 'Pause', press: () => this.setPaused(!this.paused) },
+                    { cls: 'qt-mini', glyph: '\u2699\ufe0f', label: 'Settings', press: () => WP.stage.openPanel() },
+                ],
+                [
+                    { name: 'auto', cls: 'qt-mini qt-auto', glyph: '\ud83d\udc3e', label: 'Let it play (the autoplay takes over)', press: () => { this.keys.clear(); game().release(); take(); } },
+                    { name: 'jump', cls: 'qt-act qt-jump', glyph: '\u2b06\ufe0f', label: 'Jump', press: () => { take(); game().input({ jump: true }); } },
+                ],
+            ],
+        });
+        this.touch = { root: ctl.root, pad: ctl.root.querySelector('.qt-pad'), acts: ctl.root.querySelector('.qt-acts'), buttons: ctl.buttons, destroy: ctl.destroy };
+        this.syncTouchPause();
+    }
+    destroyTouch() { if (this.touch) { this.touch.destroy(); this.touch = null; } }
+
+    // CSS px the controller covers along the bottom (0 unless it sits there)
+    touchReserve() {
+        if (!this.touch || (this.config.touchPosition || 'bottom') !== 'bottom') return 0;
+        const top = Math.min(this.touch.pad.getBoundingClientRect().top, this.touch.acts.getBoundingClientRect().top);
+        return Math.max(0, innerHeight - top + 4);
+    }
+    // CSS px it covers along the top, where the HUD lives
+    touchTop() {
+        if (!this.touch || this.config.touchPosition !== 'top') return 0;
+        return Math.max(this.touch.pad.getBoundingClientRect().bottom, this.touch.acts.getBoundingClientRect().bottom) + 2;
+    }
+
+    // Enter and the pause button share one flag. Paused, nothing steps and
+    // no frames come; anything that takes over resumes.
+    setPaused(on) {
+        if (this.paused === on) return;
+        this.paused = on;
+        this.last = 0;
+        if (!on) this.host.idleUntil(0);
+        this.syncTouchPause();
+    }
+    syncTouchPause() {
+        const b = this.touch?.buttons.pause;
+        if (!b) return;
+        b.textContent = this.paused ? '\u25b6\ufe0f' : '\u23f8\ufe0f';
+        const label = this.paused ? 'Resume' : 'Pause';
+        b.title = label;
+        b.setAttribute('aria-label', label);
     }
     save() { WP.settings.save(this.config); }
 
     nextVillain() {
-        const order = TowerLogic.VILLAIN_ORDER;
+        // In turn through the villains in rotation now (the seasonal ones in season)
+        const order = this.config.villain === 'rotate' ? this.game.villainsNow() : TowerLogic.VILLAIN_ORDER;
         const i = (order.indexOf(this.game.villainKey) + 1) % order.length;
-        if (this.config.villain !== 'rotate') { this.config = { ...this.config, villain: order[i] }; this.save(); }
-        this.game.villainTurn = order.indexOf(order[i]);
+        if (this.config.villain !== 'rotate') { this.config = { ...this.config, villain: order[i] }; this.save(); this.game.config = this.config; }
+        this.game.villainTurn = i;
         this.game.newGame();
         return TowerLogic.VILLAINS[this.game.villainKey].name;
     }
@@ -195,11 +272,18 @@ class ImpawsibleTowerAnimationManager {
     // ---- Quality and pause ------------------------------------------------------------------
     onQuality(q) { if (this.game) this.game.density = q.density; }
     onResume() { this.last = 0; }
+    onPause() { this.last = 0; }
 
     // ---- The loop ---------------------------------------------------------------------------
     frame(now) {
         if (!this.running) return;
         this.frameId = requestAnimationFrame(t => this.frame(t));
+        if (this.paused) {
+            // Paint once with the overlay, then no frames until something resumes
+            this.draw();
+            this.host.idleUntil();
+            return;
+        }
         const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
         this.last = now;
         this.time += dt;
@@ -254,7 +338,16 @@ class ImpawsibleTowerAnimationManager {
         this.drawWords(t);
         this.drawHud();
         if (G.phase === 'card') this.drawCard();
+        if (this.paused) this.drawPaused();
         this.blit();
+    }
+
+    drawPaused() {
+        const L = this.game.level, g = this.g;
+        g.globalAlpha = 0.55; this.px('#140c1c', 0, 0, this.W, this.lowH); g.globalAlpha = 1;
+        const y = Math.round(L.H * 0.42);
+        this.bankText('PAUSED', L.W / 2, y, '#fcfcfc', 'center');
+        this.bankText(this.touch ? 'TAP PLAY TO RESUME' : 'ENTER TO RESUME', L.W / 2, y + 9, '#a8a8b4', 'center');
     }
 
     blit() {
@@ -383,8 +476,10 @@ class ImpawsibleTowerAnimationManager {
         }
         let img = face > 0 ? (throwing ? art.throwL : art.idleL) : (throwing ? art.throw : art.idle);
         let bob = Math.floor(t * 3) % 2;
+        let look = null, rot = 0;
         if (v.mode === 'flee') {
             const k = G.phaseT, side = L.goal.side;
+            const toward = side > 0 ? art.idleL : art.idle;
             switch (TowerLogic.VILLAINS[G.villainKey].gag) {
                 case 'disguise': x = v.flee.x + side * k * 22; bob = Math.floor(k * 8) % 2; break;
                 case 'battery': x = v.flee.x + side * Math.max(0, k - 0.8) * 12; if (Math.floor(k * 4) % 2) this.px('#f83838', x, y - 22, 3, 3); break;
@@ -393,10 +488,35 @@ class ImpawsibleTowerAnimationManager {
                 case 'raspberry': x = v.flee.x + side * k * 40; y = v.flee.y - Math.max(0, 90 * k - 60 * k * k); break;
                 case 'shiny': x = v.flee.x + side * k * 30; y = v.flee.y - k * k * 40; img = this.bank.sprite('swoop', Math.floor(k * 8) % 2); break;
                 case 'poof': if (k > 0.6) { img = null; } break;
+                case 'sink': y = v.flee.y + Math.max(0, k - 0.6) * 16; if (k > 2.4) img = null; break;
+                case 'popup': y = v.flee.y - Math.max(0, k - 0.8) ** 2 * 140; break;
+                case 'wobble': x = v.flee.x + Math.sin(k * 28) * 2 * Math.min(1, k) + side * Math.max(0, k - 1.2) * 34; y = v.flee.y + Math.max(0, k - 1.9) ** 2 * 120; break;
+                case 'statue': if (k < 1.6) look = 'stone'; else { img = toward; x = v.flee.x + side * (k - 1.6) * 26; y = v.flee.y - Math.abs(Math.sin(k * 9)) * 2; } break;
+                case 'boil': x = v.flee.x + Math.sin(k * 30) * Math.min(1, k); y = v.flee.y - Math.max(0, k - 1) ** 2 * 50; break;
+                case 'lamp': x = v.flee.x + Math.sin(k * 5) * 12; y = v.flee.y - k * k * 14; img = Math.floor(k * 8) % 2 ? art.throw : art.idle; break;
+                case 'march': img = Math.floor(k * 4) % 2 ? (side > 0 ? art.throwL : art.throw) : toward; x = v.flee.x + side * Math.max(0, k - 0.3) * 16; bob = Math.floor(k * 6) % 2; break;
+                case 'melt': look = 'melt'; break;
+                case 'cartwheel': x = v.flee.x + side * k * 34; y = v.flee.y - 9; rot = k * 9 * side; break;
             }
             this.drawFleeGag(x, y, k, t);
         }
-        if (img) g.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1 - (bob && v.mode !== 'flee' ? 1 : 0)));
+        if (img && rot) {
+            // Head over heels
+            g.save(); g.translate(Math.round(x), Math.round(y)); g.rotate(rot); g.drawImage(img, -img.width / 2, -img.height / 2); g.restore();
+        } else if (img && look === 'melt') {
+            // Down and down into a puddle: a carrot and two coals left on top
+            const m = Math.min(1, G.phaseT / 2.4), h = Math.max(2, Math.round(img.height * (1 - m * 0.9))), w = Math.round(img.width + m * 8);
+            this.px('#a8c8e8', x - 6 - m * 6, y - 1, 12 + m * 12, 2);
+            g.drawImage(img, Math.round(x - w / 2), Math.round(y - h + 1), w, h);
+            if (m >= 1) { this.px('#f88818', x - 3, y - 3, 3, 1); this.px('#2c2838', x + 1, y - 3, 1, 1); this.px('#2c2838', x + 3, y - 2, 1, 1); }
+        } else if (img) {
+            g.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height + 1 - (bob && v.mode !== 'flee' ? 1 : 0)));
+            // Stock still: just a garden ornament, honest
+            if (look === 'stone') {
+                const stone = this.bank.get(`stone:${G.villainKey}`, () => this.bank.fix(QuestArt.silhouette(art.idle, '#a8a8b8')));
+                g.globalAlpha = Math.min(0.75, G.phaseT * 1.5); g.drawImage(stone, Math.round(x - img.width / 2), Math.round(y - img.height + 1)); g.globalAlpha = 1;
+            }
+        }
         if (!v.burst) this.drawSack(L.goal.x + L.goal.side * 12, L.goal.seg !== undefined ? TowerLogic.segY(L.segs[L.goal.seg], L.goal.x) : v.y, t, true);
     }
 
@@ -406,6 +526,28 @@ class ImpawsibleTowerAnimationManager {
         if (gag === 'battery' && Math.floor(k * 3) % 2) this.bankText('LOW BATTERY', x, y - 30, '#f83838', 'center');
         if (gag === 'monocle') { const s = this.bank.sprite('cheese', Math.floor(k * 8) % 2); this.g.drawImage(s, Math.round(x - s.width / 2), Math.round(y - 1)); this.px('#fcc800', x + 3, y - 14 + Math.min(20, k * k * 30), 2, 2); }
         if (gag === 'raspberry') this.bankText('PBBBT!', x, y - 26, '#e83030', 'center');
+        const v = G.villain;
+        if (gag === 'sink' && k > 0.6) {
+            for (let i = 0; i < 4; i++) this.px('#a8e4fc', x - 5 + i * 3, y - 16 - ((k * 18 + i * 5) % 16), 1, 1);
+            if (k < 1.6) this.bankText('SQUEAK!', x, y - 28, '#fcd800', 'center');
+        }
+        if (gag === 'popup' && k > 0.8) {
+            // The spring it left behind, and a boing
+            for (let i = 0; i < 4; i++) this.px('#a8a8b8', v.flee.x - 3 + (i % 2) * 4, v.flee.y - 2 - i * 2, 3, 1);
+            if (k < 1.8) this.bankText('BOING!', v.flee.x, v.flee.y - 26, '#fcfcfc', 'center');
+        }
+        if (gag === 'wobble' && k > 1.9 && k < 2.8) this.bankText('BLORP!', v.flee.x, v.flee.y - 20, '#d83020', 'center');
+        if (gag === 'boil') {
+            for (let i = 0; i < 3; i++) this.px('#e8e8f0', x - 9 - i * 2, y - 14 - i * 3 - ((k * 12) % 3), 2, 2);
+            if (k > 0.5 && k < 2) this.bankText('WHEEEE!', x, y - 28, '#fcfcfc', 'center');
+        }
+        if (gag === 'lamp') {
+            // The lamp she just can't resist, glowing above
+            const lx = v.flee.x, ly = Math.max(6, v.flee.y - 54);
+            this.g.globalAlpha = 0.25 + 0.15 * Math.sin(t * 6); this.px('#fce878', lx - 7, ly - 4, 14, 10); this.g.globalAlpha = 1;
+            this.px('#5c5040', lx, ly - 8, 1, 4); this.px('#e8c048', lx - 3, ly - 4, 7, 3); this.px('#fcfcfc', lx - 1, ly - 1, 3, 2);
+        }
+        if (gag === 'cartwheel' && Math.floor(k * 8) % 2) { this.px('#fcd800', x - 8, y - 6, 1, 1); this.px('#fcd800', x + 8, y - 12, 1, 1); this.bankText('JINGLE!', x, y - 22, '#fcd800', 'center'); }
         if (gag === 'poof') {
             if (k > 0.6 && k < 0.7 && !this.poofed) { this.poofed = true; G.burst(x, y - 8, 'dust', 16); }
             if (k < 0.5) this.poofed = false;
@@ -425,7 +567,10 @@ class ImpawsibleTowerAnimationManager {
         const fr = n > 1 ? (z.m === 'roll' ? Math.floor(Math.abs(z.x) / 4) : Math.floor(t * 8)) % n : 0;
         let img = b.sprite(z.k, fr);
         if (z.dir > 0 && ['train', 'windup', 'henchvac', 'swoop', 'stinksock'].includes(z.k)) img = b.get(`flip:${z.k}:${fr}`, () => QuestArt.flipCanvas(img));
-        const w = img.width, h = img.height;
+        // A snowball grows as it rolls
+        const grow = TowerLogic.HAZARDS[z.k].grow && z.m === 'roll' ? z.r / TowerLogic.HAZARDS[z.k].r : 1;
+        const w = Math.round(img.width * grow), h = Math.round(img.height * grow);
+        if (grow !== 1) { g.drawImage(img, Math.round(z.x - w / 2), Math.round(z.y - h / 2), w, h); return; }
         let y = z.y;
         if (z.m === 'peel' || z.rest >= 0) y = z.y + z.r - h / 2 + 1;
         g.drawImage(img, Math.round(z.x - w / 2), Math.round(y - h / 2));
@@ -494,6 +639,10 @@ class ImpawsibleTowerAnimationManager {
         const G = this.game, mode = this.config.hud;
         if (mode === 'off' || this.host.params.thumb) return;
         const g = this.g;
+        // Below the controller, when it sits at the top
+        const top = Math.ceil(this.touchTop() * (window.devicePixelRatio || 1) / this.s);
+        g.save();
+        g.translate(0, top);
         // A little dark tab behind the counts, so the digits read on any wall
         const treat = this.bank.sprite(G.treatKinds[0]);
         const lives = String(G.lives), friends = String(G.friends.length);
@@ -506,13 +655,20 @@ class ImpawsibleTowerAnimationManager {
         const tx = 12 + lives.length * 4 + 3;
         g.drawImage(treat, tx, 1);
         TowerArt.text(this.bank, g, friends, tx + treat.width, 4, '#fcfcfc', { shadow: false });
+        // The bowl: how close the next friend is
+        if (G.friends.length < TowerGame.CAP) {
+            const every = G.friendRate.every, bw = w - 2;
+            this.px('#140c1c', 1, 12, w, 2);
+            this.px('#fcd800', 2, 12, Math.round(bw * Math.min(1, G.bowl / every)), 1);
+        }
         if (mode === 'full') {
             const best = (this.host.storage.get('best') || {})[G.heroKey] || 0;
             this.bankText(`SCORE ${G.score}`, G.level.W - 4, 4, '#fcfcfc', 'right');
             this.bankText(`BEST ${Math.max(best, G.score)}`, G.level.W - 4, 11, '#fcd800', 'right');
-            this.bankText(`STAGE ${G.stageNo + 1}/${G.stages.length}`, 3, 15, '#fcfcfc');
+            this.bankText(`STAGE ${G.stageNo + 1}/${G.stages.length}`, 3, 16, '#fcfcfc');
         }
         g.globalAlpha = 1;
+        g.restore();
     }
 
     // A new game: the villain, big, with the sack, and what it said
@@ -530,30 +686,105 @@ class ImpawsibleTowerAnimationManager {
         lines.forEach((l, i) => this.bankText(l, L.W / 2, y + 46 + i * 7 - (lines.length - 1) * 4, '#fcfcfc', 'center'));
     }
 
-    // Between stages: the house cut away, the villain scampering up with the sack
+    // Between stages: the house at night, from the garden (SPEC §10.49.5).
+    // The villain's shadow climbs from the room just cleared to the next,
+    // each window lighting as it passes behind, until it leans out of the
+    // last one with the sack to gloat (out of the round attic window before
+    // the last room). The hero and the friends wait on the porch, looking up.
     drawIntermission() {
-        const G = this.game, g = this.g, W = this.W, H = this.lowH;
-        const key = `${G.gameNo}:${W}:${H}:${this.config.palette}`;
-        if (this.houseKey !== key) { this.houseKey = key; this.house = TowerArt.paintHouse(this.bank, W, H, G.stages, 0, 0); }
-        g.drawImage(this.house.cv, 0, 0);
-        const k = Math.min(1, G.phaseT / 2.6), a = this.house.spots[G.stageNo], b = this.house.spots[Math.min(G.stageNo + 1, this.house.spots.length - 1)];
+        const G = this.game, g = this.g, W = this.W, H = this.lowH, t = this.time;
+        const season = this.config.seasonal ? TowerLogic.season(this.host.now()) : 'plain';
+        const key = `${G.gameNo}:${W}:${H}:${this.config.palette}:${season}:${G.stages.join()}`;
+        if (this.houseKey !== key) { this.houseKey = key; this.house = TowerArt.paintHouse(this.bank, W, H, G.stages, season); }
+        const P = this.house;
+        g.drawImage(P.cv, 0, 0);
+        // The night moving: stars, chimney smoke, the porch lamp
+        for (const s of P.stars) {
+            const v = Math.sin(t * 2.3 + s.p * 3);
+            if (v > 0.55) this.px('#fcfcfc', s.x, s.y, 1, 1);
+            if (s.big && v > 0.85) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) this.px('#a8b8e8', s.x + dx, s.y + dy, 1, 1);
+        }
+        for (let i = 0; i < 4; i++) {
+            const k = (t * 0.3 + i / 4) % 1, s = 1 + Math.round(k * 3);
+            g.globalAlpha = 0.5 * (1 - k);
+            this.px('#b8b8c8', P.chimney.x - s / 2 + Math.sin(k * 5 + i) * 2 + k * 8, P.chimney.y - k * 28, s, s);
+        }
+        g.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11) * Math.sin(t * 3);
+        this.px('#fce878', P.lamp.x - 5, P.lamp.y - 4, 11, 10);
+        g.globalAlpha = 1;
+        // The season: lights along the eaves, flickering jack-o'-lanterns, bats about the moon
+        for (const l of P.lights) this.px(['#e83030', '#fcd800', '#38d838', '#3cbcfc'][(l.c + Math.floor(t * 1.5)) % 4], l.x, l.y, 1, 1);
+        for (const [i, l] of P.lanterns.entries()) { const c = Math.sin(t * 9 + i * 2) > -0.3 ? '#fce040' : '#f8a838'; this.px(c, l.x - 1, l.y - 1, 1, 1); this.px(c, l.x + 1, l.y - 1, 1, 1); this.px(c, l.x - 1, l.y + 1, 3, 1); }
+        if (P.bats) for (let i = 0; i < 3; i++) {
+            const a = t * 0.8 + i * 2.1, x = P.moon.x + Math.cos(a) * (16 + i * 5), y = P.moon.y + 4 + Math.sin(a) * 8, f = Math.floor(t * 8 + i) % 2;
+            this.px('#140c1c', x, y, 2, 1); this.px('#140c1c', x - 2, y - f, 2, 1); this.px('#140c1c', x + 2, y - f, 2, 1);
+        }
+        // The swing, the owl, the cat on the weather vane
+        const sw = P.swing, ang = Math.sin(t * 1.5) * 0.22, sx = Math.sin(ang), sy = Math.cos(ang);
+        for (let i = 0; i < sw.len; i++) { this.px('#a89878', sw.x - 3 + sx * i, sw.y + sy * i, 1, 1); this.px('#a89878', sw.x + 3 + sx * i, sw.y + sy * i, 1, 1); }
+        this.px('#8c5c30', sw.x - 4 + sx * sw.len, sw.y + sy * sw.len, 9, 2);
+        const o = P.owl, blink = (t * 1.1) % 4 < 0.15;
+        this.px('#6c4c30', o.x - 2, o.y - 5, 5, 6); this.px('#a88858', o.x - 1, o.y - 4, 3, 3); this.px('#6c4c30', o.x - 2, o.y - 6, 1, 1); this.px('#6c4c30', o.x + 2, o.y - 6, 1, 1);
+        this.px(blink ? '#6c4c30' : '#fcd800', o.x - 1, o.y - 4, 1, 1); this.px(blink ? '#6c4c30' : '#fcd800', o.x + 1, o.y - 4, 1, 1);
+        const vf = Math.floor(t / 6) % 2 ? 1 : -1, vx0 = P.vane.x;
+        this.px('#2c2838', vx0 - 2, P.vane.y - 2, 5, 2); this.px('#2c2838', vx0 + vf * 3, P.vane.y - 4, 2, 2); this.px('#2c2838', vx0 + vf * 3 + (vf > 0 ? 1 : 0), P.vane.y - 5, 1, 1); this.px('#2c2838', vx0 - vf * 3 - (vf > 0 ? 1 : 0), P.vane.y - 4, 1, 2);
+
+        // The villain's climb: from the room just cleared to the next
+        const n = G.stages.length, from = G.stageNo, to = Math.min(from + 1, n - 1);
+        const k = Math.min(1, G.phaseT / 3.4);
+        const route = P.windows.filter(w => w.storey === to).sort((a, b) => a.x - b.x);
+        if (to === n - 1 || !route.length) route.push(P.round);
+        const startW = P.windows.filter(w => w.storey === from).sort((a, b) => a.x - b.x)[0] || route[0];
+        const across = Math.max(0, Math.min(1, (k - 0.3) / 0.45));
+        const foot = w => ({ x: w.x + w.w / 2, y: w.y + w.h });
+        let at;
+        if (k < 0.3) { const a = foot(startW), b = foot(route[0]), f = k / 0.3; at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+        else { const pos = across * (route.length - 1), i = Math.floor(pos), f = pos - i, a = foot(route[i]), b = foot(route[Math.min(i + 1, route.length - 1)]); at = { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+        const passed = k < 0.3 ? 0 : 1 + Math.floor(across * (route.length - 1) + 1e-6);
+        // Lit: every room climbed, and the next one window by window
+        const lit = P.windows.filter(w => w.storey <= from).concat(route.slice(0, passed));
+        for (const w of lit) g.drawImage(w.lit, w.x, w.y);
+        this.litWindows = lit.length;
+        // Someone inside twitches a curtain
+        const others = lit.filter(w => w.storey < from && w.kind !== 'turret');
+        if (others.length && (t % 2.2) < 0.45) { const w = others[Math.floor(t / 2.2) % others.length]; this.px('#c86818', w.x + 1 + (Math.floor(t * 8) % 2), w.y + 1, 1, w.h - 2); }
         const art = this.bank.villain(G.villainKey);
-        const x = a.x + 30 + Math.sin(k * Math.PI) * 20, y = a.y + (b.y - a.y) * k - Math.abs(Math.sin(G.phaseT * 10)) * 2;
-        g.drawImage(art.idle, Math.round(x - 9), Math.round(y - 19));
-        const sack = this.bank.sprite('sack'); g.drawImage(sack, Math.round(x + 4), Math.round(y - 14));
-        // The hero, peeking after it, with the friends
+        if (k < 0.78) {
+            // Its shadow, seen only through the windows
+            const shadow = this.bank.get(`shadow:${G.villainKey}`, () => this.bank.fix(QuestArt.silhouette(art.idle, '#3c1c08')));
+            g.save(); g.beginPath();
+            for (const w of lit.concat(startW)) g.rect(w.x, w.y, w.w, w.h);
+            g.clip();
+            g.drawImage(shadow, Math.round(at.x - shadow.width / 2), Math.round(at.y - shadow.height + 3 - Math.abs(Math.sin(G.phaseT * 10)) * 2));
+            g.restore();
+        } else {
+            // Leaning out of the last window with the sack, gloating
+            const w = route[route.length - 1], rise = Math.min(1, (k - 0.78) / 0.1), f = foot(w);
+            const img = P.porch.x + P.porch.w / 2 < f.x ? art.idle : art.idleL, sack = this.bank.sprite('sack');
+            g.save(); g.beginPath(); g.rect(w.x - 9, 0, w.w + 18, w.y + w.h); g.clip();
+            g.drawImage(img, Math.round(f.x - img.width / 2), Math.round(f.y + 18 - rise * 9 - img.height));
+            g.drawImage(sack, Math.round(f.x + 5), Math.round(f.y + 14 - rise * 9 - sack.height));
+            g.restore();
+            if (k > 0.84 && this.config.bubbles !== false) { const V = TowerLogic.VILLAINS[G.villainKey]; this.bubble(V.taunts[(G.gameNo + G.stageNo) % V.taunts.length], f.x, w.y - 6, '#6c2c98'); }
+        }
+        // The hero and the friends on the porch, looking up
         const hero = this.bank.hero(G.heroKey, G.variant, this.config.hat || 'none');
-        g.drawImage(hero.right[Math.floor(G.phaseT * 6) % 2], Math.round(a.x - 30), Math.round(a.y - 19));
-        for (let i = 0; i < Math.min(6, G.friends.length); i++) g.drawImage(this.bank.friend(G.friends[i]).frames[Math.floor(G.phaseT * 6 + i) % 2], Math.round(a.x - 44 - i * 9), Math.round(a.y - 10));
-        const next = TowerLogic.ROOMS[G.stages[G.stageNo + 1]].name;
-        this.bankText(`${TowerLogic.VILLAINS[G.villainKey].short} FLEES TO`, W / 2, 14, '#fcfcfc', 'center');
-        this.bankText(`${next}!`, W / 2, 22, '#fcd800', 'center');
+        const hx = P.porch.x + P.porch.w - 9, deck = P.porch.y;
+        g.drawImage(hero.up[Math.floor(G.phaseT * 2) % 2 && k > 0.78 ? 1 : 0], Math.round(hx - 8), Math.round(deck - 19));
+        for (let i = 0; i < G.friends.length; i++) {
+            const fr = this.bank.friend(G.friends[i]), x = hx - 14 - i * 9;
+            const onDeck = x > P.porch.x + 2, y = onDeck ? deck : P.porch.y + 6 + (i % 2) * 2;
+            g.drawImage(fr.frames[Math.floor(G.phaseT * 5 + i) % fr.frames.length], Math.round(onDeck ? x - 5 : P.porch.door.x - 12 - (i - Math.floor((hx - 14 - P.porch.x) / 9)) * 9), Math.round(y - 10 - (fr.fly ? 5 : 0)));
+        }
+        const next = TowerLogic.ROOMS[G.stages[to]].name;
+        this.bankText(`${TowerLogic.VILLAINS[G.villainKey].short} FLEES TO`, W / 2, 6, '#fcfcfc', 'center');
+        this.bankText(`${next}!`, W / 2, 14, '#fcd800', 'center');
     }
 
     // For the smoke test and the curious
     debugState() {
         const G = this.game;
-        return { phase: G.phase, room: G.room, stage: G.stageNo, villain: G.villainKey, hero: G.heroKey, friends: G.friends.length, treats: G.stats.treats, clears: G.stats.clears, manual: G.manual.active, lives: G.lives, heroX: G.hero.x, heroY: G.hero.y, W: this.W, H: this.playH, s: this.s, floors: G.level.F, towers: G.level.towers.length };
+        return { phase: G.phase, room: G.room, stage: G.stageNo, villain: G.villainKey, hero: G.heroKey, friends: G.friends.length, treats: G.stats.treats, clears: G.stats.clears, manual: G.manual.active, paused: this.paused, touch: !!this.touch, bowl: G.bowl, lives: G.lives, heroX: G.hero.x, heroY: G.hero.y, W: this.W, H: this.playH, s: this.s, floors: G.level.F, towers: G.level.towers.length };
     }
 }
 
