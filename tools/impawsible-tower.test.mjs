@@ -131,6 +131,14 @@ test('the autoplay never stalls: the levels where it used to go round in circles
         const g = new TowerGame({ W, H, config: { ...defaults, hero, room: 'tree' }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
         assert.ok(run(g, 240, g => g.stats.clears >= 1), `tree ${W}×${H} seed ${seed} (${hero}): no clear in 240 s; it used to pace under the garland`);
     }
+    // Springy spots and the special hops: a walk off a basket a shelf overhead
+    // caught, a fall onto a leaf that never counted as arriving, a wizard's
+    // float that fell short of the shelf, a duck's bounce that waited for a
+    // second bounce it never got
+    for (const [room, W, H, seed, hero] of [['laundry', 700, 280, 10, 'cat'], ['greenhouse', 427, 266, 3, 'cat'], ['pantry', 512, 288, 12, 'wizard'], ['laundry', 180, 379, 11, 'duck']]) {
+        const g = new TowerGame({ W, H, config: { ...defaults, hero, room }, date: new Date(2026, 5, 20), seed, heroes: HEROES });
+        assert.ok(run(g, 240, g => g.stats.clears >= 1), `${room} ${W}×${H} seed ${seed} (${hero}): no clear in 240 s`);
+    }
     for (const [W, H] of SIZES) for (let seed = 1; seed <= 12; seed++) {
         const L = T.layout({ W, H, room: 'tree', seed: seed * 7919, generated: true });
         const g = L.segs.filter(s => s.garland);
@@ -158,9 +166,9 @@ test('the autoplay never stalls: the levels where it used to go round in circles
     }
 });
 
-test('the planner\'s hops land where it thinks: a hop that comes down on another shelf first goes there', () => {
+test('the planner\'s hops land where it thinks: each is tried in the physics, and one that comes down elsewhere goes there', () => {
     let n = 0, ok = 0;
-    for (const room of ['kitchen', 'bathroom', 'tree']) for (const [W, H] of [[180, 379], [700, 280]]) for (const hero of ['cat', 'coon', 'astronaut']) {
+    for (const room of ['kitchen', 'bathroom', 'tree']) for (const [W, H] of [[180, 379], [700, 280]]) for (const hero of ['cat', 'coon', 'astronaut', 'wizard', 'duck', 'robot']) {
         const L = T.layout({ W, H, room, seed: 23, generated: true }), M = T.moves(hero, HEROES[hero].speed);
         for (const e of T.edgesFor(L, M)) {
             if (e.type !== 'jump' || e.a.x === e.b.x) continue;
@@ -176,7 +184,8 @@ test('the planner\'s hops land where it thinks: a hop that comes down on another
             n++; if (b.seg === e.b.seg) ok++;
         }
     }
-    assert.ok(n > 500 && ok / n > 0.9, `${ok} of ${n} hops landed where planned`);
+    // Every hop is tried in the physics as the moves are built, so all of them do
+    assert.ok(n > 500 && ok / n > 0.99, `${ok} of ${n} hops landed where planned`);
 });
 
 test('friends are earned: a full bowl brings one, about one a room by default, at most two, the trail stops at six', () => {
