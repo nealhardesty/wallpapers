@@ -20,13 +20,14 @@ const plain = value => JSON.parse(JSON.stringify(value));
 
 test('seasons: the agreed wallpaper for every month', () => {
     const expected = ['snow', 'snow', 'snow', 'snow', 'fishtank', 'fireflies', 'fireflies', 'fireflies', 'leaves', 'halloween', 'harvest', 'advent'];
-    expected.forEach((id, month) => assert.equal(WP.seasonalFor(new Date(2026, month, 1)), id, `month ${month + 1}`));
+    // The 1st of each month (January's 1st is New Year's Day, First Light's: its own turn begins on the 3rd).
+    expected.forEach((id, month) => assert.equal(WP.seasonalFor(new Date(2026, month, month ? 1 : 3)), id, `month ${month + 1}`));
 });
 
 test('seasons: December takes turns, one Christmas wallpaper a day', () => {
     const list = WP.SEASONS[11];
     assert.ok(Array.isArray(list) && list.length >= 2 && list[0] === 'advent', 'December is a list, Advent first');
-    for (let day = 1; day <= 31; day++) assert.equal(WP.seasonalFor(new Date(2026, 11, day, 12)), list[(day - 1) % list.length], `Dec ${day}`);
+    for (let day = 1; day <= 30; day++) assert.equal(WP.seasonalFor(new Date(2026, 11, day, 12)), list[(day - 1) % list.length], `Dec ${day}`);
     assert.notEqual(WP.seasonalFor(new Date(2026, 11, 1)), WP.seasonalFor(new Date(2026, 11, 2)), 'the 1st and the 2nd differ');
 });
 
@@ -36,14 +37,25 @@ test('seasons: the holidays land on the wallpapers that keep them', () => {
     assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 23, 59)), 'bokeh-christmas', "New Year's Eve: Bokeh Christmas's countdown");
 });
 
-test('seasons: New Year rolls December over to snow', () => {
-    assert.ok(WP.SEASONS[11].includes(WP.seasonalFor(new Date(2026, 11, 31, 23, 59, 59))));
-    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 0, 0, 0)), 'snow');
+test('seasons: New Year\'s Eve and Day are First Light\'s, but for the countdown either side of midnight', () => {
+    assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 0, 0)), 'first-light', 'the Eve begins with the globe');
+    assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 12)), 'first-light', 'midday on the Eve: the midnight rolling round the world');
+    assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 21, 59, 59)), 'first-light');
+    assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 22, 0)), 'bokeh-christmas', 'from 22:00, the countdown');
+    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 0, 0, 0)), 'bokeh-christmas', 'midnight itself: the champagne');
+    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 0, 59, 59)), 'bokeh-christmas');
+    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 1, 0)), 'first-light', 'then the rest of the world, still to come');
+    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 23, 59, 59)), 'first-light');
+});
+
+test('seasons: on January 2 the New Year gives way to January\'s turns', () => {
+    assert.equal(WP.seasonalFor(new Date(2027, 0, 2, 0, 0, 0)), WP.SEASONS[0][1]);
+    assert.equal(WP.seasonalFor(new Date(2027, 0, 3, 12)), 'snow');
 });
 
 test('seasons: every seasonal wallpaper exists and can be shown', () => {
     const showable = WP.showable().map(entry => entry.id);
-    for (const id of new Set(WP.SEASONS.flat())) assert.ok(showable.includes(id), id);
+    for (const id of new Set([...WP.SEASONS.flat(), WP.NEW_YEAR.id, WP.NEW_YEAR.countdown])) assert.ok(showable.includes(id), id);
 });
 
 test('host kind: android, windows, the saver, the extension, else standalone', () => {

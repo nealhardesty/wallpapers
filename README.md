@@ -109,7 +109,10 @@ seen. Uninstall from Settings → Apps. Data and logs live in
 On first run it's **Seasonal** 📅, which picks by month: snow in winter, the
 fish tank in May, fireflies in summer, leaves in September, Halloween,
 Harvest Valley in November, and a different Christmas wallpaper each day in
-December, with Sky Island every other day all year.
+December, with Sky Island every other day all year. New Year's Eve and New
+Year's Day belong to First Light, the midnight rolling round the globe,
+except 22:00 to 01:00 around your own midnight, when Bokeh Christmas counts
+down and pours the champagne.
 
 | Key | Action |
 |---|---|
@@ -222,7 +225,7 @@ Run `make` (that's `make help`) to list every target with its description.
 | Run it | `open` (opens `web/index.html`; `PAGE='?w=harvest'`), `serve-http` (:8000; `HOST=0.0.0.0` for the LAN), `serve-https` (:8443, self-signed; `make serve` is the same), `cert` |
 | Check | `lint`, `audit`, `audit-staged`, `audit-history`, `test`, `smoke` (screenshots in `dist/smoke/`), `smoke-clock`, `smoke-live` (against the deployed site), `ci` (everything CI runs) |
 | Performance | `bench` (every wallpaper, every tier, simulated phone; writes the ⚡ badges), `bench-clock`, `android-bench` (on a real phone), `wayfarer-sight`, `wayfarer-budget` (Wayfarer's triangles a frame, by tier and place) |
-| Generated, committed | `thumbnails`, `screenshots`, `icons`, `world-land`, `world-atlas`, `kotoba-data` (Kotoba's JLPT decks), `jellyfin-fixtures` (review the diffs) |
+| Generated, committed | `thumbnails`, `screenshots`, `icons`, `world-land`, `world-atlas`, `first-light-data` (First Light's time zones and city lights), `kotoba-data` (Kotoba's JLPT decks), `jellyfin-fixtures` (review the diffs) |
 | Build | `extension`, `site` (GitHub Pages copy), `bing-json`, `docker-build`, `docker-run`, `clean` |
 | Debug aids | `ski-filmstrip` (Fresh Tracks motion as frames and plots), `wayfarer-gait` (Wayfarer's animals walking, as frames), `wayfarer-models` (Wayfarer's trees and houses at each level of detail), `jellyfin-media`, `jellyfin-dev` (Docker Jellyfin at :8096, user and password `wallpapers`), `jellyfin-stop`, `jellyfin-mock` (fixture API at :8097) |
 | Android | `android-build`, `android-install`, `android-logcat`, `android-emulator` (`AVD=`), `android-keystore` (once, ever), `android-release` |
@@ -317,6 +320,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🛰️ [Satellites](https://nealhardesty.github.io/wallpapers/?w=satellites) | 👆 📡 | The real satellites crossing your sky |
 | 🌦️ [Weather](https://nealhardesty.github.io/wallpapers/?w=weather) | 👆 📡 | Your forecast, over a sky that matches outside |
 | 🌍 [World Clock](https://nealhardesty.github.io/wallpapers/?w=world-clock) | 👆 | Your cities on the real day-and-night world |
+| 🥂 [First Light](https://nealhardesty.github.io/wallpapers/?w=first-light) | 👆 | The real midnight rolling round a turning night-side globe: on New Year's Eve each time zone's cities light up gold as it passes, from UTC+14 to UTC−12, a New Year's Eve that lasts all day; tap a city for its countdown, or press D to preview it any day |
 | 🪐 [Orrery](https://nealhardesty.github.io/wallpapers/?w=orrery) | 👆 | The solar system as it is right now |
 | 🌊 [Lighthouse](https://nealhardesty.github.io/wallpapers/?w=lighthouse) | 📡 | A lighthouse keeping a real light's rhythm |
 | 🪷 [Wiki Pond](https://nealhardesty.github.io/wallpapers/?w=wiki-pond) | 📡 | Every Wikipedia edit as a ripple on a pond |

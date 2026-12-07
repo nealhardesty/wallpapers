@@ -4396,6 +4396,67 @@ const STAGE_CHECKS = {
             return true;
         }],
     ],
+    // First Light: twenty seconds after New Zealand's midnight (UTC+13),
+    // Auckland is in 2027 and glows gold while Suva (UTC+12) waits, cool,
+    // and the corner names it next; a tap on Suva shows its countdown; D
+    // starts the preview, V changes the look and L hides the names, each
+    // drawn; an ordinary December day counts down to the New Year; Low draws.
+    'first-light': [['NZ gold and Suva waiting, a tap shows a countdown, D, V, L, an ordinary day, Low', async () => {
+        const st = `(m => { const ms = m.simNow(), ctx = m.context(ms), p = FirstLightLogic.progress(ctx.strikes || [], ms), lon = m.shownLon();
+            const city = name => { const c = m.cities.find(c => c.name === name); const s = m.project(c.v, lon); return { offset: c.offset, x: s.x, y: s.y, z: s.z }; };
+            return JSON.parse(JSON.stringify({ newYear: ctx.newYear, year: ctx.year, done: p.done, next: p.next && p.next.offset, last: p.last && p.last.offset,
+                look: m.config.look, labels: m.config.labels, demo: !!m.demo, card: m.card && m.card.text, auckland: city('Auckland'), suva: city('Suva') })); })(WP.stage.manager)`;
+        // The warmth (red less blue) round a point on the screen.
+        const warmth = (x, y) => evaluate(`(() => {
+            const src = document.querySelector('canvas'), k = src.width / innerWidth, probe = document.createElement('canvas');
+            probe.width = probe.height = 9;
+            const g = probe.getContext('2d', { willReadFrequently: true });
+            g.drawImage(src, ${x} * k - 9 * k, ${y} * k - 9 * k, 18 * k, 18 * k, 0, 0, 9, 9);
+            const d = g.getImageData(0, 0, 9, 9).data; let w = 0;
+            for (let i = 0; i < d.length; i += 4) w += d[i] - d[i + 2];
+            return w / 81;
+        })()`);
+        if (!await stageWith('first-light', { configVersion: 1, tilt: 'south' }, '&date=2026-12-31T11:00:20Z')) return record('no boot');
+        await sleep(2500);
+        let s = await evaluate(st);
+        if (!s.newYear || s.year !== 2027 || s.last !== 780 || s.next !== 720 || s.done !== 3) record(`not New Zealand's New Year: ${JSON.stringify(s)}`);
+        if (s.auckland.offset !== 780 || s.suva.offset !== 720 || s.auckland.z < 0.1 || s.suva.z < 0.1) record(`Auckland and Suva out of sight or in the wrong zones: ${JSON.stringify(s)}`);
+        const gold = await warmth(s.auckland.x, s.auckland.y), cool = await warmth(s.suva.x, s.suva.y);
+        if (!(gold > 20 && gold > cool + 35)) record(`Auckland is not gold beside Suva: warmth ${gold.toFixed(1)} against ${cool.toFixed(1)}`);
+        if (await evaluate(DRAWN) < 2) record('nothing drawn');
+        await shoot('first-light-new-zealand');
+        // A tap on Suva: its card, counting down to 2027.
+        await mouse('mousePressed', s.suva.x, s.suva.y);
+        await mouse('mouseReleased', s.suva.x, s.suva.y);
+        await sleep(600);
+        s = await evaluate(st);
+        if (!s.card || s.card.title !== 'Suva' || !/^2027 in 59 m \d\d s$/.test(s.card.status)) record(`a tap on Suva: ${JSON.stringify(s.card)}`);
+        await shoot('first-light-card');
+        // V, L and D.
+        await press('v');
+        await sleep(1200);
+        s = await evaluate(st);
+        if (s.look !== 'enamel' || await evaluate(DRAWN) < 2) record(`V: ${s.look}`);
+        await shoot('first-light-enamel');
+        await press('l');
+        s = await evaluate(st);
+        if (s.labels !== false) record('L left the names up');
+        await press('d');
+        await sleep(1500);
+        s = await evaluate(st);
+        if (!s.demo || !s.newYear || await evaluate(DRAWN) < 2) record(`D: ${JSON.stringify({ demo: s.demo, newYear: s.newYear })}`);
+        // An ordinary December day: no New Year, a countdown to it on a tap.
+        if (!await stageWith('first-light', { configVersion: 1 }, '&date=2026-12-07T21:20:00Z')) return record('no boot on an ordinary day');
+        await sleep(2000);
+        s = await evaluate(st);
+        if (s.newYear || s.year !== 2027 || await evaluate(DRAWN) < 2) record(`an ordinary day: ${JSON.stringify(s)}`);
+        await shoot('first-light-ordinary-day');
+        // Low: drawn.
+        if (!await stageWith('first-light', { configVersion: 1 }, '&date=2027-01-01T00:00:10Z&tier=low')) return record('no boot on Low');
+        await sleep(2000);
+        if (await evaluate(DRAWN) < 2) record('nothing drawn on Low');
+        return true;
+    }]],
     'world-clock': [
         ['V cycles the map, the faces and the board, each drawn', async () => {
             await bootStage('w=world-clock&date=2026-11-05T17:50');
