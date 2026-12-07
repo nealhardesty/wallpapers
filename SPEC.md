@@ -180,6 +180,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `kotoba` | kotoba-logic.js, kotoba-data.js, kotoba-art.js, kotoba.js (and data/n5.js … n1.js, loaded on demand) | ~1.7k lines, plus the decks | Japanese flashcards (§10.46): kana, kana words and sentences, sign and menu kanji drawn as the signs themselves, and JLPT N5 to N1 (off by default; generated, CC BY-SA 4.0); romaji derived from the kana; no network; idle between turns; interactive (a tap turns the card); positions kept in `host.storage`; keys N, B, H, R |
 | `nine-lives-run` | run-logic.js, run-game.js, run-art.js, nine-touch.js, nine-lives-run.js (and Pixel Quest's quest-art.js and quest-touch.js, the tower's tower-logic.js and tower-art.js) | ~4k lines | Interactive (keys, taps and drags, or the on-screen controller take over; it strolls by itself); an endless side-scrolling pixel stroll through thirteen biomes, home to Pixel Quest's lands and round: Quest's heroes (cats by default) with the tower's moves, hats, rare friends, crates of treats, six power-ups, mouse holes and other ways about, naps at the end of each stretch, nine lives, day and night by the real hour and seasonal dressing by `host.now()`; every chunk proved passable for every hero; keys N, B, H, V, T, P (§10.50) |
 | `first-light` | first-light-data.js (generated), first-light-logic.js, first-light-globe.js, first-light-art.js, first-light.js (and World Clock's world-land.js, world-atlas.js, world-cities.js, world-clock-math.js; core/clockface.js) | ~1.8k lines, plus 92 KB of data | No network; Natural Earth time zones and populated places (public domain), each zone's offset from `Intl`; the New Year's strikes from UTC+14 to UTC−12, the season, the people and the preview (`FirstLightLogic`), unit-tested; an orthographic night-side globe baked per pixel in slices (painted or enamel), lit by the real sun and moon; follows `host.now()` (New Year's Eve all day, a midnight glow the rest of the year); interactive (tap a city for its countdown, drag to turn); keys N, D, P, L, V (§10.51) |
+| `ice-lanterns` | ice-logic.js, ice-art.js, ice-cast.js, ice-lanterns.js (and Christmas Village's village-logic.js, village-plates.js, village-art.js, village-bake.js; Harvest's harvest-sky.js) | ~2.1k lines | Interactive (tap a lantern to light it or put it out, the ice to send a skater out to it, a skater to spin them); a frozen lake at night painted by §10.41's method: far hills and a spruce shore with cabins, the lake under thin blue snow with black polished fields, cracks, drifts and wind streaks, a swept rink and a lantern-lined trail out to a log cabin on a wooded point; dozens of candles in carved ice (blocks with a window, domes, towers of stacked rings, buckets with icicle crowns), each its own flicker, inner glow, halo, pool of light and streak on the ice; skaters with a push-and-glide gait (couples hand in hand, a sled), lit by the lanterns they pass, mirrored in the ice, masked by nearer lanterns, their blades scratching lines that build up and fade; a lamplighter lights them one by one at dusk; the lake busier toward midnight; at midnight (New Year's Eve; nightly or a demo by choice) a hush, then a wave relighting the lake from the bank out, then the year traced in candles; the camera, layout, round, evening, midnight, numerals, bodies and the no-pink rule (`IceLogic`), unit-tested; follows `host.now()` (§10.52) |
 
 About 1.7 MB of JavaScript in total. **Not imported:** links, weather, clocks,
 search/omniprompt, custom links, status bar, Docker/nginx, the homepage's
@@ -438,7 +439,7 @@ Phase 4 and 6 take it:
   | Oct | halloween |
   | Nov | harvest |
   | Dec | advent, cat-ornament, last-bulb, bokeh-christmas, frost, christmas-village, lone-tree, small-christmas: one a day, in turn (wins over snow's Dec–Apr). With Sky Island making nine, the order puts the village on Christmas Eve (sixth), Lone Tree and its presents on Christmas Day (seventh) and Bokeh Christmas's countdown on New Year's Eve (fourth) |
-  | 31 Dec – 1 Jan | first-light (§10.51), all day, but for 22:00 to 01:00 around midnight, which keeps bokeh-christmas's countdown and champagne (`WP.NEW_YEAR`, 2026-12-07). It wins over the turns; January's resume on the 2nd |
+  | 31 Dec – 1 Jan | first-light (§10.51), all day, but for the hours around midnight: from 22:00 on the Eve bokeh-christmas's countdown, then from midnight to 01:00 ice-lanterns (§10.52), the lake relighting from the shore outward (it comes up just after midnight and still plays the whole wave). `WP.NEW_YEAR`, 2026-12-07; the owner's split. It wins over the turns; January's resume on the 2nd |
 
   Every month also lists **sky-island** (§10.31, 2026-11-11) after its own
   wallpaper: it dresses itself for the real season and holiday, so it
@@ -940,6 +941,7 @@ and the commits.
 | ski-run | `shadows`, `sparkle` (medium) | WebGL with instancing: 61 chunks of ground mesh at four levels of detail, built one or two a frame as the run goes by; trees as instances of 15 models, sorted into batches and culled on the main thread each frame (a few thousand), their detail distances and far thinning × density; riders and the lift stamped into one soup; one shadow map (2048 High, 1024 Medium), compiled out when shed (after fading); spray and flakes × density. The ground's grid thins by tier (113, 69 or 49 columns); far riders are stamped from plainer parts; trees are re-batched every 2 to 4 frames. About 75, 230 and 420 thousand triangles a frame on Low, Medium and High in some 100 draw calls (§10.39). The GPU is watched by the wallpaper itself, as Ice Patrol's. No WebGL: some 550 strips of slope, the trees and the riders a frame in 2D |
 | nine-lives-run | — | Drawn at its own pixels (cozy: about 164 tall, 148 across a phone held upright; classic and roomy smaller) and blown up in one copy; three parallax strips a biome (480 px, repeating) and each terrain chunk painted once, recoloured once per palette; a frame is a stretched sky strip, the strips, two or three chunk canvases and a few dozen sprites; critters, weather and particles scaled by an eased density; gap columns and crate lists worked out once per chunk; fixed 60 Hz steps (up to 20 catch-up); each new chunk proved one move set a step. 4.8% busy on Low, 5.8% on Medium, 8.0% on High at 4× throttle (§10.50) |
 | first-light | `bloom` (medium) | Textures (albedo, lights and their glow, the zone grid and its neighbours) once; screen tables per size and tilt, worked out inside the bake; the globe, the midnight line and the striking zone baked per pixel into `ImageData` in slices of 4 ms a frame (7 while dragging or previewing), crossfaded, redone only after half a pixel of turn at the rim, a new striking zone or 20 s; the sky, rim, dawn ring and sprites per size; line glow and halo as downscaled copies; sparks pooled and × density × sparkle; idles to the next second when nothing moves. 3.3% busy on Low, 5.4% on Medium, 10.3% on High at China's midnight at 4× throttle (§10.51) |
+| ice-lanterns | `reflections` (medium) | Christmas Village's plates and bake (§10.41): the lake baked once per layout, each lantern its own light group, so its pool on the snow comes and goes without a repaint. A frame is the blit, the sky's stars, the cast, and per lantern a baked glow sprite (its own silhouette), a halo and a flame sprite; reflections (flame streaks and mirrored skaters) only while the effect is on. Skaters × density × the evening's crowd; nearer lanterns mask the skaters behind them with silhouettes cut once per layout (redrawn only where a skater overlaps); scratches go into one canvas faded every few seconds, lit by the light plate. 7.4% busy on Low, 23.5% on Medium, 40.7% on High at 4× throttle (§10.52) |
 
 #### In the panel
 
@@ -9467,8 +9469,8 @@ Year. Keys: N (the next zone's card), D (preview), P (a progress toast), L
 (names), V (look).
 
 **Seasonal.** New Year's Eve and New Year's Day are First Light's, except
-22:00 to 01:00 local, which stay Bokeh Christmas's countdown and champagne
-(§4.2, `WP.NEW_YEAR`).
+22:00 to midnight local, Bokeh Christmas's countdown, and midnight to 01:00,
+Ice Lanterns relighting the lake (§4.2, `WP.NEW_YEAR`; §10.52).
 
 **Cost.** Between bakes a frame is a handful of `drawImage`s; when nothing
 moves (no flash, no sparks, no drag) it idles to the next second. Bakes are
@@ -9481,6 +9483,148 @@ day 0.3%, 0.3% and 1.0%.
 so a tiny island zone can look boxy; populations are by offset, not by the
 grid; the polar day side is lit but not painted with care (it is rarely in
 view at midnight).
+
+### 10.52 Ice Lanterns on the Lake (`ice-lanterns`, owner request, 2026-12-07; **built 2026-12-07**)
+
+The owner: "A frozen lake at night, scattered with candles set inside
+hand-carved blocks of ice. Skaters glide between them and leave scratched
+trails. At midnight the lanterns relight from the shore outward until the
+whole lake glows. Impress me."
+
+A painted nocturne, by §10.41's method: warm candlelight against cold blue,
+never a flat vector, never pink. The lake is laid out in metres from the eye
+(`x` across, `d` away), the picture by `IceLogic.camera` (an eye 4.5 m above
+the ice, 5.2 m on a phone held upright).
+
+#### 10.52.1 The lake (`ice-art.js`)
+
+- **Far side:** two layers of hills, a spruce wall along the far shore with
+  cabins (their windows a light group each, smoke), an island to the right.
+- **The ice:** thin snow over most of it, blue in the moonlight; the far lake
+  blown bare in long dark reaches; nearer, a few long reaches of black ice
+  the wind swept bare, all lying its way and tapering at both ends, each
+  feathered into the snow (a dusting, thinner, then the black) with a crack
+  along it and a branch or two; drifts and wind streaks all one way; an
+  apron of whiter snow along the bank. The ice mask (`spots.ice`) takes
+  reflections.
+- **The gloss** (`IceCast.buildGloss`, once the painting is done and every
+  20 s as the moon moves): a sheen brightening toward the far shore, the
+  moon's broken path down the ice, and the brighter stars glinting, all kept
+  to the bare ice by the bake's mask and laid over the frame in one additive
+  blit (with the `reflections` effect). The bare-ice grid the flame streaks
+  use is read again from the finished mask then.
+- **The rink:** an oval swept back to black and feathered at its edge, its
+  snow banked round it; the **trail** a trodden path of packed snow out to
+  the point, its snow thrown up in low ridges either side.
+- **The point:** a wooded headland on the left with a log cabin (its
+  windows lit, smoke; the `cabin` setting), the trail ending at its landing.
+- **The bank:** snow, a lip down to the ice, gentle drifts, tufts of dry
+  grass, and two or three spruces framing the edges (fewer and smaller on a
+  phone), snow lying on their boughs.
+- **The far shore** in three rows of spruce, the back one paler in the air;
+  every spire with a paler moonlit flank and snow on its boughs; the hills
+  behind forested in spires, paler toward their crests.
+
+#### 10.52.2 The lanterns
+
+`IceLogic.layout` puts them down: along the bank (where the wave starts; as
+many as the bank's width allows), set down by hand rather than by rule:
+uneven gaps, some up the bank and some out on the ice's lip, big and small,
+now and then a small one beside a big one; pairs along the trail, a ring round the
+rink, two at the cabin's landing, and the rest in clusters about the open
+ice, spaced by distance and kept off the numerals' box. Whatever has no
+room comes out on the open ice. Four kinds (`kinds`): a block with a window
+cut, a dome frozen in a balloon, a tower of stacked rings, a bucket's
+cylinder with an icicle crown; each painted in frost, with its own light
+group, so its pool on the snow is baked once and comes and goes for free.
+Each frame adds, per lantern, the glow from within (its own silhouette,
+cut once), a halo in the frosty air, a small living flame and, with
+reflections on, a streak on the ice.
+
+- **The evening:** dark by day. A little after the real sunset the
+  **lamplighter** (`lamplighter`) walks out from the bank with a taper
+  (a greedy round, bank first, at walking pace) and stoops to each in
+  turn; it comes up with a flare. They burn down one by one between about
+  half past eleven and one (`burn: late`; New Year's Eve, after two), or
+  all night (`dawn`).
+- **Taps:** a lantern lights or goes out (a puff of smoke); open ice sends
+  a skater out to it; a skater spins. Taps go through `host.gestures`.
+
+#### 10.52.3 The skaters (`ice-cast.js`)
+
+Bodies from `IceLogic.pose`: joints in metres, two-bone IK, the push leg
+out to the side and the glide leg bent, the arm opposite the push swinging
+forward and across; a walk with heels planted for the lamplighter and the
+sled's puller. A foot past a straight leg's reach sinks the hips instead
+of stretching the shin. Coats taper from shoulders to waist to a flared
+hem, lighter at the shoulders; limbs have a soft edge so they sit in the
+paint. Up close they are built in strokes: dabs a shade lighter and darker
+across the coat, folds falling from the waist to the hem with light on
+their ridges, a crease at the waist, light along the shoulders, a lit ridge
+down each limb, and the moon down the flank away from the lanterns (all
+tied to the joints, so nothing shimmers). Each is lit by the light plate where they stand and warmed on the
+side the nearest lantern is on; mirrored in the ice (`reflections`);
+drawn far to near with the lanterns and the bank's trees, a nearer
+lantern's silhouette masking whoever is behind it. Modes: round the rink,
+along the trail keeping right, wandering, or out to a tapped spot;
+couples hand in hand (`couples`); now and then a sled (`sled`). They steer
+round lanterns and each other. Their blades cut lines (`scratches`) into a
+canvas lit by the light plate, faded slowly so they build over an evening.
+How many: `skaters` × density × `IceLogic.crowd` (some by day, the most
+toward midnight; New Year's Eve stays up).
+
+#### 10.52.4 Midnight
+
+`IceLogic.midnight(tm)`, `tm` seconds from midnight: a **hush** (75 s; the
+lanterns gutter to about a seventh, the skaters coast to a stop, the stars
+brighten), then a **wave** from the bank outward at 15 m/s relighting each
+lantern as it reaches it (with a flare; burnt-out ones too), a soft warm
+line running ahead across the ice; then (`midnight: year`) the coming
+**year traced in candles**, laid out on the screen in a box in the middle
+of the ice and put down where those pixels fall, so it reads upright from
+the bank; they burn for an hour and a half. `midnightWhen`: New Year's Eve
+(default), every night, or a demo every `demoMinutes`. N plays it now.
+
+A wallpaper that comes up within three minutes after midnight still sees
+the whole wave, from boot: Seasonal hands over from Bokeh Christmas's
+countdown on the minute (§4.2: `WP.NEW_YEAR` gives Ice Lanterns midnight to 01:00
+on 1 January, between Bokeh Christmas and First Light).
+
+#### 10.52.5 No pink
+
+The shared light (`VillageLogic.light`) has rose dusks. Every colour of it is
+put through `IceLogic.unpink`: hues from violet to rose turn blue or amber.
+Blue light added to amber light goes lilac, so with the sun low
+(`IceLogic.duskK`, full from 7° below the horizon to 12° above, none in the
+night or high day) it turns harder: the blues lean to the cyan side and the
+ambers to the yellow, and what they add up to is grey. Measured on the
+dusk render: no pixel in the violet-to-rose band (it was 1.6%, faint
+lilac on the snow). The candle colour is amber.
+
+- **Keys:** N midnight now, L light (or put out) every lantern, S a skater,
+  W a flurry, P paint it again, M what is happening on the lake.
+- **Cost** (§4.8): 7.4% busy on Low, 23.5% on Medium, 40.7% on High at 4×
+  throttle on a phone.
+- **Unit tests** (`tools/ice-lanterns.test.mjs`, 10): the camera's round
+  trips; the layout on eight screens and three counts (all placed, in the
+  picture, off the land, never on top of each other, seeded, the kinds and
+  places); the lamplighter's round (every lantern once, bank first, at
+  walking pace, walk and stoop); the evening (dark by day, lit as passed,
+  burnt down late, later on New Year's Eve, never at dawn; the crowd); the
+  hush, the wave and the numerals' timing, and each lantern's part in it;
+  the calendar; the year in candles on every screen; the bodies' bone
+  lengths, a blade always down, the arm swing, the walk's stride; no hue
+  comes out of `unpink` pink.
+- **Smoke** (`STAGE_CHECKS`): an evening lit on frame one, skaters out, one
+  bake; the bright warm pixels candlelight with no rose among them;
+  scratches; a tap puts a lantern out and lights it again, a tap on the ice
+  sends someone; nothing saved. By day dark; at dusk the lamplighter lights
+  them one by one. New Year's Eve's hush; just after midnight the wave
+  (lanterns behind the front lit, ahead of it dim), then 2027 in candles and
+  every lantern lit. A phone held upright.
+
+**Not done:** a new lantern can't be placed by tap (it would need a repaint);
+the skaters don't fall; no sound.
 
 ### 10.21 macOS: live desktop and screen saver (`mac/`, owner idea)
 

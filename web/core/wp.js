@@ -24,14 +24,14 @@
 
     // New Year's Eve and New Year's Day are First Light's, the midnight
     // rolling round the world, except the hours either side of the local
-    // midnight (22:00 to 01:00), which keep Bokeh Christmas's countdown and
-    // champagne.
-    WP.NEW_YEAR = { id: 'first-light', countdown: 'bokeh-christmas', from: 22, until: 1 };
+    // midnight: from 22:00 Bokeh Christmas's countdown, and from midnight
+    // to 01:00 Ice Lanterns, the lake relighting from the shore outward.
+    WP.NEW_YEAR = { id: 'first-light', countdown: 'bokeh-christmas', wave: 'ice-lanterns', from: 22, until: 1 };
 
     WP.seasonalFor = date => {
         const month = date.getMonth(), day = date.getDate(), hour = date.getHours(), ny = WP.NEW_YEAR;
         if (month === 11 && day === 31) return hour < ny.from ? ny.id : ny.countdown;
-        if (month === 0 && day === 1) return hour < ny.until ? ny.countdown : ny.id;
+        if (month === 0 && day === 1) return hour < ny.until ? ny.wave : ny.id;
         const pick = WP.SEASONS[month];
         return Array.isArray(pick) ? pick[(date.getDate() - 1) % pick.length] : pick;
     };

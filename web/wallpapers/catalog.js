@@ -195,6 +195,21 @@
               { keys: ['p'], label: 'Paint it again', run: t => t.repaint() },
               { keys: ['m'], label: 'What is happening on the mountain?', run: t => t.report() },
             ] },
+        // Candles in carved ice on a frozen lake, skaters, and midnight relighting it from the shore out (SPEC §10.52):
+        // Christmas Village's plates and bake, the real sun and moon (harvest-sky.js), its spruces (village-art.js).
+        { id: 'ice-lanterns', name: 'Ice Lanterns on the Lake', icon: '🕯️', accent: '#ffb35c', background: '#0b1226',
+          scripts: ['harvest/harvest-sky.js', 'christmas-village/village-logic.js', 'christmas-village/village-plates.js', 'christmas-village/village-art.js', 'christmas-village/village-bake.js',
+              'ice-lanterns/ice-logic.js', 'ice-lanterns/ice-art.js', 'ice-lanterns/ice-cast.js', 'ice-lanterns/ice-lanterns.js'],
+          make: host => new IceLanternsAnimationManager(host), cost: 'medium', interactive: true,
+          effects: [['reflections', 'medium']],
+          keys: [
+              { keys: ['n'], label: 'Midnight now: the hush, then the lake relights from the shore', run: m => m.midnightNow() },
+              { keys: ['l'], label: 'Light every lantern (or put them all out)', run: m => m.lightAll() },
+              { keys: ['s'], label: 'A skater', run: m => m.sendSkater() },
+              { keys: ['w'], label: 'A flurry', run: m => m.flurry() },
+              { keys: ['p'], label: 'Paint it again', run: m => m.repaint() },
+              { keys: ['m'], label: 'What is happening on the lake?', run: m => m.report() },
+          ] },
         // A Christmas street that never ends, drawn four ways: painted, toy bricks, storybook, picture-book (SPEC §10.45).
         { id: 'humbug-lane', name: 'Humbug Lane', icon: '🎩', accent: '#ffb24a', background: '#141d4a',
           scripts: ['humbug-lane/humbug-logic.js', 'humbug-lane/humbug-pens.js', 'humbug-lane/humbug-bricks.js', 'humbug-lane/humbug-art.js', 'humbug-lane/humbug-places.js', 'humbug-lane/humbug-cast.js', 'humbug-lane/humbug-lane.js'],
