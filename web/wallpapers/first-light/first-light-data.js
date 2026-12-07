@@ -17,7 +17,7 @@ const FIRST_LIGHT_ZONES = {
     step: 0.25,
     width: 1440,
     height: 720,
-    names: [-720, -660, -600, "America/Anchorage", -480, "America/Edmonton", "America/Rankin_Inlet", "America/Iqaluit", -240, "America/Nuuk", -120, 0, "Europe/Oslo", 120, 180, 300, 420, 540, 660, "America/Thule", 720, "Europe/Helsinki", -420, "Europe/London", 600, 480, "Atlantic/Azores", "America/Adak", 360, -360, 240, "America/Vancouver", "America/St_Johns", "America/Los_Angeles", -180, 60, 210, 270, "Africa/Casablanca", 330, "Africa/Cairo", "Asia/Gaza", 345, 390, -300, -60, 840, 780, -570, 570, -540, "America/Santiago", "Australia/Adelaide", "Australia/Sydney", "Pacific/Auckland", "Pacific/Norfolk", "Australia/Lord_Howe", 525, "Pacific/Chatham"],
+    names: [-720, -660, -600, "America/Anchorage", -480, "America/Denver", "America/Chicago", "America/New_York", -240, "America/Nuuk", -120, 0, "Europe/Paris", 120, 180, 300, 420, 540, 660, "America/Halifax", 720, "Europe/Athens", -420, "Europe/London", 600, 480, "Atlantic/Azores", "America/Adak", 360, -360, 240, "America/Vancouver", "America/St_Johns", "America/Los_Angeles", -180, 60, 210, 270, "Africa/Casablanca", 330, "Africa/Cairo", "Asia/Gaza", 345, 390, -300, -60, 840, 780, -570, 570, -540, "America/Santiago", "Australia/Adelaide", "Australia/Sydney", "Pacific/Auckland", "Pacific/Norfolk", "Australia/Lord_Howe", 525, "Pacific/Chatham"],
     rows: [
         "AeBg8Cg8Dg8Eg8Fg8Gg8Hg8Ig8Jg8Kg8Jg8Lg8Mg8Ng8Oh4Ph4Qh4Rh4Sha",
         "=",

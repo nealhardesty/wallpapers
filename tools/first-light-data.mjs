@@ -237,6 +237,10 @@ const canonicalOf = name => {
     }
     return canonical.get(name);
 };
+// Where zones merge, a World Clock city's zone names the group (most
+// populous first, as World Clock lists them): Denver, not Edmonton, so the
+// city answers for its own cells even when a newer tz data splits the two.
+for (const c of context.CITIES) canonicalOf(c.zone);
 const names = [], index = new Map();
 const zoneId = raw => {
     const name = canonicalOf(raw);
