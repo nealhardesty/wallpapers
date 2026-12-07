@@ -227,13 +227,18 @@ const offsetAt = (zone, ms) => {
 const SAMPLES = [];
 for (let y = 2025; y <= 2032; y++) for (let m = 0; m < 12; m++) for (const d of [1, 15]) SAMPLES.push(Date.UTC(y, m, d, 12));
 const behaviour = new Map(), canonical = new Map();
+const own = new Set(context.CITIES.map(c => c.zone));
 const canonicalOf = name => {
     if (typeof name === 'number') return name;
     if (!canonical.has(name)) {
         const offsets = SAMPLES.map(ms => offsetAt(name, ms)), key = offsets.join(',');
         // A zone that never changes is just its offset.
         if (!behaviour.has(key)) behaviour.set(key, offsets.every(o => o === offsets[0]) ? offsets[0] : name);
-        canonical.set(name, behaviour.get(key));
+        const merged = behaviour.get(key);
+        // Two World Clock cities' zones never merge with each other: whether
+        // they agree depends on the tz data that made this file, and a newer
+        // one can split them (Edmonton and Denver did).
+        canonical.set(name, own.has(name) && typeof merged === 'string' && merged !== name && own.has(merged) ? name : merged);
     }
     return canonical.get(name);
 };
@@ -267,12 +272,13 @@ for (let y = 0; y < H; y++) {
         grid[y * W + x] = zoneId(best[3]);
     }
 }
-if (names.length > 64) throw new Error(`first-light-data: ${names.length} zones won't fit a letter`);
 
-// Rows as runs: a zone's letter, then the run's length in base 64 (one
-// letter under 32, else two: 32 + the 64s, then the rest); a row like the one
-// above is "=".
+// Rows as runs: a zone's letter (base 64 and then punctuation, for up to 90
+// zones), then the run's length in base 64 (one letter under 32, else two:
+// 32 + the 64s, then the rest); a row like the one above is "=".
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const ZONE = B64 + '!#$%&()*,-.:;<>?@[]^_{|}~';
+if (names.length > ZONE.length) throw new Error(`first-light-data: ${names.length} zones won't fit a letter`);
 const length = n => n < 32 ? B64[n] : B64[32 + (n >> 6)] + B64[n & 63];
 const rows = [];
 let previous = null;
@@ -281,7 +287,7 @@ for (let y = 0; y < H; y++) {
     for (let x = 0; x < W;) {
         let n = 1;
         while (x + n < W && grid[y * W + x + n] === grid[y * W + x]) n++;
-        text += B64[grid[y * W + x]] + length(n);
+        text += ZONE[grid[y * W + x]] + length(n);
         x += n;
     }
     rows.push(text === previous ? '=' : text);

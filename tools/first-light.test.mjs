@@ -32,7 +32,7 @@ test('data: the zone grid decodes whole, a quarter degree a cell', () => {
     assert.equal(z.width, 1440);
     assert.equal(z.height, 720);
     assert.equal(z.grid.length, 1440 * 720);
-    assert.ok(z.names.length > 30 && z.names.length <= 64, `${z.names.length} zones`);
+    assert.ok(z.names.length > 30 && z.names.length <= 90, `${z.names.length} zones`);
     for (let i = 0; i < z.grid.length; i += 997) assert.ok(z.grid[i] < z.names.length, `cell ${i}`);
     for (const name of z.names) assert.ok(typeof name === 'number' || CF.offsetMinutes(new Date(), name) !== undefined, String(name));
 });

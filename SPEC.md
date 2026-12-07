@@ -9344,10 +9344,14 @@ of the nearest anchor city inside it (World Clock's cities plus about 330
 anchors in the generator), and the wallpaper asks `Intl` for that zone's
 offset on the night in question; polygons without an anchor (the open sea,
 Antarctica) keep Natural Earth's fixed offset. Zones that behave alike
-from 2025 to 2032 are merged: 59 names, 38 distinct offsets on 1 January
-2027, including +13:45 (the Chathams in their summer), +10:30, +9:30, +8:45,
+from 2025 to 2032 are merged, except that two World Clock cities' zones
+never merge with each other: whether zones agree depends on the tz data of
+the machine that made the file, and CI's Node 22 split America/Edmonton
+from America/Denver (Alberta's 2027), so a merged pair answered wrongly for
+one of the two cities. 84 names (a zone's letter is base 64 then
+punctuation, up to 90), 38 distinct offsets on 1 January 2027, including +13:45 (the Chathams in their summer), +10:30, +9:30, +8:45,
 +5:45, +5:30, +4:30, +3:30, −3:30 and −9:30. A 1440 × 720 grid of a
-quarter degree, run-length coded, 92 KB with the places. Every World Clock
+quarter degree, run-length coded, 94 KB with the places. Every World Clock
 city is checked to sit in a zone that keeps its New Year (unit test). For
 the bake, each cell holds its offset in quarter hours and the least and
 greatest among its neighbours, so the midnight line is "a cell that has

@@ -22,6 +22,8 @@ const FirstLightLogic = (() => {
     const MINUTE = 60000, HOUR = 3600000, DAY = 86400000;
     const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
     const VALUE = Object.fromEntries([...B64].map((c, i) => [c, i]));
+    // A zone's letter: base 64, then punctuation (tools/first-light-data.mjs).
+    const ZONE = Object.fromEntries([...B64 + '!#$%&()*,-.:;<>?@[]^_{|}~'].map((c, i) => [c, i]));
     const wrap = lon => ((lon + 180) % 360 + 360) % 360 - 180;
     const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
     const mod = (a, n) => ((a % n) + n) % n;
@@ -39,7 +41,7 @@ const FirstLightLogic = (() => {
             if (row === '=') { grid.copyWithin(y * width, last * width, last * width + width); return; }
             let x = 0;
             for (let i = 0; i < row.length;) {
-                const zone = VALUE[row[i++]];
+                const zone = ZONE[row[i++]];
                 let n = VALUE[row[i++]];
                 if (n >= 32) n = (n - 32) * 64 + VALUE[row[i++]];
                 grid.fill(zone, y * width + x, y * width + x + n);
