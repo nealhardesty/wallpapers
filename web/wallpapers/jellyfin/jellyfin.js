@@ -360,12 +360,17 @@ class JellyfinAnimationManager {
         if (name === 'signout') return this.signOut();
     }
 
+    blocked() {
+        return JellyfinLogic.blockedBecause(this.server || '', location.protocol, this.host.kind, JellyfinLogic.webkit(navigator.userAgent));
+    }
+
     // What went wrong, in words the panel can show.
     explain(error) {
-        const blocked = JellyfinLogic.blockedBecause(this.server, location.protocol, this.host.kind);
+        const blocked = this.blocked();
         if (error.kind === 'auth') return 'The server said no: sign in again.';
         if (error.kind === 'notJellyfin') return 'Something answered, but it isn’t Jellyfin.';
         if (error.kind === 'http') return `The server answered with an error (${error.status}).`;
+        if (blocked === 'webkit') return 'This page is https, and iOS (and Safari) block every http server from it, with no prompt to allow it. Give Jellyfin an https address (Tailscale Serve, or a reverse proxy), or use the Mac or Android app.';
         if (blocked === 'mixed') return 'This page is https, and Chrome blocks an http server named like that. Use its IP address, an https address, or the extension.';
         if (location.protocol === 'https:' && this.server.startsWith('http')) return 'No answer. If Chrome asked about devices on your local network, allow it, then Connect again. Otherwise check the address.';
         if (this.host.kind === 'android') return 'No answer. Check the address, and that Wallpapers may use devices on your local network (Android settings → Apps → Wallpapers → Permissions).';
@@ -533,7 +538,7 @@ class JellyfinAnimationManager {
         this.failures = (this.failures || 0) + 1;
         if (this.failures >= 3 || error?.kind === 'unreachable') {
             this.release();
-            this.set('offline');
+            this.set(error?.kind === 'unreachable' && this.blocked() === 'webkit' ? 'blocked' : 'offline');
             this.later(() => { this.items = []; this.advance(); }, JellyfinLogic.backoff(this.failures));
         } else {
             this.later(() => this.advance(), 1500);

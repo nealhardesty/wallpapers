@@ -17,7 +17,7 @@
 //     transition?(kind, env)           'change' (between items), 'pause', 'play': start one;
 //                                        tick draws it, and env.busy(ms) keeps frames coming
 //     idle(ctx, layout, env, kind)     the screen when nothing plays: 'setup', 'connecting',
-//                                        'offline', 'empty', 'loading', 'away' (another tab plays)
+//                                        'offline', 'blocked' (iOS/Safari won't fetch http), 'empty', 'loading', 'away' (another tab plays)
 //     cue(ctx, text, layout, env)      a subtitle line, in the frame's style, inside the screen
 //     titled?: true                    paint() shows env.title itself (a marquee, a plaque);
 //                                        the art repaints once per new item
@@ -195,6 +195,7 @@ const JellyfinFrames = (() => {
         setup: ['NO SIGNAL', 'Open settings (,) to connect your Jellyfin server'],
         connecting: ['TUNING…', 'Looking for your server'],
         offline: ['NO SIGNAL', 'Your server isn’t answering; trying again'],
+        blocked: ['NO SIGNAL', 'iOS blocks http servers on this page: give Jellyfin an https address'],
         signedout: ['NO SIGNAL', 'Sign in again in settings (,)'],
         empty: ['NOTHING ON', 'Nothing to play here; pick a playlist or library'],
         loading: ['PLEASE STAND BY', ''],
