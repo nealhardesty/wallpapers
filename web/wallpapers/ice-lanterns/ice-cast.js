@@ -1,4 +1,4 @@
-// Ice Lanterns on the Lake: whatever moves (SPEC §10.51).
+// Ice Lanterns on the Lake: whatever moves (SPEC §10.52).
 //
 // The skaters: bodies of joints in metres (IceLogic.pose), turned to their
 // heading and put on the screen through the camera joint by joint, so that a
