@@ -192,8 +192,9 @@ class IceLanternsAnimationManager {
     // ---- Time and light ---------------------------------------------------------
 
     // The shared light, with its rose dusks turned amber (or blue).
-    unpinked(l) {
-        for (const k of ['sky0', 'sky1', 'sky2', 'sky3', 'sky4', 'amb', 'keyA', 'keyB', 'haze0', 'haze1', 'glow', 'glowIn', 'cloudTop0', 'cloudTop1', 'cloudLow0', 'cloudLow1', 'ice', 'smoke0', 'smoke1', 'vignette']) l[k] = IceLogic.unpink(l[k]);
+    unpinked(l, sunAlt = -20) {
+        const k = IceLogic.duskK(sunAlt);
+        for (const key of ['sky0', 'sky1', 'sky2', 'sky3', 'sky4', 'amb', 'keyA', 'keyB', 'haze0', 'haze1', 'glow', 'glowIn', 'cloudTop0', 'cloudTop1', 'cloudLow0', 'cloudLow1', 'ice', 'smoke0', 'smoke1', 'vignette']) if (l[key]) l[key] = IceLogic.unpink(l[key], k);
         return l;
     }
 
@@ -217,7 +218,7 @@ class IceLanternsAnimationManager {
         const b = HarvestSky.bodies(date, this.pinAge());
         this.sun = b.sun; this.moon = b.moon;
         if (!this.config.moon) this.moon.light = 0;
-        this.light = this.unpinked(VillageLogic.light(this.sun.alt, this.moon.light));
+        this.light = this.unpinked(VillageLogic.light(this.sun.alt, this.moon.light), this.sun.alt);
         this.hour = date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600;
         this.cal = IceLogic.calendar(this.host.now());
         const key = VillageLogic.lightKey(this.light, 3);

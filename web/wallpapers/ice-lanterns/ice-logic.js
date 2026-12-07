@@ -97,11 +97,24 @@ const IceLogic = (() => {
         const clear = (x, d, r) => L.lanterns.every(l => Math.hypot(l.x - x, l.d - d) > r);
         const inNumerals = (x, d) => { const b = L.numBox, [sx, sy] = cam.pd(x, 0, d); return sx > b.cx - b.w / 2 - 14 * cam.u && sx < b.cx + b.w / 2 + 14 * cam.u && sy > b.y0 - 10 * cam.u && sy < b.y0 + b.h + 14 * cam.u; };
 
-        // On the bank, along the ice's edge: where the wave begins.
-        for (let i = 0; i < want.shore; i++) {
-            const frac = (i + 0.5) / want.shore * 0.9 + 0.05 + (random() - 0.5) * 0.04, d0 = bankD - 0.9 - random() * 0.6, x = at(frac, d0);
-            if (Math.abs(cam.sx(x, z(d0)) - cam.sx(L.trail.pts[0][0], z(L.trail.pts[0][1]))) < 40 * cam.u) continue;          // the trail's mouth stays open
-            add(x, Math.max(cam.zm * 1.08, d0), kindOf(['tower', 'block', 'bucket'], i), 'shore', 1.15);
+        // On the bank, along the ice's edge: where the wave begins. Set down
+        // by hand, not by rule: uneven gaps, some up the bank and some out on
+        // the ice's lip, big and small, now and then two together.
+        {
+            const mouth = cam.sx(L.trail.pts[0][0], z(L.trail.pts[0][1])), gaps = [];
+            let total = 0;
+            for (let i = 0; i <= want.shore; i++) { const g = 0.4 + random() * 1.4; gaps.push(g); total += g; }
+            let frac = 0.03 + random() * 0.04;
+            for (let i = 0; i < want.shore; i++) {
+                frac += gaps[i] / total * 0.92;
+                const d0 = Math.max(cam.zm * 1.1, bankD - 2.6 + random() * 3.4), x = at(frac + (random() - 0.5) * 0.02, d0);
+                if (Math.abs(cam.sx(x, z(d0)) - mouth) < 40 * cam.u || !clear(x, d0, 0.8)) continue;          // the trail's mouth stays open
+                if (L.lanterns.length >= want.shore) break;
+                const big = 0.85 + random() * 0.6;
+                add(x, d0, kindOf(['tower', 'block', 'bucket', 'dome'], Math.floor(random() * 4)), 'shore', big);
+                // A smaller one beside it, now and then.
+                if (random() < 0.3 && L.lanterns.length < want.shore) { const a = random() * TAU, cx = x + Math.cos(a) * 0.9, cd = Math.max(cam.zm * 1.1, d0 + Math.sin(a) * 0.7); if (clear(cx, cd, 0.7)) add(cx, cd, kindOf(['bucket', 'dome', 'block'], i), 'shore', big * 0.6); }
+            }
         }
         // Two by the cabin's landing on the point.
         if (want.scatter > 3) { const p = L.trail.pts[L.trail.pts.length - 1]; for (const [dx, dd, k] of [[-3, 3.5, 'block'], [3.2, 3, 'bucket']]) if (L.inView(p[0] + dx, p[1] + dd, 0.5)) add(p[0] + dx, p[1] + dd, kindOf([k], 0), 'point', 1.2); }
@@ -456,19 +469,25 @@ const IceLogic = (() => {
     // ---- No pink ---------------------------------------------------------------------
     // The shared light (VillageLogic.light) has rose dusks; this picture has
     // amber ones. A colour whose hue falls in the magenta-to-rose band is
-    // turned: the bluer half to blue, the redder half to amber.
-    function unpink(c) {
+    // turned: the bluer half to blue, the redder half to amber. `k` (0 to 1,
+    // the low sun's share) turns harder: blue light added to amber goes
+    // lilac, so at dusk the blues lean to the cyan side and the ambers to the
+    // yellow, and what they add up to is grey.
+    function unpink(c, k = 0) {
         const r = c[0], g = c[1], b = c[2], mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn;
         if (mx <= 0 || dl / mx < 0.06) return c;
         let h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4;
         h *= 60; if (h < 0) h += 360;
-        if (!(h > 236 || h < 22)) return c;
-        const s = dl / mx * 0.85, v = mx, nh = h > 236 && h < 318 ? 222 : 28;
+        const blueFrom = 236 - 30 * k, warmTo = 22 + 12 * k;
+        if (!(h > blueFrom || h < warmTo)) return c;
+        const s = dl / mx * (0.85 - 0.15 * k), v = mx, nh = h > blueFrom && h < 318 ? 222 - 18 * k : 28 + 8 * k;
         const f = (n) => { const kk = (n + nh / 60) % 6; return v - v * s * Math.max(0, Math.min(kk, 4 - kk, 1)); };
         return [f(5), f(3), f(1)];
     }
+    // How much harder to turn them: the sun low, setting or rising.
+    const duskK = sunAlt => smooth(-16, -7, sunAlt) * (1 - smooth(12, 26, sunAlt));
     const hueOf = c => { const [r, g, b] = c, mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn; if (!dl) return { h: 0, s: 0 }; let h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; h *= 60; if (h < 0) h += 360; return { h, s: dl / mx }; };
 
     return { TAU, clamp, lerp, smooth, ease, camera, layout, catmull, polyline, route, lighter, WALK, STOOP, LIGHT, evening, crowd, midnight, MIDNIGHT, lanternWant, calendar, comingYear,
-        DIGITS, yearStrokes, numerals, BODY, ik3, pose, unpink, hueOf, KINDS, FAR };
+        DIGITS, yearStrokes, numerals, BODY, ik3, pose, unpink, duskK, hueOf, KINDS, FAR };
 })();

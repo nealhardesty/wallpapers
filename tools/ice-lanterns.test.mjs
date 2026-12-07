@@ -168,12 +168,16 @@ test('the skaters’ bodies: bones keep their lengths through a stride; a blade 
     assert.ok(hi - lo > 0.4 && hi - lo < 0.7 && lifted);
 });
 
-test('no pink: every hue in the rose and magenta band is turned to blue or amber; blues and ambers are left alone', () => {
+test('no pink: every hue in the rose and magenta band is turned to blue or amber, harder at dusk; blues and ambers are left alone', () => {
     const hsv = (h, s, v) => { const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
-    for (let h = 0; h < 360; h += 2) for (const s of [0.2, 0.5, 0.9]) {
-        const out = L.hueOf(L.unpink(hsv(h, s, 0.8)));
-        if (out.s > 0.08) assert.ok(!(out.h > 250 && out.h < 345), `hue ${h} s ${s} came out ${out.h.toFixed(0)}`);
+    for (const k of [0, 0.5, 1]) for (let h = 0; h < 360; h += 2) for (const s of [0.2, 0.5, 0.9]) {
+        const out = L.hueOf(L.unpink(hsv(h, s, 0.8), k));
+        if (out.s > 0.08) assert.ok(!(out.h > 250 && out.h < 345), `hue ${h} s ${s} at ${k} came out ${out.h.toFixed(0)}`);
     }
+    // At dusk the sky's blue and the low sun's amber, added, come out grey or green, never lilac.
+    const k = L.duskK(-4), sky = L.unpink(hsv(232, 0.5, 0.6), k), sun = L.unpink(hsv(18, 0.75, 0.7), k), sum = L.hueOf(sky.map((c, i) => c + sun[i]));
+    assert.ok(k > 0.9 && L.duskK(-30) === 0 && L.duskK(40) === 0);
+    assert.ok(sum.s < 0.08 || !(sum.h > 250 && sum.h < 345), `dusk adds up to hue ${sum.h.toFixed(0)}`);
     for (const c of [hsv(212, 0.6, 0.7), hsv(35, 0.7, 0.9), hsv(120, 0.4, 0.5), [0.5, 0.5, 0.5]]) assert.deepEqual(L.unpink(c), c);
 });
 

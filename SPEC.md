@@ -941,7 +941,7 @@ and the commits.
 | ski-run | `shadows`, `sparkle` (medium) | WebGL with instancing: 61 chunks of ground mesh at four levels of detail, built one or two a frame as the run goes by; trees as instances of 15 models, sorted into batches and culled on the main thread each frame (a few thousand), their detail distances and far thinning × density; riders and the lift stamped into one soup; one shadow map (2048 High, 1024 Medium), compiled out when shed (after fading); spray and flakes × density. The ground's grid thins by tier (113, 69 or 49 columns); far riders are stamped from plainer parts; trees are re-batched every 2 to 4 frames. About 75, 230 and 420 thousand triangles a frame on Low, Medium and High in some 100 draw calls (§10.39). The GPU is watched by the wallpaper itself, as Ice Patrol's. No WebGL: some 550 strips of slope, the trees and the riders a frame in 2D |
 | nine-lives-run | — | Drawn at its own pixels (cozy: about 164 tall, 148 across a phone held upright; classic and roomy smaller) and blown up in one copy; three parallax strips a biome (480 px, repeating) and each terrain chunk painted once, recoloured once per palette; a frame is a stretched sky strip, the strips, two or three chunk canvases and a few dozen sprites; critters, weather and particles scaled by an eased density; gap columns and crate lists worked out once per chunk; fixed 60 Hz steps (up to 20 catch-up); each new chunk proved one move set a step. 4.8% busy on Low, 5.8% on Medium, 8.0% on High at 4× throttle (§10.50) |
 | first-light | `bloom` (medium) | Textures (albedo, lights and their glow, the zone grid and its neighbours) once; screen tables per size and tilt, worked out inside the bake; the globe, the midnight line and the striking zone baked per pixel into `ImageData` in slices of 4 ms a frame (7 while dragging or previewing), crossfaded, redone only after half a pixel of turn at the rim, a new striking zone or 20 s; the sky, rim, dawn ring and sprites per size; line glow and halo as downscaled copies; sparks pooled and × density × sparkle; idles to the next second when nothing moves. 3.3% busy on Low, 5.4% on Medium, 10.3% on High at China's midnight at 4× throttle (§10.51) |
-| ice-lanterns | `reflections` (medium) | Christmas Village's plates and bake (§10.41): the lake baked once per layout, each lantern its own light group, so its pool on the snow comes and goes without a repaint. A frame is the blit, the sky's stars, the cast, and per lantern a baked glow sprite (its own silhouette), a halo and a flame sprite; reflections (flame streaks and mirrored skaters) only while the effect is on. Skaters × density × the evening's crowd; nearer lanterns mask the skaters behind them with silhouettes cut once per layout (redrawn only where a skater overlaps); scratches go into one canvas faded every few seconds, lit by the light plate. 8.0% busy on Low, 23.6% on Medium, 31.0% on High at 4× throttle (§10.52) |
+| ice-lanterns | `reflections` (medium) | Christmas Village's plates and bake (§10.41): the lake baked once per layout, each lantern its own light group, so its pool on the snow comes and goes without a repaint. A frame is the blit, the sky's stars, the cast, and per lantern a baked glow sprite (its own silhouette), a halo and a flame sprite; reflections (flame streaks and mirrored skaters) only while the effect is on. Skaters × density × the evening's crowd; nearer lanterns mask the skaters behind them with silhouettes cut once per layout (redrawn only where a skater overlaps); scratches go into one canvas faded every few seconds, lit by the light plate. 7.4% busy on Low, 23.5% on Medium, 40.7% on High at 4× throttle (§10.52) |
 
 #### In the panel
 
@@ -9501,21 +9501,36 @@ the ice, 5.2 m on a phone held upright).
 - **Far side:** two layers of hills, a spruce wall along the far shore with
   cabins (their windows a light group each, smoke), an island to the right.
 - **The ice:** thin snow over most of it, blue in the moonlight; the far lake
-  blown bare in long dark reaches; nearer, half a dozen fields of black ice
-  polished clear, each with its cracks; drifts and wind streaks all one way;
-  an apron of whiter snow along the bank. The ice mask (`spots.ice`) takes
+  blown bare in long dark reaches; nearer, a few long reaches of black ice
+  the wind swept bare, all lying its way and tapering at both ends, each
+  feathered into the snow (a dusting, thinner, then the black) with a crack
+  along it and a branch or two; drifts and wind streaks all one way; an
+  apron of whiter snow along the bank. The ice mask (`spots.ice`) takes
   reflections.
-- **The rink:** an oval swept back to black, its snow banked round it; the
-  **trail** a swept lane out to the point, its snow thrown to either side.
+- **The gloss** (`IceCast.buildGloss`, once the painting is done and every
+  20 s as the moon moves): a sheen brightening toward the far shore, the
+  moon's broken path down the ice, and the brighter stars glinting, all kept
+  to the bare ice by the bake's mask and laid over the frame in one additive
+  blit (with the `reflections` effect). The bare-ice grid the flame streaks
+  use is read again from the finished mask then.
+- **The rink:** an oval swept back to black and feathered at its edge, its
+  snow banked round it; the **trail** a trodden path of packed snow out to
+  the point, its snow thrown up in low ridges either side.
 - **The point:** a wooded headland on the left with a log cabin (its
   windows lit, smoke; the `cabin` setting), the trail ending at its landing.
-- **The bank:** snow, a lip down to the ice, drifts, tufts of dry grass,
-  and two or three spruces framing the edges (fewer and smaller on a phone).
+- **The bank:** snow, a lip down to the ice, gentle drifts, tufts of dry
+  grass, and two or three spruces framing the edges (fewer and smaller on a
+  phone), snow lying on their boughs.
+- **The far shore** in three rows of spruce, the back one paler in the air;
+  every spire with a paler moonlit flank and snow on its boughs; the hills
+  behind forested in spires, paler toward their crests.
 
 #### 10.52.2 The lanterns
 
-`IceLogic.layout` puts them down: a row on the bank (where the wave starts;
-as many as the bank's width allows), pairs along the trail, a ring round the
+`IceLogic.layout` puts them down: along the bank (where the wave starts; as
+many as the bank's width allows), set down by hand rather than by rule:
+uneven gaps, some up the bank and some out on the ice's lip, big and small,
+now and then a small one beside a big one; pairs along the trail, a ring round the
 rink, two at the cabin's landing, and the rest in clusters about the open
 ice, spaced by distance and kept off the numerals' box. Whatever has no
 room comes out on the open ice. Four kinds (`kinds`): a block with a window
@@ -9543,7 +9558,11 @@ forward and across; a walk with heels planted for the lamplighter and the
 sled's puller. A foot past a straight leg's reach sinks the hips instead
 of stretching the shin. Coats taper from shoulders to waist to a flared
 hem, lighter at the shoulders; limbs have a soft edge so they sit in the
-paint. Each is lit by the light plate where they stand and warmed on the
+paint. Up close they are built in strokes: dabs a shade lighter and darker
+across the coat, folds falling from the waist to the hem with light on
+their ridges, a crease at the waist, light along the shoulders, a lit ridge
+down each limb, and the moon down the flank away from the lanterns (all
+tied to the joints, so nothing shimmers). Each is lit by the light plate where they stand and warmed on the
 side the nearest lantern is on; mirrored in the ice (`reflections`);
 drawn far to near with the lanterns and the bank's trees, a nearer
 lantern's silhouette masking whoever is behind it. Modes: round the rink,
@@ -9574,13 +9593,17 @@ on 1 January, between Bokeh Christmas and First Light).
 #### 10.52.5 No pink
 
 The shared light (`VillageLogic.light`) has rose dusks. Every colour of it is
-put through `IceLogic.unpink`: hues from violet to rose turn blue or amber,
-so mixing the dusk's blue sky with the warm key goes to grey, never lilac.
-The candle colour is amber.
+put through `IceLogic.unpink`: hues from violet to rose turn blue or amber.
+Blue light added to amber light goes lilac, so with the sun low
+(`IceLogic.duskK`, full from 7° below the horizon to 12° above, none in the
+night or high day) it turns harder: the blues lean to the cyan side and the
+ambers to the yellow, and what they add up to is grey. Measured on the
+dusk render: no pixel in the violet-to-rose band (it was 1.6%, faint
+lilac on the snow). The candle colour is amber.
 
 - **Keys:** N midnight now, L light (or put out) every lantern, S a skater,
   W a flurry, P paint it again, M what is happening on the lake.
-- **Cost** (§4.8): 8.0% busy on Low, 23.6% on Medium, 31.0% on High at 4×
+- **Cost** (§4.8): 7.4% busy on Low, 23.5% on Medium, 40.7% on High at 4×
   throttle on a phone.
 - **Unit tests** (`tools/ice-lanterns.test.mjs`, 10): the camera's round
   trips; the layout on eight screens and three counts (all placed, in the

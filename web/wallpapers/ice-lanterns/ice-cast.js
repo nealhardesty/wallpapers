@@ -110,6 +110,52 @@ class IceCast {
         for (let i = 0; i < g.length; i++) g[i] = d[i * 4 + 3] / 255;
         this.bare = { g, gw, gh, x: I.x, y: I.y, w: I.mask.width * 2 / this.T.ps, h: I.mask.height * 2 / this.T.ps };
     }
+    // The gloss on the bare ice, once the painting is done (and again as the
+    // moon moves): a sheen that brightens toward the far shore, as polished
+    // ice does at a low angle; the moon's broken path down the ice; the
+    // brighter stars, glinting in it. Kept to where the ice is bare (the
+    // bake's mask), and laid over the frame in one blit.
+    buildGloss(t) {
+        const I = this.T.ice, m = this.m, cam = this.cam;
+        this.glossAt = t;
+        if (!I || !I.mask) return;
+        if (!this.glossBuilt) { this.bareGrid(); this.glossBuilt = true; }
+        const w = I.mask.width, h = I.mask.height, k = this.T.ps / 2, u = cam.u;
+        if (!this.gloss) { this.gloss = VillagePlates.canvas(w, h); this.gc = this.gloss.getContext('2d'); }
+        const g = this.gc, Y = y => (y - I.y) * k, X = x => (x - I.x) * k, hor = Y(cam.hor), bot = Y(cam.Hu), l = m.light;
+        g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, w, h);
+        const sky = (l.sky1 || [0.3, 0.4, 0.6]).map(c => Math.round(Math.min(1, c * 0.6 + 0.4 * 0.9) * 255)), css = a => `rgba(${sky[0]},${sky[1]},${sky[2]},${a})`;
+        const gr = g.createLinearGradient(0, hor, 0, bot); gr.addColorStop(0, css(0.42)); gr.addColorStop(0.18, css(0.2)); gr.addColorStop(0.55, css(0.08)); gr.addColorStop(1, css(0.03));
+        g.fillStyle = gr; g.fillRect(0, hor, w, bot - hor);
+        // The moon's path: broken bars of light, wider and fainter as they come near.
+        const mo = m.moon, up = m.config.moon ? VillageLogic.smooth(0, 8, mo.alt) * (0.35 + 0.65 * (mo.illum ?? 0.6)) : 0;
+        if (up > 0.02) {
+            const rnd = WP.seededRandom(7331), mx = X(mo.x * cam.W);
+            for (let i = 0; i < 70; i++) {
+                const tt = (i + rnd()) / 70, y = hor + (bot - hor) * tt ** 1.7, half = (5 + 110 * tt ** 1.3) * u * k * (0.4 + 0.6 * rnd());
+                g.fillStyle = `rgba(232,238,255,${0.5 * up * (1 - tt) ** 1.3})`;
+                g.beginPath(); g.ellipse(mx + (rnd() - 0.5) * half * 0.5, y, half, Math.max(0.6, (0.8 + 2.6 * tt) * u * k), 0, 0, Math.PI * 2); g.fill();
+            }
+        }
+        // The brighter stars, glinting in the far ice.
+        if (m.config.stars !== false && l.dark > 0.4) {
+            const rnd = WP.seededRandom(1213);
+            for (let i = 0; i < 160; i++) {
+                const y = hor + (bot - hor) * 0.5 * rnd() ** 2.2, x = rnd() * w, r = (0.5 + rnd() * 0.8) * k;
+                g.fillStyle = `rgba(225,232,255,${(0.35 + 0.5 * rnd()) * l.dark})`; g.fillRect(x - r / 2, y - r / 2, r, r);
+            }
+        }
+        g.globalCompositeOperation = 'destination-in'; g.drawImage(I.mask, 0, 0); g.globalCompositeOperation = 'source-over';
+    }
+    drawGloss(ctx, t, refl) {
+        if (!this.T.done) return;
+        if (!this.glossBuilt || t - this.glossAt > 20 || t < this.glossAt) this.buildGloss(t);
+        if (!this.gloss || refl < 0.02) return;
+        const I = this.T.ice, k = this.T.ps / 2;
+        ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = refl;
+        ctx.drawImage(this.gloss, I.x, I.y, this.gloss.width / k, this.gloss.height / k);
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    }
     bareAt(x, y) {
         const B = this.bare;
         if (!B) return 0.5;
@@ -327,6 +373,11 @@ class IceCast {
             ctx.strokeStyle = col;
             if (soft) { ctx.globalAlpha = ga * 0.3; ctx.lineWidth = lw * 1.35; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); ctx.globalAlpha = ga; }
             ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+            if (soft && lw > 2.5) {
+                const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ox = -dy / L * lw * 0.24, oy = dx / L * lw * 0.24;
+                ctx.strokeStyle = 'rgba(205,216,245,0.16)'; ctx.lineWidth = lw * 0.3;
+                ctx.beginPath(); ctx.moveTo(A[0] + ox + dx * 0.1, A[1] + oy + dy * 0.1); ctx.lineTo(B[0] + ox - dx * 0.12, B[1] + oy - dy * 0.12); ctx.stroke();
+            }
         };
         const k = p.k, near = q.hips[0][2] < q.hips[1][2] ? 0 : 1, far = 1 - near;
         const legs = i => {
@@ -366,6 +417,34 @@ class IceCast {
             ctx.fillStyle = fill;
             if (soft) { body(); ctx.globalAlpha = ga * 0.35; ctx.strokeStyle = T('coat', look.coat); ctx.lineWidth = 0.05 * s; ctx.stroke(); ctx.globalAlpha = ga; }
             body(); ctx.fill();
+            if (soft) {
+                const B = a.brush ||= Array.from({ length: 32 }, () => this.random()), lw = Math.max(1, 0.032 * k * s);
+                const stroke = (x0, y0, x1, y1, col, al, w) => { ctx.globalAlpha = ga * al; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo((x0 + x1) / 2 + (y1 - y0) * 0.08, (y0 + y1) / 2 - (x1 - x0) * 0.08, x1, y1); ctx.stroke(); };
+                ctx.save(); body(); ctx.clip();
+                // Dabs across the body, a little lighter and darker than the coat, as a brush leaves them.
+                for (let i = 0; i < 9; i++) {
+                    const t = B[i], v = (B[i + 9] - 0.5) * 1.6, cx = N[0] + (hx - N[0]) * t + nx * ws * v * 0.8, cy = N[1] + (hy - N[1]) * t + ny * ws * v * 0.8;
+                    stroke(cx - nx * lw * 2.5, cy - ny * lw * 2.5 - lw, cx + nx * lw * 2.5, cy + ny * lw * 2.5 + lw, T(B[i + 18] > 0.5 ? 'coatHi' : 'coatLo', look.coat, B[i + 18] > 0.5 ? 1.18 : 0.66), 0.45, lw * 1.5);
+                }
+                // Folds: from the waist down to the hem, in shade, with light on their ridges.
+                for (let i = 0; i < 5; i++) {
+                    const tt = ((i + 0.5) / 5) * 2 - 1 + (B[i + 27] - 0.5) * 0.25;
+                    const x0 = W0[0] + nx * wa * tt * 0.7, y0 = W0[1] + ny * wa * tt * 0.7, x1 = hx + nx * wh * flare * tt * 1.02 + ux * lw, y1 = hy + ny * wh * flare * tt * 1.02 + uy * lw;
+                    stroke(x0, y0, x1, y1, T('coatLo', look.coat, 0.66), 0.6, lw * (0.7 + B[i] * 0.6));
+                    stroke(x0 + nx * lw * 1.4, y0 + ny * lw * 1.4, x1 + nx * lw * 1.6, y1 + ny * lw * 1.6, T('coatHi', look.coat, 1.18), 0.32, lw * 0.6);
+                }
+                // A crease at the waist where it is belted or bent.
+                stroke(W0[0] - nx * wa, W0[1] - ny * wa, W0[0] + nx * wa, W0[1] + ny * wa, T('coatLo', look.coat, 0.66), 0.5, lw * 0.8);
+                // Light along the tops of the shoulders.
+                stroke(N[0] - nx * ws * 0.9 - ux * lw, N[1] - ny * ws * 0.9 - uy * lw, N[0] + nx * ws * 0.9 - ux * lw, N[1] + ny * ws * 0.9 - uy * lw, T('coatHi', look.coat, 1.35), 0.55, lw * 2);
+                ctx.restore();
+                ctx.globalAlpha = ga;
+                // The moon down the flank away from the lanterns.
+                const cool = a.L[3] ? -Math.sign(a.L[3]) * (nx >= 0 ? 1 : -1) : -1, md = this.m.light.dark;
+                ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(150,170,225,${0.22 * md})`; ctx.lineWidth = Math.max(0.6, 0.03 * k * s);
+                ctx.beginPath(); ctx.moveTo(N[0] + cool * nx * ws * 0.7, N[1] + cool * ny * ws * 0.7); ctx.quadraticCurveTo(q.chest[0] + cool * nx * ws * 1.05, q.chest[1] + cool * ny * ws * 1.05, W0[0] + cool * nx * wa, W0[1] + cool * ny * wa); ctx.stroke();
+                ctx.globalCompositeOperation = 'source-over';
+            }
             // The warm side: whichever way the nearest lit lantern is.
             if (!mirror && a.L[3] && Math.abs(a.L[3]) > 0.02) {
                 const side = Math.sign(a.L[3]) * (nx >= 0 ? 1 : -1), r = Math.min(0.5, Math.abs(a.L[3]) * 0.6);
@@ -500,6 +579,7 @@ class IceCast {
             o.drawnOver = false;
         }
         const drawn = [];
+        this.drawGloss(ctx, t, refl);
         // On the ice: reflections of the flames, then of the figures.
         ctx.globalCompositeOperation = 'lighter';
         if (refl > 0.02) for (const o of this.lanternOcc) {

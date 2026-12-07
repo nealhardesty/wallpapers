@@ -14,7 +14,7 @@ const IceArt = (() => {
     const { MAT, TAU, poly, ell } = VillagePlates;
     const { fir, fine, SNOW } = VillageArt;
     const CANDLE = [1, 0.74, 0.4];
-    const ICE_BLACK = [0.07, 0.10, 0.15], DUSTED = [0.66, 0.72, 0.84], LANE = [0.5, 0.57, 0.7], ICE_DUST = [0.3, 0.36, 0.46], SNOW_LAKE = [0.86, 0.9, 0.97], SNOW_BLUE = [0.78, 0.84, 0.95];
+    const ICE_BLACK = [0.07, 0.10, 0.15], ICE_DEEP = [0.12, 0.16, 0.23], ICE_FEATHER = [0.42, 0.49, 0.62], DUSTED = [0.66, 0.72, 0.84], PATH = [0.76, 0.8, 0.9], ICE_DUST = [0.3, 0.36, 0.46], SNOW_LAKE = [0.86, 0.9, 0.97], SNOW_BLUE = [0.78, 0.84, 0.95];
     const FROST = [0.56, 0.68, 0.8], FROST_SIDE = [0.44, 0.56, 0.7], FROST_EDGE = [0.86, 0.93, 1], CLEAR = [0.34, 0.44, 0.56], HOLLOW = [0.7, 0.6, 0.46];
     const SPRUCE = [0.09, 0.15, 0.15], SPRUCE_FAR = [0.16, 0.22, 0.26], LOG = [0.30, 0.21, 0.15], LOG2 = [0.36, 0.25, 0.17];
 
@@ -39,6 +39,14 @@ const IceArt = (() => {
             for (let x = -20 * u; x <= W + 20 * u; x += 3 * u) ridge.push([x, hor - top(x) - (Math.sin(x / (9 * u) + k) * 1.1 + Math.sin(x / (3.7 * u) + 2 * k) * 0.5) * u]);
             P.set({ cls: CLS.UP, foot, haze: 0, m: MAT.FIR, size: 4, ang: Math.PI / 2 });
             P.fill(P.vary(Ly.col, 0.04), g => poly(g, [[-20 * u, base], ...ridge, [W + 20 * u, base]]));
+            // The forest on them: spires, close-set, paler toward the top where the air comes between.
+            for (let x = -10 * u; x < W + 10 * u; x += P.rr(2.2, 4.4) * u) {
+                const t = top(x), y = hor + 3 * u - P.rr(0, t * 0.92), up = (hor - y) / t, hh = P.rr(5, 11) * u * (1 - up * 0.35), ww = hh * P.rr(0.18, 0.26);
+                const col = Ly.col.map((c, i) => c + ([0.3, 0.36, 0.48][i] - c) * (0.15 + up * 0.35 + k * -0.1) + P.rr(-0.02, 0.02));
+                P.set({ cls: CLS.UP, m: MAT.FIR, size: 2, ang: Math.PI / 2 });
+                P.fill(col, g => poly(g, [[x - ww, y], [x, y - hh], [x + ww, y]]));
+                if (P.R() < 0.45) { P.set({ cls: CLS.TOP, m: MAT.SNOW, size: 1.6, ang: 0 }); P.fill(P.vary([0.5, 0.56, 0.68], 0.05), g => poly(g, [[x - ww * 0.45, y - hh * 0.5], [x, y - hh * 0.95], [x + ww * 0.15, y - hh * 0.55]])); }
+            }
             // Snow in the clearings, catching the moon.
             P.set({ cls: CLS.TOP, m: MAT.SNOW, size: 3.5, ang: 0.1 });
             for (let i = 0; i < 40 * Ly.snow; i++) { const x = P.rr(0, W), y = hor - top(x) * P.rr(0.2, 0.85); P.fill(P.vary([0.62, 0.68, 0.8], 0.06), g => ell(g, x, y, P.rr(5, 16) * u, P.rr(1.2, 3) * u, P.rr(-0.2, 0.2))); }
@@ -49,11 +57,24 @@ const IceArt = (() => {
         const { cam } = P, { W, u } = cam, zf = L.far / cam.zm, water = cam.sy((L.far - 40) / cam.zm), shoreY = cam.sy(zf), s = cam.sc(zf);
         P.set({ cls: CLS.GROUND, foot: shoreY, m: MAT.SNOW, size: 3, ang: 0, haze: 0 });
         P.fill(P.vary(SNOW_BLUE, 0.02), g => g.rect(-10, shoreY - 3 * u, W + 20, water - shoreY + 3 * u));
-        P.set({ cls: CLS.UP, foot: shoreY, m: MAT.FIR, size: 3, ang: Math.PI / 2 });
-        P.fill(SPRUCE_FAR, g => g.rect(-10, shoreY - 9 * s, W + 20, 9 * s));
-        for (let x = -10; x < W + 10; x += P.rr(1.6, 4.2) * u) {
-            const h = P.rr(10, 26) * s * (0.8 + 0.4 * Math.sin(x / (90 * u)) ** 2), w = h * P.rr(0.13, 0.2);
-            P.fill(P.vary(SPRUCE_FAR, 0.12), g => poly(g, [[x - w, shoreY], [x - w * 0.3, shoreY - h * 0.55], [x, shoreY - h], [x + w * 0.3, shoreY - h * 0.55], [x + w, shoreY]]));
+        const AIR = [0.3, 0.37, 0.5];
+        for (const [row, lift, air, hk] of [[0, 7, 0.55, 1.1], [1, 3.5, 0.32, 1], [2, 0, 0.12, 0.85]]) {
+            const base = shoreY - lift * s, col = SPRUCE_FAR.map((c, i) => c + (AIR[i] - c) * air);
+            P.set({ cls: CLS.UP, foot: shoreY, m: MAT.FIR, size: 2.6, ang: Math.PI / 2 });
+            P.fill(col, g => g.rect(-10, base - 5 * s, W + 20, 5 * s + 1));
+            for (let x = -10 + row * 1.3 * u; x < W + 10; x += P.rr(1.8, 4.6) * u) {
+                const h = P.rr(10, 25) * s * hk * (0.8 + 0.4 * Math.sin(x / (90 * u) + row) ** 2), w = h * P.rr(0.13, 0.19), c = P.vary(col, 0.1);
+                P.set({ cls: CLS.UP, foot: shoreY, m: MAT.FIR, size: 2.2, ang: Math.PI / 2 });
+                P.fill(c, g => poly(g, [[x - w, base], [x - w * 0.55, base - h * 0.35], [x - w * 0.3, base - h * 0.6], [x, base - h], [x + w * 0.3, base - h * 0.6], [x + w * 0.55, base - h * 0.35], [x + w, base]]));
+                // The moon's side: a paler edge down one flank.
+                P.set({ cls: CLS.SIDEL, m: MAT.FIR, size: 1.4, ang: Math.PI / 2 });
+                P.line(col.map((v, i) => v + ([0.42, 0.5, 0.64][i] - v) * 0.55), Math.max(0.6, w * 0.22), g => { g.moveTo(x - w * 0.12, base - h * 0.96); g.lineTo(x - w * 0.85, base - h * 0.05); });
+                // Snow on the boughs, in a few short ledges.
+                if (P.R() < 0.7) {
+                    P.set({ cls: CLS.TOP, m: MAT.SNOW, size: 1.4, ang: 0 });
+                    for (let q = 0.3; q < 0.9; q += P.rr(0.18, 0.3)) { const yy = base - h * q, ww = w * (1 - q) * 0.9; P.fill(P.vary([0.58, 0.64, 0.76].map((v, i) => v + (AIR[i] - v) * air * 0.5), 0.05), g => ell(g, x - ww * 0.2, yy, ww * 0.7, Math.max(0.5, h * 0.025), 0)); }
+                }
+            }
         }
         // Cabins on the far shore: a lit window or two each, and smoke.
         const n = cam.kind === 'upright' ? 2 : 4;
@@ -89,7 +110,7 @@ const IceArt = (() => {
             trees.push({ x, d, h: P.rr(11, 21) * (r > 0.6 ? 0.8 : 1) });
         }
         trees.sort((a, b) => b.d - a.d);
-        for (const t of trees) P.add(t.d / cam.zm, () => fir(P, t.x, t.d / cam.zm, t.h, { shadow: 0.5, snow: 0.5, dark: [0.10, 0.19, 0.18], reflect: t.d < e.d - e.rd * 0.3 }));
+        for (const t of trees) P.add(t.d / cam.zm, () => fir(P, t.x, t.d / cam.zm, t.h, { shadow: 0.5, snow: 0.66, dark: [0.11, 0.2, 0.2], reflect: t.d < e.d - e.rd * 0.3 }));
         if (cabin) P.add(cabin.d / cam.zm, () => logCabin(P, cabin, groups));
     }
     // The log cabin on the point: logs, a deep snowy roof, two lit windows, a lamp by the door, a chimney.
@@ -136,29 +157,42 @@ const IceArt = (() => {
             const d = 120 + R() ** 0.8 * (L.far - 160), x = cam.at(R() * 1.3 - 0.15, z(d)), rx = 25 + R() * 90, rd = 2 + R() * 8;
             fill(R() < 0.75 ? ICE_BLACK : ICE_DUST, MAT.ICE, 3, ringPts(cam, x, d, rx, rd, 20, 0.35, R));
         }
-        // Fields of black ice, polished, nearer; each with its cracks.
-        const fields = [];
-        for (let i = 0, tries = 0; fields.length < 6 && tries < 60; tries++) {
-            const d = L.bankD + 12 + R() ** 1.2 * 90, x = cam.at(R(), z(d)), rx = 7 + R() * (8 + d * 0.16), rd = rx * (0.4 + R() * 0.4);
-            if (L.trail.near(x, d) < rx * 0.5 + 3) continue;
-            fields.push({ x, d, rx, rd }); i++;
-            fill(ICE_BLACK, MAT.ICE, sizeAt(d, 0.5), ringPts(cam, x, d, rx, rd, 30, 0.42, R));
+        // Black ice, polished, nearer: long reaches the wind swept bare, all
+        // lying its way, tapering at both ends; each feathered into the snow
+        // (a dusting, then thinner, then the black), with its cracks.
+        const wind = -0.3, fields = [];
+        const band = (f, grow) => {
+            const ca = Math.cos(f.a), sa = Math.sin(f.a), left = [], right = [];
+            for (let k = 0; k <= 24; k++) {
+                const t = k / 24, cx = f.x + ca * (t - 0.5) * f.len - sa * f.bend * Math.sin(Math.PI * t), cd = f.d + sa * (t - 0.5) * f.len + ca * f.bend * Math.sin(Math.PI * t);
+                const w = f.w * grow * Math.sin(Math.PI * t) ** 0.55 * (1 + 0.22 * Math.sin(t * 9 + f.ph) + 0.12 * Math.sin(t * 23 + f.ph * 2));
+                left.push(cam.pd(cx - sa * w, 0, Math.max(cam.zm * 1.02, cd + ca * w))); right.push(cam.pd(cx + sa * w, 0, Math.max(cam.zm * 1.02, cd - ca * w)));
+            }
+            return [...left, ...right.reverse()];
+        };
+        for (let tries = 0; fields.length < 7 && tries < 90; tries++) {
+            const d = L.bankD + 16 + R() ** 1.1 * 120, x = cam.at(R() * 1.1 - 0.05, z(d)), len = 18 + R() * (20 + d * 0.32), w = 0.7 + R() * (0.9 + d * 0.018);
+            const f = { x, d, len, w, a: wind + (R() - 0.5) * 0.25, bend: (R() - 0.5) * len * 0.12, ph: R() * 9 };
+            if (L.trail.near(x, d) < w + 3 || fields.some(o => Math.hypot(o.x - x, (o.d - d) * 2) < (o.len + len) * 0.4)) continue;
+            fields.push(f);
+            fill(ICE_FEATHER, MAT.ICE, sizeAt(d, 0.45), band(f, 1.75));
+            fill(ICE_DEEP, MAT.ICE, sizeAt(d, 0.45), band(f, 1.3));
+            fill(ICE_BLACK, MAT.ICE, sizeAt(d, 0.45), band(f, 1));
         }
         // Drifts: soft fields of whiter snow, lying where the wind left them.
         for (let i = 0; i < 24; i++) {
             const d = L.bankD + 3 + R() ** 1.5 * (L.far - 90 - L.bankD), x = cam.at(R() * 1.2 - 0.1, z(d)), rx = 4 + R() * (6 + d * 0.1), rd = rx * (0.35 + R() * 0.45);
             fill(R() < 0.4 ? SNOW_BLUE : SNOW_LAKE, MAT.SNOW, sizeAt(d, 0.6), ringPts(cam, x, d, rx, rd, 26, 0.45, R));
             const c = cam.pd(x, 0, d);
-            P.hump(c[0], c[1], rx * cam.sc(z(d)) * 0.8, rd * cam.sc(z(d)) * cam.eye / d * 2 + 1, 0.25);
+            P.hump(c[0], c[1], rx * cam.sc(z(d)) * 0.8, rd * cam.sc(z(d)) * cam.eye / d * 2 + 1, 0.14);
         }
         // Streaks the wind laid, long and thin, all one way: snow on the bare ice, bare ice through the snow.
-        const wind = -0.3;
         for (let i = 0; i < 150; i++) {
             const d = L.bankD + 4 + R() ** 1.25 * (L.far - 70 - L.bankD), x = cam.at(R() * 1.3 - 0.15, z(d)), len = 3 + R() * (6 + d * 0.16), th = 0.2 + R() * 0.6, pts = [];
             for (let k = 0; k <= 8; k++) { const t = k / 8 - 0.5, w = th * Math.sin((k / 8) * Math.PI) ** 0.7; pts.push([x + Math.cos(wind) * t * len - Math.sin(wind) * w, d + Math.sin(wind) * t * len + Math.cos(wind) * w]); }
             for (let k = 8; k >= 0; k--) { const t = k / 8 - 0.5, w = th * Math.sin((k / 8) * Math.PI) ** 0.7; pts.push([x + Math.cos(wind) * t * len + Math.sin(wind) * w * 0.4, d + Math.sin(wind) * t * len - Math.cos(wind) * w * 0.4]); }
             const bare = R() < 0.3;
-            fill(bare ? ICE_DUST : R() < 0.5 ? SNOW_LAKE : SNOW_BLUE, bare ? MAT.ICE : MAT.SNOW, sizeAt(d, 0.3), pts.map(p => cam.pd(p[0], 0, Math.max(cam.zm, p[1]))));
+            fill(bare ? ICE_FEATHER : R() < 0.5 ? SNOW_LAKE : SNOW_BLUE, bare ? MAT.ICE : MAT.SNOW, sizeAt(d, 0.3), pts.map(p => cam.pd(p[0], 0, Math.max(cam.zm, p[1]))));
         }
         // An apron of whiter snow along the bank.
         {
@@ -169,24 +203,34 @@ const IceArt = (() => {
         // The rink: swept, polished, its snow banked in a low wall round it.
         const rk = L.rink;
         fill(SNOW_LAKE, MAT.SNOW, 2.6, ringPts(cam, rk.x, rk.d, rk.rx + 1.3, rk.rd + 1.3, 40, 0.08, R));
-        fill(ICE_BLACK, MAT.ICE, 3, ringPts(cam, rk.x, rk.d, rk.rx, rk.rd, 48, 0.02, R));
+        fill(ICE_FEATHER, MAT.ICE, 3, ringPts(cam, rk.x, rk.d, rk.rx + 0.5, rk.rd + 0.5, 48, 0.03, R));
+        fill(ICE_DEEP, MAT.ICE, 3, ringPts(cam, rk.x, rk.d, rk.rx + 0.15, rk.rd + 0.15, 48, 0.02, R));
+        fill(ICE_BLACK, MAT.ICE, 3, ringPts(cam, rk.x, rk.d, rk.rx - 0.5, rk.rd - 0.5, 48, 0.02, R));
         const rc = cam.pd(rk.x, 0, rk.d);
         P.hump(rc[0], rc[1] + cam.sc(z(rk.d)) * rk.rd * cam.eye / rk.d, cam.sc(z(rk.d)) * rk.rx * 1.1, cam.sc(z(rk.d)) * 1.2, 0.3);
         // The trail: a lane swept to a thin dusting, its snow thrown up to either side.
         const T = L.trail;
-        for (const [half, col, m] of [[1.6, SNOW_LAKE, MAT.SNOW], [1.0, LANE, MAT.SNOW]]) {
+        for (const [half, col, m] of [[1.7, SNOW_LAKE, MAT.SNOW], [1.15, PATH.map((c, i) => (c + SNOW_LAKE[i]) / 2), MAT.SNOW], [0.85, PATH, MAT.SNOW]]) {
             const left = [], right = [];
             for (let s = 0; s <= T.length; s += 1.5) { const p = T.at(s), w = half * (0.9 + 0.1 * Math.sin(s * 0.7)); left.push(cam.pd(p.x - p.ny * w, 0, Math.max(cam.zm, p.d + p.nx * w))); right.push(cam.pd(p.x + p.ny * w, 0, Math.max(cam.zm, p.d - p.nx * w))); }
             fill(col, m, 2.6, [...left, ...right.reverse()]);
         }
-        // Cracks in the black fields, pale and jagged.
-        for (const f of fields) for (let n = 0; n < 2; n++) {
-            let a = R() * Math.PI * 2, x = f.x + Math.cos(a) * f.rx * 0.6, d = f.d + Math.sin(a) * f.rd * 0.6;
-            a += Math.PI + (R() - 0.5);
+        for (let s0 = 2; s0 < T.length; s0 += 3) for (const side of [-1, 1]) {
+            const p = T.at(s0), w = 1.35, c = cam.pd(p.x + p.ny * side * w, 0, Math.max(cam.zm * 1.02, p.d - p.nx * side * w)), sc = cam.sc(z(p.d));
+            P.hump(c[0], c[1], sc * 1.6, Math.max(1, sc * 0.35 * cam.eye / p.d * 6), 0.12);
+        }
+        // Cracks in the black, pale and jagged: one long one along each reach, with a branch or two off it.
+        P.set({ cls: CLS.GROUND, m: MAT.ICE, size: 1.4, ang: null });
+        const crack = (x, d, a, n, step, w) => {
             const pts = [];
-            for (let k = 0; k < 16; k++) { pts.push(cam.pd(x, 0, Math.max(cam.zm, d))); a += (R() - 0.5) * 1.0; const step = f.rx * 0.09; x += Math.cos(a) * step; d += Math.sin(a) * step; }
-            P.set({ cls: CLS.GROUND, m: MAT.ICE, size: 1.4, ang: null });
-            P.line(P.vary([0.5, 0.58, 0.7], 0.08), Math.max(0.7, 1.0 * u), g => { g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); });
+            for (let k = 0; k < n; k++) { pts.push(cam.pd(x, 0, Math.max(cam.zm * 1.02, d))); a += (R() - 0.5) * 0.7; x += Math.cos(a) * step; d += Math.sin(a) * step; }
+            P.line(P.vary([0.55, 0.63, 0.75], 0.08), w, g => { g.moveTo(pts[0][0], pts[0][1]); for (const p of pts) g.lineTo(p[0], p[1]); });
+            return pts.length;
+        };
+        for (const f of fields) {
+            const step = f.len / 22, w = Math.max(0.6, Math.min(1.4, cam.sc(z(f.d)) * 0.04)) * u;
+            crack(f.x - Math.cos(f.a) * f.len * 0.42, f.d - Math.sin(f.a) * f.len * 0.42, f.a, 18, step, w);
+            for (let b = 0; b < 2; b++) { const t = R() - 0.5; crack(f.x + Math.cos(f.a) * f.len * t * 0.7, f.d + Math.sin(f.a) * f.len * t * 0.7, f.a + (R() < 0.5 ? 1 : -1) * (0.7 + R() * 0.6), 6, step * 0.7, w * 0.7); }
         }
     }
 
@@ -201,7 +245,7 @@ const IceArt = (() => {
         P.set({ cls: CLS.UP, m: MAT.SNOW, size: 2.4, ang: 0 });
         P.line(P.vary(SNOW_BLUE, 0.03), 2.4 * u, g => { g.moveTo(edge[0][0], edge[0][1]); for (const p of edge) g.lineTo(p[0], p[1] + 1.2 * u); });
         // Drifts along the bank; tufts of dry grass through the snow, kept clear of the trail's mouth.
-        for (let i = 0; i < 16; i++) { const x = R() * W, y = lerpY(edge, x) + R() * (H - lerpY(edge, x)) * 0.8, r = (40 + R() * 120) * u; P.hump(x, y, r, r * 0.22, 0.5); }
+        for (let i = 0; i < 12; i++) { const x = R() * W, y = lerpY(edge, x) + R() * (H - lerpY(edge, x)) * 0.8, r = (60 + R() * 140) * u; P.hump(x, y, r, r * 0.16, 0.18); }
         const m = cam.pd(L.trail.pts[0][0], 0, L.trail.pts[0][1]);
         for (let c = 0; c < 9; c++) {
             const cx = R() * W, cy = lerpY(edge, cx) + R() * 28 * u + 4 * u;
@@ -298,8 +342,8 @@ const IceArt = (() => {
         l.box = [fx - ext - 2, fy - (0.62 * k) * s - 3, fx + ext + 2, fy + Math.max(2, 0.12 * s)];
         P.solid(z, fx, fy, body, { shadow: 0, reflect: l.box });
         const grp = P.group('lantern' + l.i, { kind: 'lantern', lantern: l.i });
-        P.light(grp, { x: l.x, y: 0.55 + 0.25 * k, z, c: CANDLE, I: (l.where === 'shore' || l.where === 'point' ? 2.6 : 2) * k, r2: 0.35, out: 0.15 });
-        P.hump(fx, fy, (half + 0.25) * s * 1.6, Math.max(1, (half + 0.25) * s * cam.eye / d * 2), 0.35);
+        P.light(grp, { x: l.x, y: 0.55 + 0.25 * k, z, c: CANDLE, I: (l.where === 'point' ? 2.6 : l.where === 'shore' ? 1.7 : 2) * Math.min(k, 1.15), r2: 0.35, out: 0.15 });
+        P.hump(fx, fy, (half + 0.25) * s * 1.6, Math.max(1, (half + 0.25) * s * cam.eye / d * 2), 0.16);
         P.hit('lantern', l.box[0] - 4 * cam.u, l.box[1] - 4 * cam.u, l.box[2] + 4 * cam.u, l.box[3] + 3 * cam.u, { group: grp, lantern: l.i });
         l.group = grp;
         l.spot = { x: fx, y: fy, s, flame: cam.pd(l.x, flameY + 0.06 * k, d - 0.02)[1], glow: cam.pd(l.x, glowAt, d)[1], top: cam.pd(l.x, top, d)[1], half: half * s };
@@ -309,7 +353,7 @@ const IceArt = (() => {
     function nearFirs(P, L) {
         const { cam } = P, up = cam.kind === 'upright', z0 = L.bankD / cam.zm;
         const at = up ? [[-0.36, 1.0, 6.5], [1.34, 1.04, 6]] : [[-0.07, 1.0, 9.5], [1.06, 0.98, 10], [0.975, 1.12, 5.2]];
-        for (const [frac, zk, h] of at) { const z = z0 * zk * 0.9; P.add(z, () => fir(P, cam.at(frac, z), z, h, { shadow: 1, snow: 0.22, dark: [0.07, 0.13, 0.12] })); }
+        for (const [frac, zk, h] of at) { const z = z0 * zk * 0.9; P.add(z, () => fir(P, cam.at(frac, z), z, h, { shadow: 1, snow: 0.7, dark: [0.11, 0.2, 0.2] })); }
     }
 
     // ---- Everything, far to near -----------------------------------------------------------------
