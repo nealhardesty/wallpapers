@@ -9758,7 +9758,7 @@ All four made the bar (judged in the scene, lit by it):
 - **A raccoon** after dark at 22.6 m, just in front of the porch: it ambles
   to a front window and stands up to look in (Lone Tree's bear plan, scaled),
   its eyes catching the lamplight.
-- **A red squirrel** by day and at dusk at 16 m, bounding in fours, sitting up
+- **A red squirrel** by day and at dusk at 17.5 m, bounding in fours, sitting up
   with its tail curled up its back.
 
 Each comes in from beyond an edge and goes out the far side, on Lone Tree's

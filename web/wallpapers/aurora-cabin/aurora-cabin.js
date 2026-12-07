@@ -748,4 +748,4 @@ class AuroraCabinAnimationManager {
 // The visitors' paths: the depth (m) each walks at. The reindeer along the
 // open ridge's crest, the raccoon just in front of the porch, the fox across
 // the meadow, the squirrel nearer still.
-const AC_PATHS = { reindeer: CabinLogic.RIDGE_Z, raccoon: 22.6, fox: 18.5, squirrel: 16 };
+const AC_PATHS = { reindeer: CabinLogic.RIDGE_Z, raccoon: 22.6, fox: 18.5, squirrel: 17.5 };
