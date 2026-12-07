@@ -150,20 +150,49 @@ class AuroraCabinAnimationManager {
         for (const name of ['land', 'near', 'hills', 'sky']) {
             const L = scene.layers[name];
             if (name === 'sky' && look === 'day') continue;      // a grey sky brushed is only noise
-            scene.gens.push({ L, it: LoneArt.brush(L, { widths: CabinArt.WIDTHS[name].map(w => w * sizeK), seed: this.seed + name.length, tol: name === 'sky' ? 34 : name === 'hills' ? 48 : 58 }) });
+            scene.gens.push({ L, it: LoneArt.brush(L, { widths: CabinArt.WIDTHS[name].map(w => w * sizeK), seed: this.seed + name.length, tol: name === 'sky' ? 34 : name === 'hills' ? 52 : 64, jit: name === 'sky' ? 0.05 : 0.11 }) });
         }
         this.tintScene(scene);
         return scene;
+    }
+    // The weave of the canvas, worked into a brushed layer once: soft-light
+    // grain, its alpha put back as it was.
+    canvasGrain(L) {
+        const c = L.amb; if (!c) return;
+        this.grain = this.grain || LoneArt.grainTile(51);
+        const keep = LoneArt.canvas(c.width, c.height); keep.getContext('2d').drawImage(c, 0, 0);
+        const g = c.getContext('2d');
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'soft-light'; g.globalAlpha = L.name === 'sky' ? 0.12 : 0.2;
+        g.fillStyle = g.createPattern(this.grain, 'repeat'); g.fillRect(0, 0, c.width, c.height);
+        g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(keep, 0, 0);
+        g.restore();
     }
     // The plates' lights in their colours, baked: the lamps amber, the
     // decorations the string lights' own, the aurora's light green.
     tintScene(sc) {
         const land = sc.layers.land;
         sc.warmT = this.tinted(land.warm || land.warmU, CabinLogic.LAMP, sc.warmT);
+        sc.warmCut = this.cut(land.warm || land.warmU, [30, 105, 175], sc.warmCut);
         sc.decoT = land.decoU ? this.tinted(land.decoU, this.pool(), sc.decoT) : null;
+        sc.decoCut = land.decoU && this.warmPalette() ? this.cut(land.decoU, [15, 70, 130], sc.decoCut) : null;
         for (const L of Object.values(sc.layers)) if (L.skyU) L.skyT = this.tinted(L.skyU, CabinLogic.AURORA_LIGHT, L.skyT);
     }
     pool() { return (CabinLogic.PALETTES[this.config.lights] || CabinLogic.PALETTES.warm).pool; }
+    warmPalette() { return this.config.lights === 'warm' || this.config.lights === 'gold'; }
+    // Where a warm light falls the cold light is drowned out: white, less
+    // (plate × rgb), for multiplying over the land before the light is
+    // added, so lamplit snow is gold rather than a pale mix of gold and blue.
+    cut(src, rgb, into) {
+        const t = this.tinted(src, rgb);
+        if (!t) return null;
+        const c = into && into.width === t.width && into.height === t.height ? into : LoneArt.canvas(t.width, t.height), g = c.getContext('2d');
+        g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.globalCompositeOperation = 'difference'; g.drawImage(t, 0, 0);
+        g.globalCompositeOperation = 'destination-in'; g.drawImage(src, 0, 0, c.width, c.height);
+        g.globalCompositeOperation = 'source-over';
+        return c;
+    }
     // A plate × a colour, over black, cut back to the plate's own alpha (Lone Tree's tintLayer).
     tinted(src, rgb, into) {
         if (!src) return null;
@@ -176,7 +205,10 @@ class AuroraCabinAnimationManager {
         return c;
     }
     tintDeco() {
-        for (const sc of [this.scene, this.pending]) if (sc?.layers.land.decoU) sc.decoT = this.tinted(sc.layers.land.decoU, this.pool(), sc.decoT);
+        for (const sc of [this.scene, this.pending]) if (sc?.layers.land.decoU) {
+            sc.decoT = this.tinted(sc.layers.land.decoU, this.pool(), sc.decoT);
+            sc.decoCut = this.warmPalette() ? this.cut(sc.layers.land.decoU, [15, 70, 130], sc.decoCut) : null;
+        }
         this.makeSprites();
         this.dirty = true;
     }
@@ -208,6 +240,13 @@ class AuroraCabinAnimationManager {
         const pts = [[0, 0, 0], [cab.L, 0, 0], [0, cab.D, 0], [0, 0, CabinLogic.cabinRidge(cab)], [cab.L, 0, cab.hw], [0, -2.2, 0], [cab.L, -2.2, 0]].map(([u, v, h]) => { const q = CabinLogic.cabinPoint(cab, u, v, h); return P(q.x, q.y, q.z); });
         this.cabinBox = [Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1])), Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))];
         this.treePx = decor.has('tree') ? { x: P(lay.tree.x, lay.tree.y, lay.tree.z)[0], foot: P(lay.tree.x, lay.tree.y, lay.tree.z)[1], top: P(lay.tree.x, lay.tree.y + lay.tree.h, lay.tree.z)[1] } : null;
+        // Glints in the snow of the foreground: ice crystals catching the light as the eye moves.
+        const dtop = sc.layers.near.top || (() => cam.Hu * 0.95), R = CabinLogic.rng(this.seed * 13 + 5), mix = CabinLogic.mix;
+        this.glints = [];
+        for (let i = 0; i < Math.round(60 * this.density()); i++) {
+            const x = R() * this.W, y0 = cam.hY + (cam.H - cam.hY) * 0.62, y = R() < 0.5 ? mix(y0, dtop(x) - 4, R()) : mix(dtop(x) + 8, cam.H, R());
+            this.glints.push({ x, y, ph: R() * 6.28, rate: 0.3 + R() * 0.9, r: 0.8 + R() * 1.4 });
+        }
         this.curtains = CabinLogic.curtains(this.seed + new Date(this.host.now().getTime() - 12 * 3600e3).getDate(), 3);
         this.makeSprites();
     }
@@ -225,6 +264,7 @@ class AuroraCabinAnimationManager {
         const sm = look.smoke;
         this.puffs = [LoneArt.lerp(sm, [150, 120, 96], 0.35), sm, LoneArt.lerp(sm, look.snow, 0.3)].map((c, i) => CabinArt.smokePuff(48, c, 7 + i));
         this.auroraSprites = [0, 0.5, 1].map(t => CabinArt.auroraSprite(t, 0.6));
+        this.hem = CabinArt.hemSprite(); this.under = CabinArt.hemSprite(true);
     }
     colours() { return (CabinLogic.PALETTES[this.config.lights] || CabinLogic.PALETTES.warm).colours; }
     colourOf(b) { if (b.colour < 0) return '#fff2d6'; const cs = this.colours(); return cs[b.colour % cs.length]; }
@@ -241,7 +281,7 @@ class AuroraCabinAnimationManager {
             if (!sc || sc.done) continue;
             while (sc.gens.length && performance.now() < until) {
                 const g = sc.gens[0], r = g.it.next();
-                if (r.done) { sc.gens.shift(); if (g.L.name === 'land') this.tintScene(sc); if (sc === this.scene) this.dirty = true; }
+                if (r.done) { sc.gens.shift(); this.canvasGrain(g.L); if (g.L.name === 'land') this.tintScene(sc); if (sc === this.scene) this.dirty = true; }
             }
             if (!sc.gens.length) sc.done = true;
             if (sc === this.scene && performance.now() - (this.shownAt || 0) > 300) { this.shownAt = performance.now(); this.dirty = true; }
@@ -310,24 +350,38 @@ class AuroraCabinAnimationManager {
         g.globalCompositeOperation = 'lighter';
         // A broad glow low over the hills, the light of the whole display.
         const glow = g.createLinearGradient(0, h, 0, h * 0.5);
-        glow.addColorStop(0, `rgba(60,200,150,${Math.min(0.2, 0.08 * act)})`); glow.addColorStop(1, 'rgba(40,140,150,0)');
+        glow.addColorStop(0, `rgba(60,200,150,${Math.min(0.12, 0.05 * act)})`); glow.addColorStop(1, 'rgba(40,140,150,0)');
         g.fillStyle = glow; g.fillRect(0, 0, w, h);
-        const n = Math.max(60, Math.round(w / 1.6)), sk = this.surge;
+        const n = Math.max(80, Math.round(w / 1.1)), sk = this.surge, span = CabinLogic.clamp(this.W / (this.H * 1.4), 0.4, 1);
         for (const cu of this.curtains) {
             const spr = this.auroraSprites[Math.min(2, Math.round(cu.teal * 2))];
             let prev = null;
             for (let i = 0; i <= n; i++) {
-                const f = i / n * 1.3 - 0.15, s = CabinLogic.curtainAt(cu, f, tSec, act);
-                const x = s.x * w;
+                // A narrow (portrait) screen sees the middle of the display, not all of it squeezed in.
+                const f = 0.5 + (i / n * 1.3 - 0.65) * span, s = CabinLogic.curtainAt(cu, f, tSec, act);
+                const x = (0.5 + (s.x - 0.5) / span) * w;
                 if (prev) {
                     const spacing = Math.max(0.5, Math.abs(x - prev.x)), nominal = w * 1.3 / n;
-                    const focus = 1 + 2.2 * sk.local * Math.exp(-Math.pow((f - sk.f) / 0.1, 2));
+                    const focus = 1 + 2.2 * sk.local * Math.exp(-Math.pow(((f - 0.5) / span + 0.5 - sk.f) / 0.1, 2));
                     let a = s.b * Math.min(nominal / spacing, 3.5) * (0.5 + 1.2 * act) * focus;
                     if (a > 0.004 && x > -8 && x < w + 8) {
                         const yb = h * (1 - s.lo), yt = h * (1 - Math.min(1.4, s.hi));
                         const reps = a > 1 ? Math.min(3, Math.ceil(a)) : 1;
+                        // Rays lean in toward the zenith overhead (perspective along the field lines).
+                        const xc = (x + prev.x) / 2, kx = (xc / w - 0.5) * 0.4;
+                        g.setTransform(1, 0, kx, 1, -kx * yb, 0);
                         g.globalAlpha = Math.min(1, a / reps);
-                        for (let r = 0; r < reps; r++) g.drawImage(spr, (x + prev.x) / 2 - spacing, yt, spacing * 2, yb - yt);
+                        for (let r = 0; r < reps; r++) g.drawImage(spr, xc - spacing * 0.75, yt, spacing * 1.5, yb - yt);
+                        g.setTransform(1, 0, 0, 1, 0, 0);
+                    }
+                    // The hem: brighter and steadier than the rays above it.
+                    const hb = Math.pow(Math.max(0, s.b), 0.45) * Math.min(nominal / spacing, 3) * (0.35 + 0.6 * act) * focus;
+                    if (hb > 0.01 && x > -8 && x < w + 8) {
+                        const yb = h * (1 - s.lo), hh = Math.max(3, h * 0.06);
+                        g.globalAlpha = Math.min(1, hb);
+                        g.drawImage(this.hem, (x + prev.x) / 2 - spacing, yb - hh * 0.94, spacing * 2, hh);
+                        g.globalAlpha = Math.min(1, hb * 0.6);
+                        g.drawImage(this.under, (x + prev.x) / 2 - spacing * 1.5, yb - hh * 0.1, spacing * 3, hh * 2.5);
                     }
                 }
                 prev = { x };
@@ -429,7 +483,7 @@ class AuroraCabinAnimationManager {
 
     // ---- Smoke ----------------------------------------------------------------------------------
 
-    puff(age = 0) { return { x: (Math.random() - 0.5) * 0.15, y: 0, age, seed: Math.random() * 100, life: 9 + Math.random() * 5, r: 0.2, a: 0, tone: Math.random() }; }
+    puff(age = 0) { return { x: (Math.random() - 0.5) * 0.15, y: -0.25, age, seed: Math.random() * 100, life: 9 + Math.random() * 5, r: 0.2, a: 0, tone: Math.random() }; }
     stepSmoke(dt) {
         if (this.host.reducedMotion) return;
         const want = 7 * (0.5 + 0.5 * this.density());
@@ -463,7 +517,7 @@ class AuroraCabinAnimationManager {
     callReindeer() {
         if (this.animals.length) return '🦌 Someone is already about';
         this.callAnimal('reindeer');
-        return '🦌 Reindeer on the ridge';
+        return '🦌 Reindeer crossing by the lake';
     }
     stepAnimals(dt) {
         const thumb = this.host.params.thumb, ok = this.config.animals !== 'off' && !thumb && !this.host.reducedMotion;
@@ -490,21 +544,17 @@ class AuroraCabinAnimationManager {
         warm *= house;
         if (this.lantern) { const q = CabinArt.lanternAt(cab, sc.lay.ops), d = Math.hypot(a.x - q.x, a.z - q.z); warm += 0.4 / (1 + d * d / 5) * this.decoLevel(); }
         return {
-            amb: look.snow.map(v => v / 215), warm: Math.min(1, warm), warmTint: CabinLogic.LAMP.map(v => v / 255), aurora: Math.min(1, act), auroraTint: CabinLogic.AURORA_LIGHT.map(v => v / 255),
-            toward: Math.sign(cab.x - a.x) || 1, coolRim: `rgb(${look.snowLit.map(v => Math.round(Math.min(255, v * 1.15))).join(',')})`, day: sc.look === 'day',
+            amb: look.snow.map(v => v / 215), warm: Math.min(1, warm), warmTint: CabinLogic.LAMP.map(v => v / 255), aurora: Math.min(1, act) * 0.22, auroraTint: CabinLogic.AURORA_LIGHT.map(v => v / 255),
+            toward: Math.sign(cab.x - a.x) || 1, coolRim: `rgb(${look.snowLit.map(v => Math.round(Math.min(255, v * 0.95))).join(',')})`, day: sc.look === 'day',
             eyeShine: a.kind === 'raccoon' ? Math.min(1, warm * 1.6) : 0,
         };
     }
-    // The ground under a visitor (screen y): the crest for the reindeer, else the snow.
-    footY(a) {
-        const cam = this.scene.cam;
-        if (a.kind === 'reindeer') return CabinLogic.crestPx(cam, CabinLogic.sx(cam, a.x, a.z), this.scene.lay.seed) + 1;
-        return CabinLogic.groundY(cam, a.x, a.z);
-    }
+    // The ground under a visitor (screen y).
+    footY(a) { return CabinLogic.groundY(this.scene.cam, a.x, a.z); }
     // One visitor, cut by everything nearer than its path, out of its own sprite.
     drawAnimal(g, a, act, house) {
         const sc = this.scene, cam = sc.cam, dpr = this.dpr, W = this.W, H = this.H;
-        const pan = this.pan(a.kind === 'reindeer' ? 'hills' : 'land'), panMask = this.pan('land');
+        const pan = this.pan('land'), panMask = pan;
         const s = cam.fpx / a.z, ax = CabinLogic.sx(cam, a.x, a.z) + pan, ay = this.footY(a);
         const sp = CabinAnimals.sprite(a, s, dpr, this.lightAt(a, act, house));
         const x0 = ax - sp.ox / dpr, y0 = ay - sp.oy / dpr, w = sp.W / dpr, h = sp.H / dpr;
@@ -516,7 +566,7 @@ class AuroraCabinAnimationManager {
         const bw = bx1 - bx, bh = by1 - by, B = this.beast, bg = B.getContext('2d');
         bg.setTransform(1, 0, 0, 1, 0, 0); bg.globalAlpha = 1; bg.globalCompositeOperation = 'source-over';
         bg.clearRect(bx * dpr, by * dpr, bw * dpr, bh * dpr);
-        const tilt = a.kind === 'reindeer' ? 0 : Math.atan2(CabinLogic.groundY(cam, a.x + 0.5, a.z) - CabinLogic.groundY(cam, a.x - 0.5, a.z), s);
+        const tilt = Math.atan2(CabinLogic.groundY(cam, a.x + 0.5, a.z) - CabinLogic.groundY(cam, a.x - 0.5, a.z), s);
         bg.translate(ax * dpr, ay * dpr); bg.rotate(tilt * 0.6);
         bg.drawImage(sp.c, 0, 0, sp.W, sp.H, -sp.ox, -sp.oy, sp.W, sp.H);
         bg.setTransform(1, 0, 0, 1, 0, 0);
@@ -534,8 +584,7 @@ class AuroraCabinAnimationManager {
             if ((p.kind === 'reindeer') !== far) continue;
             const f = 1 - p.age / this.printFill;
             g.globalAlpha = Math.max(0, f * f) * 0.75;
-            const pan = this.pan(far ? 'hills' : 'land'), x = CabinLogic.sx(cam, p.x, p.z) + pan;
-            const y = far ? CabinLogic.crestPx(cam, x - pan, sc.lay.seed) + 1.5 : CabinLogic.groundY(cam, p.x, p.z);
+            const x = CabinLogic.sx(cam, p.x, p.z) + this.pan('land'), y = CabinLogic.groundY(cam, p.x, p.z);
             CabinAnimals.drawPrint(g, p, x, y, cam.fpx / p.z);
         }
         g.globalAlpha = 1; g.setTransform(1, 0, 0, 1, 0, 0);
@@ -597,7 +646,7 @@ class AuroraCabinAnimationManager {
         this.last = { house, deco, act, scroll: this.scroll };
         this.dirty = false;
         this.stats.composites++;
-        const dpr = this.dpr, wash = Math.min(1, act * 0.42);
+        const dpr = this.dpr, wash = Math.min(1, act * 0.3);
         const put = (g, L, src, name, alpha = 1, box = false) => {
             if (!src || alpha <= 0.002) return;
             const pan = this.pan(name);
@@ -614,14 +663,18 @@ class AuroraCabinAnimationManager {
         put(g, hills, hills.amb || hills.ambU, 'hills');
         g.globalCompositeOperation = 'lighter'; put(g, hills, hills.skyT, 'hills', wash); g.globalCompositeOperation = 'source-over';
         put(g, land, land.amb || land.ambU, 'land');
+        g.globalCompositeOperation = 'multiply';
+        put(g, land, sc.warmCut, 'land', house, true);
+        put(g, land, sc.decoCut, 'land', deco, true);
         g.globalCompositeOperation = 'lighter';
         put(g, land, sc.warmT, 'land', house, true);
-        put(g, land, sc.decoT, 'land', deco * 0.8, true);
+        put(g, land, sc.warmT, 'land', house * 0.3, true);
+        put(g, land, sc.decoT, 'land', deco * 0.85, true);
         put(g, land, land.skyT, 'land', wash);
         g.globalCompositeOperation = 'source-over';
         g = reset(this.nearC, false);
         put(g, near, near.amb || near.ambU, 'near');
-        g.globalCompositeOperation = 'lighter'; put(g, near, near.skyT, 'near', wash * 0.9); g.globalCompositeOperation = 'source-over';
+        g.globalCompositeOperation = 'lighter'; put(g, near, near.skyT, 'near', wash * 0.6); g.globalCompositeOperation = 'source-over';
     }
 
     draw(dt, house, deco, act) {
@@ -699,7 +752,7 @@ class AuroraCabinAnimationManager {
             const r = p.r * cs * 1.3, x = ch.px[0] + panL + p.x * cs, y = ch.px[1] - p.y * cs;
             if (x < -r || x > W + r || y < -r) continue;
             const tone = p.y < 0.8 && house > 0.3 ? 0 : p.y > 5 ? 2 : 1;
-            g.globalAlpha = Math.min(1, p.a * smokeA);
+            g.globalAlpha = Math.min(1, p.a * smokeA * (1 + 1.6 * Math.exp(-p.age / 1.4)));      // dense as it leaves the flue
             g.drawImage(this.puffs[tone], (x - r) * dpr, (y - r) * dpr, r * 2 * dpr, r * 2 * dpr);
         }
         if (act > 0.15) {
@@ -716,6 +769,17 @@ class AuroraCabinAnimationManager {
         this.drawPrints(g, false);
         for (const a of this.animals) if (a.kind !== 'reindeer' && !a.done) this.drawAnimal(g, a, act, house);
         g.drawImage(this.nearC, 0, 0);
+        // Glints in the near snow, each a brief sparkle now and then.
+        if (!this.host.reducedMotion) {
+            g.globalCompositeOperation = 'lighter';
+            const k = sc.look === 'day' ? 0.45 : 0.8, pn = this.pan('near');
+            for (const p of this.glints) {
+                const v = Math.sin(this.t * p.rate + p.ph); if (v < 0.93) continue;
+                const a = Math.pow((v - 0.93) / 0.07, 2) * k, r = p.r * 2.2;
+                g.globalAlpha = a; g.drawImage(this.flakeSprite, (p.x + pn - r) * dpr, (p.y - r) * dpr, r * 2 * dpr, r * 2 * dpr);
+            }
+            g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        }
         if (this.fade) { g.globalAlpha = 1 - CabinLogic.smooth(this.fade.t / this.fade.dur); g.drawImage(this.fade.from, 0, 0); g.globalAlpha = 1; }
         // Falling snow, the near flakes big and soft.
         g.globalCompositeOperation = sc.look === 'day' ? 'source-over' : 'screen';
@@ -748,4 +812,4 @@ class AuroraCabinAnimationManager {
 // The visitors' paths: the depth (m) each walks at. The reindeer along the
 // open ridge's crest, the raccoon just in front of the porch, the fox across
 // the meadow, the squirrel nearer still.
-const AC_PATHS = { reindeer: CabinLogic.RIDGE_Z, raccoon: 22.6, fox: 18.5, squirrel: 17.5 };
+const AC_PATHS = { reindeer: 40, raccoon: 22.6, fox: 18.5, squirrel: 17.5 };

@@ -1693,7 +1693,7 @@ const STAGE_CHECKS = {
         if (!await stageWith('aurora-cabin', { configVersion: 1, sky: 'night', animals: 'off', decorations: 'none', festive: false }, '&seed=7&date=2026-12-24T21:00')) return record('no boot');
         if ((await st()).festive) record('Christmas Eve with it switched off');
         return true;
-    }], ['reindeer on the ridge, a fox, a raccoon, a squirrel: in at an edge, masked by what is nearer, prints, out the far side', async () => {
+    }], ['reindeer crossing by the lake, a fox, a raccoon, a squirrel: in at an edge, masked by what is nearer, prints, out the far side', async () => {
         const st = () => evaluate('JSON.parse(JSON.stringify(WP.stage.manager.debugState()))');
         await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
         for (const [kind, look] of [['reindeer', 'night'], ['fox', 'night'], ['raccoon', 'night'], ['squirrel', 'day']]) {

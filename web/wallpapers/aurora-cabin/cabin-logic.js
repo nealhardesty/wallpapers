@@ -122,7 +122,7 @@ const CabinLogic = (() => {
     // behind the cabin. The seed rolls it.
     function crestRise(cam, f, seed = 1) {
         const p = seed * 0.37;
-        const left = 0.2 + 0.035 * Math.sin(f * 6.1 + p) + 0.018 * Math.sin(f * 15.3 + p * 3) + 0.008 * Math.sin(f * 37 + p * 5);
+        const left = 0.15 + 0.03 * Math.sin(f * 6.1 + p) + 0.018 * Math.sin(f * 15.3 + p * 3) + 0.008 * Math.sin(f * 37 + p * 5);
         const env = 1 - 0.62 * smooth((f - 0.28) / 0.34);
         return Math.max(0.035, left * env);
     }
@@ -344,11 +344,11 @@ const CabinLogic = (() => {
         for (let i = 0; i < n; i++) {
             const depth = n === 1 ? 0.4 : i / (n - 1);                 // 0 far, 1 near
             list.push({
-                depth, base: mix(0.62, 0.42, depth) + (R() - 0.5) * 0.08, // the lower border, as a share of the sky above the horizon
+                depth, base: mix(0.5, 0.36, depth) + (R() - 0.5) * 0.08, // the lower border, as a share of the sky above the horizon
                 arcC: 0.2 + R() * 0.6, arcA: (0.35 + R() * 0.5) * (R() < 0.5 ? 1 : -0.6), tilt: (R() - 0.5) * 0.3,
                 tall: mix(0.22, 0.42, depth) * (0.85 + R() * 0.3),
-                foldF: 1.4 + R() * 1.6, foldA: 0.04 + R() * 0.05, bowA: (R() - 0.5) * 0.25,
-                drift: (R() < 0.5 ? -1 : 1) * (0.006 + R() * 0.01), phase: R() * 50, seed: R() * 90, rayF: 26 + R() * 22,
+                foldF: 1.6 + R() * 1.8, foldA: 0.08 + R() * 0.07, bowA: (R() - 0.5) * 0.25,
+                drift: (R() < 0.5 ? -1 : 1) * (0.006 + R() * 0.01), phase: R() * 50, seed: R() * 90, rayF: 40 + R() * 30,
                 teal: R() * 0.8, weight: i === 0 ? 0.5 : mix(0.75, 1, depth), span: [-0.2 + R() * 0.45, 0.6 + R() * 0.55],
             });
         }
@@ -363,15 +363,15 @@ const CabinLogic = (() => {
     // the caller works that out from neighbouring x.
     function curtainAt(c, f, t, act) {
         const k = 0.5 + 0.8 * act, u = f * c.foldF + c.phase + t * c.drift;
-        const fold = (fbm(u, c.seed + t * 0.015 * k, 3) - 0.5) * 2;
+        const fold = (fbm(u, c.seed + t * 0.028 * k, 3) - 0.5) * 2;
         const x = f + fold * c.foldA * (0.6 + 0.8 * act) + c.bowA * (f - 0.5) * (f - 0.5);
         const rays = fbm(f * c.rayF + c.seed, t * 0.06 * k + c.phase, 2), fine = noise2(f * c.rayF * 2.3, t * 0.11 * k + c.seed);
         const bundle = smooth((fbm(f * 2.6 + c.seed * 2, t * 0.012, 2) - 0.32) / 0.4);
-        const filament = clamp((0.65 * rays + 0.35 * fine - 0.3) / 0.5);
+        const filament = clamp((0.55 * rays + 0.45 * fine - 0.28) / 0.5);
         const b = Math.pow(filament, 1.2 + 1.4 * act) * bundle
             * smooth((f - c.span[0]) / 0.15) * smooth((c.span[1] - f) / 0.15);
         const festoon = fbm(f * 3.5 + c.seed, t * 0.03, 2) - 0.5;
-        const lo = c.base + c.arcA * 0.6 * (f - c.arcC) * (f - c.arcC) + c.tilt * (f - 0.5) + 0.12 * festoon + 0.1 * Math.sin(f * 4.1 + c.seed + t * 0.004) - act * 0.03;
+        const lo = c.base + c.arcA * 0.6 * (f - c.arcC) * (f - c.arcC) + c.tilt * (f - 0.5) + 0.12 * festoon + 0.1 * Math.sin(f * 4.1 + c.seed + t * 0.004) + 0.025 * (noise2(f * 30 + c.seed, t * 0.05) - 0.5) - act * 0.03;
         const hi = lo + c.tall * (0.55 + 0.7 * rays) * (0.8 + 0.4 * act);
         return { x, lo: Math.max(0.03, lo), hi, b: b * c.weight };
     }
@@ -379,8 +379,8 @@ const CabinLogic = (() => {
     // oxygen green, teal, a blue-teal top and, on strong nights, a faint
     // violet-blue fringe. Never the pink lower border: the owner's rule.
     function auroraProfile(teal = 0, act = 0.5) {
-        const g = [[0, [170, 255, 205], 0], [0.025, [175, 255, 210], 0.75], [0.07, [95, 250, 160], 0.95], [0.2, [70, 232, 150], 0.72],
-            [0.38, [52, 210, 165], 0.45], [0.58, [48, 182, 186], 0.24], [0.78, [62, 140, 205], 0.1], [0.92, [96, 112, 210], 0.03 + 0.05 * clamp(act - 0.6, 0, 1)], [1, [96, 112, 210], 0]];
+        const g = [[0, [200, 255, 220], 0], [0.012, [205, 255, 222], 1], [0.04, [125, 255, 178], 1], [0.12, [82, 242, 156], 0.68], [0.28, [58, 216, 160], 0.4],
+            [0.5, [48, 186, 182], 0.18], [0.72, [60, 145, 202], 0.07], [0.9, [96, 112, 210], 0.02 + 0.04 * clamp(act - 0.6, 0, 1)], [1, [96, 112, 210], 0]];
         return g.map(([v, c, a]) => [v, [mix(c[0], c[0] * 0.55, teal * 0.6), c[1], mix(c[2], Math.min(255, c[2] * 1.25 + 20), teal)], a]);
     }
     // The aurora's light on the snow (a colour to tint the snow's sky-facing light).
@@ -398,7 +398,7 @@ const CabinLogic = (() => {
         p.y += rise * dt;
         p.r = 0.14 + 0.1 * p.age + 0.006 * p.age * p.age;
         const life = p.life;
-        p.a = smooth(p.age / 0.6) * (1 - smooth((p.age - life * 0.35) / (life * 0.65)));
+        p.a = smooth(p.age / 0.12) * (1 - smooth((p.age - life * 0.35) / (life * 0.65)));
         return p.age < life;
     }
 

@@ -175,30 +175,54 @@ const CabinArt = (() => {
     // its top catching the aurora from behind.
     function paintHills(L, ctx) {
         const { cam, lay, look } = ctx, g = L.gA, gS = L.gS, W = cam.W, Hu = cam.Hu, hY = cam.hY, x0 = L.x0, x1 = L.x0 + L.w, bot = L.y0 + L.h;
-        const ranges = [{ z: 9000, top: 0.2, f: [2.3, 5.1, 11.7], a: [0.5, 0.3, 0.2] }, { z: 4200, top: 0.13, f: [3.1, 7.3, 15.1], a: [0.55, 0.3, 0.15] }];
+        // The far ranges: snow-covered peaks in the moonlight, two ranks, the
+        // farther hazier. Each is modelled from a height field (ridged noise
+        // stretched downslope, so gullies and spurs run from the crests),
+        // lit on the faces toward the moon, rock showing where it's steep
+        // high up, the crests catching the light, the feet lost in haze;
+        // painted small and laid in, then brushed with everything else.
+        const ranges = [{ z: 9000, top: 0.3, f: [2.1, 4.7, 10.3], a: [0.5, 0.32, 0.18], hz: 0.55 }, { z: 4200, top: 0.2, f: [2.9, 6.6, 14.1], a: [0.55, 0.3, 0.15], hz: 0.38 }];
+        const airC = look.cloud ? look.haze : lerp(look.sky[2], look.snowLit, 0.5);
         ctx.skyTop = hY;
         for (const [i, r] of ranges.entries()) {
-            const R = rng(lay.seed * 13 + i * 101), hz = clamp(haze(look, r.z) * 1.05, 0, 0.94), p = R() * 10;
-            const yAt = x => { const f = x / W; let v = 0; for (let k = 0; k < 3; k++) v += r.a[k] * Math.abs(Math.sin(f * r.f[k] + p * (k + 1))); return hY - Hu * r.top * (0.25 + 0.75 * v); };
-            const snowC = lerp(lerp(look.snow, look.snowLit, 0.4), look.haze, hz), shadeC = lerp(look.shadow, look.haze, hz * 0.92);
+            const R = rng(lay.seed * 13 + i * 101), p = R() * 10, jag = R() * 50;
+            const yAt = x => { const f = x / W; let v = 0; for (let k = 0; k < 3; k++) v += r.a[k] * Math.abs(Math.sin(f * r.f[k] + p * (k + 1))); v += 0.06 * (C.fbm(f * 40 + jag, 1.5, 3) - 0.5); return hY - Hu * r.top * (0.22 + 0.78 * v); };
+            const top = hY - Hu * r.top * 1.05;
             const body = new Path2D(); body.moveTo(x0, bot);
-            for (let x = x0; x <= x1 + 4; x += 4) body.lineTo(x, yAt(x));
+            for (let x = x0; x <= x1 + 3; x += 3) body.lineTo(x, yAt(x));
             body.lineTo(x1, bot); body.closePath();
-            g.fillStyle = css(snowC); g.fill(body);
-            gS.fillStyle = grey(0.3 * (1 - hz)); gS.fill(body);
-            ctx.skyTop = Math.min(ctx.skyTop, ...[x0, (x0 + x1) / 2, x1].map(yAt));
-            // Faces away from the moon in shade, gullies running down from the crests.
-            g.save(); g.clip(body);
-            for (let x = x0; x < x1; x += 3 + R() * 9) {
-                const y = yAt(x), slope = yAt(x + 3) - y, h = Hu * (0.03 + R() * 0.08);
-                const shade = slope * ctx.moonSide > 0;
-                g.strokeStyle = css(shade ? shadeC : lerp(snowC, look.snowLit, 0.15), shade ? 0.55 : 0.25);
-                g.lineWidth = 1 + R() * 3;
-                g.beginPath(); g.moveTo(x, y + 1); g.quadraticCurveTo(x + (R() - 0.5) * 8, y + h * 0.5, x + (R() - 0.5) * 14, y + h); g.stroke();
+            const litC = lerp(lerp(look.snowLit, WHITE, 0.15), airC, r.hz * 0.6), shadeC = lerp(lerp(look.shadow, look.snow, 0.5), airC, 0.3 + r.hz * 0.5), rockC = lerp(scale(look.trunk, 1.4), airC, r.hz * 0.85);
+            // The height field, painted at half size.
+            const k = 0.5, tw = Math.ceil((x1 - x0) * k * L.ps), th = Math.ceil((bot - top) * k * L.ps), tex = canvas(tw, th), tg = tex.getContext('2d'), img = tg.createImageData(tw, th), d8 = img.data;
+            const field = (f, d) => 1 - Math.abs(2 * C.fbm(f * 26 + p, d * 2.2 + i * 7, 4) - 1);
+            for (let ty = 0; ty < th; ty++) for (let tx = 0; tx < tw; tx++) {
+                const x = x0 + tx / (k * L.ps), y = top + ty / (k * L.ps), cy = yAt(x);
+                if (y < cy - 1) continue;
+                const f = x / W, d = clamp((y - cy) / (Hu * r.top), 0, 1.4);
+                const face = clamp((yAt(x + 8) - yAt(x - 8)) / 16 * 3, -1, 1) * (1 - 0.6 * d);
+                const gx = (field(f + 0.002, d) - field(f - 0.002, d)) * 4;
+                let lit = clamp(0.55 + (gx * 0.8 - face * 0.9) * ctx.moonSide * -1, 0, 1);
+                lit = smooth(lit);
+                const ridged = field(f, d);
+                let col = lerp(shadeC, litC, lit);
+                // Rock: high, steep, where the gullies are scoured.
+                const rock = d < 0.55 && ridged < 0.3 + 0.15 * Math.abs(face) ? smooth((0.55 - d) / 0.3) * 0.7 : 0;
+                if (rock) col = lerp(col, rockC, rock * (0.5 + 0.5 * (1 - lit)));
+                // Crests catch the light; the feet go into the air.
+                if (d < 0.04 && lit > 0.4) col = lerp(col, WHITE, 0.18 * (1 - d / 0.04) * (1 - r.hz));
+                col = lerp(col, airC, clamp(0.1 + 0.55 * smooth((d - 0.4) / 0.8), 0, 0.7));
+                const o = (ty * tw + tx) * 4;
+                d8[o] = col[0]; d8[o + 1] = col[1]; d8[o + 2] = col[2]; d8[o + 3] = 255;
             }
-            g.fillStyle = lin(g, 0, hY - Hu * r.top, 0, bot, [[0, css(look.haze, 0)], [1, css(lerp(look.haze, look.shadow, 0.3), 0.55)]]);
-            g.fillRect(x0, hY - Hu * 0.3, x1 - x0, bot);
+            tg.putImageData(img, 0, 0);
+            g.save(); g.clip(body); g.imageSmoothingQuality = 'high';
+            g.drawImage(tex, x0, top, x1 - x0, bot - top);
             g.restore();
+            // The aurora's light on the upper slopes.
+            gS.save(); gS.clip(body);
+            gS.fillStyle = lin(gS, 0, top, 0, bot, [[0, grey(0.7 * (1 - r.hz * 0.5))], [0.5, grey(0.25)], [1, grey(0.08)]]);
+            gS.fillRect(x0, top, x1 - x0, bot - top); gS.restore();
+            ctx.skyTop = Math.min(ctx.skyTop, ...[x0, (x0 + x1) / 2, x1].map(yAt));
         }
         // Wooded hills behind the cabin: rolling, dark with spruce in ranks, snowy glades.
         const R = rng(lay.seed * 17 + 5), hz = haze(look, 600) * 0.95;
@@ -328,12 +352,12 @@ const CabinArt = (() => {
                 gA.fillStyle = css(col, alpha); gA.fill(quad);
                 // The lights' plates end at their box: fade to nothing before it.
                 const edge = gW ? smooth(Math.min(px - L.wx0, L.wx0 + L.ww - px, p[0][1] - L.wy0, L.wy0 + L.wh - p[0][1]) / 70) : 0;
-                if (gW) {
+                if (gW && alpha === 1) {          // (bare ice: no plate, so the lights leave it see-through)
                     let w = 0;
                     for (const q of wins) { const d = Math.hypot(xm - q.x, zm - q.z); w += 0.14 / (1 + d * d / 5); }
                     w *= edge; gW.fillStyle = w > 0.004 ? grey(w) : BLACK; gW.fill(quad);
                 }
-                if (gD) {
+                if (gD && alpha === 1) {
                     let w = 0;
                     if (deco.has('eaves') || deco.has('porch')) { const d = Math.hypot(xm - eaveMid.x, (zm - eaveMid.z) * 1.6); w += (deco.has('eaves') ? 0.16 : 0.1) / (1 + d * d / 9); }
                     w *= edge; gD.fillStyle = w > 0.004 ? grey(w) : BLACK; gD.fill(quad);
@@ -405,7 +429,7 @@ const CabinArt = (() => {
                 const sp = q.map(p => C.project(cam, p.x, p.y, p.z));
                 const near = [(sp[0][0] + sp[1][0]) / 2, (sp[0][1] + sp[1][1]) / 2], far = [(sp[2][0] + sp[3][0]) / 2, (sp[2][1] + sp[3][1]) / 2];
                 const dn = Math.hypot(q[0].x - S.x, q[0].z - S.z), df = Math.hypot(q[2].x - S.x, q[2].z - S.z);
-                const fall = d => clamp(0.6 / (1 + Math.pow(d / 3.4, 2)), 0, 0.6);
+                const fall = d => clamp(0.8 / (1 + Math.pow(d / 3.6, 2)), 0, 0.8);
                 g.fillStyle = lin(g, near[0], near[1], far[0], far[1], [[0, grey(fall(dn))], [1, grey(fall(df) * 0.8)]]);
                 g.fill(poly(sp));
             }
@@ -490,7 +514,8 @@ const CabinArt = (() => {
         const bulbs = lay.treeBulbs.filter(b => !b.star).map(b => { const [x, y] = C.project(cam, b.x, b.y, b.z); return { dx: x - px, dy: y - py, front: b.front, rp: cam.fpx * 0.36 / b.z }; });
         // paintFir lights its warm plate; here that is the decorations' plate.
         const proxy = { gA: L.gA, gW: L.gD, ps: L.ps, wx0: L.wx0, wy0: L.wy0, ww: L.ww, wh: L.wh };
-        const S = paintFir(proxy, { seed: lay.seed * 3 + 11 }, px, py + 1, hp, wp, look, { warm: 0.3, side: 0, moonSide: ctx.moonSide }, { hero: true, bulbs, snow: 0.9 });
+        const rich = { ...look, green: lerp(look.green, [8, 34, 20], 0.75), greenLit: lerp(look.greenLit, [30, 74, 40], 0.75) };
+        const S = paintFir(proxy, { seed: lay.seed * 3 + 11 }, px, py + 1, hp, wp, rich, { warm: 0.16, side: 0, moonSide: ctx.moonSide }, { hero: true, bulbs, snow: 0.9 });
         for (const [g, snow] of [[L.gW, BLACK], [L.gS, grey(0.4)]]) { if (!g) continue; g.save(); g.translate(px, py + 1); g.fillStyle = BLACK; g.fill(S.trunk); g.fill(S.body); g.fillStyle = snow; g.fill(S.snow); g.restore(); }
         occlude(ctx, T.z, g => { g.translate(px, py + 1); g.fill(S.body); g.fill(S.snow); g.fill(S.trunk); });
         fill(L, ellipse(px, py + 1, wp * 0.42, wp * 0.08), css(lerp(look.snow, look.snowLit, 0.45)), null, null, grey(0.6));
@@ -547,10 +572,10 @@ const CabinArt = (() => {
         porch(L, ctx, P, s, R);
         // The roof: the steep part, then the porch's cat-slide, then the end
         // seen at the gable with its snow, the icicles, the chimney.
-        const ts = 0.42;
+        const ts = 0.55;
         const steep = poly([P(-0.42, 0, hw + ts * 0.7), P(Lc + 0.42, 0, hw + ts * 0.7), P(Lc + 0.42, D / 2, ridge + ts), P(-0.42, D / 2, ridge + ts)]);
         const topY = P(Lc / 2, D / 2, ridge + ts)[1], botY = P(Lc / 2, 0, hw)[1];
-        fill(L, steep, lin(gA, 0, topY, 0, botY, [[0, css(lerp(look.snow, look.snowLit, 0.75))], [1, css(lerp(look.snow, look.shadow, 0.15))]]), grey(0.02), BLACK, grey(0.38));
+        fill(L, steep, lin(gA, 0, topY, 0, botY, [[0, css(lerp(look.snow, look.snowLit, 0.75))], [1, css(lerp(look.snow, look.shadow, 0.15))]]), grey(0.02), BLACK, grey(0.28));
         occ(steep, cab.z + 1);
         roofSnowTexture(L, ctx, steep, P, R, [0, D / 2], hw, ridge, ts);
         if (o.morning) roofTracks(L, ctx, P);
@@ -778,12 +803,37 @@ const CabinArt = (() => {
     // The snow on the steep roof: soft swells, a slumped band where it has crept.
     function roofSnowTexture(L, ctx, steep, P, R, [v0, v1], hw, ridge, ts) {
         const { look } = ctx, g = L.gA, Lc = ctx.cam.cabin.L;
-        g.save(); g.clip(steep);
-        for (let i = 0; i < 26; i++) {
-            const u = R() * Lc, t = R(), [x, y] = P(u, mix(v0, v1, t), mix(hw, ridge, t) + ts), r = Math.abs(P(0, 0, 0)[0] - P(0.8 + R() * 1.6, 0, 0)[0]);
-            g.fillStyle = css(R() < 0.6 ? lerp(look.snowLit, WHITE, 0.1) : lerp(look.snow, look.shadow, 0.2), 0.2);
-            g.beginPath(); g.ellipse(x, y, r, r * 0.22, 0, 0, TAU); g.fill();
+        const at = (u, t) => P(u, mix(v0, v1, t), mix(hw, ridge, t) + ts);       // t: 0 the eave, 1 the ridge
+        const px = Math.abs(P(0, 0, 0)[0] - P(1, 0, 0)[0]);                     // px per metre along the roof
+        g.save(); g.clip(steep); g.lineCap = 'round';
+        // Soft swells in the load, lit on top, shaded under.
+        for (let i = 0; i < 18; i++) {
+            const u = R() * Lc, t = 0.1 + R() * 0.8, [x, y] = at(u, t), r = px * (1 + R() * 1.8);
+            for (const [dy, c, a] of [[r * 0.12, lerp(look.snow, look.shadow, 0.35), 0.22], [-r * 0.06, lerp(look.snowLit, WHITE, 0.1), 0.2]]) {
+                const gr = g.createRadialGradient(x, y + dy, 0, x, y + dy, r);
+                gr.addColorStop(0, css(c, a)); gr.addColorStop(1, css(c, 0));
+                g.save(); g.translate(x, y + dy); g.scale(1, 0.3); g.translate(-x, -y - dy); g.fillStyle = gr; g.fillRect(x - r, y + dy - r, r * 2, r * 2); g.restore();
+            }
         }
+        // Brushwork down the fall line, cooler toward the ridge.
+        for (let i = 0; i < 260; i++) {
+            const u = R() * Lc, t = R(), t2 = Math.max(0, t - 0.05 - R() * 0.12), A = at(u, t), B = at(u + (R() - 0.5) * 0.15, t2);
+            g.strokeStyle = css(lerp(lerp(look.snowLit, look.snow, t * 0.8), R() < 0.5 ? WHITE : look.shadow, R() * 0.25), 0.22 + R() * 0.15);
+            g.lineWidth = Math.max(0.8, px * (0.05 + R() * 0.1));
+            g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke();
+        }
+        // Wind-scoured patches near the ridge, the shakes showing through.
+        for (let i = 0; i < 5; i++) {
+            const u = 0.6 + R() * (Lc - 1.6), t = 0.7 + R() * 0.25, w = 0.6 + R() * 1.4, [x, y] = at(u, t), [xb, yb] = at(u + w, t);
+            g.strokeStyle = css(lerp(look.snow, look.shadow, 0.5), 0.35); g.lineWidth = Math.max(1.2, px * 0.12);
+            g.beginPath(); g.moveTo(x, y); g.lineTo(xb, yb); g.stroke();
+            g.strokeStyle = css(scale(look.trunk, 1.2), 0.5); g.lineWidth = Math.max(0.6, px * 0.03);
+            for (let k = 0; k < 3; k++) { const [sx, sy] = at(u + w * (0.15 + k * 0.3), t); g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + px * 0.25, sy); g.stroke(); }
+        }
+        // Darker toward the ridge (the load faces the sky less steeply there).
+        const [, yr] = at(Lc / 2, 1), [, ye] = at(Lc / 2, 0);
+        g.fillStyle = lin(g, 0, yr, 0, ye, [[0, css(look.shadow, 0.28)], [0.5, css(look.shadow, 0.06)], [1, css(look.shadow, 0)]]);
+        g.fill(steep);
         g.restore();
     }
     // Christmas morning: a runner's two lines and hoofprints across the roof's snow by the chimney.
@@ -893,30 +943,44 @@ const CabinArt = (() => {
     // side we half see.
     function paintNear(L, ctx) {
         const { cam, lay, look } = ctx, g = L.gA, W = cam.W, H = cam.H, Hu = cam.Hu, R = rng(lay.seed * 5 + 9), x0 = L.x0, x1 = L.x0 + L.w;
-        const base = Hu * (cam.portrait ? 0.96 : 0.93);
+        const base = Hu * (cam.portrait ? 0.96 : 0.95);
         const top = x => base - Hu * 0.075 * Math.pow(Math.abs(x / W - 0.45) * 2, 2.4) - Hu * 0.012 * Math.sin(x / W * 6 + lay.seed) - Hu * 0.006 * Math.sin(x / W * 17 + lay.seed * 2);
         const body = new Path2D(); body.moveTo(x0, H + 2);
         for (let x = x0; x <= x1 + 4; x += 4) body.lineTo(x, top(x));
         body.lineTo(x1, H + 2); body.closePath();
         const tone = c => lerp(c, look.haze, haze(look, 6) * 0.5);
-        fill(L, body, css(tone(lerp(look.shadow, look.snow, 0.6))), BLACK, BLACK, grey(0.55));
+        // Modelled: its top (the lip) faces the sky and the moon, its face
+        // toward us turns away into blue shade, a hollow scooped under the lip.
+        const lipC = tone(lerp(look.snowLit, WHITE, 0.14)), faceC = tone(lerp(look.snow, look.snowLit, 0.3)), deepC = lerp(look.shadow, [10, 16, 40], 0.25);
+        fill(L, body, lin(g, 0, base - Hu * 0.08, 0, H, [[0, css(lipC)], [0.1, css(lerp(lipC, faceC, 0.55))], [0.28, css(faceC)], [1, css(lerp(faceC, deepC, 0.5))]]), BLACK, BLACK,
+            lin(L.gS, 0, base - Hu * 0.08, 0, H, [[0, grey(0.6)], [0.15, grey(0.25)], [1, grey(0.1)]]));
         g.save(); g.clip(body);
-        // The lip catches the sky; just under it the hollow it overhangs, blue.
-        g.fillStyle = lin(g, 0, base - Hu * 0.08, 0, H, [[0, css(tone(look.snowLit), 0.9)], [0.12, css(tone(look.snow), 0.3)], [1, css(look.shadow, 0.6)]]);
-        g.fillRect(x0, base - Hu * 0.1, x1 - x0, H);
         g.lineCap = 'round';
+        // The hollow under the cornice's lip, then the lip's lit edge.
         for (let x = x0; x < x1; x += 3) {
             const y = top(x), y2 = top(x + 3);
-            g.strokeStyle = css(look.shadow, 0.3); g.lineWidth = 6;
-            g.beginPath(); g.moveTo(x, y + 6); g.lineTo(x + 3, y2 + 6); g.stroke();
-            g.strokeStyle = css(lerp(tone(look.snowLit), WHITE, 0.05), 0.55); g.lineWidth = 1.8;
-            g.beginPath(); g.moveTo(x, y + 1.2); g.lineTo(x + 3, y2 + 1.2); g.stroke();
+            g.strokeStyle = css(deepC, 0.35); g.lineWidth = 9;
+            g.beginPath(); g.moveTo(x, y + 9); g.lineTo(x + 3, y2 + 9); g.stroke();
+            g.strokeStyle = css(lipC, 0.75); g.lineWidth = 3;
+            g.beginPath(); g.moveTo(x, y + 1.6); g.lineTo(x + 3, y2 + 1.6); g.stroke();
         }
-        // Sastrugi: wind ripples across its face.
-        for (let i = 0; i < 70; i++) {
-            const x = x0 + R() * (x1 - x0), y = top(x) + 10 + R() * (H - top(x)), rx = 15 + R() * 80, ry = 1.5 + R() * 3;
-            g.fillStyle = css(R() < 0.5 ? tone(look.snowLit) : look.shadow, 0.1 + R() * 0.12);
-            g.beginPath(); g.ellipse(x, y, rx, ry, (R() - 0.5) * 0.15, 0, TAU); g.fill();
+        // Sastrugi: wind-carved ripples across the face, each a crest lit
+        // along its top and a blue shadow in its lee, bigger nearer.
+        for (let i = 0; i < 150; i++) {
+            const x = x0 + R() * (x1 - x0), t = R(), y = top(x) + 12 + t * t * (H - top(x)), k = 0.4 + (y - base) / (H - base + 1);
+            const len = (30 + R() * 110) * k, bow = (2 + R() * 5) * k, a = (R() - 0.5) * 0.12;
+            const ca = Math.cos(a), sa = Math.sin(a), A = [x - len / 2 * ca, y - len / 2 * sa], B = [x + len / 2 * ca, y + len / 2 * sa], M = [x, y - bow];
+            g.strokeStyle = css(deepC, 0.4); g.lineWidth = (2 + R() * 3) * k;
+            g.beginPath(); g.moveTo(A[0], A[1] + 2 * k); g.quadraticCurveTo(M[0], M[1] + 3 * k, B[0], B[1] + 2 * k); g.stroke();
+            g.strokeStyle = css(lerp(faceC, lipC, 0.6 + R() * 0.3), 0.7); g.lineWidth = (1.2 + R() * 1.8) * k;
+            g.beginPath(); g.moveTo(A[0], A[1]); g.quadraticCurveTo(M[0], M[1], B[0], B[1]); g.stroke();
+        }
+        // Soft swells catching a little light, and the snow's grain.
+        for (let i = 0; i < 40; i++) {
+            const x = x0 + R() * (x1 - x0), y = top(x) + 20 + R() * (H - top(x)), rx = 40 + R() * 140, ry = rx * (0.08 + R() * 0.06);
+            const gr = g.createRadialGradient(x, y, 0, x, y, rx);
+            gr.addColorStop(0, css(R() < 0.6 ? lipC : deepC, 0.14)); gr.addColorStop(1, css(lipC, 0));
+            g.save(); g.translate(x, y); g.scale(1, ry / rx); g.translate(-x, -y); g.fillStyle = gr; g.fillRect(x - rx, y - rx, rx * 2, rx * 2); g.restore();
         }
         g.restore();
         // Dry grass and willow twigs.
@@ -959,5 +1023,18 @@ const CabinArt = (() => {
         return c;
     }
 
-    return { LOOKS, PAN, WIDTHS, underpaint, lanternAt, smokePuff, auroraSprite, haze };
+    // The aurora's lower hem: a short bright edge fading up, baked once.
+    // under: the faint glow it throws down into the dark sky beneath it.
+    function hemSprite(under = false) {
+        const w = 16, h = 64, c = canvas(w, h), g = c.getContext('2d');
+        g.fillStyle = under ? lin(g, 0, 0, 0, h, [[0, 'rgba(90,230,160,0.5)'], [0.35, 'rgba(70,200,150,0.15)'], [1, 'rgba(60,180,150,0)']])
+            : lin(g, 0, h, 0, 0, [[0, 'rgba(210,255,225,0)'], [0.06, 'rgba(215,255,228,1)'], [0.3, 'rgba(120,255,175,0.55)'], [1, 'rgba(80,235,160,0)']]);
+        g.fillRect(0, 0, w, h);
+        g.globalCompositeOperation = 'destination-in';
+        g.fillStyle = lin(g, 0, 0, w, 0, [[0, 'rgba(0,0,0,0)'], [0.5, 'rgba(0,0,0,1)'], [1, 'rgba(0,0,0,0)']]);
+        g.fillRect(0, 0, w, h);
+        return c;
+    }
+
+    return { LOOKS, PAN, WIDTHS, underpaint, lanternAt, smokePuff, auroraSprite, hemSprite, haze };
 })();

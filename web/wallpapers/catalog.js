@@ -158,7 +158,7 @@
           make: host => new AuroraCabinAnimationManager(host), cost: 'medium', interactive: true,
           keys: [
               { keys: ['a'], label: 'The aurora surges', run: m => m.auroraSurge() },
-              { keys: ['r'], label: 'Reindeer on the ridge', run: m => m.callReindeer() },
+              { keys: ['r'], label: 'Reindeer crossing by the lake', run: m => m.callReindeer() },
               { keys: ['s'], label: 'A flurry of snow', run: m => m.callFlurry() },
               { keys: ['l'], label: 'The cabin’s lamps on or off', run: m => m.toggleLights() },
               { keys: ['d'], label: 'Decorations: none, simple, festive', run: m => m.nextDecorations() },
