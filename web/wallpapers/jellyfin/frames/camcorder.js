@@ -13,6 +13,13 @@
 // tracking noise rolling through between items.
 //
 // Both draw their on-screen text in a 5×7 dot-matrix face, as the machines did.
+//
+// Controls (JellyfinControls): the camcorder's rubber buttons are moulded into
+// the housing under the eyepiece (SEARCH−, REW, PLAY/STILL, FF, SEARCH+ and
+// MUTE), and the viewfinder answers in its own letters: ▶ PLAY, ❚❚ STILL,
+// ▶▶ +15. The VCR has a row of transport buttons under its display (CH−,
+// REW, PLAY/PAUSE, FF, CH+) and the TV's chin a MUTE button; its on-screen
+// display answers the same way.
 
 (() => {
     'use strict';
@@ -137,13 +144,36 @@
         const portrait = h > w * 1.1;
         const bottom = h - env.insets.bottom;
         const margin = portrait ? w * 0.06 : Math.max(24, Math.min(w, h) * 0.075);
+        const on = JellyfinControls.on(env);
+        const under = on ? Math.max(margin, JellyfinControls.MIN + 22) : margin;   // room for the buttons below
         const box = portrait
             ? { x: margin, y: bottom * 0.22, w: w - margin * 2, h: bottom * 0.5 }
-            : { x: margin, y: margin, w: w - margin * 2, h: bottom - margin * 2 };
+            : { x: margin, y: on ? margin * 0.75 : margin, w: w - margin * 2, h: bottom - (on ? margin * 0.75 : margin) - under };
         const s = JellyfinFrames.fit(box, aspect);
         const screen = { ...s, radius: Math.min(s.w, s.h) * 0.025 };
         const p = Math.max(2, Math.round(screen.h / 130));
-        return { portrait, screen, margin, p, m: Math.max(p * 4, screen.w * 0.045), bottom };
+        const L = { portrait, screen, margin, p, m: Math.max(p * 4, screen.w * 0.045), bottom };
+        if (on) {
+            // The buttons: a row of rubber keys under the eyepiece, right of centre (the maker's words go left).
+            const bevel = Math.max(5, p * 3), room = (portrait ? Math.min(bottom - s.y - s.h, 140) : bottom - s.y - s.h) - bevel;
+            const bh = Math.max(28, Math.min(46, room * 0.5)), gap = Math.max(8, bh * 0.3);
+            const keys = [['prev', 'prev', 'SEARCH−'], ['back', 'rew', 'REW'], ['play', 'both', 'PLAY/STILL'], ['fwd', 'ff', 'FF'], ['next', 'next', 'SEARCH+'], ['mute', 'mute', 'MUTE']];
+            const bw = Math.min(bh * 1.45, (w * 0.94 - (keys.length - 1) * gap) / keys.length);
+            const total = keys.length * bw + (keys.length - 1) * gap;
+            const x0 = portrait ? (w - total) / 2 : Math.min(s.x + s.w - total, w / 2 + (s.x + s.w - w / 2 - total) * 0.5);
+            const y = s.y + s.h + bevel + Math.max(4, (room - bh - bh * 0.32) / 2);
+            L.keys = { y, bh, x0, total };
+            L.controls = keys.map(([action, mark, word], i) => ({ id: `cam-${action}`, action, mark, word, x: x0 + i * (bw + gap), y, w: bw, h: bh,
+                draw: (ctx, st, env, c) => camKey(ctx, c, st, env) }));
+        }
+        return L;
+    }
+
+    // A rubber key: black, its mark in grey (PLAY's in red), its word moulded under it.
+    function camKey(ctx, c, st, env) {
+        const mark = c.action === 'mute' ? (env.muted ? 'mute' : 'sound') : c.mark;
+        JellyfinControls.button(ctx, c, st, { face: ['#2b2c30', '#151619'], rim: 'rgba(0, 0, 0, 0.9)', travel: 0.1, mark,
+            ink: c.action === 'play' ? '#ff4a3a' : 'rgba(210, 212, 218, 0.85)', markSize: 0.46, hover: 'rgba(255, 167, 51, 0.8)' });
     }
 
     function camPaint(ctx, L, env) {
@@ -180,7 +210,35 @@
         ctx.fill();
         // Words moulded into the housing, where there's room.
         const room = (L.portrait ? L.bottom - s.y - s.h - bevel : L.margin - bevel);
-        if (room > 22) {
+        if (L.keys) {
+            // The keys at rest, and their words moulded under them.
+            const size = Math.max(7, Math.min(11, L.keys.bh * 0.24));
+            ctx.font = `700 ${size}px "Helvetica Neue", Arial, sans-serif`;
+            ctx.textAlign = 'center';
+            for (const c of L.controls) {
+                camKey(ctx, c, JellyfinControls.REST, env);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+                ctx.fillText(c.word, c.x + c.w / 2, c.y + c.h * 1.12 + size + 2, c.w + 6);
+            }
+            // The maker's words to the left, in the room the keys leave.
+            const space = L.portrait ? 0 : L.keys.x0 - 24 - s.x;
+            if (space > 120) {
+                let px = Math.min(15, L.keys.bh * 0.34);
+                ctx.font = `700 ${px}px "Arial Black", "Helvetica Neue", system-ui, sans-serif`;
+                ctx.letterSpacing = `${(px * 0.3).toFixed(1)}px`;
+                const label = space > 380 ? 'ROADWAFFLE   8mm   CCD-V96' : 'ROADWAFFLE';
+                const k = Math.min(1, space / ctx.measureText(label).width);
+                px *= k;
+                ctx.font = `700 ${px}px "Arial Black", "Helvetica Neue", system-ui, sans-serif`;
+                ctx.letterSpacing = `${(px * 0.3).toFixed(1)}px`;
+                ctx.textAlign = 'left';
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.07)';
+                ctx.fillText(label, s.x, L.keys.y + L.keys.bh / 2 + px * 0.4 + 1);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.9)';
+                ctx.fillText(label, s.x, L.keys.y + L.keys.bh / 2 + px * 0.4);
+                ctx.letterSpacing = '0px';
+            }
+        } else if (room > 22) {
             const label = 'ROADWAFFLE   8mm   CCD-V96   12× ZOOM';
             let size = Math.max(9, Math.min(15, room * 0.22));
             ctx.font = `700 ${size}px "Arial Black", "Helvetica Neue", system-ui, sans-serif`;
@@ -360,6 +418,14 @@
         cue(ctx, text, L) {
             JellyfinFrames.drawCue(ctx, text, L.screen, { font: '700 {size}px Arial, Helvetica, sans-serif', color: '#fff25c', box: null, outline: '#000', bottom: 0.2 });
         },
+
+        // The viewfinder's own answer, big, in the middle: ▶ PLAY, ❚❚ STILL, ▶▶ +15.
+        flash(ctx, f, L, env, k) {
+            if (k < 0.5) return;   // the camera's letters blink off, they don't fade
+            const s = L.screen, tp = Math.max(3, Math.round(L.p * 1.6));
+            const words = { play: f.paused ? '❚❚ STILL' : '▶ PLAY', back: '◀◀ -15', fwd: '▶▶ +15', prev: '◀◀ SEARCH', next: 'SEARCH ▶▶', mute: f.muted ? 'MUTE' : 'AUDIO ON' };
+            dots(ctx, words[f.action] || f.text, s.x + s.w / 2, s.y + s.h * 0.58, tp, WHITE, { align: 'center' });
+        },
     });
 
     // ================================================================================
@@ -381,7 +447,8 @@
         const sh = sw / aspect, b = sw * 0.05;
         const tv = { w: sw + b * 2, h: sh + b + sw * 0.1 };
         tv.x = (w - tv.w) / 2;
-        const vcr = { w: tv.w * 0.94, h: sw * 0.13 };
+        const on = JellyfinControls.on(env);
+        const vcr = { w: tv.w * 0.94, h: sw * (on && portrait ? 0.2 : 0.13) };
         const cart = { w: tv.w * 1.04, h: sw * 0.035, legs: sw * 0.07 };
         cart.y = floor - cart.legs - cart.h;
         cart.x = (w - cart.w) / 2;
@@ -391,7 +458,33 @@
         const screen = { x: tv.x + b, y: tv.y + b, w: sw, h: sh, radius: sw * 0.035 };
         const vfd = { x: vcr.x + vcr.w * 0.58, y: vcr.y + vcr.h * 0.24, w: vcr.w * 0.22, h: vcr.h * 0.42 };
         const p = Math.max(2, Math.round(sh / 85));
-        return { portrait, floor, screen, tv, vcr, cart, vfd, p, m: Math.max(p * 5, sw * 0.06) };
+        const L = { portrait, floor, screen, tv, vcr, cart, vfd, p, m: Math.max(p * 5, sw * 0.06) };
+        if (on) {
+            // The VCR's transport row, under the door and display; the TV's mute on its chin.
+            if (portrait) Object.assign(vfd, { y: vcr.y + vcr.h * 0.12, h: vcr.h * 0.3 });
+            const left = vcr.x + vcr.w * (portrait ? 0.05 : 0.43), right = vcr.x + vcr.w * 0.97;
+            const keys = [['prev', 'down', 'CH'], ['back', 'rew', 'REW'], ['play', 'both', 'PLAY'], ['fwd', 'ff', 'FF'], ['next', 'up', 'CH']];
+            const pitch = (right - left) / keys.length, bw = pitch * 0.82, bh = vcr.h * (portrait ? 0.3 : 0.25), y = vcr.y + vcr.h * (portrait ? 0.56 : 0.64);
+            L.controls = keys.map(([action, mark, word], i) => ({ id: `vcr-${action}`, action, mark, word, x: left + i * pitch + (pitch - bw) / 2, y, w: bw, h: bh,
+                label: { prev: 'Channel down: previous (P)', next: 'Channel up: next (N)' }[action], draw: (ctx, st, env, c) => vcrKey(ctx, c, st) }));
+            const b = screen.x - tv.x, chinY = screen.y + sh + b * 0.3, chinH = tv.y + tv.h - chinY;
+            const mw = Math.max(b * 0.7, 18), mh = Math.max(chinH * 0.3, 10);
+            L.controls.push({ id: 'tv-mute', action: 'mute', x: tv.x + tv.w - b * 2 - b * 0.55 * 3 - mw - b * 0.4, y: chinY + (chinH - mh) / 2, w: mw, h: mh,
+                draw: (ctx, st, env, c) => tvKey(ctx, c, st, env) });
+        }
+        return L;
+    }
+
+    // A VCR key: a silver-grey bar with its mark, sunk a little when pressed.
+    function vcrKey(ctx, c, st) {
+        JellyfinControls.button(ctx, c, st, { face: c.action === 'play' ? ['#5b5f66', '#33363b'] : ['#474a50', '#2a2c30'], rim: 'rgba(20, 22, 26, 0.7)', travel: 0.14,
+            mark: c.mark, ink: c.action === 'play' ? '#9cf7ec' : 'rgba(225, 228, 232, 0.85)', markSize: 0.6, hover: 'rgba(116, 246, 228, 0.8)' });
+    }
+
+    // The TV's mute: a small black key on the chin with a speaker on it.
+    function tvKey(ctx, c, st, env) {
+        JellyfinControls.button(ctx, c, st, { face: ['#3a3c42', '#1e1f23'], rim: 'rgba(0, 0, 0, 0.8)', travel: 0.12, mark: env.muted ? 'mute' : 'sound',
+            ink: 'rgba(210, 214, 220, 0.8)', markSize: 0.6, hover: 'rgba(116, 246, 228, 0.8)' });
     }
 
     // A 1990s wall: deep teal with faint confetti, squiggles and triangles.
@@ -523,20 +616,21 @@
         JellyfinFrames.roundRect(ctx, f.x, f.y, f.w, f.h, 2);
         ctx.fill();
         ctx.fillStyle = '#2a2c30';
-        const bw = vcr.w * 0.03, bh = vcr.h * 0.16;
+        const bw = vcr.w * 0.03, bh = vcr.h * 0.16, keys = L.controls?.length > 0;
         for (let i = 0; i < 4; i++) {
-            JellyfinFrames.roundRect(ctx, f.x + f.w + vcr.w * 0.025 + i * bw * 1.3, vcr.y + vcr.h * 0.3, bw, bh, 2);
+            JellyfinFrames.roundRect(ctx, f.x + f.w + vcr.w * 0.025 + i * bw * 1.3, vcr.y + (keys && L.portrait ? vcr.h * 0.16 : vcr.h * 0.3), bw, bh * (keys && L.portrait ? 0.7 : 1), 2);
             ctx.fill();
         }
-        const small = Math.max(6, vcr.h * 0.1);
+        const small = Math.max(6, (keys && L.portrait ? vcr.h * 0.65 : vcr.h) * 0.1);
         ctx.font = `700 ${small}px "Helvetica Neue", Arial, sans-serif`;
         ctx.fillStyle = 'rgba(30, 32, 36, 0.75)';
         ctx.textAlign = 'left';
-        ctx.fillText('VIDEO CASSETTE RECORDER', door.x, vcr.y + vcr.h * 0.82);
+        if (!(keys && L.portrait)) ctx.fillText('VIDEO CASSETTE RECORDER', door.x, vcr.y + vcr.h * 0.82);
         ctx.font = `italic 900 ${small * 1.4}px "Helvetica Neue", Arial, sans-serif`;
-        ctx.fillText('HQ', vcr.x + vcr.w * 0.05, vcr.y + vcr.h * 0.5);
+        ctx.fillText('HQ', vcr.x + vcr.w * 0.05, vcr.y + (keys && L.portrait ? vcr.h * 0.34 : vcr.h * 0.5));
         ctx.font = `700 ${small * 0.85}px "Helvetica Neue", Arial, sans-serif`;
-        ctx.fillText('4 HEAD HI-FI STEREO', f.x, vcr.y + vcr.h * 0.82);
+        if (!keys) ctx.fillText('4 HEAD HI-FI STEREO', f.x, vcr.y + vcr.h * 0.82);
+        if (keys) for (const c of L.controls) if (c.id !== 'tv-mute') vcrKey(ctx, c, JellyfinControls.REST);
         // The TV: a black 1990s set, a gentle curve to its tube.
         ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
         ctx.fillRect(tv.x + 6, tv.y + tv.h, tv.w - 12, 4);
@@ -570,6 +664,8 @@
             JellyfinFrames.roundRect(ctx, tv.x + tv.w - b * 2 - (i + 1) * b * 0.55, chin.y + chin.h * 0.38, b * 0.4, chin.h * 0.24, 2);
             ctx.fill();
         }
+        const mute = L.controls?.find(c => c.id === 'tv-mute');
+        if (mute) tvKey(ctx, mute, JellyfinControls.REST, env);
         // The tube, then over it scanlines, the head-switching ragged edge
         // along the bottom, a vignette and glare.
         JellyfinFrames.cutScreen(ctx, s);
@@ -704,6 +800,16 @@
         // Closed captions, as the decoder box drew them: capitals, white on black.
         cue(ctx, text, L) {
             JellyfinFrames.drawCue(ctx, text.toUpperCase(), L.screen, { font: '700 {size}px ui-monospace, Menlo, Consolas, monospace', color: '#fff', box: '#000', bottom: 0.12 });
+        },
+
+        // The VCR's on-screen display answers a key, under its PLAY or PAUSE
+        // (which already answer a press of PLAY); the TV's own green bar for the sound.
+        flash(ctx, f, L, env, k) {
+            if (f.action === 'play' || k < 0.5) return;
+            const s = L.screen, p = L.p, m = L.m, vol = Math.round((env.volume ?? 0.6) * 10);
+            const words = { back: '◀◀ REW -15', fwd: '▶▶ FF +15', prev: `CH ${String(f.channel + 1).padStart(2, '0')}`, next: `CH ${String(f.channel + 1).padStart(2, '0')}` };
+            if (f.action === 'mute') dots(ctx, f.muted ? 'MUTE' : `VOLUME ${'▮'.repeat(vol)}${'▯'.repeat(10 - vol)}`, s.x + s.w / 2, s.y + s.h - m - p * 7, p, '#7cff7a', { align: 'center' });
+            else dots(ctx, words[f.action], s.x + m, s.y + m + p * 11, p, WHITE);
         },
     });
 })();

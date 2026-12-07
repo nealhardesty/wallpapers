@@ -38,6 +38,7 @@ WP.defaults('jellyfin', {
     xmasTopper: 'star',        // Christmas Tree: star, bow, none
     xmasPresents: true,        // Christmas Tree: presents underneath
     showTitle: true,
+    showControls: true,        // the frame's own knobs and buttons answer taps (play, ±15 s, previous, next, sound)
     maxResolution: 'auto',     // auto (by tier), 480, 720, 1080, 2160
     posterMode: 'auto',        // auto (on battery saver), always, never
     reportPlayback: false,     // tell the server what played (it changes "continue watching")

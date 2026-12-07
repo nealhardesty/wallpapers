@@ -3,6 +3,12 @@
 // speaker grille, and a rounded CRT under scanlines and glare. Between items,
 // a burst of snow; on pause, the picture collapses to a bright dot. Upright
 // phones get the same set on a stand, its dials and speaker under the screen.
+//
+// Controls (JellyfinControls): the channel dial turns to the previous or next
+// item (a tap on its left or right half), the fine-tuning dial below it nudges
+// 15 seconds back or forward and springs back, and two chrome push buttons
+// under them, POWER (its red lamp lit while it plays; off, the tube collapses
+// to its dot) and SOUND.
 
 (() => {
     'use strict';
@@ -14,7 +20,10 @@
     // A tiny seeded random, so the grain is the same on every repaint.
     const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
+    const FINE = -Math.PI / 2;   // the fine-tuning dial at rest: straight up
+
     function layout(w, h, aspect, env) {
+        const on = JellyfinControls.on(env);
         const floor = h - env.insets.bottom - Math.max(12, h * 0.05);
         const portrait = h > w * 1.1;
         if (portrait) {
@@ -28,10 +37,14 @@
             const cabinet = { x: (w - cw) / 2, y: floor - legs - ch, w: cw, h: ch };
             const screen = { x: cabinet.x + (cw - screenW) / 2, y: cabinet.y + pad, w: screenW, h: screenH, radius: Math.min(screenW, screenH) * 0.07 };
             const panel = { x: cabinet.x + pad, y: screen.y + screenH + pad * 0.8, w: cw - pad * 2, h: strip };
-            const dialR = Math.min(panel.h * 0.32, panel.w * 0.11);
-            return { portrait, floor, cabinet, screen, legs, panel,
-                dials: [{ x: panel.x + dialR * 1.4, y: panel.y + panel.h / 2, r: dialR }, { x: panel.x + dialR * 4, y: panel.y + panel.h / 2, r: dialR * 0.8 }],
-                grille: { x: panel.x + dialR * 5.6, y: panel.y + panel.h * 0.14, w: panel.w - dialR * 5.6, h: panel.h * 0.72 } };
+            const dialR = Math.min(panel.h * 0.32, panel.w * (on ? 0.1 : 0.11));
+            const dials = [{ x: panel.x + dialR * 1.4, y: panel.y + panel.h / 2, r: dialR }, { x: panel.x + dialR * 4, y: panel.y + panel.h / 2, r: dialR * 0.8 }];
+            // The push buttons, one above the other between the dials and the grille.
+            const bx = panel.x + dialR * 5.3, bw = dialR * 1.5, bh = Math.min(panel.h * 0.34, dialR * 0.9);
+            const buttons = on ? [{ x: bx, y: panel.y + panel.h / 2 - bh - bh * 0.18, w: bw, h: bh }, { x: bx, y: panel.y + panel.h / 2 + bh * 0.18, w: bw, h: bh }] : [];
+            const from = on ? dialR * 7.2 : dialR * 5.6;
+            return withControls({ portrait, floor, cabinet, screen, legs, panel, dials, buttons,
+                grille: { x: panel.x + from, y: panel.y + panel.h * 0.14, w: panel.w - from, h: panel.h * 0.72 } });
         }
         // The cabinet's width for a height ch: padding, the screen, the panel.
         const across = 0.243 + 0.82 * aspect + Math.max(0.36, 0.2296 * aspect);
@@ -45,10 +58,58 @@
         const cabinet = { x: (w - cw) / 2, y: floor - legs - ch, w: cw, h: ch };
         const screen = { x: cabinet.x + pad, y: cabinet.y + (ch - realH) / 2, w: screenW, h: realH, radius: Math.min(screenW, realH) * 0.07 };
         const panel = { x: screen.x + screenW + pad * 0.9, y: cabinet.y + pad, w: panelW, h: ch - pad * 2 };
-        const dialR = Math.min(panel.w * 0.3, panel.h * 0.14);
-        return { portrait, floor, cabinet, screen, legs, panel,
-            dials: [{ x: panel.x + panel.w / 2, y: panel.y + dialR * 1.3, r: dialR }, { x: panel.x + panel.w / 2, y: panel.y + dialR * 3.9, r: dialR * 0.8 }],
-            grille: { x: panel.x + panel.w * 0.1, y: panel.y + dialR * 5.4, w: panel.w * 0.8, h: panel.h - dialR * 5.4 } };
+        const dialR = Math.min(panel.w * 0.3, panel.h * (on ? 0.125 : 0.14));
+        const dials = [{ x: panel.x + panel.w / 2, y: panel.y + dialR * 1.3, r: dialR }, { x: panel.x + panel.w / 2, y: panel.y + dialR * (on ? 3.75 : 3.9), r: dialR * 0.8 }];
+        // The push buttons, side by side under the dials.
+        const bw = panel.w * 0.36, bh = Math.min(dialR * 0.85, bw * 0.7), by = panel.y + dialR * 4.95;
+        const buttons = on ? [{ x: panel.x + panel.w * 0.1, y: by, w: bw, h: bh }, { x: panel.x + panel.w * 0.54, y: by, w: bw, h: bh }] : [];
+        const from = on ? by - panel.y + bh + dialR * 0.55 : dialR * 5.4;
+        return withControls({ portrait, floor, cabinet, screen, legs, panel, dials, buttons,
+            grille: { x: panel.x + panel.w * 0.1, y: panel.y + from, w: panel.w * 0.8, h: panel.h - from } });
+    }
+
+    // The controls on the set: the two dials, each two ways, and the buttons.
+    function withControls(L) {
+        if (!L.buttons.length) return L;
+        const [channel, fine] = L.dials, [power, sound] = L.buttons;
+        const box = d => ({ x: d.x - d.r, y: d.y - d.r, w: d.r * 2, h: d.r * 2 });
+        L.controls = [
+            { id: 'channel', ...box(channel), split: 'x', actions: ['prev', 'next'], label: 'Channel: previous or next (P, N)', draw: (ctx, st) => JellyfinControls.turnArrows(ctx, channel.x, channel.y, channel.r, st) },
+            { id: 'fine', ...box(fine), split: 'x', actions: ['back', 'fwd'], label: 'Fine tuning: 15 seconds back or forward (←, →)',
+              draw: (ctx, st) => { dial(ctx, fine, FINE + (st.side ? 1 : -1) * st.press * 0.7, false); JellyfinControls.turnArrows(ctx, fine.x, fine.y, fine.r, st); } },
+            { id: 'power', ...power, action: 'play', label: 'Power: pause or play (Space)', draw: () => {} },
+            { id: 'sound', ...sound, action: 'mute', label: 'Sound on or off (M)', draw: () => {} },
+        ];
+        return L;
+    }
+
+    // A chrome push button with its word, the power one with a red lamp.
+    function pushButton(ctx, c, word, st, lamp) {
+        JellyfinControls.button(ctx, c, st, { face: ['#efebe2', '#8f887b'], rim: 'rgba(12, 8, 4, 0.75)', travel: 0.16, hover: 'rgba(255, 226, 170, 0.7)' });
+        const dip = st.press * Math.min(c.w, c.h) * 0.16;
+        ctx.save();
+        ctx.fillStyle = 'rgba(40, 28, 18, 0.85)';
+        ctx.font = `700 ${Math.max(7, Math.min(c.h * 0.34, c.w * 0.16)).toFixed(1)}px ui-rounded, system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(word, c.x + c.w / 2 + (lamp === undefined ? 0 : c.h * 0.16), c.y + dip + c.h * 0.54, c.w * 0.74);
+        if (lamp !== undefined) {
+            const lx = c.x + c.h * 0.32, ly = c.y + dip + c.h * 0.52, r = Math.max(2, c.h * 0.13);
+            ctx.fillStyle = lamp ? '#ff4a2a' : '#5a1810';
+            ctx.beginPath(); ctx.arc(lx, ly, r, 0, 7); ctx.fill();
+            if (lamp) { ctx.fillStyle = 'rgba(255, 220, 200, 0.8)'; ctx.beginPath(); ctx.arc(lx - r * 0.3, ly - r * 0.3, r * 0.35, 0, 7); ctx.fill(); }
+        }
+        ctx.restore();
+    }
+
+    // The controls drawn live on the overlay: the channel dial where the
+    // channel is now (the art's was painted for an older one) and the buttons.
+    function liveControls(ctx, L, env) {
+        dial(ctx, L.dials[0], channelAngle(env.channel || 0), true);
+        const [power, sound] = (L.controls || []).slice(2);
+        if (!sound) return;
+        pushButton(ctx, power, 'POWER', JellyfinControls.state(env, power), !env.paused);
+        pushButton(ctx, sound, env.muted ? 'MUTED' : 'SOUND', JellyfinControls.state(env, sound));
     }
 
     function wall(ctx, w, h, floor) {
@@ -234,7 +295,14 @@
         ctx.restore();
         // The dials, and a maker's badge.
         dial(ctx, L.dials[0], channelAngle(env.channel || 0), true);
-        dial(ctx, L.dials[1], -Math.PI * 0.75 + (env.volume ?? 0.6) * Math.PI * 1.5, false);
+        dial(ctx, L.dials[1], L.buttons.length ? FINE : -Math.PI * 0.75 + (env.volume ?? 0.6) * Math.PI * 1.5, false);
+        // The words over the dials, where there's room.
+        if (L.buttons.length && !L.portrait) {
+            ctx.fillStyle = 'rgba(232, 214, 176, 0.55)';
+            ctx.font = `700 ${Math.max(7, L.dials[0].r * 0.17).toFixed(1)}px ui-rounded, system-ui, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.fillText('FINE TUNING', L.dials[1].x, L.dials[1].y + L.dials[1].r * 1.32);
+        }
         ctx.fillStyle = '#d8b46a';
         ctx.font = `italic 700 ${Math.max(8, c.h * 0.035)}px Georgia, serif`;
         ctx.textAlign = 'center';
@@ -345,7 +413,30 @@
             },
         };
     }
-    JellyfinFrames.crt = { wall, glass, tube, channelAngle };
+    // The flash, as a set of the time might have shown it: chunky green
+    // capitals in the top corner of the tube.
+    function osd(ctx, f, L, env, k) {
+        const s = L.screen, px = Math.max(14, Math.min(40, s.h * 0.075));
+        const words = { play: f.paused ? 'PAUSE' : 'PLAY', back: '◀◀ -15', fwd: '▶▶ +15', prev: `CH ${String(f.channel + 1).padStart(2, '0')}`,
+            next: `CH ${String(f.channel + 1).padStart(2, '0')}`, mute: f.muted ? 'MUTE' : `VOL ${'|'.repeat(Math.round((env.volume ?? 0.6) * 10))}` };
+        ctx.save();
+        ctx.globalAlpha = k;
+        ctx.font = `700 ${px.toFixed(1)}px ui-monospace, Menlo, Consolas, monospace`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = px * 0.18;
+        ctx.strokeStyle = 'rgba(0, 20, 0, 0.85)';
+        const x = s.x + s.w - Math.max(s.radius, px), y = s.y + Math.max(s.radius * 0.7, px * 0.7);
+        ctx.strokeText(words[f.action] || f.text, x, y);
+        ctx.fillStyle = '#6dff6a';
+        ctx.fillText(words[f.action] || f.text, x, y);
+        ctx.restore();
+    }
+
+    JellyfinFrames.crt = { wall, glass, tube, channelAngle, osd };
+
+    const crt = tube((ctx, L, angle) => dial(ctx, L.dials[0], angle, true));
 
     JellyfinFrames.add({
         id: 'old-tv',
@@ -354,7 +445,13 @@
         videoFilter: 'saturate(0.85) contrast(1.08) sepia(0.12)',
         layout,
         paint,
-        ...tube((ctx, L, angle) => dial(ctx, L.dials[0], angle, true)),
+        flash: osd,
+        transition: crt.transition,
+
+        tick(ctx, t, L, env) {
+            liveControls(ctx, L, env);
+            return crt.tick(ctx, t, L, env);
+        },
 
         idle(ctx, L, env, kind) {
             const [title, detail] = JellyfinFrames.IDLE[kind] || JellyfinFrames.IDLE.setup;

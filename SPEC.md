@@ -3163,8 +3163,12 @@ plan has been corrected to match.
   questions): `POST /Sessions/Playing`, then `/Playing/Progress` and
   `/Playing/Stopped`.
 - **Keys:** `Space` pause, `m` mute, `n`/`p` next and previous, `←`/`→`
-  seek 30 s, `s` cycle subtitles, `i` show what's playing, `c` cycle the
-  frame.
+  (or `j`/`l`, as on YouTube) 15 s back and on, with Shift a minute,
+  `Home` back to the start (of the clip, for clips), `s` cycle subtitles,
+  `i` show what's playing, `v` cycle the frame. `k` and `c` are the
+  player's (the clock), so YouTube's `k` is `Space` here. Every key but
+  Shift's minute presses the frame's own control for that action, so the
+  frame answers a key the way it answers a tap (see *Controls*).
 
 **Subtitles** (automatic, as asked)
 - **Defaults:** `subtitleLanguage: 'eng'` (any ISO 639-2 code), and
@@ -3380,10 +3384,77 @@ default is to spend as little as possible.
   `order` (shuffle), `segment`
 - `startMuted` (on), `volume`, `tapForSound` (on)
 - `subtitles` (always), `subtitleLanguage` (`eng`), `burnInImageSubs`
-- `frame` (Old TV), `fit`, `showTitle`
+- `frame` (Old TV), `fit`, `showTitle`, `showControls` (on)
 - `bigTvWood` (walnut), `bigTvStyle` (seventies), `bigTvControls`
   (side), `bigTvOrnament` (plant): the Big Old TV's own
 - `maxResolution` (auto), `posterMode` (auto), `reportPlayback` (off)
+
+**Controls** (`showControls`, on; built December 2026, `jellyfin-controls.js`)
+
+Every frame carries play/pause, 15 s back, 15 s on, the one before, the
+next and the sound, as part of its own art, so they belong to the scene
+rather than sitting on it:
+
+| Frame | Pause | −15 / +15 | Previous / next | Sound | The screen answers |
+|---|---|---|---|---|---|
+| None, Ambilight | ▶❚❚ | ◀◀ ▶▶ (15) | ⏮ ⏭ | 🔈 | a round badge |
+| | *a translucent transport bar at the foot of the picture, shown while the pointer moves and for 3 s after; a first tap brings it, and only then do its buttons answer* | | | | |
+| Old TV | POWER (its lamp lit while playing) | the FINE TUNING dial, turned left or right | the channel dial, left or right | SOUND / MUTED | green OSD capitals |
+| Big Old TV | POWER (the pilot jewel) | the fine-tuning knob | the channel knob | SOUND | green OSD capitals |
+| Camcorder | PLAY/STILL | REW / FF | SEARCH − / SEARCH + | MUTE | dot-matrix words |
+| VHS | PLAY on the deck | REW / FF | CH ▼ / CH ▲ | the TV's chin button | VCR on-screen text |
+| Arcade | the red button | the joystick, pushed left or right | the green button (CONTINUE?) / a coin slot | the yellow button | the pixel font |
+| Cinema | the red stop tab, or either curtain (intermission) | the yellow stop tabs | the black stop tabs | the white tab | intertitles; the reel-change cue dot |
+| Drive-in | the middle chrome push button | the outer push buttons | the TUNING knob (the needle moves; headlights flash) | the VOLUME knob | the badge |
+| Mantel | the red key on a remote on the shelf (on the rug, in a row, upright) | ◀◀ / ▶▶ | CH − / CH + | MUTE | the badge; the remote's light winks |
+| Porthole | the engine-order telegraph's STOP | HALF ASTERN / HALF AHEAD | FULL ASTERN / FULL AHEAD | the voice pipe | the order, repeated |
+| Gallery | the gold key of an audio guide on its wall bracket (on the bench, upright) | ◀◀ / ▶▶ | ⏮ / ⏭ | 🔈 | the badge; the guide's green display |
+| Christmas Lights | baubles with glyphs: above the picture (upright), or lowered from the top strand while the pointer moves | | | | the badge |
+| Snowed In | baubles hung from the TV's bookcase (the shelf, upright) | | | | the badge |
+| Christmas Tree | baubles beside the ornament (a row under it where the tree is narrow) | | | | the badge |
+
+- **The contract** (header of `jellyfin-controls.js`): a frame's
+  `layout()` returns `L.controls`, rects with an `action`, or `actions` and
+  a `split` for a knob or a stick that goes two ways, and a `draw(ctx,
+  state, env, control)`. It paints them at rest in the art. The overlay
+  draws a control only while it's hovered or pressed, over its still self,
+  so the art isn't repainted for a press; a control whose look follows
+  playback (the POWER lamp, the radio's needle, the telegraph's lever, the
+  baubles) is drawn by the frame's `tick` instead. `frame.flash` draws the
+  answer in the frame's own style; without it, a round badge.
+- **Hitting:** taps come through `host.gestures`, so a page swipe never
+  presses anything. Every control's target is at least 44 px each way
+  (each half of a split one 44 px wide), grown about its centre; a point
+  inside a drawn rect wins, else the nearest centre among the grown
+  zones. Controls are tried first, before `tapForSound` and the 🔇 badge;
+  a tap that misses them still switches the sound as before. They answer
+  only while signed in and playing (or showing a poster or loading).
+- **Feedback:** hover (mouse only) lights a control and shows a tip with
+  its key; a press animates for 420 ms and the screen answers for 1.1 s.
+  Presses draw at the press rate; once both are done the overlay goes
+  quiet again (on Low, no frames between presses).
+- **Transcodes seek by starting again.** A transcode is a stream the
+  server makes as it goes, so there is nothing ahead to seek into, and
+  seeking back in it is unreliable. ±15 on a transcode asks for a new
+  `PlaybackInfo` with `StartTimeTicks` at the new place and plays the new
+  stream as the same item: no title card, no 'change' transition, no new
+  report, the clip's end kept. Presses within 450 ms add up and ask once.
+  The transcode's subtitles keep the film's times, shifted by the offset,
+  as at a resume. Direct play just sets `currentTime`.
+- **Hard-won facts:**
+  - `k` and `c` are the player's own (`PLAYER_KEYS`, checked in
+    `tools/clockface.test.mjs`), so the YouTube trio is `j`, `Space`, `l`.
+  - The 24 s smoke fixture ends a few seconds after +15 from its start:
+    a check that waits after a forward skip sees the next item's change.
+  - A frame that draws a control live must also skip it in `draw`, or a
+    hover draws it twice.
+- **Off** (`showControls: false`): `L.controls` is empty, the art is
+  painted without them, and taps behave as before.
+- **Tests:** `tools/jellyfin-controls.test.mjs` (the hitting);
+  smoke taps every control on every frame with real mouse events and
+  checks each action took, drives the keys, seeks a transcode (one
+  `PlaybackInfo` with `StartTimeTicks` for two quick presses) and checks
+  the overlay goes quiet after a press on Low.
 
 **Privacy:** titles in the panel and on frames come from the user's own
 server and stay on screen only, as `textContent`. Logs never include the

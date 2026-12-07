@@ -12,6 +12,14 @@
 // Between items the screen runs the countdown leader; a pause is a film
 // burn, then intermission. Upright phones get the screen high on its tower
 // and the sign below it.
+//
+// Controls (JellyfinControls): you're watching from your own car, and its
+// dashboard runs along the bottom with a chrome 1950s radio in the middle:
+// the VOLUME knob switches the sound, the TUNING knob turns to the station
+// before or the next (the red needle moves along the dial with every one),
+// and three chrome push buttons go 15 seconds back, pause, and 15 seconds on.
+// The next one or the one before also flashes your headlights at the screen,
+// which you should never do at a real drive-in.
 
 (() => {
     'use strict';
@@ -91,7 +99,9 @@
 
     function layout(w, h, aspect, env) {
         const portrait = h > w * 1.1;
-        const floor = h - env.insets.bottom - Math.max(6, h * 0.015);   // the lot's near edge
+        const on = JellyfinControls.on(env);
+        const dash = on ? Math.max(64, Math.min(96, h * 0.1)) : 0;
+        const floor = h - env.insets.bottom - Math.max(6, h * 0.015) - dash * 0.45;   // the lot's near edge
         const horizon = floor - h * (portrait ? 0.22 : 0.27);
         const depth = floor - horizon;
         // The roadside sign, then the screen in the space it leaves.
@@ -166,7 +176,140 @@
         const twinkle = stars.filter(s => s.r > 1.05 && !inside(s, face)).slice(0, 12);
         const moon = portrait ? { x: w * 0.8, y: h * 0.065, r: Math.min(w, h) * 0.045 } : { x: board.x + board.w * 0.55, y: h * 0.13, r: Math.min(w, h) * 0.04 };
 
-        return { portrait, floor, horizon, depth, screen, face, board, crown, inner, frame, bulbs, frontW, sb, sbooth, vpx, aisle, back, front, booth, beam, start, stars, twinkle, moon };
+        const L = { portrait, floor, horizon, depth, screen, face, board, crown, inner, frame, bulbs, frontW, sb, sbooth, vpx, aisle, back, front, booth, beam, start, stars, twinkle, moon };
+        if (on) radio(L, w, h - env.insets.bottom, dash);
+        return L;
+    }
+
+    // The dashboard along the bottom and the radio in it: two knobs either
+    // side of a dial, three push buttons under the dial.
+    function radio(L, w, bottom, dash) {
+        L.dash = { y: bottom - dash, h: dash, w };
+        const fw = Math.min(w * 0.94, 470, dash * 6.2), fh = dash * 0.78;
+        const face = { x: w / 2 - fw / 2, y: bottom - dash + dash * 0.16, w: fw, h: fh };
+        const kr = Math.min(fh * 0.34, fw * 0.075);
+        L.radio = face;
+        L.dial = { x: face.x + kr * 3, y: face.y + fh * 0.1, w: fw - kr * 6, h: fh * 0.38 };
+        const knobs = [{ x: face.x + kr * 1.45, y: face.y + fh / 2, r: kr }, { x: face.x + fw - kr * 1.45, y: face.y + fh / 2, r: kr }];
+        L.knobs = knobs;
+        const box = k => ({ x: k.x - k.r, y: k.y - k.r, w: k.r * 2, h: k.r * 2 });
+        const bw = (L.dial.w - 16) / 3, bh = Math.min(fh * 0.34, 34);
+        L.controls = [
+            { id: 'volume', ...box(knobs[0]), action: 'mute', label: 'Volume: sound on or off (M)', draw: (ctx, st, env) => radioKnob(ctx, knobs[0], st, env, 'VOLUME') },
+            { id: 'tuning', ...box(knobs[1]), split: 'x', actions: ['prev', 'next'], label: 'Tuning: the station before or the next (P, N)', draw: (ctx, st, env) => radioKnob(ctx, knobs[1], st, env, 'TUNING') },
+            ...[['back', 'rew'], ['play', 'both'], ['fwd', 'ff']].map(([action, mark], i) => ({ id: `preset-${action}`, action, mark,
+                x: L.dial.x + 4 + i * (bw + 4), y: face.y + fh - bh - fh * 0.08, w: bw, h: bh, draw: (ctx, st) => preset(ctx, L.controls[2 + i], st) })),
+        ];
+    }
+
+    // Chrome: a bright band, dark edges.
+    const chrome = (ctx, y0, y1) => {
+        const g = ctx.createLinearGradient(0, y0, 0, y1);
+        g.addColorStop(0, '#f4f6fa');
+        g.addColorStop(0.45, '#9aa0aa');
+        g.addColorStop(0.55, '#5a5f68');
+        g.addColorStop(1, '#d8dce4');
+        return g;
+    };
+
+    function dashboard(ctx, L) {
+        const d = L.dash, f = L.radio, dl = L.dial;
+        ctx.save();
+        // The dash: dark two-tone paint, its top edge a gentle curve with a chrome strip.
+        ctx.beginPath();
+        ctx.moveTo(0, d.y + d.h * 0.22);
+        ctx.quadraticCurveTo(d.w / 2, d.y - d.h * 0.1, d.w, d.y + d.h * 0.22);
+        ctx.lineTo(d.w, d.y + d.h + 60);
+        ctx.lineTo(0, d.y + d.h + 60);
+        ctx.closePath();
+        const paint = ctx.createLinearGradient(0, d.y, 0, d.y + d.h);
+        paint.addColorStop(0, '#5a1f22');
+        paint.addColorStop(0.3, '#3a1214');
+        paint.addColorStop(1, '#14070a');
+        ctx.fillStyle = paint;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(230, 236, 246, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, d.y + d.h * 0.22 + 2);
+        ctx.quadraticCurveTo(d.w / 2, d.y - d.h * 0.1 + 2, d.w, d.y + d.h * 0.22 + 2);
+        ctx.stroke();
+        // The screen's light along the dash.
+        ctx.globalCompositeOperation = 'lighter';
+        light(ctx, WHITE(), L.vpx, d.y + d.h * 0.1, d.w * 0.4, 0.06, d.h * 0.4);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        // The radio: a chrome bezel, a cream face.
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        JellyfinFrames.roundRect(ctx, f.x - 3, f.y - 1, f.w + 6, f.h + 6, f.h * 0.22);
+        ctx.fill();
+        ctx.fillStyle = chrome(ctx, f.y, f.y + f.h);
+        JellyfinFrames.roundRect(ctx, f.x, f.y, f.w, f.h, f.h * 0.2);
+        ctx.fill();
+        ctx.fillStyle = '#2a1416';
+        JellyfinFrames.roundRect(ctx, f.x + f.h * 0.06, f.y + f.h * 0.06, f.w - f.h * 0.12, f.h * 0.88, f.h * 0.16);
+        ctx.fill();
+        // The dial: amber glass with its numbers.
+        const glass = ctx.createLinearGradient(0, dl.y, 0, dl.y + dl.h);
+        glass.addColorStop(0, '#ffe6a8');
+        glass.addColorStop(1, '#d9a24c');
+        ctx.fillStyle = glass;
+        JellyfinFrames.roundRect(ctx, dl.x, dl.y, dl.w, dl.h, dl.h * 0.3);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(60, 30, 10, 0.85)';
+        ctx.font = `700 ${Math.max(7, dl.h * 0.36).toFixed(1)}px "Helvetica Neue", Arial, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const marks = [55, 60, 70, 80, 100, 120, 140, 160];
+        marks.forEach((m, i) => {
+            const x = dl.x + dl.w * (0.07 + (0.86 * i) / (marks.length - 1));
+            ctx.fillText(String(m), x, dl.y + dl.h * 0.62);
+            ctx.fillRect(x - 0.5, dl.y + dl.h * 0.12, 1, dl.h * 0.18);
+        });
+        ctx.restore();
+        for (const c of L.controls) c.draw(ctx, JellyfinControls.REST, { muted: true });
+    }
+
+    // The needle: where this station is on the dial.
+    function needle(ctx, L, channel) {
+        const dl = L.dial, x = dl.x + dl.w * (0.07 + 0.86 * ((channel * 0.37) % 1));
+        ctx.fillStyle = '#d0201a';
+        ctx.fillRect(x - 1, dl.y + dl.h * 0.08, 2, dl.h * 0.84);
+    }
+
+    // A radio knob: ivory, fluted, a chrome cap, with its word under it.
+    function radioKnob(ctx, k, st, env, word) {
+        const { x, y, r } = k;
+        const turn = (st.side === 0 ? -1 : 1) * st.press * 0.8 + (word === 'VOLUME' ? (env.muted ? -0.9 : 0.6) : 0);
+        ctx.save();
+        ctx.fillStyle = '#2a1416';
+        ctx.beginPath(); ctx.arc(x, y, r * 1.08, 0, 7); ctx.fill();
+        const ivory = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+        ivory.addColorStop(0, '#fffaf0');
+        ivory.addColorStop(0.6, '#e6d8b8');
+        ivory.addColorStop(1, '#8a7a5a');
+        ctx.fillStyle = ivory;
+        ctx.beginPath(); ctx.arc(x, y + st.press * r * 0.06, r, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(90, 70, 40, 0.45)';
+        ctx.lineWidth = Math.max(0.8, r * 0.05);
+        for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2 + turn;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62); ctx.lineTo(x + Math.cos(a) * r * 0.95, y + Math.sin(a) * r * 0.95); ctx.stroke();
+        }
+        ctx.fillStyle = chrome(ctx, y - r * 0.4, y + r * 0.4);
+        ctx.beginPath(); ctx.arc(x, y, r * 0.42, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#3a1a10';
+        ctx.lineWidth = Math.max(1.2, r * 0.1);
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(-Math.PI / 2 + turn) * r * 0.85, y + Math.sin(-Math.PI / 2 + turn) * r * 0.85); ctx.stroke();
+        ctx.restore();
+        if (st.hover) word === 'TUNING' ? JellyfinControls.turnArrows(ctx, x, y, r, st, 'rgba(255, 230, 170, 0.95)') : JellyfinControls.halo(ctx, { x: x - r, y: y - r, w: r * 2, h: r * 2 }, 'rgba(255, 230, 170, 0.9)', true);
+    }
+
+    // A chrome push button, its mark in black.
+    function preset(ctx, c, st) {
+        JellyfinControls.button(ctx, c, st, { face: ['#f4f6fa', '#7a808a'], rim: 'rgba(10, 4, 6, 0.85)', travel: 0.2, mark: c.mark, ink: 'rgba(30, 20, 20, 0.85)', markSize: 0.52,
+            hover: 'rgba(255, 230, 170, 0.9)' });
     }
 
     const inside = (p, r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
@@ -708,6 +851,7 @@
         booth(ctx, L);
         sign(ctx, L, env);
         row(ctx, L, L.front, 1);
+        if (L.dash) dashboard(ctx, L);
         JellyfinFrames.cutScreen(ctx, L.screen);
         glass(ctx, L.screen);
     }
@@ -1028,6 +1172,19 @@
         layout,
         paint,
 
+        // The radio's answer is the badge; the next one or the one before also
+        // flashes your headlights up at the screen.
+        flash(ctx, f, L, env, k) {
+            if ((f.action === 'next' || f.action === 'prev') && L.dash) {
+                const blink = k * (0.6 + 0.4 * Math.abs(Math.sin(k * Math.PI * 3)));
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                for (const fx of [0.3, 0.7]) light(ctx, WARM(), L.dash.w * fx, L.dash.y, L.dash.w * 0.32, blink * 0.5, L.depth * 0.9);
+                ctx.restore();
+            }
+            JellyfinControls.flash(ctx, f, L.screen, k);
+        },
+
         transition(kind, env) {
             transition = { kind, at: performance.now() };
             env.busy(kind === 'change' ? LEADER_MS : kind === 'pause' ? BURN_MS : LAMP_MS);
@@ -1060,6 +1217,11 @@
                 wait = 33;
             } else if (transition && !env.paused) transition = null;
             wait = Math.min(wait, drive(ctx, t, L, env));
+            if (L.dial && L.controls?.length) {
+                // The live parts of the radio: the needle, and the volume knob's setting.
+                needle(ctx, L, env.channel || 0);
+                L.controls[0].draw(ctx, JellyfinControls.state(env, L.controls[0]), env);
+            }
             if (env.motion) {
                 dust(ctx, t, dt, L, env);
                 sky(ctx, t, L);

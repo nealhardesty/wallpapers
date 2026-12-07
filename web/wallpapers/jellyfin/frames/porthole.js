@@ -12,6 +12,13 @@
 // fish, a lone big fish, or (rarely) a jellyfish pulsing slowly up. Between
 // items a rush of bubbles sweeps the glass; a pause is ALL STOP, the cabin
 // lights dimmed. When nothing plays the port shows the sonar screen.
+//
+// Controls (JellyfinControls): the ship's engine-order telegraph, a brass dial
+// beside the port (below it on an upright phone), takes the orders: FULL
+// ASTERN for the one before, HALF ASTERN for 15 seconds back, STOP to pause
+// (and again to go on), HALF AHEAD for 15 seconds on, FULL AHEAD for the
+// next. Its lever swings to each order and rests on STOP while paused. The
+// voice pipe beside it switches the sound. The screen repeats the order.
 
 (() => {
     'use strict';
@@ -103,7 +110,151 @@
         }
         if (smalls.length) smalls[smalls.length - 1].cat = true;
         const vents = [0.14, 0.62, 0.86].map(q => ({ x: w * q, y: hull.bottom }));
-        return { portrait, seabed, screen, outer, ring, hull, sail, plate, smalls, vents, w, h };
+        const L = { portrait, seabed, screen, outer, ring, hull, sail, plate, smalls, vents, w, h };
+        if (JellyfinControls.on(env)) telegraph(L, cy);
+        return L;
+    }
+
+    // ---- The engine-order telegraph -----------------------------------------------
+
+    // Its orders, left to right round the top of the dial.
+    const ORDERS = [['prev', 'FULL', 'ASTERN'], ['back', 'HALF', 'ASTERN'], ['play', 'STOP', ''], ['fwd', 'HALF', 'AHEAD'], ['next', 'FULL', 'AHEAD']];
+    const orderAngle = i => Math.PI + ((i + 0.5) / ORDERS.length) * Math.PI;
+    const AHEAD = Math.PI + (4 / ORDERS.length) * Math.PI;   // under way: on the line between the two aheads
+
+    // The dial beside the port where the left small porthole was, or below it.
+    function telegraph(L, cy) {
+        const { outer, w } = L;
+        let dial;
+        const side = Math.min(outer.x * 0.4, L.screen.h * 0.42);
+        if (!L.portrait && side >= 56) {
+            dial = { x: outer.x / 2, y: cy - side * 0.1, r: side };
+            L.smalls = L.smalls.filter(p => p.x > w / 2);
+            L.pipe = { x: dial.x + side * 0.62, y: dial.y + side * 1.25, r: Math.max(22, side * 0.24) };
+        } else {
+            const r = Math.min(w * 0.3, 120, (L.seabed - L.plate.y - L.plate.h) * 0.55);
+            dial = { x: w / 2 - r * 0.25, y: L.plate.y + L.plate.h + r * 1.15, r };
+            L.pipe = { x: Math.min(w - 26, dial.x + r * 1.35), y: dial.y + r * 0.35, r: 22 };
+        }
+        L.dial = dial;
+        const step = Math.PI / ORDERS.length, rr = dial.r * 0.72;
+        L.controls = ORDERS.map(([action, a, b], i) => {
+            const ang = orderAngle(i), cxs = dial.x + Math.cos(ang) * rr, cys = dial.y + Math.sin(ang) * rr;
+            const s = Math.max(dial.r * 0.42, 2 * rr * Math.sin(step / 2) * 0.9);
+            return { id: `order-${action}`, action, i, x: cxs - s / 2, y: cys - s / 2, w: s, h: s, label: `${a} ${b}`.trim() + ': ' + JellyfinControls.LABELS[action].replace(/^./, m => m.toLowerCase()),
+                draw: (ctx, st) => sector(ctx, L, i, st) };
+        });
+        const pp = L.pipe;
+        L.controls.push({ id: 'voice-pipe', action: 'mute', x: pp.x - pp.r, y: pp.y - pp.r, w: pp.r * 2, h: pp.r * 2, label: 'Voice pipe: sound on or off (M)',
+            draw: (ctx, st, env) => pipe(ctx, L, st, env) });
+    }
+
+    // The dial face: brass rim, a cream face split into the five orders on
+    // top, ENGINE ROOM across the bottom, a pedestal under it.
+    function dialArt(ctx, L) {
+        const { x, y, r } = L.dial;
+        ctx.save();
+        // The pedestal, down to the deck below it.
+        const ped = ctx.createLinearGradient(x - r * 0.22, 0, x + r * 0.22, 0);
+        ped.addColorStop(0, '#5a3e14');
+        ped.addColorStop(0.4, '#d8a850');
+        ped.addColorStop(1, '#4a3010');
+        ctx.fillStyle = ped;
+        ctx.fillRect(x - r * 0.2, y + r * 0.8, r * 0.4, r * 0.9);
+        ctx.fillRect(x - r * 0.38, y + r * 1.62, r * 0.76, r * 0.12);
+        // The rim and the face.
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath(); ctx.arc(x + r * 0.06, y + r * 0.08, r * 1.08, 0, 7); ctx.fill();
+        const rim = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+        rim.addColorStop(0, '#ffe2a0');
+        rim.addColorStop(0.45, '#b8862e');
+        rim.addColorStop(1, '#5a3a10');
+        ctx.fillStyle = rim;
+        ctx.beginPath(); ctx.arc(x, y, r * 1.06, 0, 7); ctx.fill();
+        ctx.fillStyle = '#f1e7cf';
+        ctx.beginPath(); ctx.arc(x, y, r * 0.94, 0, 7); ctx.fill();
+        // The sectors, each its order in two lines; AHEAD's half in green, ASTERN's in red.
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const px = Math.max(7, r * 0.105);
+        ORDERS.forEach(([, a, b], i) => {
+            const from = Math.PI + (i / ORDERS.length) * Math.PI, to = from + Math.PI / ORDERS.length;
+            ctx.fillStyle = i < 2 ? 'rgba(180, 40, 30, 0.12)' : i > 2 ? 'rgba(30, 120, 60, 0.12)' : 'rgba(0, 0, 0, 0.04)';
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.94, from, to); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(60, 40, 20, 0.55)';
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(from) * r * 0.3, y + Math.sin(from) * r * 0.3); ctx.lineTo(x + Math.cos(from) * r * 0.94, y + Math.sin(from) * r * 0.94); ctx.stroke();
+            const ang = orderAngle(i), tx = x + Math.cos(ang) * r * 0.66, ty = y + Math.sin(ang) * r * 0.66;
+            ctx.fillStyle = i < 2 ? '#8a2018' : i > 2 ? '#1d5a30' : '#2a2018';
+            ctx.font = `700 ${px.toFixed(1)}px Georgia, serif`;
+            ctx.fillText(a, tx, b ? ty - px * 0.55 : ty);
+            if (b) ctx.fillText(b, tx, ty + px * 0.55);
+        });
+        ctx.beginPath(); ctx.moveTo(x - r * 0.94, y); ctx.lineTo(x + r * 0.94, y); ctx.stroke();
+        ctx.fillStyle = '#3a2a18';
+        ctx.font = `700 ${(px * 1.05).toFixed(1)}px Georgia, serif`;
+        ctx.fillText('ENGINE', x, y + r * 0.36);
+        ctx.fillText('ROOM', x, y + r * 0.52);
+        ctx.restore();
+    }
+
+    // A lit sector: hovered, or the order just given.
+    function sector(ctx, L, i, st) {
+        if (!st.press && !st.hover) return;
+        const { x, y, r } = L.dial, from = Math.PI + (i / ORDERS.length) * Math.PI;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(255, 220, 140, ${0.18 + 0.3 * st.press})`;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r * 0.94, from, from + Math.PI / ORDERS.length); ctx.closePath(); ctx.fill();
+        ctx.restore();
+    }
+
+    // The lever, drawn live: on STOP while paused, ahead while under way, and
+    // swung to an order while it's being given.
+    function lever(ctx, L, env) {
+        const { x, y, r } = L.dial;
+        let ang = env.paused ? orderAngle(2) : AHEAD;
+        for (const c of L.controls) {
+            if (c.i === undefined) continue;
+            const st = JellyfinControls.state(env, c);
+            if (st.press) ang += (orderAngle(c.i) - ang) * Math.min(1, st.press * 1.6);
+        }
+        ctx.save();
+        ctx.strokeStyle = '#3a2408';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(3, r * 0.09);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(ang) * r * 0.98, y + Math.sin(ang) * r * 0.98); ctx.stroke();
+        ctx.strokeStyle = '#e0b060';
+        ctx.lineWidth = Math.max(1.5, r * 0.045);
+        ctx.stroke();
+        ctx.fillStyle = '#c89440';
+        ctx.beginPath(); ctx.arc(x + Math.cos(ang) * r * 1.02, y + Math.sin(ang) * r * 1.02, r * 0.09, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(x, y, r * 0.13, 0, 7); ctx.fill();
+        ctx.fillStyle = '#5a3a10';
+        ctx.beginPath(); ctx.arc(x, y, r * 0.05, 0, 7); ctx.fill();
+        ctx.restore();
+    }
+
+    // The voice pipe: a brass bell mouth with its cap, open while the sound is on.
+    function pipe(ctx, L, st, env) {
+        const p = L.pipe, r = p.r * (1 - st.press * 0.06);
+        ctx.save();
+        const brassy = ctx.createRadialGradient(p.x - r * 0.3, p.y - r * 0.3, r * 0.1, p.x, p.y, r);
+        brassy.addColorStop(0, '#ffe2a0');
+        brassy.addColorStop(0.6, '#b8862e');
+        brassy.addColorStop(1, '#4a3010');
+        ctx.fillStyle = brassy;
+        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
+        ctx.fillStyle = env.muted ? '#8a6424' : '#140c06';
+        ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.62, 0, 7); ctx.fill();
+        if (env.muted) {
+            ctx.strokeStyle = 'rgba(60, 40, 10, 0.7)';
+            ctx.lineWidth = Math.max(1, r * 0.08);
+            ctx.beginPath(); ctx.moveTo(p.x - r * 0.4, p.y); ctx.lineTo(p.x + r * 0.4, p.y); ctx.stroke();
+        }
+        JellyfinControls.glyph(ctx, env.muted ? 'mute' : 'sound', p.x, p.y, r * 0.7, env.muted ? 'rgba(40, 24, 6, 0.85)' : 'rgba(255, 226, 160, 0.85)');
+        ctx.restore();
+        if (st.hover) JellyfinControls.halo(ctx, { x: p.x - p.r, y: p.y - p.r, w: p.r * 2, h: p.r * 2 }, 'rgba(255, 226, 160, 0.9)', true);
     }
 
     // Points along a rounded rect's centre line, evenly spaced.
@@ -547,6 +698,7 @@
         ctx.restore();
         brass(ctx, outer, s, ring, Math.max(16, Math.round((outer.w + outer.h) / (ring * 1.3))));
         plate(ctx, L, env.title);
+        if (L.dial) dialArt(ctx, L);
         JellyfinFrames.cutScreen(ctx, s);
         glass(ctx, s);
     }
@@ -798,6 +950,13 @@
         layout,
         paint,
 
+        // The screen repeats the order, as the engine room's dial would.
+        flash(ctx, f, L, env, k) {
+            const order = ORDERS.find(o => o[0] === f.action);
+            const text = order ? (f.action === 'play' && !f.paused ? 'HALF AHEAD' : `${order[1]} ${order[2]}`.trim()) : f.text;
+            JellyfinControls.flash(ctx, { ...f, text }, L.screen, k);
+        },
+
         transition(kind, env) {
             transition = { kind, at: performance.now() };
             if (kind === 'change') {
@@ -811,6 +970,10 @@
             const dt = Math.min(100, last ? t - last : 0);
             last = t;
             const s = L.screen;
+            if (L.dial) {
+                lever(ctx, L, env);
+                pipe(ctx, L, JellyfinControls.state(env, L.controls[L.controls.length - 1]), env);
+            }
             let wait = Infinity;
             const age = transition ? t - transition.at : Infinity;
             if (transition?.kind === 'change' && age < RUSH_MS && rush) {

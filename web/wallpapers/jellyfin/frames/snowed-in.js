@@ -10,6 +10,10 @@
 // xmasCat, xmasColors and xmasPattern. Cheap: the room is painted once;
 // the overlay is the fire's baked tongues, a baked glow per bulb and the
 // flakes as small rects, twelve times a second, and one still on Low.
+//
+// Controls (JellyfinControls): six baubles hung on ribbons from the front of
+// the TV's bookcase (from the shelf under the TV, on an upright phone), each
+// with its glyph: ⏮ ◀◀ ▶❚❚ ▶▶ ⏭ and the sound. A tapped one swings.
 
 (() => {
     'use strict';
@@ -84,6 +88,13 @@
             const y0 = T.base - T.h * (0.06 + (0.8 * k) / sweeps), y1 = y0 - T.h * 0.07, half = y => (T.w / 2) * Math.pow(X.clamp01((y - (T.base - T.h)) / T.h), 0.92) * 0.9;
             const side = k % 2 ? 1 : -1;
             L.treeWires.push(add([[T.x - side * half(y0), y0], [T.x + side * half(y1), y1]], r * 6.5, 0.1));
+        }
+        if (JellyfinControls.on(env)) {
+            // From the ledge under the TV: the bookcase's top, or the shelf.
+            const ledge = L.console || L.shelf, kr = Math.max(18, Math.min(24, ledge.w / 17));
+            const pitch = Math.min(ledge.w * 0.86 / 6, kr * 3), y = L.console ? ledge.y + 2 : ledge.y + ledge.h;
+            L.controls = X.keys(['prev', 'back', 'play', 'fwd', 'next', 'mute'].map((action, i) => ({ action, x: ledge.x + ledge.w / 2 + (i - 2.5) * pitch, y, r: kr,
+                len: kr * (1.3 + 0.45 * ((i * 2) % 3)) })));
         }
         return L;
     }
@@ -307,7 +318,7 @@
         }
         if (L.console) {
             const c = L.console;
-            cabinet(ctx, c, 3, 1, random, true);
+            cabinet(ctx, c, 3, 1, random, !L.controls);   // its Christmas shelf would crowd the bauble keys
             ctx.fillStyle = '#5a3820';
             ctx.fillRect(c.x - 4, c.y - 4, c.w + 8, 6);
             const s = Math.min(c.h * 0.42, (L.frame.x - c.x) * 0.5);
@@ -420,6 +431,7 @@
                 ctx.restore();
             }
             X.shine(ctx, L.bulbs, cfg, t, env.motion, false, 4.6);
+            if (L.controls) X.drawKeys(ctx, L.controls, env);
             dim.draw(ctx, t, env, s);
             if (dim.busy(t)) return 33;
             return env.motion ? X.STEP - (t % X.STEP) + 1 : Infinity;

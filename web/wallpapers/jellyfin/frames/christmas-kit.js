@@ -8,6 +8,11 @@
 // second, and hold one still picture without frame motion (Low).
 //
 // The options (defaults.js, all `xmas…`) reach the frames as env.config.
+//
+// The playback controls (JellyfinControls) are baubles here: `keys` hangs one
+// per action on a ribbon, a glyph painted on each, and `drawKeys` draws them
+// on the overlay (from a sprite baked per colour and size), swinging when
+// tapped. Each frame chooses where they hang.
 
 const JellyfinXmas = (() => {
     'use strict';
@@ -264,6 +269,63 @@ const JellyfinXmas = (() => {
         ctx.restore();
         ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
         ctx.beginPath(); ctx.ellipse(x - r * 0.38, y - r * 0.42, r * 0.16, r * 0.26, -0.6, 0, 7); ctx.fill();
+    }
+
+    // ---- Bauble keys ------------------------------------------------------------------
+
+    // Red to pause, blue to skip 15 seconds, green for the one before and the
+    // next, gold for the sound.
+    const KEY_PICK = { play: 0, back: 2, fwd: 2, prev: 5, next: 5, mute: 1 };
+    const KEY_MARK = { play: 'both', back: 'rew', fwd: 'ff', prev: 'prev', next: 'next' };
+
+    // One control per spot: { action, x, y (where its ribbon is tied), len, r }.
+    function keys(spots, overlay = false) {
+        return spots.map(({ action, x, y, len, r }) => ({ id: `bauble-${action}`, action, overlay, hang: { x, y, len }, r,
+            x: x - r, y: y + len - r * 0.4, w: r * 2, h: r * 2.4, draw: overlay ? (ctx, st, env, c) => drawKey(ctx, c, st, env) : () => {} }));
+    }
+
+    const keySprites = new Map();
+    function keySprite(pick, r, dpr) {
+        const key = `${pick}:${r.toFixed(1)}:${dpr}`;
+        if (!keySprites.has(key)) {
+            if (keySprites.size > 24) keySprites.clear();
+            keySprites.set(key, bake(r * 2.4, r * 3.2, dpr, c => bauble(c, r * 1.2, r * 1.9, r, pick, 0)));
+        }
+        return keySprites.get(key);
+    }
+
+    // A bauble on its ribbon, swinging on a tap, ringed on a hover.
+    function drawKey(ctx, c, st, env) {
+        const { x, y, len } = c.hang, r = c.r;
+        const swing = st.press ? Math.sin((1 - st.press) * Math.PI * 3) * 0.32 * st.press : 0;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(swing);
+        ctx.strokeStyle = 'rgba(200, 40, 48, 0.9)';
+        ctx.lineWidth = Math.max(1.2, r * 0.1);
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, len - r * 1.45); ctx.stroke();
+        const pick = c.action === 'mute' && env.muted ? 3 : KEY_PICK[c.action];
+        ctx.drawImage(keySprite(pick, r, ctx.getTransform().a > 0 ? Math.min(3, Math.ceil(ctx.getTransform().a)) : 1), -r * 1.2, len - r * 0.9, r * 2.4, r * 3.2);
+        const mark = c.action === 'mute' ? (env.muted ? 'mute' : 'sound') : KEY_MARK[c.action];
+        JellyfinControls.glyph(ctx, mark, 0, len + r, r * 0.95, c.action === 'mute' ? 'rgba(50, 34, 8, 0.85)' : 'rgba(255, 248, 228, 0.92)');
+        if (st.press) {
+            // A glint: four points of light off its shoulder.
+            const k = st.press, gx = r * 0.55, gy = len + r * 0.35, s = r * 0.7 * k;
+            ctx.strokeStyle = `rgba(255, 250, 220, ${k})`;
+            ctx.lineWidth = Math.max(1, r * 0.08);
+            ctx.beginPath(); ctx.moveTo(gx - s, gy); ctx.lineTo(gx + s, gy); ctx.moveTo(gx, gy - s); ctx.lineTo(gx, gy + s); ctx.stroke();
+        }
+        if (st.hover) {
+            ctx.strokeStyle = 'rgba(255, 236, 170, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(0, len + r, r * 1.25, 0, 7); ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // Every bauble key that isn't an overlay control, in its live state.
+    function drawKeys(ctx, controls, env) {
+        for (const c of controls) if (c.hang && !c.overlay) drawKey(ctx, c, JellyfinControls.state(env, c), env);
     }
 
     const PAPERS = [['#a81e28', '#e8c765'], ['#1f6a3c', '#d83a3a'], ['#e9e2d0', '#b8202c'], ['#27498a', '#e6e9f2'], ['#c99a2e', '#7c121c'], ['#7a2a6a', '#e8c765'], ['#d8d2c2', '#1f6a3c'], ['#b8202c', '#f3efe2']];
@@ -651,5 +713,5 @@ const JellyfinXmas = (() => {
         ctx.drawImage(cards.get(id).canvas, s.x, s.y, s.w, s.h);
     }
 
-    return { STEP, seeded, hash, clamp01, bake, glow, palette, strand, wire, bulbs, shine, garland, bow, holly, wreath, bauble, present, star, stocking, tree, log, fire, flicker, flurry, snowfall, sash, outside, weather, dimmer, idle };
+    return { STEP, seeded, hash, clamp01, bake, glow, palette, strand, wire, bulbs, shine, garland, bow, holly, wreath, bauble, keys, drawKeys, present, star, stocking, tree, log, fire, flicker, flurry, snowfall, sash, outside, weather, dimmer, idle };
 })();

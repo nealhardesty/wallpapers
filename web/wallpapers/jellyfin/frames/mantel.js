@@ -10,6 +10,13 @@
 // tongues baked once into sprites, then only picked and nudged at 12 fps;
 // the light it throws is one baked glow whose alpha follows the flames.
 // Without frame motion (Low) the fire holds one still frame.
+//
+// Controls (JellyfinControls): a chunky TV remote leaning against the wall on
+// the mantelpiece, beside the screen (or on the hearth, beside the fire, when
+// the shelf has no room; lying on the rug, on an upright phone, where a row of
+// keys a finger can tell apart fits): a red power key to pause, MUTE, ◀◀ and ▶▶ for 15
+// seconds, and CH − and CH + for the one before and the next. Its little red
+// light winks with every press.
 
 (() => {
     'use strict';
@@ -175,7 +182,108 @@
             const pw = Math.min(z.W * 0.5, (frame.y - top) * 1.1), ph = pw * 0.66;
             L.painting = { x: cx - pw / 2, y: top + (frame.y - top - ph) / 2, w: pw, h: ph };
         }
+        if (JellyfinControls.on(env)) remote(L, ow);
         return L;
+    }
+
+    // The remote: on the shelf right of the screen if a remote fits there,
+    // else standing on the hearth right of the fire. Two columns of keys,
+    // three rows: power and mute, ◀◀ ▶▶, CH − CH +.
+    function remote(L, ow) {
+        const { shelf, frame, surround, opening } = L;
+        const free = shelf.x + shelf.w * 0.88 - L.unit * 0.9 - (frame.x + frame.w) - 14;
+        const tall = shelf.y - frame.y - 6;
+        let r;
+        if (L.portrait) {
+            // Lying on the rug in front of the fire, its keys in a row.
+            const rw = Math.min(L.rug.rx * 1.3, 320), rh = Math.max(38, Math.min(L.visible * 0.62, 54));
+            r = { x: Math.max(8, Math.min(L.rug.x - rw * 0.62, L.cat.x - L.cat.s * 0.9 - rw)), y: L.rug.y - rh * 0.55, w: rw, h: rh, flat: true };
+        } else if (free >= 54 && tall > 110) {
+            const rw = Math.min(free, 92, tall * 0.48);
+            r = { x: frame.x + frame.w + 10 + (free - rw) * 0.35, w: rw, h: Math.min(tall * 0.9, rw * 2.3) };
+            r.y = shelf.y - r.h;
+        } else {
+            const side = surround.x + surround.w - (opening.x + ow) - 12;
+            const rw = Math.max(40, Math.min(side * 0.7, 84)), rh = Math.min(rw * 2.3, opening.h * 0.95);
+            r = { x: opening.x + ow + 6 + (side - rw) / 2, y: L.hearthTop - rh, w: rw, h: rh };
+        }
+        L.remote = r;
+        const keys = [['play', 'both'], ['mute', 'mute'], ['back', 'rew'], ['fwd', 'ff'], ['prev', 'CH−'], ['next', 'CH+']];
+        const top = r.y + r.h * 0.2, rowH = (r.h * 0.74) / 3, colW = r.w / 2;
+        const kw = Math.min(colW * 0.72, rowH * 1.1), kh = Math.min(rowH * 0.62, kw * 0.8);
+        // Flat: one row, after the light at the left end.
+        const pitch = (r.w * 0.8) / keys.length, fw = Math.min(pitch * 0.78, r.h * 0.9), fh = r.h * 0.5;
+        const place = i => r.flat ? { x: r.x + r.w * 0.17 + pitch * i + (pitch - fw) / 2, y: r.y + (r.h - fh) / 2, w: fw, h: fh }
+            : { x: r.x + colW * (i % 2) + (colW - kw) / 2 + (i % 2 ? -r.w * 0.03 : r.w * 0.03), y: top + rowH * Math.floor(i / 2) + (rowH - kh) / 2, w: kw, h: kh };
+        L.controls = keys.map(([action, mark], i) => ({ id: `remote-${action}`, action, mark, ...place(i),
+            label: { prev: 'Channel down: the one before (P)', next: 'Channel up: the next one (N)' }[action],
+            draw: (ctx, st, env, c) => remoteKey(ctx, c, st, env, L) }));
+    }
+
+    function remoteBody(ctx, L) {
+        const r = L.remote;
+        ctx.save();
+        // Its shadow on the wall behind, then the body: dark plastic, a sheen down one side.
+        const round = Math.min(r.w, r.h) * 0.2;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        if (r.flat) { ctx.beginPath(); ctx.ellipse(r.x + r.w / 2, r.y + r.h * 0.95, r.w * 0.52, r.h * 0.22, 0, 0, 7); }
+        else JellyfinFrames.roundRect(ctx, r.x + r.w * 0.12, r.y + r.h * 0.04, r.w, r.h * 0.97, round);
+        ctx.fill();
+        const body = r.flat ? ctx.createLinearGradient(0, r.y, 0, r.y + r.h) : ctx.createLinearGradient(r.x, 0, r.x + r.w, 0);
+        body.addColorStop(0, '#2c2a2b');
+        body.addColorStop(0.18, '#3d3a3a');
+        body.addColorStop(1, '#1a1819');
+        ctx.fillStyle = body;
+        JellyfinFrames.roundRect(ctx, r.x, r.y, r.w, r.h, round);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 210, 160, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        // The fire's light along its edge, the IR window at the end, the maker's name.
+        ctx.fillStyle = 'rgba(255, 150, 80, 0.08)';
+        if (r.flat) JellyfinFrames.roundRect(ctx, r.x + r.w * 0.04, r.y + 1, r.w * 0.92, r.h * 0.14, r.h * 0.06);
+        else JellyfinFrames.roundRect(ctx, r.x + 1, r.y + r.h * 0.05, r.w * 0.12, r.h * 0.9, r.w * 0.06);
+        ctx.fill();
+        ctx.fillStyle = '#120a0c';
+        if (r.flat) JellyfinFrames.roundRect(ctx, r.x + r.w * 0.015, r.y + r.h * 0.3, r.w * 0.03, r.h * 0.4, r.w * 0.01);
+        else JellyfinFrames.roundRect(ctx, r.x + r.w * 0.3, r.y + r.h * 0.05, r.w * 0.4, r.h * 0.05, r.h * 0.02);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 220, 190, 0.35)';
+        ctx.textAlign = 'center';
+        if (r.flat) {
+            ctx.font = `700 ${Math.max(6, r.h * 0.15).toFixed(1)}px ui-rounded, system-ui, sans-serif`;
+            ctx.save();
+            ctx.translate(r.x + r.w * 0.97 - r.h * 0.1, r.y + r.h / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('ROAD', 0, 0, r.h * 0.8);
+            ctx.restore();
+        } else {
+            ctx.font = `700 ${Math.max(6, r.w * 0.11).toFixed(1)}px ui-rounded, system-ui, sans-serif`;
+            ctx.fillText('ROADWAFFLE', r.x + r.w / 2, r.y + r.h * 0.97 - Math.max(2, r.w * 0.04), r.w * 0.8);
+        }
+        ctx.restore();
+    }
+
+    // The remote's light: red, a wink on every press.
+    function remoteLight(ctx, L, on) {
+        const r = L.remote, x = r.flat ? r.x + r.w * 0.09 : r.x + r.w / 2, y = r.flat ? r.y + r.h / 2 : r.y + r.h * 0.075;
+        if (on) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const g = Math.min(r.w, r.h) * 0.8;
+            ctx.drawImage(glow('255, 40, 30'), x - g / 2, y - g / 2, g, g);
+            ctx.restore();
+        }
+        ctx.fillStyle = on ? '#ff5a4a' : '#4a1410';
+        ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, Math.min(r.w, r.h) * 0.035), 0, 7); ctx.fill();
+    }
+
+    function remoteKey(ctx, c, st, env, L) {
+        const red = c.action === 'play';
+        const mark = c.action === 'mute' ? (env.muted ? 'mute' : 'sound') : c.mark;
+        JellyfinControls.button(ctx, c, st, { face: red ? ['#e0443a', '#9a221c'] : ['#5a5654', '#2e2b2a'], rim: 'rgba(0, 0, 0, 0.6)', travel: 0.14, round: false,
+            mark, ink: red ? 'rgba(255, 240, 230, 0.9)' : 'rgba(236, 226, 212, 0.85)', markSize: mark.startsWith('CH') ? 0.62 : 0.5, hover: 'rgba(255, 196, 120, 0.85)' });
+        if (st.press) remoteLight(ctx, L, true);
     }
 
     // ---- The still room ------------------------------------------------------------
@@ -859,6 +967,11 @@
         fireplace(ctx, L, random);
         frameArt(ctx, L);
         candles(ctx, L);
+        if (L.remote) {
+            remoteBody(ctx, L);
+            remoteLight(ctx, L, false);
+            for (const c of L.controls) remoteKey(ctx, c, JellyfinControls.REST, env, L);
+        }
         if (month !== 9) {
             // A little succulent in a terracotta pot by the candlestick.
             const u = Math.min(L.unit * 0.42, (L.shelf.y - L.frame.y - L.frame.h) * 0.5 || L.unit), px = L.shelf.x + L.shelf.w * 0.88, py = L.shelf.y;

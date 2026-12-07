@@ -7,6 +7,12 @@
 // Options (env.config): xmasBulbs (big or mini), xmasGarland, xmasBows,
 // xmasColors and xmasPattern. Cheap: the art is painted once; the overlay
 // is one baked glow per bulb, twelve times a second, and still on Low.
+//
+// Controls (JellyfinControls): six baubles with glyphs (⏮ ◀◀ ▶❚❚ ▶▶ ⏭ and
+// the sound). With room above the screen (an upright phone) they hang there
+// for good, in place of the plain ones; otherwise the picture fills the
+// screen, so they hang down from the top strand over it only while the
+// pointer is about, and a first tap brings them, like the plain frame's bar.
 
 (() => {
     'use strict';
@@ -33,7 +39,22 @@
             wires.push(s.path);
             bulbs.push(...s.bulbs);
         }
-        return { screen, frame, m, r, big, gap, bulbs, wires, bottom, top: up, x0, x1, y0, y1, portrait: h > w * 1.1 };
+        const L = { screen, frame, m, r, big, gap, bulbs, wires, bottom, top: up, x0, x1, y0, y1, portrait: h > w * 1.1 };
+        if (JellyfinControls.on(env)) {
+            const above = frame.y - m * 1.6, order = ['prev', 'back', 'play', 'fwd', 'next', 'mute'];
+            if (above > 110) {
+                // For good, in the room above, at staggered heights.
+                const kr = Math.min(26, Math.max(19, w / 22)), pitch = Math.min(w / 6.4, kr * 3.4);
+                L.keysAbove = true;
+                L.controls = X.keys(order.map((action, i) => ({ action, x: w / 2 + (i - 2.5) * pitch, y: 0, r: kr,
+                    len: Math.max(kr * 1.5, above * (0.3 + 0.28 * ((i * 3) % 4) / 3)) })));
+            } else {
+                // Lowered from the top strand while revealed.
+                const kr = Math.max(19, Math.min(26, m * 0.5)), pitch = kr * 2.9;
+                L.controls = X.keys(order.map((action, i) => ({ action, x: w / 2 + (i - 2.5) * pitch, y: y0, r: kr, len: kr * (1.6 + 0.5 * (i % 2)) })), true);
+            }
+        }
+        return L;
     }
 
     function paint(ctx, L, env) {
@@ -56,7 +77,7 @@
 
         // Room to spare above: baubles and stars on threads. Below: presents.
         const above = f.y - L.m * 1.6, below = L.bottom - (f.y + f.h) - L.m * 0.9;
-        if (above > 60) {
+        if (above > 60 && !L.keysAbove) {
             const n = Math.max(3, Math.round(w / 74));
             for (let i = 0; i < n; i++) {
                 const x = ((i + 0.5 + (random() - 0.5) * 0.5) / n) * w, r = Math.min(22, Math.max(8, above * 0.09)) * (0.7 + random() * 0.6);
@@ -128,6 +149,7 @@
         transition(kind, env) { dim.start(kind, env); },
         tick(ctx, t, L, env) {
             X.shine(ctx, L.bulbs, env.config, t, env.motion, L.big, L.big ? 3.6 : 4.4);
+            if (L.keysAbove) X.drawKeys(ctx, L.controls, env);
             dim.draw(ctx, t, env, L.screen);
             if (dim.busy(t)) return 33;
             if (!env.motion || (env.config?.xmasPattern || 'twinkle') === 'steady') return Infinity;

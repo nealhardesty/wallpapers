@@ -9,6 +9,11 @@
 // xmasPattern. Cheap: the room is painted once; the overlay is a baked
 // glow per bulb and the flakes as small rects, twelve times a second, and
 // one still on Low.
+//
+// Controls (JellyfinControls): six more baubles, each with its glyph, hung
+// on the branches beside the ornament: pause and sound, 15 seconds back and
+// on, the one before and the next (in a row under it where the tree is too
+// narrow). A tapped one swings and glints.
 
 (() => {
     'use strict';
@@ -54,7 +59,28 @@
             L.sash = X.sash(L.window);
             L.table = { x: w - side * 0.5, w: Math.min(side * 0.5, h * 0.24), h: Math.min(floor * 0.3, h * 0.24) };
         }
+        if (JellyfinControls.on(env)) keys(L);
         return L;
+    }
+
+    // Six baubles with glyphs, hung on the branches either side of the
+    // ornament (three a side: pause and sound, 15 seconds back and on, the
+    // one before and the next), or in a row under it where the tree is narrow.
+    function keys(L) {
+        const { body, half } = L, room = half(body.y + body.h * 0.5) - body.w / 2;
+        const kr = Math.max(18, Math.min(24, room * 0.3));
+        let spots;
+        if (room > kr * 1.6) {
+            const rows = [['play', 'mute'], ['back', 'fwd'], ['prev', 'next']];
+            spots = rows.flatMap((pair, row) => pair.map((action, s) => {
+                const y = body.y + body.h * (0.02 + row * 0.33), off = kr * 1.3 + (row % 2) * kr * 0.35;
+                return { action, x: s ? body.x + body.w + off : body.x - off, y, r: kr, len: kr * 0.9 };
+            }));
+        } else {
+            const y = body.y + body.h + kr * 0.6, span = Math.min(half(y + kr * 2) * 1.7, kr * 3 * 6);
+            spots = ['prev', 'back', 'play', 'fwd', 'next', 'mute'].map((action, i) => ({ action, x: L.tree.x + (i - 2.5) * (span / 6), y, r: kr, len: kr * (0.9 + 0.4 * (i % 2)) }));
+        }
+        L.controls = X.keys(spots);
     }
 
     // ---- The room ------------------------------------------------------------------
@@ -309,6 +335,7 @@
                 ctx.restore();
             }
             X.shine(ctx, L.bulbs, cfg, t, env.motion, false, 4.4);
+            if (L.controls) X.drawKeys(ctx, L.controls, env);
             if (cfg.xmasTopper !== 'none' && cfg.xmasTopper !== 'bow') {
                 // The star breathes.
                 const R = T.w * 0.2 * (0.9 + 0.1 * X.flicker(Math.floor(n / 3)));

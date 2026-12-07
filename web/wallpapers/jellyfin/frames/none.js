@@ -6,8 +6,11 @@ JellyfinFrames.add({
     name: 'None',
     icon: '⬛',
 
-    layout(w, h) {
-        return { screen: { x: 0, y: 0, w, h, radius: 0 } };
+    // The controls: a translucent transport bar that fades in when the
+    // pointer moves or a finger taps, and out again after a few seconds.
+    layout(w, h, aspect, env) {
+        const screen = { x: 0, y: 0, w, h, radius: 0 };
+        return { screen, controls: JellyfinControls.bar(screen, env.insets, { w, h }) };
     },
 
     paint() {},

@@ -5313,6 +5313,124 @@ const STAGE_CHECKS = {
             }
             return true;
         }],
+        // The playback controls (jellyfin-controls.js): every frame has all
+        // six, and a real tap on each does what it says.
+        ['every frame\'s controls: a tap pauses and plays, skips 15 s either way, the next and the one before, the sound', async () => {
+            const mock = jellyfinServer();
+            await fresh(`${WEB}/stage.html?w=jellyfin&thumb=1`);
+            await stageReady();
+            const tap = async (x, y) => { await mouse('mouseMoved', x, y); await mouse('mousePressed', x, y); await mouse('mouseReleased', x, y); };
+            for (const frame of await evaluate('JellyfinFrames.list().map(f => f.id)')) {
+                await fresh(`${WEB}/stage.html?w=jellyfin`, jellyfinSignedIn(mock, { order: 'inOrder', subtitles: 'off', showTitle: false, segment: 'whole', frame }));
+                if (!await waitFor(() => counts(`m.state === 'playing' && m.video.currentTime > 0.3`), 10000)) { record(`${frame}: never played`); continue; }
+                const at = await counts(`Object.fromEntries(JellyfinControls.ACTIONS.map(a => { const c = JellyfinControls.find(m.layout.controls, a); return [a, c && { ...JellyfinControls.point(c, a), id: c.id, overlay: !!c.overlay }]; }))`);
+                const missing = Object.keys(at).filter(a => !at[a]);
+                if (missing.length) { record(`${frame}: no control for ${missing.join(', ')}`); continue; }
+                // Every control's point lands on that control's action (none hidden under another).
+                const wrong = await counts(`JellyfinControls.ACTIONS.filter(a => { const c = JellyfinControls.find(m.layout.controls, a), p = JellyfinControls.point(c, a); return JellyfinControls.hit(m.layout.controls, p.x, p.y)?.action !== a; })`);
+                if (wrong.length) record(`${frame}: tapping ${wrong.join(', ')} hits something else`);
+                const press = async action => {
+                    const { x, y, overlay } = at[action];
+                    if (overlay) { await mouse('mouseMoved', x + 3, y); await sleep(120); }   // the bar shows for a pointer
+                    await tap(x, y);
+                };
+                const failed = what => record(`${frame}: ${what}`);
+                let t = await counts('m.position()');
+                await press('fwd');
+                if (!await waitFor(() => counts(`m.position() > ${t + 10}`), 3000)) failed(`+15 went from ${t.toFixed(1)} to ${(await counts('m.position()')).toFixed(1)}`);
+                t = await counts('m.position()');
+                await press('back');
+                if (!await waitFor(() => counts(`m.position() < ${t - 10}`), 3000)) failed(`−15 went from ${t.toFixed(1)} to ${(await counts('m.position()')).toFixed(1)}`);
+                await press('play');
+                if (!await waitFor(() => counts('m.userPaused && m.video.paused'), 2000)) failed('didn\'t pause');
+                await press('play');
+                if (!await waitFor(() => counts('!m.userPaused && !m.video.paused'), 2000)) failed('didn\'t play again');
+                const muted = await counts('m.muted');
+                await press('mute');
+                if (!await waitFor(() => counts(`m.muted === ${!muted} && m.video.muted === ${!muted}`), 2000)) failed('the sound didn\'t switch');
+                const name = await counts('m.item.Name');
+                await press('next');
+                if (!await waitFor(() => counts(`m.state === 'playing' && m.item.Name !== ${JSON.stringify(name)}`), 8000)) failed('didn\'t go to the next');
+                await sleep(300);
+                await press('prev');
+                if (!await waitFor(() => counts(`m.state === 'playing' && m.item.Name === ${JSON.stringify(name)}`), 8000)) failed(`didn't go back: on ${await counts('m.item?.Name')}`);
+            }
+            return true;
+        }],
+        ['keys: Space, ←/→ and J/L by 15 s, with Shift by a minute, Home, N, P and M', async () => {
+            const mock = jellyfinServer();
+            await fresh(`${WEB}/stage.html?w=jellyfin`, jellyfinSignedIn(mock, { order: 'inOrder', subtitles: 'off', showTitle: false, segment: 'whole' }));
+            if (!await waitFor(() => counts(`m.state === 'playing' && m.video.currentTime > 0.3`), 10000)) return record('never played');
+            // Note what each key asks of the player.
+            await counts(`(window.asked = [], ['seek', 'restart', 'skip', 'toggleMute', 'togglePause'].forEach(k => { const real = m[k].bind(m); m[k] = (...a) => (window.asked.push([k, ...a].join(' ')), real(...a)); }))`);
+            const key = (name, shift = false) => evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(name)}, shiftKey: ${shift}, bubbles: true }))`);
+            const want = [[' ', false, 'togglePause'], [' ', false, 'togglePause'], ['ArrowRight', false, 'seek 15'], ['ArrowLeft', false, 'seek -15'], ['ArrowRight', true, 'seek 60'],
+                ['ArrowLeft', true, 'seek -60'], ['l', false, 'seek 15'], ['j', false, 'seek -15'], ['L', false, 'seek 15'], ['Home', false, 'restart'], ['m', false, 'toggleMute'], ['m', false, 'toggleMute']];
+            for (const [name, shift, asked] of want) {
+                await evaluate('window.asked.length = 0');
+                await key(name, shift);
+                await sleep(80);
+                const got = await evaluate('window.asked.join(", ")');
+                if (got !== asked) record(`${shift ? 'Shift+' : ''}${name === ' ' ? 'Space' : name}: ${got || 'nothing'}, not ${asked}`);
+            }
+            // And the effects: Space really pauses; → really moves.
+            await key(' ');
+            if (!await waitFor(() => counts('m.userPaused && m.video.paused'), 1000)) record('Space didn\'t pause the video');
+            await key(' ');
+            await key('Home');
+            await sleep(200);
+            const t = await counts('m.position()');
+            await key('ArrowRight');
+            if (!await waitFor(() => counts(`m.position() > ${t + 10}`), 2000)) record(`→ moved from ${t.toFixed(1)} to ${(await counts('m.position()')).toFixed(1)}`);
+            const name = await counts('m.item.Name');
+            await key('n');
+            if (!await waitFor(() => counts(`m.state === 'playing' && m.item.Name !== ${JSON.stringify(name)}`), 8000)) record('N didn\'t go on');
+            await key('p');
+            if (!await waitFor(() => counts(`m.state === 'playing' && m.item.Name === ${JSON.stringify(name)}`), 8000)) record('P didn\'t go back');
+            return true;
+        }],
+        ['a transcode seeks: the server starts it again 15 s on, and presses close together ask once', async () => {
+            const mock = jellyfinServer();
+            const ids = ITEMS.map(item => item.Id), burned = ITEMS.find(item => item.streams.some(s => s.DeliveryMethod === 'Encode')).Id;
+            await fresh(`${WEB}/stage.html?w=jellyfin`, { ...jellyfinSignedIn(mock, { order: 'inOrder', subtitles: 'always', subtitleLanguage: 'eng', segment: 'whole', showTitle: false }),
+                'wp:jellyfin:bag': { key: `o:${[...ids].sort().join(',')}`, order: ids, at: ids.indexOf(burned) - 1 } });
+            if (!await waitFor(() => counts(`m.state === 'playing' && m.item.Id === ${JSON.stringify(burned)} && m.playing.transcoded && m.video.currentTime > 1`), 12000)) {
+                return record(`never transcoded: on ${await counts('m.item?.Name')}, transcoded ${await counts('m.playing?.transcoded')}`);
+            }
+            // The asks with a start time (each play asks first without one, and a preflight comes before each).
+            const asks = () => mock.state.log.filter(r => r.method === 'POST' && r.path.endsWith('/PlaybackInfo')).map(r => JSON.parse(r.body || '{}')).filter(b => b.StartTimeTicks > 0);
+            const before = asks().length, t = await counts('m.position()');
+            await counts('m.act("fwd")');
+            await sleep(150);
+            await counts('m.act("fwd")');
+            if (!await waitFor(async () => asks().length > before && await counts(`m.state === 'playing' && m.playing.offset > 0 && m.video.currentTime > 0.2`), 8000)) return record('never asked again');
+            const sent = asks().slice(before);
+            if (sent.length !== 1) record(`${sent.length} restarts for two presses`);
+            const start = (sent[0]?.StartTimeTicks || 0) / 1e7;
+            if (Math.abs(start - (t + 30)) > 2) record(`asked to start at ${start.toFixed(1)} s, not about ${(t + 30).toFixed(1)}`);
+            const now = await counts('m.position()');
+            if (!(now > t + 27 && now < t + 36)) record(`position ${now.toFixed(1)} after +30 from ${t.toFixed(1)}`);
+            if (!await counts('m.playing.transcoded && m.playing.offset > 0')) record('the new stream isn\'t an offset transcode');
+            return true;
+        }],
+        ['controls on Low: a press draws for a moment, then the overlay goes quiet; the setting hides them', async () => {
+            const mock = jellyfinServer();
+            for (const frame of ['old-tv', 'none', 'porthole', 'christmas-tree']) {
+                await fresh(`${WEB}/stage.html?w=jellyfin&tier=low`, jellyfinSignedIn(mock, { order: 'inOrder', subtitles: 'off', showTitle: false, segment: 'whole', frame }));
+                if (!await waitFor(() => counts(`m.state === 'playing' && m.video.currentTime > 0.3`), 10000)) { record(`${frame}: never played`); continue; }
+                await sleep(4600);   // past the 🔇 badge's fade
+                await counts('m.act("back")');   // not forward: the 24 s fixture would end, and change items
+                const busy = await framesIn(300);
+                if (busy < 2) record(`${frame}: only ${busy} frames while the press showed`);
+                await sleep(2000);
+                const drawn = await framesIn(2000);
+                if (drawn > 1) record(`${frame}: ${drawn} overlay frames in 2 s after a press`);
+            }
+            await fresh(`${WEB}/stage.html?w=jellyfin`, jellyfinSignedIn(mock, { order: 'inOrder', subtitles: 'off', frame: 'old-tv', showControls: false }));
+            if (!await waitFor(() => counts(`m.state === 'playing'`), 10000)) return record('never played without controls');
+            if (await counts('m.layout.controls.length')) record('controls with showControls off');
+            return true;
+        }],
     ],
     // Nine Lives Run (SPEC §10.50): alive on frame one; the autoplay strolls
     // on and keeps going over chunks every hero can cross; biomes change
