@@ -103,14 +103,17 @@ const LoneAnimals = (() => {
     // enough. The bear may stop by the tree and rear up to look at it. R:
     // random source. Returns new prints (if any).
     function step(a, dt, R) {
-        const K = KINDS[a.kind], bear = a.kind === 'bear';
+        // a.like and a.K let another wallpaper reuse a gait with its own
+        // proportions (Aurora Cabin's reindeer walk as a deer, its raccoon
+        // ambles as a bear); Lone Tree sets neither.
+        const like = a.like || a.kind, K = a.K || KINDS[like], bear = like === 'bear';
         a.t += dt;
         const inView = a.x > a.x0 + K.length && a.x < a.x1 - K.length;
         const toRear = a.willRear && !a.reared && a.treeX !== undefined;
         switch (a.state) {
             case 'walk':
                 a.amp = ease(a.amp, 1, dt, 0.35);
-                a.neckT = { deer: 0.5, fox: 0.45, bear: 0.15 }[a.kind];
+                a.neckT = { deer: 0.5, fox: 0.45, bear: 0.15 }[like];
                 // (A bear that will rear keeps its last stop for the tree.)
                 if (toRear && Math.abs(a.x - a.treeX) < 1.2) { a.state = 'stop'; a.t = 0; a.rearNext = true; }
                 else if (inView && a.stops < a.maxStops - (toRear ? 1 : 0) && a.t > a.wait) { a.state = 'stop'; a.t = 0; }
@@ -132,16 +135,16 @@ const LoneAnimals = (() => {
                 break;
             case 'alert':
                 a.amp = ease(a.amp, 0, dt, 0.25);
-                a.neckT = { deer: 1, fox: 0.7, bear: 0.85 }[a.kind];
+                a.neckT = { deer: 1, fox: 0.7, bear: 0.85 }[like];
                 if (a.t > a.wait) {
-                    const graze = R() < (a.kind === 'fox' ? 0.6 : 0.75);
+                    const graze = R() < (like === 'fox' ? 0.6 : 0.75);
                     if (graze && !a.grazed) { a.state = 'graze'; a.t = 0; a.wait = 4 + R() * 5; a.grazed = true; }
                     else { a.state = 'walk'; a.t = 0; a.wait = 3 + R() * 4; a.grazed = false; }
                 }
                 break;
             case 'graze':
                 a.amp = ease(a.amp, 0, dt, 0.25);
-                a.neckT = a.kind === 'fox' ? -0.6 : -1;
+                a.neckT = like === 'fox' ? -0.6 : -1;
                 if (a.t > a.wait) { a.state = 'alert'; a.t = 0; a.wait = 1.5 + R() * 2.5; }
                 break;
         }
@@ -195,7 +198,7 @@ const LoneAnimals = (() => {
                     // Down where the gait puts it; a print if it came from the air.
                     const fromAir = !!f;
                     f = a.feet[leg] = { down: true, wx: a.x + (L.x + half - K.stride * p) * a.dir };
-                    if (fromAir) fresh.push({ x: f.wx, z: a.z + (leg[0] === 'n' ? -0.12 : 0.12), kind: 'bear', fore, dir: a.dir, age: 0 });
+                    if (fromAir) fresh.push({ x: f.wx, z: a.z + (leg[0] === 'n' ? -0.12 : 0.12), kind: a.kind, fore, dir: a.dir, age: 0 });
                 }
                 const u = p / st, roll = fore ? smooth((u - 0.78) / 0.22) * 0.3 : smooth((u - 0.6) / 0.4);
                 a.toes[leg] = [(f.wx - a.x) * a.dir, 0, roll];
@@ -223,8 +226,9 @@ const LoneAnimals = (() => {
 
     // The pose: every joint in local metres (x forward, y up, the ground at 0).
     function pose(a) {
-        if (a.kind === 'bear') return poseBear(a);
-        const K = KINDS[a.kind], legs = {};
+        const like = a.like || a.kind;
+        if (like === 'bear') return poseBear(a);
+        const K = a.K || KINDS[like], legs = {};
         const bob = 0.012 * (K.height / 1.45) * a.amp * Math.cos(a.phase * TAU * 2);
         for (const leg of ['nh', 'nf', 'fh', 'ff']) {
             const fore = leg[1] === 'f', L = fore ? K.fore : K.hind, p = legPhase(K, a, leg);
@@ -244,12 +248,12 @@ const LoneAnimals = (() => {
             }
         }
         // Neck and head: −1 down in the snow, 0.8 carried, 1 high and alert.
-        const N = K.neck, deer = a.kind === 'deer';
+        const N = K.neck, deer = like === 'deer';
         const ang = (deer ? mix(-62, 74, (a.neck + 1) / 2) : mix(-70, 52, (a.neck + 1) / 2)) * Math.PI / 180 + 0.03 * a.amp * Math.sin(a.phase * TAU * 2);
         const base = [N.base[0], N.base[1] + bob];
         const head = [base[0] + Math.cos(ang) * N.len, base[1] + Math.sin(ang) * N.len + (a.nuzzle ? 0.012 * a.nuzzle : 0)];
         const hAng = deer ? clamp(ang - 1.55, -1.95, -0.42) : clamp(ang - 0.55, -1.7, -0.1);
-        return { legs, bob, base, head, hAng, ang, ears: a.ears, kind: a.kind, tail: deer ? (a.flick > 0 ? Math.sin(Math.PI * a.flick / 0.6) : a.state === 'alert' ? 0.25 : 0) : 0, tailSway: deer ? 0 : 0.015 * Math.sin(a.phase * TAU) * a.amp };
+        return { legs, bob, base, head, hAng, ang, ears: a.ears, kind: like, tail: deer ? (a.flick > 0 ? Math.sin(Math.PI * a.flick / 0.6) : a.state === 'alert' ? 0.25 : 0) : 0, tailSway: deer ? 0 : 0.015 * Math.sin(a.phase * TAU) * a.amp };
     }
 
     // The bear's pose. The hind legs end in a sole (ankle, heel, toe), the
@@ -261,11 +265,12 @@ const LoneAnimals = (() => {
     // to look. Every joint in local metres, as pose().
     const BEAR_HEAD = 0.25;                                        // the back of the skull to the nose
     function poseBear(a) {
-        const K = KINDS.bear, legs = {}, amp = a.amp, ph = a.phase * TAU, rear = a.rear || 0;
-        const bob = 0.009 * amp * Math.cos(ph * 2 - 0.6);
-        const roll = 0.016 * amp * Math.sin(ph - 0.7);                 // + the near side up
+        // K.scale: the bear's metre constants for a smaller plantigrade (1: the bear).
+        const K = a.K || KINDS.bear, sc = K.scale || 1, legs = {}, amp = a.amp, ph = a.phase * TAU, rear = a.rear || 0;
+        const bob = 0.009 * sc * amp * Math.cos(ph * 2 - 0.6);
+        const roll = 0.016 * sc * amp * Math.sin(ph - 0.7);                 // + the near side up
         const th = rear * 1.2, cs = Math.cos(th), sn = Math.sin(th);
-        const up = 0.045 * rear;                                       // the hind legs straighten to stand
+        const up = 0.045 * sc * rear;                                       // the hind legs straighten to stand
         const pv = [K.hind.root[0], K.hind.root[1] + bob + up];
         const rot = (x, y) => { const dx = x - pv[0], dy = y - pv[1]; return [pv[0] + dx * cs - dy * sn, pv[1] + dx * sn + dy * cs]; };
         const st = K.stance, half = K.stride * st / 2;
@@ -282,7 +287,7 @@ const LoneAnimals = (() => {
                 const root = [L.root[0] + (toe[0] - L.x) * 0.15, L.root[1] + bob + up + roll * side];
                 const be = toe[2] * 0.95 * (1 - rear);
                 const heel = [toe[0] - L.sole * Math.cos(be), toe[1] + L.sole * Math.sin(be)];
-                const ankle = [heel[0] + 0.02, heel[1] + 0.045];
+                const ankle = [heel[0] + 0.02 * sc, heel[1] + 0.045 * sc];
                 const knee = ik2(root[0], root[1], ankle[0], ankle[1], L.l1, L.l2, 1);     // the knee forward
                 legs[leg] = { root, knee, ankle, heel, hoof: [toe[0], toe[1]], fore };
             } else {
@@ -292,7 +297,7 @@ const LoneAnimals = (() => {
                 let wrist = [toe[0] - L.paw * Math.cos(pa), toe[1] - L.paw * Math.sin(pa)];
                 if (rear > 0) {
                     // Hanging in front of the chest, paws limp.
-                    const hang = [root[0] + 0.15 + 0.03 * side, root[1] - 0.25];
+                    const hang = [root[0] + (0.15 + 0.03 * side) * sc, root[1] - 0.25 * sc];
                     wrist = [mix(wrist[0], hang[0], rear), mix(wrist[1], hang[1], rear)];
                     pa = mix(pa, -1.45, rear);
                 }

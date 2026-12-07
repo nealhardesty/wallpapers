@@ -82,6 +82,10 @@ OVERRIDES['bokeh-christmas'] = { configVersion: 1, scene: 'mantel' };
 OVERRIDES['lone-tree'] = { configVersion: 1, sky: 'night' };
 PARAMS['lone-tree'] = '&date=2026-12-20T20:00&seed=7';
 SETTLE_MS['lone-tree'] = 9000;
+// Aurora Cabin: a festive night under a strong aurora, the lamps lit.
+OVERRIDES['aurora-cabin'] = { configVersion: 1, sky: 'night', decorations: 'festive', animals: 'off' };
+PARAMS['aurora-cabin'] = '&date=2026-12-07T22:00&seed=7';
+SETTLE_MS['aurora-cabin'] = 9000;
 // Im-paw-sible Tower: a summer's day in the toy box, a few seconds into the climb.
 OVERRIDES['impawsible-tower'] = { configVersion: 1, room: 'toybox' };
 PARAMS['impawsible-tower'] = '&date=2026-06-20T12:00&seed=7';
