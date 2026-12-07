@@ -3055,6 +3055,7 @@ plan has been corrected to match.
 | Extension | ✓ API and video, **no host permission needed**, no prompt (localhost, and a server Chrome was told is on the LAN) | ✓ (inferred) |
 | GitHub Pages | Blocked until Chrome's **local network** prompt is allowed; then ✓ for `localhost` and for LAN **IP addresses** (Chrome lets an IP-literal http request through as a mixed-content warning, unupgraded). An http *hostname* stays blocked | ✓ after the same prompt (a private address is still local; inferred, not tested) |
 | Android WebView | Blocked three ways, all fixed in the app: mixed content (`MIXED_CONTENT_ALWAYS_ALLOW`, for the API), cleartext (a network security config), and Android 17's runtime **`ACCESS_LOCAL_NETWORK`** permission (without it requests hang, then time out). `<video>` from http stays blocked even then, so the app carries media itself (`MediaProxy`) | ✓ (inferred; the permission still applies to LAN addresses) |
+| iOS (every browser is WebKit) and Safari | Blocked: WebKit has no local-network prompt and blocks any http server but localhost from an https page, IP address or not (owner report, 2026-12). `JellyfinLogic.blockedBecause(…, webkit)` says `'webkit'`; the panel says so and the frame shows the `blocked` idle state ("iOS blocks http servers on this page") instead of retrying as `offline`. The fix is an https address (Tailscale Serve, a reverse proxy) | ✓ |
 
 - **The server:** `Access-Control-Allow-Origin: *` on the API and media by
   default, preflights included, so `Authorization` headers work from any

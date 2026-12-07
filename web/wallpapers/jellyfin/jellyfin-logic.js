@@ -31,10 +31,18 @@ const JellyfinLogic = (() => {
 
     // Why a request can't work from this page, before trying it: null if it
     // might. pageProtocol is location.protocol.
-    function blockedBecause(server, pageProtocol, kind) {
+    // webkit: Safari's engine, which every iOS browser is. It has no
+    // local-network prompt and blocks any http server but localhost from an
+    // https page, IP address or not: 'webkit'.
+    function blockedBecause(server, pageProtocol, kind, webkit = false) {
         if (!server.startsWith('http:') || pageProtocol !== 'https:' || kind === 'android') return null;
+        if (webkit) return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(server).hostname) ? null : 'webkit';
         return ipOrLocal(server) ? null : 'mixed';
     }
+
+    // Safari, or any browser on iOS (CriOS, FxiOS, EdgiOS are WebKit there).
+    // iPadOS asks as desktop Safari, which this also catches.
+    const webkit = ua => /CriOS|FxiOS|EdgiOS/.test(ua) || (/AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Edg\//.test(ua));
 
     const quote = value => String(value).replace(/["\\]/g, '');
     const authHeader = ({ device, deviceId, version, token }) =>
@@ -226,7 +234,7 @@ const JellyfinLogic = (() => {
     // Reconnecting: 5 s, doubling, up to 5 minutes.
     const backoff = failures => Math.min(300000, 5000 * 2 ** Math.max(0, failures - 1));
 
-    return { normalizeServer, blockedBecause, authHeader, mediaUrl, LANGUAGES, pickSubtitle, subtitleChoices, cueText, next, previous,
+    return { normalizeServer, blockedBecause, webkit, authHeader, mediaUrl, LANGUAGES, pickSubtitle, subtitleChoices, cueText, next, previous,
         maxHeight, posterWanted, segmentFor, span, remember, deviceProfile, streamPath, titleOf, backoff };
 })();
 

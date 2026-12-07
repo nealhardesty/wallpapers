@@ -36,6 +36,22 @@ test('server: an https page can reach an http server by IP or localhost, not by 
     assert.equal(J.blockedBecause('http://jellyfin.invalid:8096', 'file:', 'standalone'), null);
     assert.equal(J.blockedBecause('http://jellyfin.invalid:8096', 'https:', 'android'), null, 'the app carries it');
     assert.equal(J.blockedBecause('https://jellyfin.invalid', 'https:', 'standalone'), null);
+    // Safari's engine (every iOS browser) blocks http from https, IP address or not, with no prompt.
+    assert.equal(J.blockedBecause('http://10.20.30.40:8096', 'https:', 'standalone', true), 'webkit');   // audit-allow: a made-up private address, as a test case
+    assert.equal(J.blockedBecause('http://jellyfin.invalid:8096', 'https:', 'standalone', true), 'webkit');
+    assert.equal(J.blockedBecause('http://localhost:8096', 'https:', 'standalone', true), null);
+    assert.equal(J.blockedBecause('https://jellyfin.invalid', 'https:', 'standalone', true), null);
+    assert.equal(J.blockedBecause('http://jellyfin.invalid:8096', 'file:', 'standalone', true), null);
+    const ua = {
+        iphoneSafari: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+        iphoneChrome: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/155.0.0.0 Mobile/15E148 Safari/604.1',
+        ipad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
+        androidChrome: 'Mozilla/5.0 (Linux; Android 17; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Mobile Safari/537.36',
+        desktopEdge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/155.0.0.0 Safari/537.36 Edg/155.0.0.0',
+        firefox: 'Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0',
+    };
+    for (const k of ['iphoneSafari', 'iphoneChrome', 'ipad']) assert.equal(J.webkit(ua[k]), true, k);
+    for (const k of ['androidChrome', 'desktopEdge', 'firefox']) assert.equal(J.webkit(ua[k]), false, k);
 });
 
 test('the authorization header names the client, device and token, without stray quotes', () => {

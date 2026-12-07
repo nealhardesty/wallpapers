@@ -459,7 +459,7 @@
         if (kind === 'connecting' || kind === 'loading') {
             for (let i = -1; i <= 1; i++) { ctx.moveTo(x + i * u * 0.6 + u * 0.12, y); ctx.arc(x + i * u * 0.6, y, u * 0.12, 0, 7); }
             ctx.fill();
-        } else if (kind === 'offline') {
+        } else if (kind === 'offline' || kind === 'blocked') {
             for (const r of [0.3, 0.6, 0.9]) ctx.arc(x, y + u * 0.45, u * r, -Math.PI * 0.75, -Math.PI * 0.25);
             ctx.moveTo(x - u * 0.7, y - u * 0.55);
             ctx.lineTo(x + u * 0.7, y + u * 0.55);
@@ -515,7 +515,7 @@
         }
         ctx.restore();
         // The standby light, under the screen.
-        const red = kind === 'offline' || kind === 'signedout';
+        const red = kind === 'offline' || kind === 'blocked' || kind === 'signedout';
         ctx.fillStyle = red ? 'rgba(255, 70, 50, 0.9)' : 'rgba(255, 255, 255, 0.55)';
         ctx.beginPath();
         ctx.arc(s.x + s.w / 2, L.panel.y + L.panel.h - L.bezel / 2, Math.max(1, L.bezel * 0.22), 0, 7);

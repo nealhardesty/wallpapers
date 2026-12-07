@@ -178,7 +178,11 @@ subtitles for you, and plays in one tab at a time (tap "Playing in another
 tab" to take it back). The sign-in never leaves the device
 (Export skips it). From the hosted https copy, allow Chrome's "local network"
 prompt and use the server's IP address for an http server; on Android allow
-"Nearby devices". Details in SPEC §10.21 (Jellyfin).
+"Nearby devices". On an iPhone or iPad (and in Safari anywhere) the hosted
+copy can't reach an http server at all, and there's no prompt to allow it:
+give Jellyfin an https address, for example with
+`tailscale serve --bg 8096`, which serves it at
+`https://<machine>.<tailnet>.ts.net`. Details in SPEC §10.21 (Jellyfin).
 
 ### URL options
 
