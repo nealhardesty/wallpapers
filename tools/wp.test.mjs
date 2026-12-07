@@ -37,13 +37,14 @@ test('seasons: the holidays land on the wallpapers that keep them', () => {
     assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 23, 59)), 'bokeh-christmas', "New Year's Eve: Bokeh Christmas's countdown");
 });
 
-test('seasons: New Year\'s Eve and Day are First Light\'s, but for the countdown either side of midnight', () => {
+test('seasons: New Year\'s Eve and Day are First Light\'s, but for the countdown before midnight and Ice Lanterns\' relighting after it', () => {
     assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 0, 0)), 'first-light', 'the Eve begins with the globe');
     assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 12)), 'first-light', 'midday on the Eve: the midnight rolling round the world');
     assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 21, 59, 59)), 'first-light');
     assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 22, 0)), 'bokeh-christmas', 'from 22:00, the countdown');
-    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 0, 0, 0)), 'bokeh-christmas', 'midnight itself: the champagne');
-    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 0, 59, 59)), 'bokeh-christmas');
+    assert.equal(WP.seasonalFor(new Date(2026, 11, 31, 23, 59, 59)), 'bokeh-christmas');
+    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 0, 0, 0)), 'ice-lanterns', 'midnight itself: the lake relights from the shore');
+    assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 0, 59, 59)), 'ice-lanterns');
     assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 1, 0)), 'first-light', 'then the rest of the world, still to come');
     assert.equal(WP.seasonalFor(new Date(2027, 0, 1, 23, 59, 59)), 'first-light');
 });

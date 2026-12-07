@@ -19,6 +19,7 @@ WP.costs = {
     'harmonograph': 1,
     'harvest': 2,
     'humbug-lane': 3,
+    'ice-lanterns': 3,
     'impawsible-tower': 2,
     'jellyfin': 1,
     'koi-pond': 1,
