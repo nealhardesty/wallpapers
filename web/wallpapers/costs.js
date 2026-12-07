@@ -2,6 +2,7 @@
 // wallpaper is on a phone at High, 1 to 3, shown as ⚡ badges in the panel.
 WP.costs = {
     'advent': 2,
+    'aurora-cabin': 2,
     'bing': 1,
     'bokeh-christmas': 1,
     'cat-ornament': 2,

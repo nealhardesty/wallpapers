@@ -1,0 +1,26 @@
+// Settings for Aurora Cabin, as the panel shows them (SPEC §4.4). The values
+// and their defaults live in defaults.js.
+WP.schema('aurora-cabin', [
+    { group: '🌌 The Sky' },
+    { key: 'sky', label: 'Time', type: 'select', options: [['live', '🕰️ By the clock'], ['blue-hour', '🌆 Always the blue hour'], ['night', '🌙 Always night'], ['day', '🌥️ Always a snowy day']], help: 'By the clock: a grey snowy day, the blue hour at dusk (when the lamps are lit), then night and the northern lights.' },
+    { key: 'aurora', label: 'Northern lights', type: 'range', min: 0, max: 2, step: 0.05, unit: '×', digits: 2, help: 'Every night has its own display, quiet or strong; this scales it. 0 is none. Tap the sky (or A) for a surge; I says what tonight brings.' },
+    { key: 'moon', label: 'Moon', type: 'toggle', help: 'In its real phase.' },
+    { group: '🎄 Decorations' },
+    { key: 'decorations', label: 'Decorations', type: 'select', options: [['season', '🗓️ In season (December to Twelfth Night)'], ['none', '🚫 None'], ['simple', '🕯️ Simple: a wreath, a lantern, candles'], ['festive', '🎄 Festive: everything'], ['custom', '🧩 My own choice']], help: 'D for the next.' },
+    { key: 'decoWreath', label: 'Wreath on the door', type: 'toggle', when: config => config.decorations === 'custom' },
+    { key: 'decoEaves', label: 'Lights on the eaves', type: 'toggle', when: config => config.decorations === 'custom' },
+    { key: 'decoPorch', label: 'Lights on the porch rail', type: 'toggle', when: config => config.decorations === 'custom' },
+    { key: 'decoTree', label: 'A lit spruce', type: 'toggle', when: config => config.decorations === 'custom' },
+    { key: 'decoCandles', label: 'Candles in the windows', type: 'toggle', when: config => config.decorations === 'custom' },
+    { key: 'decoLantern', label: 'Lantern on the porch', type: 'toggle', when: config => config.decorations === 'custom' },
+    { key: 'decoSled', label: 'A sled by the steps', type: 'toggle', when: config => config.decorations === 'custom' },
+    { key: 'lights', label: 'Light colours', type: 'select', options: [['warm', '✨ Warm white'], ['classic', '🎄 Classic'], ['gold', '🏺 Gold'], ['ice', '🧊 Ice']] },
+    { key: 'pattern', label: 'Twinkle', type: 'select', options: [['steady', '💡 Steady'], ['twinkle', '✨ Gentle twinkle'], ['slow-fade', '🌙 Slow fade'], ['chase', '🏃 Chasing'], ['sparkle', '⚡ Sparkle']], help: 'Tap the lit spruce for the next.' },
+    { key: 'festive', label: 'Christmas Eve', type: 'toggle', help: 'From five on Christmas Eve a candle in every window and a brighter star; on the day, presents on the porch and tracks across the roof.' },
+    { group: '🌨️ The Weather' },
+    { key: 'snow', label: 'Snow', type: 'range', min: 0, max: 1, step: 0.05, scale: 100, unit: '%', digits: 0, help: 'S for a flurry.' },
+    { key: 'wind', label: 'Wind', type: 'range', min: 0, max: 1, step: 0.05, scale: 100, unit: '%', digits: 0, help: 'The smoke and the snow drift with it.' },
+    { group: '🦌 Visitors' },
+    { key: 'animals', label: 'Animals', type: 'select', options: [['often', '🦌 Often'], ['rare', '🌙 Rarely'], ['off', '🚫 Off']], help: 'Reindeer along the ridge against the aurora, a fox mousing in the snow, a raccoon at the porch after dark, a red squirrel by day. R calls the reindeer.' },
+    { key: 'touch', label: 'Touch', type: 'toggle', help: 'Tap the sky for a surge, the cabin for its lamps, the chimney for another log, the lit spruce for its twinkle. Off ignores touch.' },
+]);

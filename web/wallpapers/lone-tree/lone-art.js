@@ -918,5 +918,7 @@ const LoneArt = (() => {
         return c;
     }
 
-    return { LOOKS, WARM, canvas, css, lerp, scale, underpaint, brush, WIDTHS, bakeSteps, blurred, glow, starburst, grainTile, hasFilter };
+    // (makeLayer, both, firShapes, paintFir, farFir and moonDisc are also
+    // Aurora Cabin's: its spruces, plates and moon are painted the same way.)
+    return { LOOKS, WARM, canvas, css, lerp, scale, underpaint, brush, WIDTHS, bakeSteps, blurred, glow, starburst, grainTile, hasFilter, makeLayer, both, firShapes, paintFir, farFir, moonDisc };
 })();
