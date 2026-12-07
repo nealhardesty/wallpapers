@@ -5,6 +5,12 @@
 // on canvas." A velvet rope keeps visitors back (a bench, on an upright
 // phone). Dust drifts in the light. Between items the picture is rehung,
 // fading through a primed canvas; on pause the lights go down.
+//
+// Controls (JellyfinControls): the museum's audio guide. On a wide screen a
+// handset hangs on its bracket on the wall beside the picture; on an upright
+// phone someone has left one lying on the bench. Its keypad: ⏮ ▶❚❚ ⏭ and
+// ◀◀ 🔇 ▶▶, and its little green display shows the exhibit's number (the
+// item), or what the last key did. The plaque stays where it is.
 
 (() => {
     'use strict';
@@ -55,7 +61,120 @@
             const top = dado - (floor - dado) * 0.12;
             L.posts = [w * 0.07, w * 0.93].map(x => ({ x, top }));
         }
+        if (JellyfinControls.on(env)) guide(L, w);
         return L;
+    }
+
+    // ---- The audio guide ----------------------------------------------------------
+
+    const KEYS = [['prev', 'prev'], ['play', 'both'], ['next', 'next'], ['back', 'rew'], ['mute', 'mute'], ['fwd', 'ff']];
+
+    // Upright on its bracket beside the frame, or flat on the bench: the
+    // handset, its display and its keys (three by two upright, one row flat).
+    function guide(L, w) {
+        const room = w - (L.frame.x + L.frame.w);
+        let g;
+        if (!L.portrait && room >= 110) {
+            const gw = Math.min(room * 0.42, 108), gh = gw * 2.5;
+            g = { x: L.frame.x + L.frame.w + (room - gw) / 2, y: L.screen.y + L.screen.h / 2 - gh * 0.45, w: gw, h: gh };
+        } else if (L.bench) {
+            const b = L.bench, gh = Math.max(40, Math.min(56, b.h * 0.3)), gw = Math.min(b.w * 0.92, 340);
+            g = { x: b.x + (b.w - gw) / 2, y: b.y - gh * 0.62, w: gw, h: gh, flat: true };
+        } else {
+            const gh = 46, gw = Math.min(300, w * 0.4);
+            g = { x: w - gw - 12, y: L.dado - gh - 4, w: gw, h: gh, flat: true };
+        }
+        L.guide = g;
+        if (g.flat) {
+            const lcd = { x: g.x + g.h * 0.35, y: g.y + g.h * 0.25, w: g.w * 0.2, h: g.h * 0.5 };
+            g.lcd = lcd;
+            const x0 = lcd.x + lcd.w + g.h * 0.3, pitch = (g.x + g.w - g.h * 0.4 - x0) / KEYS.length;
+            const kw = Math.min(pitch * 0.82, g.h * 0.95), kh = g.h * 0.56;
+            L.controls = KEYS.map(([action, mark], i) => ({ id: `guide-${action}`, action, mark, x: x0 + pitch * i + (pitch - kw) / 2, y: g.y + (g.h - kh) / 2, w: kw, h: kh,
+                draw: (ctx, st, env, c) => key(ctx, c, st, env) }));
+        } else {
+            g.lcd = { x: g.x + g.w * 0.14, y: g.y + g.h * 0.2, w: g.w * 0.72, h: g.h * 0.13 };
+            const cw = (g.w * 0.86) / 3, top = g.y + g.h * 0.42, rh = g.h * 0.16;
+            const kw = Math.min(cw * 0.86, rh * 1.2), kh = Math.min(rh * 0.8, kw);
+            L.controls = KEYS.map(([action, mark], i) => ({ id: `guide-${action}`, action, mark,
+                x: g.x + g.w * 0.07 + cw * (i % 3) + (cw - kw) / 2, y: top + rh * Math.floor(i / 3) + (rh - kh) / 2, w: kw, h: kh,
+                draw: (ctx, st, env, c) => key(ctx, c, st, env) }));
+        }
+    }
+
+    // The handset: charcoal with a brass band, a speaker grille, on its
+    // bracket (upright) or with its shadow on the bench (flat).
+    function handset(ctx, L) {
+        const g = L.guide, r = Math.min(g.w, g.h) * 0.3;
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        if (g.flat) { ctx.beginPath(); ctx.ellipse(g.x + g.w / 2, g.y + g.h * 0.98, g.w * 0.5, g.h * 0.2, 0, 0, 7); ctx.fill(); }
+        else {
+            JellyfinFrames.roundRect(ctx, g.x + g.w * 0.08, g.y + g.h * 0.03, g.w, g.h, r);
+            ctx.fill();
+            // The bracket it hangs in.
+            ctx.fillStyle = '#7a5a20';
+            ctx.fillRect(g.x - g.w * 0.08, g.y + g.h * 0.7, g.w * 1.16, g.h * 0.06);
+            ctx.fillRect(g.x + g.w * 0.3, g.y + g.h * 0.76, g.w * 0.4, g.h * 0.05);
+        }
+        const body = g.flat ? ctx.createLinearGradient(0, g.y, 0, g.y + g.h) : ctx.createLinearGradient(g.x, 0, g.x + g.w, 0);
+        body.addColorStop(0, '#3c3a38');
+        body.addColorStop(0.3, '#2a2826');
+        body.addColorStop(1, '#141312');
+        ctx.fillStyle = body;
+        JellyfinFrames.roundRect(ctx, g.x, g.y, g.w, g.h, r);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(232, 200, 120, 0.5)';
+        ctx.lineWidth = Math.max(1, Math.min(g.w, g.h) * 0.03);
+        ctx.stroke();
+        // The speaker grille at the far end.
+        ctx.fillStyle = '#0a0908';
+        const n = 5;
+        for (let i = 0; i < n; i++) {
+            if (g.flat) ctx.fillRect(g.x + g.w - g.h * 0.32 + ((i % 2) * g.h * 0.08), g.y + g.h * (0.22 + i * 0.13), g.h * 0.12, Math.max(1, g.h * 0.05));
+            else ctx.fillRect(g.x + g.w * (0.3 + i * 0.1), g.y + g.h * 0.07, Math.max(1, g.w * 0.05), g.h * 0.08);
+        }
+        if (g.flat) {
+            ctx.fillStyle = '#0a0908';
+            for (let i = 0; i < n; i++) ctx.fillRect(g.x + g.w - g.h * 0.32, g.y + g.h * (0.22 + i * 0.13), g.h * 0.2, Math.max(1, g.h * 0.05));
+        }
+        // AUDIO GUIDE in small brass capitals.
+        ctx.fillStyle = 'rgba(232, 200, 120, 0.75)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (g.flat) {
+            ctx.font = `600 ${Math.max(6, g.h * 0.13).toFixed(1)}px ${SERIF}`;
+            ctx.fillText('AUDIO GUIDE', g.lcd.x + g.lcd.w / 2, g.y + g.h * 0.13, g.lcd.w * 1.2);
+        } else {
+            ctx.font = `600 ${Math.max(7, g.w * 0.1).toFixed(1)}px ${SERIF}`;
+            ctx.fillText('AUDIO GUIDE', g.x + g.w / 2, g.y + g.h * 0.37, g.w * 0.8);
+        }
+        ctx.restore();
+    }
+
+    // The display: green figures on dark glass: the exhibit's number, or the
+    // last key's word for a moment.
+    function display(ctx, L, env) {
+        const d = L.guide.lcd, f = env.flash, fresh = f && performance.now() - f.at < JellyfinControls.FLASH_MS;
+        const words = { play: f?.paused ? 'PAUSE' : 'PLAY', back: '−15', fwd: '+15', prev: 'PREV', next: 'NEXT', mute: f?.muted ? 'MUTE' : 'VOL' };
+        const text = fresh ? words[f.action] : String((env.channel || 0) + 1).padStart(3, '0');
+        ctx.save();
+        ctx.fillStyle = '#0c1a10';
+        JellyfinFrames.roundRect(ctx, d.x, d.y, d.w, d.h, Math.min(d.w, d.h) * 0.2);
+        ctx.fill();
+        ctx.fillStyle = '#7dffa0';
+        ctx.font = `600 ${(d.h * 0.62).toFixed(1)}px ui-monospace, "SF Mono", Menlo, monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, d.x + d.w / 2, d.y + d.h / 2 + 1, d.w * 0.9);
+        ctx.restore();
+    }
+
+    function key(ctx, c, st, env) {
+        const mark = c.action === 'mute' ? (env.muted ? 'mute' : 'sound') : c.mark;
+        const play = c.action === 'play';
+        JellyfinControls.button(ctx, c, st, { face: play ? ['#e6c46a', '#8a6420'] : ['#4e4a46', '#22201e'], rim: 'rgba(0, 0, 0, 0.6)', travel: 0.14,
+            round: true, mark, ink: play ? 'rgba(40, 26, 6, 0.9)' : 'rgba(240, 230, 210, 0.85)', markSize: 0.52, hover: 'rgba(240, 210, 140, 0.9)' });
     }
 
     // ---- The room ---------------------------------------------------------------------
@@ -591,6 +710,10 @@
         plaque(ctx, L, env);
         if (L.posts) rope(ctx, L, w);
         if (L.bench) bench(ctx, L.bench);
+        if (L.guide) {
+            handset(ctx, L);
+            for (const c of L.controls) key(ctx, c, JellyfinControls.REST, env);
+        }
         JellyfinFrames.cutScreen(ctx, L.screen);
         varnish(ctx, L.screen);
     }
@@ -714,6 +837,12 @@
         tick(ctx, t, L, env) {
             const age = transition ? t - transition.at : Infinity;
             let wait = Infinity;
+            if (L.guide) {
+                display(ctx, L, env);
+                // The display goes back to the number once the word has shown.
+                const f = env.flash, left = f ? f.at + JellyfinControls.FLASH_MS - t : -1;
+                if (left > 0) wait = left + 1;
+            }
             if (env.motion) { motes(ctx, t, L, env); wait = MOTE_MS; }
             if (transition?.kind === 'change' && age < CHANGE_MS) {
                 // Rehanging: the picture gives way to a bare canvas and back.

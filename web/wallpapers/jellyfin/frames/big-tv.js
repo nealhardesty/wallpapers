@@ -15,6 +15,13 @@
 // snow between items while the channel knob clicks round, the collapse to a
 // dot on pause. Cheap: the art is painted once; the overlay is a knob, the
 // pilot light and the clock's hands, redrawn only when something changes.
+//
+// Controls (JellyfinControls): the channel knob turns to the previous or next
+// item, the other knob becomes fine tuning (15 seconds back or forward), and
+// the sliders give way to two little push buttons, POWER (the pilot light
+// sits on it) and SOUND. The knobs stay small, as the set's are; their touch
+// zones don't, so along the bottom they spread out to keep a finger's width
+// between them.
 
 (() => {
     'use strict';
@@ -81,13 +88,23 @@
         const at = (t, far) => below ? { x: far ? panel.x + inset + t : panel.x + panel.w - inset - t, y: panel.y + strip / 2 }
             : { x: panel.x + strip / 2, y: far ? panel.y + panel.h - inset - t : panel.y + inset + t };
         const r = strip * 0.3;
-        const dials = [{ ...at(r * 1.5), r }, { ...at(r * 4.2), r: r * 0.8 }];
-        const pilot = { ...at(r * 6.1), r: Math.max(1.6, r * 0.24) };
-        const sliders = length > strip * 6 ? [0, 1, 2].map(i => at(r * (7.6 + i * 1.05))) : [];
-        const start = below ? 0 : strip * 0.95, long = clamp(below ? length / 2 - strip * 0.7 : length - strip * 4.4 - start, 0, strip * 5.5);
+        const on = JellyfinControls.on(env);
+        // With controls, the knobs and buttons spaced for fingers: a knob's two
+        // halves side by side need twice the room along the bottom.
+        const M = JellyfinControls.MIN, knobStep = below ? M * 2.05 : M * 1.08, buttonStep = below ? M * 1.1 : M * 1.08;
+        const d0 = r * 1.5, d1 = on ? d0 + Math.max(r * 2.7, knobStep) : r * 4.2;
+        const b0 = d1 + Math.max(r * 2.4, below ? M * 1.55 : M * 1.08), b1 = b0 + Math.max(r * 2.3, buttonStep);
+        const dials = [{ ...at(d0), r }, { ...at(d1), r: r * 0.8 }];
+        const bs = Math.min(strip * 0.58, r * 1.9);
+        const buttons = on ? [b0, b1].map(t => { const p = at(t); return { x: p.x - bs / 2, y: p.y - bs * 0.42, w: bs, h: bs * 0.84 }; }) : [];
+        const pilot = on ? { x: buttons[0].x + bs / 2, y: buttons[0].y + bs * 0.3, r: Math.max(1.6, r * 0.2) } : { ...at(r * 6.1), r: Math.max(1.6, r * 0.24) };
+        const sliders = !on && length > strip * 6 ? [0, 1, 2].map(i => at(r * (7.6 + i * 1.05))) : [];
+        const used = on ? b1 + bs : 0;
+        const start = below ? 0 : strip * 0.95, long = clamp(Math.min(below ? length / 2 - strip * 0.7 : length - strip * 4.4 - start, length - used - start - strip * (on && below ? 1.3 : 0.4)), 0, strip * 5.5);
         const a = at(start, true), b = at(start + long, true), thick = strip * 0.56;
         const grille = long < strip * 0.8 ? null : below ? { x: a.x, y: a.y - thick / 2, w: long, h: thick } : { x: a.x - thick / 2, y: b.y, w: thick, h: long };
-        const badge = below ? { x: panel.x + panel.w / 2, y: panel.y + strip / 2 } : at(strip * 0.42, true);
+        // The badge: in the middle along the bottom, or between the grille and the buttons when they're there.
+        const badge = !below ? at(strip * 0.42, true) : on ? { x: (at(start + long, true).x + at(used).x) / 2, y: panel.y + strip / 2 } : { x: panel.x + panel.w / 2, y: panel.y + strip / 2 };
 
         // Rabbit ears: small, and where the ceiling is low the taller one leaves the picture.
         const room = cabinet.y;
@@ -97,8 +114,28 @@
         const ornament = tall >= 16 ? { x: cabinet.x + cw * 0.22, y: cabinet.y, h: tall } : null;
         const above = room - ear * 0.8;
         const clock = above > 130 ? { x: w / 2, y: above * 0.5, r: Math.min(w * 0.21, above * 0.4, h * 0.1) } : null;
-        return { portrait, below, fifties, floor, cabinet, screen, legs, stand, panel, dials, pilot, sliders, grille, badge, antenna, ornament, clock,
+        const L = { portrait, below, fifties, floor, cabinet, screen, legs, stand, panel, dials, pilot, sliders, buttons, grille, badge, antenna, ornament, clock,
             rim, bezel, strip, radius, u };
+        if (on) {
+            const box = d => ({ x: d.x - d.r, y: d.y - d.r, w: d.r * 2, h: d.r * 2 });
+            const [channel, fine] = dials;
+            L.controls = [
+                { id: 'channel', ...box(channel), split: 'x', actions: ['prev', 'next'], label: 'Channel: previous or next (P, N)',
+                  draw: (ctx, st) => JellyfinControls.turnArrows(ctx, channel.x, channel.y, channel.r, st) },
+                { id: 'fine', ...box(fine), split: 'x', actions: ['back', 'fwd'], label: 'Fine tuning: 15 seconds back or forward (←, →)',
+                  draw: (ctx, st) => { knob(ctx, fine, -Math.PI / 2 + (st.side ? 1 : -1) * st.press * 0.7, fifties); JellyfinControls.turnArrows(ctx, fine.x, fine.y, fine.r, st); } },
+                { id: 'power', ...buttons[0], action: 'play', label: 'Power: pause or play (Space)', draw: () => {} },
+                { id: 'sound', ...buttons[1], action: 'mute', label: 'Sound on or off (M)', draw: () => {} },
+            ];
+        }
+        return L;
+    }
+
+    // A little push button in the strip: steel (brass-capped cream in the
+    // 1950s style), with a speaker mark on the sound one.
+    function pushButton(ctx, c, st, fifties, mark) {
+        JellyfinControls.button(ctx, c, st, { face: fifties ? ['#fffaf0', '#cdbb94'] : ['#f1efe9', '#8f8b83'], rim: 'rgba(8, 6, 4, 0.8)', travel: 0.18,
+            mark, ink: 'rgba(40, 28, 18, 0.8)', markSize: 0.46, hover: 'rgba(255, 226, 170, 0.75)' });
     }
 
     // Wood, in its own coordinates: the grain runs along x for `len`, and the
@@ -288,7 +325,7 @@
             ctx.beginPath(); ctx.arc(volume.x + Math.cos(a) * volume.r * 1.4, volume.y + Math.sin(a) * volume.r * 1.4, Math.max(0.6, volume.r * (0.05 + n * 0.012)), 0, 7); ctx.fill();
         }
         knob(ctx, channel, channelAngle(env.channel || 0), f);
-        knob(ctx, volume, -Math.PI * 0.75 + (env.volume ?? 0.6) * Math.PI * 1.5, f);
+        knob(ctx, volume, L.buttons.length ? -Math.PI / 2 : -Math.PI * 0.75 + (env.volume ?? 0.6) * Math.PI * 1.5, f);
         jewel(ctx, L.pilot, false);
         // Sliders: a slot across the strip, a nub somewhere along it.
         L.sliders.forEach(({ x, y }, i) => {
@@ -607,12 +644,19 @@
         videoFilter: 'saturate(0.85) contrast(1.08) sepia(0.12)',
         layout,
         paint,
+        flash: JellyfinFrames.crt.osd,
         transition: crt.transition,
 
         tick(ctx, t, L, env) {
             // The art's knob is where it was when painted: this one is where it is now.
             knob(ctx, L.dials[0], channelAngle(env.channel || 0), L.fifties);
-            jewel(ctx, L.pilot, !env.paused);
+            if (L.buttons.length && L.controls?.length) {
+                const [, , power, sound] = L.controls;
+                pushButton(ctx, power, JellyfinControls.state(env, power), L.fifties, null);
+                pushButton(ctx, sound, JellyfinControls.state(env, sound), L.fifties, env.muted ? 'mute' : 'sound');
+                const dip = JellyfinControls.state(env, power).press * power.h * 0.18;
+                jewel(ctx, { ...L.pilot, y: L.pilot.y + dip }, !env.paused);
+            } else jewel(ctx, L.pilot, !env.paused);
             const wait = crt.tick(ctx, t, L, env);
             if (!L.clock) return wait;
             hands(ctx, L.clock, env.now);

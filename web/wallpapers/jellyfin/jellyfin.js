@@ -45,6 +45,12 @@ class JellyfinAnimationManager {
         this.infoUntil = 0;
         this.busyUntil = 0;
         this.wakeAt = 0;
+        this.press = null;        // the control last pressed: { id, action, at }
+        this.hover = null;        // the control under the mouse: { id, action }
+        this.flashed = null;      // the feedback on the screen: { glyph, text, action, at }
+        this.revealUntil = 0;     // the transport bar (None, Ambilight) shows until then
+        this.onPointer = event => this.pointer(event);
+        this.onLeave = () => this.pointer(null);
     }
 
     // ---- Lifecycle ------------------------------------------------------------------
@@ -73,6 +79,8 @@ class JellyfinAnimationManager {
         window.addEventListener('resize', this.onResize);
         window.addEventListener('storage', this.onStorage);
         this.stopGestures = this.host.gestures({ tap: (x, y) => this.tap(x, y) });
+        document.addEventListener('pointermove', this.onPointer, { passive: true });
+        document.documentElement.addEventListener('pointerleave', this.onLeave);
         this.pickFrame();
         this.resize();
         this.raf = requestAnimationFrame(this.frame);
@@ -92,6 +100,10 @@ class JellyfinAnimationManager {
         window.removeEventListener('resize', this.onResize);
         window.removeEventListener('storage', this.onStorage);
         this.stopGestures?.();
+        document.removeEventListener('pointermove', this.onPointer);
+        document.documentElement.removeEventListener('pointerleave', this.onLeave);
+        document.documentElement.style.cursor = '';
+        clearTimeout(this.seekTimer);
         for (const element of [this.box, this.art, this.overlay]) element?.remove();
         this.box = this.art = this.overlay = this.video = null;
     }
@@ -126,7 +138,7 @@ class JellyfinAnimationManager {
         if (before.startMuted !== config.startMuted && this.video && this.muted !== config.startMuted) this.toggleMute();
         const changed = keys => keys.some(key => JSON.stringify(before[key]) !== JSON.stringify(config[key]));
         // A frame's own options (xmas… for the Christmas frames, bigTv… for the Big Old TV) repaint it.
-        if (changed(['frame', 'fit', ...Object.keys(config).filter(key => /^(xmas|bigTv)[A-Z]/.test(key))])) { this.pickFrame(); this.resize(); }
+        if (changed(['frame', 'fit', 'showControls', ...Object.keys(config).filter(key => /^(xmas|bigTv)[A-Z]/.test(key))])) { this.pickFrame(); this.resize(); }
         else if (changed(['showTitle'])) this.dirty();
         if (changed(['server'])) {
             this.feed = { status: {}, options: {} };
@@ -178,6 +190,7 @@ class JellyfinAnimationManager {
             viewport: { w: innerWidth, h: innerHeight }, channel: this.channel, volume: this.config.volume, video: this.video,
             playing: this.state === 'playing' && !this.userPaused, paused: this.state === 'playing' && this.userPaused,
             random: WP.seededRandom(this.channel * 7919), busy: ms => { this.busyUntil = Math.max(this.busyUntil, performance.now() + ms); this.dirty(); },
+            muted: this.muted, press: this.press, hover: this.hover, flash: this.flashed,
         };
     }
 
@@ -198,6 +211,7 @@ class JellyfinAnimationManager {
         this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         const env = this.env();
         this.layout = this.frameDef.layout(w, h, this.aspect(), env);
+        if (!this.layout.controls || !JellyfinControls.on(env)) this.layout.controls = [];
         const s = this.layout.screen;
         Object.assign(this.box.style, { left: `${s.x}px`, top: `${s.y}px`, width: `${s.w}px`, height: `${s.h}px`, borderRadius: `${s.radius || 0}px` });
         this.paint(env);
@@ -235,7 +249,7 @@ class JellyfinAnimationManager {
             if (!this.showing() && this.state !== 'away') this.frameDef.idle(ctx, L, env, this.state);
             if (this.frameDef.tick) wait = Math.min(wait, this.frameDef.tick(ctx, now, L, env));
             if (this.cue && this.state === 'playing') this.frameDef.cue(ctx, this.cue, L, env);
-            wait = Math.min(wait, this.chrome(ctx, now, L));
+            wait = Math.min(wait, this.chrome(ctx, now, L), this.controlChrome(ctx, now, L, env));
             if (now < this.busyUntil) wait = Math.min(wait, 33);
             this.wakeAt = now + wait;
             this.draws++;
@@ -310,6 +324,53 @@ class JellyfinAnimationManager {
             wait = Math.min(wait, 1000);
         }
         return wait;
+    }
+
+    // The controls' moving parts over the frame: the one hovered or pressed
+    // (over its still self in the art), the transport bar while it shows,
+    // the flash on the screen and the hover tip. ms until they next change.
+    controlChrome(ctx, now, L, env) {
+        let wait = Infinity;
+        const controls = L.controls;
+        const C = JellyfinControls;
+        const reveal = this.revealed(now);
+        const bar = controls.find(c => c.overlay);
+        if (bar && reveal > 0) {
+            ctx.save();
+            ctx.globalAlpha = reveal;
+            if (bar.pill) C.barBack(ctx, bar.pill);
+            ctx.restore();
+            wait = Math.min(wait, this.revealUntil - now < 500 ? 33 : this.revealUntil - 500 - now);
+        }
+        for (const c of controls) {
+            const st = C.state(env, c, now);
+            if (c.overlay) {
+                if (reveal <= 0) continue;
+                ctx.save();
+                ctx.globalAlpha = reveal;
+                c.draw(ctx, st, env, c);
+                ctx.restore();
+            } else if (!st.rest) c.draw(ctx, st, env, c);
+            if (st.press) wait = Math.min(wait, 16);
+        }
+        const f = this.flashed;
+        if (f && this.showing()) {
+            const age = now - f.at;
+            if (age < C.FLASH_MS) {
+                const k = age < 120 ? age / 120 : age < C.FLASH_MS - 400 ? 1 : (C.FLASH_MS - age) / 400;
+                if (this.frameDef.flash) this.frameDef.flash(ctx, f, L, env, k);
+                else C.flash(ctx, f, L.screen, k);
+                wait = Math.min(wait, age < 120 || age > C.FLASH_MS - 400 ? 33 : C.FLASH_MS - 400 - age);
+            } else this.flashed = null;
+        }
+        const h = this.hover && controls.find(c => c.id === this.hover.id);
+        if (h && (!h.overlay || reveal > 0.5)) C.tip(ctx, h.label || C.LABELS[this.hover.action], h, { w: innerWidth, h: innerHeight });
+        return wait;
+    }
+
+    // The transport bar's opacity: full while the pointer is about, fading after.
+    revealed(now = performance.now()) {
+        return Math.max(0, Math.min(1, (this.revealUntil - now) / 500));
     }
 
     // ---- The server and signing in --------------------------------------------------
@@ -564,13 +625,19 @@ class JellyfinAnimationManager {
         video.addEventListener('ended', () => this.advance());
         video.addEventListener('error', () => { if (video.getAttribute('src')) this.failed({ kind: 'media' }); });
         video.addEventListener('playing', () => { this.still.style.display = 'none'; this.failures = 0; });
+        // A transcode sought while paused: its new picture, though it isn't playing.
+        video.addEventListener('loadeddata', () => { if (this.userPaused) this.still.style.display = 'none'; });
         return video;
     }
 
-    async play(item, generation) {
+    // at: a seek in a transcode, the same item again from there (no new
+    // channel, no transition, the clip's end kept).
+    async play(item, generation, { at = null } = {}) {
         this.savePosition();
         const first = !this.item;
         const changed = this.item?.Id !== item.Id;
+        const seeking = at !== null && !changed && !!this.playing;
+        const keepEnd = seeking ? this.playing.end : null;
         this.item = item;
         this.cue = '';
         this.channel += changed ? 1 : 0;
@@ -578,13 +645,13 @@ class JellyfinAnimationManager {
         this.claim();
         if (this.posterWanted()) return this.showPoster(item, first);
         this.poster.style.opacity = '0';
-        if (!first) this.frameDef.transition?.('change', this.env());
+        if (!first && !seeking) this.frameDef.transition?.('change', this.env());
         if (first && !this.showing()) this.set('loading');
 
         const duration = (item.RunTimeTicks || 0) / 1e7;
         const segment = JellyfinLogic.segmentFor(this.config.segment, this.host.kind === 'android');
         const positions = this.host.storage.get('positions') || {};
-        const span = JellyfinLogic.span({ duration, segment, minutes: Number(this.config.clipMinutes), saved: positions[item.Id] || 0 });
+        const span = seeking ? { start: at, end: keepEnd } : JellyfinLogic.span({ duration, segment, minutes: Number(this.config.clipMinutes), saved: positions[item.Id] || 0 });
         const video = this.ensureVideo();
         const canPlay = mime => video.canPlayType(mime) !== '';
         const height = JellyfinLogic.maxHeight({ tier: this.host.quality?.tier, setting: this.config.maxResolution, reasons: this.host.power?.reasons || [] });
@@ -613,18 +680,19 @@ class JellyfinAnimationManager {
         this.ensureVideo();
         this.video.src = JellyfinLogic.mediaUrl(this.server, path, { android: this.host.kind === 'android', origin: location.origin });
         if (chosen && !chosen.burn) this.loadSubtitles(item, source, chosen.index, generation);
-        this.startPlayback(first);
+        this.startPlayback(first, seeking);
+        if (seeking) return;
         this.titleUntil = performance.now() + 6000;
         this.report('start');
     }
 
     // Muted unless asked otherwise; if the browser refuses sound, muted
     // after all, with a hint.
-    startPlayback(first) {
+    startPlayback(first, seeking = false) {
         const video = this.video;
         // The first item follows the setting; after that, whatever M last chose.
         video.muted = this.muted = first ? this.config.startMuted || this.soundAllowed === false : this.muted;
-        if (this.muted) this.badgeUntil = performance.now() + 4000;
+        if (this.muted && !seeking) this.badgeUntil = performance.now() + 4000;
         this.set('playing');
         if (this.userPaused || WP.stage?.paused) return;
         video.play().catch(error => {
@@ -772,18 +840,82 @@ class JellyfinAnimationManager {
 
     // ---- Keys and taps --------------------------------------------------------------
 
-    // A tap on "Playing in another tab" takes playback back. Otherwise a tap
-    // switches the sound (or only the 🔇 badge does, with tapForSound off):
-    // on a phone there's no M key, and the badge shows for just a few seconds.
+    // A tap on "Playing in another tab" takes playback back. Then the
+    // frame's controls (a knob, a button, the transport bar once it shows).
+    // Otherwise a tap switches the sound (or only the 🔇 badge does, with
+    // tapForSound off): on a phone there's no M key, and the badge shows for
+    // just a few seconds.
     tap(x, y) {
         if (this.state === 'away') {
             this.claim();
             return this.replay();
         }
+        if (this.controllable()) {
+            const bar = this.layout.controls.some(c => c.overlay);
+            const hidden = bar && this.revealed() < 0.3;
+            const hit = JellyfinControls.hit(this.layout.controls.filter(c => !c.overlay || !hidden), x, y);
+            if (bar) { this.revealUntil = performance.now() + JellyfinControls.REVEAL_MS; this.dirty(); }
+            if (hit) return this.act(hit.action, hit.control);
+            // The first tap where the hidden bar would be only shows it.
+            if (hidden && JellyfinControls.hit(this.layout.controls, x, y)) return;
+        }
         if (!this.video || this.state !== 'playing') return;
         const b = this.badge;
         const onBadge = this.muted && b && performance.now() < this.badgeUntil && Math.hypot(x - b.x - b.size / 2, y - b.y - b.size / 2) < b.size;
         if (onBadge || this.config.tapForSound || (this.soundAllowed === false && this.muted)) this.host.toast(this.toggleMute(), 1500);
+    }
+
+    // Controls answer while something plays (or is about to), signed in.
+    controllable() {
+        return !!this.layout?.controls.length && this.signedIn() && ['playing', 'poster', 'loading'].includes(this.state);
+    }
+
+    // The mouse: the control under it lights up (with its tip), and the
+    // transport bar, where there is one, fades in.
+    pointer(event) {
+        if (event && event.pointerType !== 'mouse') return;
+        const controls = this.layout?.controls || [];
+        const now = performance.now();
+        if (event && controls.some(c => c.overlay) && this.controllable()) {
+            if (this.revealed(now) < 1) this.dirty();
+            this.revealUntil = now + JellyfinControls.REVEAL_MS;
+        }
+        const hidden = this.revealed(now) < 0.3;
+        const hit = event && this.controllable() ? JellyfinControls.hit(controls.filter(c => !c.overlay || !hidden), event.clientX, event.clientY) : null;
+        const hover = hit ? { id: hit.control.id, action: hit.action } : null;
+        if (JSON.stringify(hover) === JSON.stringify(this.hover)) return;
+        this.hover = hover;
+        document.documentElement.style.cursor = hover ? 'pointer' : '';
+        this.dirty();
+    }
+
+    // One of the six things a control (or its key) does: play, back, fwd,
+    // prev, next, mute. The frame's control for it is pressed, and the
+    // screen flashes what happened. Returns words for a toast only when it
+    // couldn't (keys show those).
+    act(action, control = null) {
+        const was = { paused: this.userPaused, muted: this.muted };
+        const said = { play: () => this.togglePause(), back: () => this.seek(-15), fwd: () => this.seek(15), prev: () => this.skip(-1),
+            next: () => this.skip(1), mute: () => this.toggleMute() }[action]?.();
+        const c = control || JellyfinControls.find(this.layout?.controls, action);
+        const now = performance.now();
+        if (c) this.press = { id: c.id, action, at: now };
+        const done = action === 'play' ? was.paused !== this.userPaused : action === 'mute' ? was.muted !== this.muted : !!said && !/^Can|^Poster/.test(said);
+        if (!done) { this.dirty(); return said || null; }
+        const target = this.seekTarget ?? this.position();
+        const flashes = {
+            play: () => this.userPaused ? ['pause', 'Paused'] : ['play', 'Play'],
+            back: () => ['back', `−15 s · ${this.clock(target)}`],
+            fwd: () => ['fwd', `+15 s · ${this.clock(target)}`],
+            prev: () => ['prev', 'Previous'],
+            next: () => ['next', 'Next'],
+            mute: () => this.muted ? ['mute', 'Muted'] : ['sound', 'Sound on'],
+        };
+        const [glyph, text] = flashes[action]();
+        this.flashed = { action, glyph, text, at: now, paused: this.userPaused, muted: this.muted, channel: this.channel };
+        this.frameDef.pressed?.(action, this.env());
+        this.dirty();
+        return null;
     }
 
     togglePause() {
@@ -818,10 +950,40 @@ class JellyfinAnimationManager {
         return step > 0 ? '⏭ Next' : '⏮ Previous';
     }
 
+    // Direct play seeks the video. A transcode has no future to seek into:
+    // the server starts it again at the new place (presses close together
+    // add up, and ask once).
     seek(seconds) {
-        if (!this.video || !this.playing || this.playing.transcoded) return this.playing?.transcoded ? 'Can’t seek a transcode here' : null;
-        this.video.currentTime = Math.max(0, Math.min(this.video.duration || Infinity, this.video.currentTime + seconds));
-        return `${seconds > 0 ? '⏩' : '⏪'} ${this.clock(this.position())}`;
+        const p = this.playing;
+        if (!this.video || !p || this.state !== 'playing') return null;
+        const total = (p.item.RunTimeTicks || 0) / 1e7 || Infinity;
+        const target = Math.max(0, Math.min(total - 1, (this.seekTarget ?? this.position()) + seconds));
+        if (!p.transcoded) {
+            this.video.currentTime = Math.max(0, Math.min(this.video.duration || Infinity, target));
+            return `${seconds > 0 ? '⏩' : '⏪'} ${this.clock(this.position())}`;
+        }
+        return this.seekTo(target);
+    }
+
+    // Home: back to the start (of the clip, for clips).
+    restart() {
+        const p = this.playing;
+        if (!this.video || !p || this.state !== 'playing') return null;
+        const start = p.end !== null ? p.start : 0;
+        if (!p.transcoded) this.video.currentTime = start;
+        else this.seekTo(start);
+        return `⏮ ${this.clock(start)}`;
+    }
+
+    seekTo(target) {
+        this.seekTarget = target;
+        clearTimeout(this.seekTimer);
+        this.seekTimer = this.later(() => {
+            const at = this.seekTarget;
+            this.seekTarget = null;
+            if (this.item && this.playing) this.play(this.item, this.generation = (this.generation || 0) + 1, { at }).catch(error => this.failed(error));
+        }, 450);
+        return `${target > this.position() ? '⏩' : '⏪'} ${this.clock(target)}`;
     }
 
     cycleSubtitles() {

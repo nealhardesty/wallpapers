@@ -50,7 +50,9 @@
         const panel = { ...grow(screen, bezel), radius: bezel * 0.9 };
         const legs = consoleH * 0.32;
         const cabinet = { x: (w - cw) / 2, y: floor - legs - consoleH, w: cw, h: consoleH };
-        return { portrait, floor, screen, panel, bezel, cabinet, legs,
+        // The controls: the TV's own on-screen transport bar, low in the
+        // picture, faded in by the pointer or a tap.
+        return { portrait, floor, screen, panel, bezel, cabinet, legs, controls: JellyfinControls.bar(screen, env.insets, { w, h }),
             slats: portrait ? w * 0.74 : sw * 1.55,
             spread: portrait ? sw * 0.75 : Math.max(sw, sh) * 0.42 };
     }

@@ -176,6 +176,17 @@ cinema, Christmas frames and more).
    stored).
 3. Pick what to play. Sign out tells the server to forget this device.
 
+Each frame has its own controls, part of the picture: the old TVs' knobs
+and POWER button, the camcorder's and the VCR's keys, the arcade's
+joystick, buttons and coin slots, the cinema organ's stop tabs (and its
+curtains), the drive-in's car radio, a remote on the mantel, a ship's
+engine-order telegraph, a museum audio guide, and baubles at Christmas.
+The plain frames get a transport bar that shows when you move the mouse
+or tap. Turn them off with **Controls on the frame**. Keys: `Space` pause,
+`←`/`→` or `J`/`L` 15 seconds (with Shift, a minute), `Home` back to the
+start, `N`/`P` next and previous, `M` sound, `S` subtitles, `I` what's
+playing, `V` the frame.
+
 It starts muted (`M` or a tap for sound), resumes where it left off, picks
 subtitles for you, and plays in one tab at a time (tap "Playing in another
 tab" to take it back). The sign-in never leaves the device

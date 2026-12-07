@@ -83,6 +83,8 @@
         { key: 'xmasPattern', label: 'Lights', type: 'select', when: XMAS, options: [['twinkle', '✨ Twinkle'], ['chase', '🏃 Chase'], ['fade', '🌗 Slow fade'], ['steady', '💡 Steady']] },
         { key: 'fit', label: 'Fit', type: 'select', when: config => config.frame === 'none', options: [['contain', 'Whole picture'], ['cover', 'Fill the screen']] },
         { key: 'showTitle', label: 'Show the title', type: 'toggle' },
+        { key: 'showControls', label: 'Controls on the frame', type: 'toggle',
+          help: 'Each frame’s own knobs, buttons or levers play and pause, go 15 seconds back or forward, and change to the previous or next. Off, stray taps on a home screen only ever switch the sound.' },
 
         { group: '⚙️ Advanced', advanced: true },
         { key: 'maxResolution', label: 'Sharpest', type: 'select', options: [['auto', '⚖️ Auto (by performance tier)'], ['480', '480p'], ['720', '720p'], ['1080', '1080p'], ['2160', '4K']],

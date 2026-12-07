@@ -6,6 +6,13 @@
 // seconds the marquee glints and the coin lights swell; between items the
 // screen asks you to INSERT COIN; idle, it runs its attract mode, starring a
 // pixel jellyfish. Upright phones get the cabinet head-on under a neon sign.
+//
+// Controls (JellyfinControls): push the joystick left or right for 15 seconds
+// back or forward; the red button pauses (PAUSED on the screen), the yellow
+// one switches the sound, the green one goes back to the one before
+// (CONTINUE?), and either coin slot is the next one: INSERT COIN, then a
+// credit. Only the top row is wired; a finger on the row below presses the
+// button above it.
 
 (() => {
     'use strict';
@@ -151,12 +158,101 @@
         const top = floor - tall * sh;                          // it stands on the floor
         const screen = { x: fx + sw * K.rail + sh * K.bezel, y: top + sh * (K.cap + K.marquee + K.bezel), w: sw, h: sh, radius: sh * 0.035 };
         const L = { portrait, floor, horizon: floor - (portrait ? h * 0.09 : h * 0.07), screen, cab: geometry(screen, floor, sideK) };
+        if (JellyfinControls.on(env)) L.controls = controls(L.cab);
         if (portrait) L.sign = { cx: w / 2, cy: top * 0.5, w: Math.min(w * 0.8, top * 2.2), h: Math.min(top * 0.55, w * 0.3) };
         else {
             const pitch = fw + sideW + fw * 0.1;
             L.neighbours = [-1, 1].map(k => geometry({ ...screen, x: screen.x + k * pitch }, floor, sideK));
         }
         return L;
+    }
+
+    // A point on the control deck, which is drawn in perspective: u across
+    // (0 left, 1 right), v from the back edge (0) to the front (1).
+    const deckPoint = d => (u, v) => [d.back[0] + (d.back[1] - d.back[0]) * u + (d.front[0] - d.back[0] + ((d.front[1] - d.back[1]) - (d.front[0] - d.back[0])) * u) * v, d.y + d.deep * v];
+    const BUTTONS = ['#ff3b5c', '#ffd23f', '#3be37a', '#2ea8ff', '#ff7ae0', '#f2f2f2'];
+
+    // The main cabinet's controls: the stick (two ways), the top row of
+    // buttons, and the coin slots. The stick is drawn live on the overlay.
+    function controls(C) {
+        const d = C.deck, at = deckPoint(d);
+        const [jx, jy] = at(0.24, 0.6), r = d.deep * 0.26;
+        C.stick = { x: jx, y: jy, r, top: jy - d.deep * 0.95 };
+        const list = [{ id: 'stick', x: jx - r * 1.6, y: C.stick.top - r, w: r * 3.2, h: jy + r * 0.6 - (C.stick.top - r), split: 'x', actions: ['back', 'fwd'],
+            label: 'Joystick: 15 seconds back or forward (←, →)', draw: () => {} }];
+        const words = { play: 'Pause or play (Space)', mute: 'Sound on or off (M)', prev: 'Continue? The one before (P)' };
+        ['play', 'mute', 'prev'].forEach((action, i) => {
+            const [x, y] = at(0.52 + i * 0.12, 0.38), br = d.deep * 0.15, [, y2] = at(0.52 + i * 0.12 - 0.02, 0.74);
+            // The zone runs down over the row below.
+            list.push({ id: `button-${action}`, action, x: x - br * 1.3, y: y - br * 0.8, w: br * 2.6, h: y2 + br * 0.8 - (y - br * 0.8), label: words[action],
+                cap: { x, y, r: br, color: BUTTONS[i] }, draw: (ctx, st, env, c) => pressButton(ctx, c, st) });
+        });
+        C.coins.forEach((coin, i) => list.push({ id: `coin-${i}`, action: 'next', x: coin.x, y: coin.y, w: coin.w, h: coin.h, label: 'Insert coin: the next one (N)',
+            draw: (ctx, st, env, c) => pressCoin(ctx, C, coin, c, st) }));
+        return list;
+    }
+
+    // A pressed button sinks into its black ring and lights up.
+    function pressButton(ctx, c, st) {
+        const { x, y, r, color } = c.cap;
+        ctx.save();
+        if (st.press) {
+            ctx.fillStyle = '#05040a';
+            ctx.beginPath();
+            ctx.ellipse(x, y + r * 0.1, r * 1.3, r * 0.75, 0, 0, 7);
+            ctx.fill();
+            button(ctx, x, y + r * 0.3 * st.press, r, color);
+            ctx.globalCompositeOperation = 'lighter';
+            glow(ctx, x, y, r * 3, color, 0.5 * st.press);
+        }
+        if (st.hover) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.ellipse(x, y, r * 1.65, r * 0.95, 0, 0, 7);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    // A coin slot: its light swells as the coin goes in.
+    function pressCoin(ctx, C, coin, c, st) {
+        if (st.press) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const win = coin.window;
+            glow(ctx, win.x + win.w / 2, win.y + win.h / 2, win.w * 1.6, '#ff8a3a', st.press);
+            ctx.restore();
+        }
+        if (st.hover) JellyfinControls.halo(ctx, c, 'rgba(255, 180, 106, 0.85)');
+    }
+
+    // The joystick, leaning the way it's pushed.
+    function stick(ctx, C, env) {
+        const s = C.stick, c = env.stickControl;
+        const st = c ? JellyfinControls.state(env, c) : JellyfinControls.REST;
+        const lean = (st.side === 0 ? -1 : 1) * st.press * 0.5;
+        const len = s.y - s.top, bx = s.x + s.r * 0.15 + Math.sin(lean) * len, by = s.y - Math.cos(lean) * len;
+        ctx.save();
+        ctx.strokeStyle = '#b9bcc8';
+        ctx.lineWidth = Math.max(2, s.r * 0.3);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(bx, by);
+        ctx.stroke();
+        const ball = ctx.createRadialGradient(bx - s.r * 0.45, by - s.r * 0.35, s.r * 0.1, bx, by, s.r * 1.05);
+        ball.addColorStop(0, '#ffb0b8');
+        ball.addColorStop(0.4, '#e8173a');
+        ball.addColorStop(1, '#4a0010');
+        ctx.fillStyle = ball;
+        ctx.beginPath();
+        ctx.arc(bx, by, s.r, 0, 7);
+        ctx.fill();
+        if (st.hover) {
+            JellyfinControls.turnArrows(ctx, s.x, s.top + s.r * 0.6, s.r * 1.35, st, 'rgba(255, 240, 255, 0.95)');
+        }
+        ctx.restore();
     }
 
     // ---- The room ------------------------------------------------------------------------
@@ -447,7 +543,7 @@
     }
 
     function deck(ctx, C, o) {
-        const d = C.deck, at = (u, v) => [d.back[0] + (d.back[1] - d.back[0]) * u + (d.front[0] - d.back[0] + ((d.front[1] - d.back[1]) - (d.front[0] - d.back[0])) * u) * v, d.y + d.deep * v];
+        const d = C.deck, at = deckPoint(d);
         const quad = [[d.back[0], d.y], [d.back[1], d.y], [d.front[1], d.y + d.deep], [d.front[0], d.y + d.deep]];
         const surface = ctx.createLinearGradient(0, d.y, 0, d.y + d.deep);
         surface.addColorStop(0, '#150f26');
@@ -483,24 +579,25 @@
         ctx.beginPath();
         ctx.ellipse(jx, jy, r * 1.3, r * 0.55, 0, 0, 7);
         ctx.fill();
-        ctx.strokeStyle = '#b9bcc8';
-        ctx.lineWidth = Math.max(2, r * 0.3);
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(jx, jy);
-        ctx.lineTo(jx + r * 0.15, jy - d.deep * 0.95);
-        ctx.stroke();
-        const ball = ctx.createRadialGradient(jx - r * 0.3, jy - d.deep * 0.95 - r * 0.35, r * 0.1, jx + r * 0.15, jy - d.deep * 0.95, r * 1.05);
-        ball.addColorStop(0, '#ffb0b8');
-        ball.addColorStop(0.4, '#e8173a');
-        ball.addColorStop(1, '#4a0010');
-        ctx.fillStyle = ball;
-        ctx.beginPath();
-        ctx.arc(jx + r * 0.15, jy - d.deep * 0.95, r, 0, 7);
-        ctx.fill();
+        if (!C.stick) {   // the main cabinet's, with controls, is drawn live
+            ctx.strokeStyle = '#b9bcc8';
+            ctx.lineWidth = Math.max(2, r * 0.3);
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(jx, jy);
+            ctx.lineTo(jx + r * 0.15, jy - d.deep * 0.95);
+            ctx.stroke();
+            const ball = ctx.createRadialGradient(jx - r * 0.3, jy - d.deep * 0.95 - r * 0.35, r * 0.1, jx + r * 0.15, jy - d.deep * 0.95, r * 1.05);
+            ball.addColorStop(0, '#ffb0b8');
+            ball.addColorStop(0.4, '#e8173a');
+            ball.addColorStop(1, '#4a0010');
+            ctx.fillStyle = ball;
+            ctx.beginPath();
+            ctx.arc(jx + r * 0.15, jy - d.deep * 0.95, r, 0, 7);
+            ctx.fill();
+        }
         // Six buttons in two rows, and the two start buttons.
-        const colors = ['#ff3b5c', '#ffd23f', '#3be37a', '#2ea8ff', '#ff7ae0', '#f2f2f2'];
-        colors.forEach((color, i) => button(ctx, ...at(0.52 + (i % 3) * 0.12 + (i < 3 ? 0 : -0.02), i < 3 ? 0.38 : 0.74), d.deep * 0.15, color));
+        BUTTONS.forEach((color, i) => button(ctx, ...at(0.52 + (i % 3) * 0.12 + (i < 3 ? 0 : -0.02), i < 3 ? 0.38 : 0.74), d.deep * 0.15, color));
         for (const u of [0.4, 0.46]) button(ctx, ...at(u, 0.2), d.deep * 0.08, '#f2f2f2');
     }
 
@@ -835,12 +932,25 @@
         layout,
         paint,
 
+        // The screen answers in the pixel font; PAUSED, READY! and INSERT COIN
+        // already answer the red button and the coins.
+        flash(ctx, f, L, env, k) {
+            if (f.action === 'play' || f.action === 'next' || k < 0.5) return;
+            const s = L.screen, words = { back: '<< -15', fwd: '>> +15', prev: 'CONTINUE? YES', mute: f.muted ? 'SOUND OFF' : 'SOUND ON' }[f.action];
+            const dot = dotFor(words, s.w * 0.5, Math.max(2, Math.round(s.h / 34)));
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+            const w = (words.length * 6 - 1) * dot;
+            ctx.fillRect(s.x + s.w / 2 - w / 2 - dot * 3, s.y + s.h * 0.12 - dot * 3, w + dot * 6, dot * 13);
+            pixelText(ctx, words, s.x + s.w / 2, s.y + s.h * 0.12, dot, f.action === 'mute' ? NEON.cyan : NEON.yellow);
+        },
+
         transition(kind, env) {
             transition = { kind, at: performance.now() };
             env.busy(kind === 'change' ? COIN_MS : kind === 'play' ? READY_MS : 0);
         },
 
         tick(ctx, t, L, env) {
+            if (L.cab.stick) stick(ctx, L.cab, { ...env, stickControl: L.controls?.[0] });
             const idling = idled;
             idled = false;
             const age = transition ? t - transition.at : Infinity;

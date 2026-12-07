@@ -11,6 +11,15 @@
 // width (so the folds spread as they close), never re-rendered; the valance
 // and the sign are baked once per size and only drawn. The dust is a small
 // pool at 10 fps, and only while the film runs with frame motion on.
+//
+// Controls (JellyfinControls): the house organ has risen from the pit in front
+// of the stage, a cream-and-gold console with lit glass panels, and its stop
+// tabs run the show: ⏮ ◀◀ ▶❚❚ ▶▶ ⏭ and the organ's own voice (the sound). A
+// tab flips down when pressed. A tap on either curtain calls the interval
+// (the curtains sweep closed under INTERMISSION) and another opens them. The
+// screen answers like a picture palace: an intertitle for 15 seconds either
+// way, and the projectionist's reel-change cue, a flashing dot in the top
+// corner, for the next or the one before.
 
 (() => {
     'use strict';
@@ -97,7 +106,113 @@
             ? [{ x: wall / 2, y: screen.y + S * 0.38, w: sign, door: true }, { x: w - wall / 2, y: screen.y + S * 0.38, w: sign, door: true }]
             : [{ x: sign * 0.9, y: Math.max(top + sign, valanceY - L.gilt * 2 - sign), w: sign }, { x: w - sign * 0.9, y: Math.max(top + sign, valanceY - L.gilt * 2 - sign), w: sign }];
         if (portrait && valanceY - top > 70) L.crest = { x: cx, y: valanceY - L.gilt * 2, r: Math.min(W * 0.32, (valanceY - top) * 0.75) };
+        if (JellyfinControls.on(env)) organ(L, w);
         return L;
+    }
+
+    // The organ console, in front of the stage over the near rows, and its six
+    // stop tabs; the curtains, each a control of its own.
+    function organ(L, w) {
+        const cw = Math.min(L.screen.w * (L.portrait ? 0.9 : 0.46), 420, w - 16);
+        const ch = Math.min(L.seats.h * (L.portrait ? 0.42 : 0.78), cw * 0.34, 130);
+        const console_ = { x: w / 2 - cw / 2, y: L.floor - ch, w: cw, h: ch };
+        L.organ = console_;
+        const tabs = [['prev', 'prev', '#1d1a18'], ['back', 'rew', '#f0d860'], ['play', 'both', '#d8322a'], ['fwd', 'ff', '#f0d860'], ['next', 'next', '#1d1a18'], ['mute', 'mute', '#f4efe2']];
+        const pitch = (cw * 0.84) / tabs.length, tw = Math.min(pitch * 0.8, 56), th = Math.min(ch * 0.36, tw * 0.75);
+        const words = { mute: 'The organ’s voice: sound on or off (M)' };
+        L.controls = tabs.map(([action, mark, color], i) => {
+            const u = (i + 0.5) / tabs.length - 0.5;   // the tabs follow the console's curve
+            return { id: `stop-${action}`, action, mark, color, x: console_.x + cw * 0.08 + pitch * i + (pitch - tw) / 2, y: console_.y + ch * 0.2 + u * u * ch * 0.35, w: tw, h: th,
+                label: words[action], draw: (ctx, st, env, c) => stopTab(ctx, c, st, env) };
+        });
+        const o = L.opening, cur = { y: o.y + o.h * 0.1, h: o.h * 0.8, w: Math.max(L.open, 24) };
+        for (const [id, x] of [['curtain-left', o.x], ['curtain-right', o.x + o.w - cur.w]]) {
+            L.controls.push({ id, action: 'play', x, y: cur.y, w: cur.w, h: cur.h, label: 'The curtains: intermission, or on with the show (Space)', draw: curtainHover });
+        }
+    }
+
+    function curtainHover(ctx, st, env, c) {
+        if (!st.hover) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const g = ctx.createLinearGradient(c.x, 0, c.x + c.w, 0);
+        g.addColorStop(0, 'rgba(255, 190, 120, 0)');
+        g.addColorStop(0.5, 'rgba(255, 190, 120, 0.16)');
+        g.addColorStop(1, 'rgba(255, 190, 120, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.restore();
+    }
+
+    // The console: cream and gold, rounded like a jukebox, lit glass in its
+    // flanks, a music desk and the bench's shadow.
+    function organArt(ctx, L) {
+        const o = L.organ, { x, y, w, h } = o;
+        ctx.save();
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(glow('255, 180, 90'), x - w * 0.2, y - h * 0.6, w * 1.4, h * 1.6);
+        ctx.globalAlpha = 1;
+        // The body: a low arch.
+        ctx.beginPath();
+        ctx.moveTo(x, y + h);
+        ctx.lineTo(x, y + h * 0.35);
+        ctx.quadraticCurveTo(x, y, x + w * 0.18, y);
+        ctx.lineTo(x + w * 0.82, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + h * 0.35);
+        ctx.lineTo(x + w, y + h);
+        ctx.closePath();
+        const cream = ctx.createLinearGradient(0, y, 0, y + h);
+        cream.addColorStop(0, '#f2e2bc');
+        cream.addColorStop(0.5, '#cdb480');
+        cream.addColorStop(1, '#5a4224');
+        ctx.fillStyle = cream;
+        ctx.fill();
+        ctx.strokeStyle = '#e8c060';
+        ctx.lineWidth = Math.max(1.5, h * 0.03);
+        ctx.stroke();
+        ctx.clip();
+        // Lit glass panels in the flanks: rose-amber, green, blue, in a sunburst.
+        const glass = [['255, 120, 60', 0.06], ['120, 220, 140', 0.9], ['110, 160, 255', 0.06], ['255, 200, 80', 0.9]];
+        glass.forEach(([rgb, fx], i) => {
+            const gx = x + w * fx, gy = y + h * (i < 2 ? 0.45 : 0.72);
+            ctx.globalAlpha = 0.85;
+            ctx.drawImage(glow(rgb), gx - w * 0.12, gy - h * 0.3, w * 0.24, h * 0.6);
+        });
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = 'rgba(120, 80, 30, 0.5)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 7; i++) {
+            const a = Math.PI + (i / 6) * Math.PI;
+            for (const fx of [0.06, 0.94]) {
+                ctx.beginPath();
+                ctx.moveTo(x + w * fx, y + h * 0.95);
+                ctx.lineTo(x + w * fx + Math.cos(a) * w * 0.1, y + h * 0.95 + Math.sin(a) * h * 0.55);
+                ctx.stroke();
+            }
+        }
+        // The stop rail behind the tabs, and the keyboards' dark slot below them.
+        ctx.fillStyle = '#3a2614';
+        ctx.beginPath();
+        ctx.roundRect(x + w * 0.07, y + h * 0.14, w * 0.86, h * 0.55, h * 0.08);
+        ctx.fill();
+        ctx.fillStyle = '#120a06';
+        ctx.fillRect(x + w * 0.12, y + h * 0.76, w * 0.76, h * 0.1);
+        ctx.fillStyle = '#f4efe6';
+        for (let k = x + w * 0.125; k < x + w * 0.875; k += Math.max(3, w * 0.012)) ctx.fillRect(k, y + h * 0.8, Math.max(1.5, w * 0.009), h * 0.06);
+        ctx.restore();
+        ctx.fillStyle = 'rgba(232, 192, 96, 0.8)';
+        ctx.font = `italic 700 ${Math.max(8, h * 0.11).toFixed(1)}px Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('The Mighty Roadwaffle', x + w / 2, y + h * 0.12, w * 0.6);
+    }
+
+    // A stop tab: a coloured ivory tab with its mark, flipped down when pressed.
+    function stopTab(ctx, c, st, env) {
+        const mark = c.action === 'mute' ? (env.muted ? 'mute' : 'sound') : c.mark;
+        const dark = c.color === '#1d1a18';
+        const face = dark ? ['#4a4440', '#141210'] : c.color === '#d8322a' ? ['#ee5a48', '#9a1c16'] : c.color === '#f0d860' ? ['#fbeea0', '#c8a838'] : ['#ffffff', '#cfc6b2'];
+        JellyfinControls.button(ctx, c, st, { face, rim: 'rgba(20, 10, 4, 0.75)', travel: 0.22, mark, ink: dark ? 'rgba(244, 236, 220, 0.9)' : 'rgba(40, 24, 10, 0.85)',
+            markSize: 0.5, hover: 'rgba(255, 220, 140, 0.9)' });
     }
 
     // The curtains at closedness k (0 open, 1 closed): two panels, each the
@@ -395,6 +510,10 @@
         stage(ctx, L, w);
         for (const e of L.exits) exitSign(ctx, e, L);
         seats(ctx, L, w, random);
+        if (L.organ) {
+            organArt(ctx, L);
+            for (const c of L.controls) if (c.id.startsWith('stop-')) stopTab(ctx, c, JellyfinControls.REST, env);
+        }
         // Last, so no shading laid over the house darkens the picture.
         JellyfinFrames.cutScreen(ctx, L.screen);
     }
@@ -547,6 +666,41 @@
         icon: '🎭',
         layout,
         paint,
+
+        // An intertitle for 15 seconds either way; for the next one or the one
+        // before, the reel-change cue: a dot flashing in the top corner.
+        flash(ctx, f, L, env, k) {
+            if (f.action === 'play') return;   // the curtains answer that
+            const s = L.screen;
+            if (f.action === 'next' || f.action === 'prev') {
+                if (Math.floor(k * 6) % 2 === 0 && k < 1) return;
+                const r = Math.max(6, s.w * 0.018), x = s.x + s.w * 0.93, y = s.y + s.h * 0.1;
+                ctx.save();
+                ctx.fillStyle = 'rgba(255, 250, 235, 0.9)';
+                ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+                ctx.strokeStyle = 'rgba(20, 10, 0, 0.6)';
+                ctx.lineWidth = Math.max(1, r * 0.25);
+                ctx.stroke();
+                ctx.restore();
+                return;
+            }
+            const text = { back: '15 seconds earlier…', fwd: '15 seconds later…', mute: f.muted ? 'The organ falls silent' : 'Sound!' }[f.action];
+            const px = Math.max(14, Math.min(34, s.h * 0.07));
+            ctx.save();
+            ctx.globalAlpha = k;
+            ctx.font = `italic 700 ${px.toFixed(1)}px ${TYPE}`;
+            const tw = ctx.measureText(text).width + px * 2.4, th = px * 2.2, x = s.x + s.w / 2 - tw / 2, y = s.y + s.h * 0.12;
+            ctx.fillStyle = 'rgba(8, 6, 4, 0.82)';
+            ctx.fillRect(x, y, tw, th);
+            ctx.strokeStyle = 'rgba(255, 244, 214, 0.7)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(x + px * 0.3, y + px * 0.3, tw - px * 0.6, th - px * 0.6);
+            ctx.fillStyle = '#fff4d6';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, s.x + s.w / 2, y + th / 2 + 1);
+            ctx.restore();
+        },
 
         transition(kind, env) {
             const now = performance.now(), from = closedness(now, env);
