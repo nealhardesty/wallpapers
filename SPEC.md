@@ -179,6 +179,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `humbug-lane` | humbug-logic.js, humbug-pens.js, humbug-bricks.js, humbug-art.js, humbug-places.js, humbug-cast.js, humbug-lane.js | ~2.6k lines | Interactive (tap a window, a door, a cat, a dog, a squirrel, the raccoon, the carollers, the tavern, the church's tower, the great tree, a walker, the sky; drag to push the street along); a Christmas street out of an old London that never was, passing for ever: terraces of houses, fourteen kinds of shop, taverns and works, bookshops of nine sorts, a music hall, a station, a fire station, an ice works, a children's home, a library with its lions and chestnut kiosks, with a square and its great tree, a church, a park, a tree seller's lot, a frozen canal, a covered market, almshouses, an observatory and an abbey's ruined arch coming by now and then (§10.45.8), a back street over the roofs, lit hills and mountains behind, each layer at its own pace; people, carollers, cabs, carts, a horse bus and a sleigh, cats, dogs, squirrels, a raccoon, rats and robins; one street drawn four ways (painted and brushed, toy bricks, storybook, picture-book) by four pens; the street, the frame for three framings and the far country (`HumbugLogic`), unit-tested with the art drawn by a pen that only measures; always dusk or night (only the church's clock reads `host.now()`) (§10.45) |
 | `kotoba` | kotoba-logic.js, kotoba-data.js, kotoba-art.js, kotoba.js (and data/n5.js … n1.js, loaded on demand) | ~1.7k lines, plus the decks | Japanese flashcards (§10.46): kana, kana words and sentences, sign and menu kanji drawn as the signs themselves, and JLPT N5 to N1 (off by default; generated, CC BY-SA 4.0); romaji derived from the kana; no network; idle between turns; interactive (a tap turns the card); positions kept in `host.storage`; keys N, B, H, R |
 | `nine-lives-run` | run-logic.js, run-game.js, run-art.js, nine-touch.js, nine-lives-run.js (and Pixel Quest's quest-art.js and quest-touch.js, the tower's tower-logic.js and tower-art.js) | ~4k lines | Interactive (keys, taps and drags, or the on-screen controller take over; it strolls by itself); an endless side-scrolling pixel stroll through thirteen biomes, home to Pixel Quest's lands and round: Quest's heroes (cats by default) with the tower's moves, hats, rare friends, crates of treats, six power-ups, mouse holes and other ways about, naps at the end of each stretch, nine lives, day and night by the real hour and seasonal dressing by `host.now()`; every chunk proved passable for every hero; keys N, B, H, V, T, P (§10.50) |
+| `first-light` | first-light-data.js (generated), first-light-logic.js, first-light-globe.js, first-light-art.js, first-light.js (and World Clock's world-land.js, world-atlas.js, world-cities.js, world-clock-math.js; core/clockface.js) | ~1.8k lines, plus 92 KB of data | No network; Natural Earth time zones and populated places (public domain), each zone's offset from `Intl`; the New Year's strikes from UTC+14 to UTC−12, the season, the people and the preview (`FirstLightLogic`), unit-tested; an orthographic night-side globe baked per pixel in slices (painted or enamel), lit by the real sun and moon; follows `host.now()` (New Year's Eve all day, a midnight glow the rest of the year); interactive (tap a city for its countdown, drag to turn); keys N, D, P, L, V (§10.51) |
 
 About 1.7 MB of JavaScript in total. **Not imported:** links, weather, clocks,
 search/omniprompt, custom links, status bar, Docker/nginx, the homepage's
@@ -437,6 +438,7 @@ Phase 4 and 6 take it:
   | Oct | halloween |
   | Nov | harvest |
   | Dec | advent, cat-ornament, last-bulb, bokeh-christmas, frost, christmas-village, lone-tree, small-christmas: one a day, in turn (wins over snow's Dec–Apr). With Sky Island making nine, the order puts the village on Christmas Eve (sixth), Lone Tree and its presents on Christmas Day (seventh) and Bokeh Christmas's countdown on New Year's Eve (fourth) |
+  | 31 Dec – 1 Jan | first-light (§10.51), all day, but for 22:00 to 01:00 around midnight, which keeps bokeh-christmas's countdown and champagne (`WP.NEW_YEAR`, 2026-12-07). It wins over the turns; January's resume on the 2nd |
 
   Every month also lists **sky-island** (§10.31, 2026-11-11) after its own
   wallpaper: it dresses itself for the real season and holiday, so it
@@ -937,6 +939,7 @@ and the commits.
 | wayfarer | `shadows`, `mirror` (medium) | *(Upgraded 2026-11-15, §10.38: fine scenery within 18 m of the road in the 3×3 squares about the traveller on High, 9 m on Medium, none on Low; fine houses on High only; the finest figures for the traveller and the nearest four townsfolk on High, one on Medium, none on Low; lite animals beyond 16 m, 6.5 m on Medium, always on Low; townsfolk drawn to 160, 55 and 30 m; measured 427k/206k/71k triangles a frame on an open road and 447k/223k/101k at worst in a grand city's square; the deep forest, added 2026-11-16, 445k/216k/77k in a far orbit in autumn.)* WebGL: the land as squares of triangles built on the main thread as the walk reaches them (in steps of a few things at a time, 3 ms of building a frame at most, so even a city's square never holds a frame up) and drawn in one call each. High: 7×7 near squares of 64 m inside 9×9 coarse 256 m squares, land drawn to 1040 m, shadows from a 2048² picture 110 m across. Medium: 5×5 inside 7×7, to 790 m, a fifth of the trees and a third of the small plants gone, shadows 1024² over 70 m. Low: 5×5 inside 5×5, to 530 m, half the trees and two thirds of the plants gone, the near ground 4 m to a cell instead of 2, a third fewer townsfolk, no shadows, no clouds in the water. Far squares carry houses with their trimmings left off and a third of the trees as four or ten triangles each. Everyone who moves and is in front of the camera is posed on the main thread into one buffer (2,000 to 12,000 triangles) and drawn in one call. The shadow picture holds only what stands on the ground in the squares its box touches, depth in three bytes, compiled out when shed (after fading). Triangles a frame, shadow pass included, at 1280×800 (forest at night / city by day / lake): High 307k / 278k / 204k, Medium 143k / 198k / 115k, Low 103k / 101k / 57k (on a software renderer; before the second pass it was 436k / 444k / 358k, 293k / 299k / 262k and 214k / 198k / 130k). The GPU is watched by the wallpaper itself (late frames give up shadows, then render scale to 0.4, then the outer rings of squares); software renderers start there. No WebGL: 30 slices of ground, the road and the nearest trees and houses as cut-outs, in 2D |
 | ski-run | `shadows`, `sparkle` (medium) | WebGL with instancing: 61 chunks of ground mesh at four levels of detail, built one or two a frame as the run goes by; trees as instances of 15 models, sorted into batches and culled on the main thread each frame (a few thousand), their detail distances and far thinning × density; riders and the lift stamped into one soup; one shadow map (2048 High, 1024 Medium), compiled out when shed (after fading); spray and flakes × density. The ground's grid thins by tier (113, 69 or 49 columns); far riders are stamped from plainer parts; trees are re-batched every 2 to 4 frames. About 75, 230 and 420 thousand triangles a frame on Low, Medium and High in some 100 draw calls (§10.39). The GPU is watched by the wallpaper itself, as Ice Patrol's. No WebGL: some 550 strips of slope, the trees and the riders a frame in 2D |
 | nine-lives-run | — | Drawn at its own pixels (cozy: about 164 tall, 148 across a phone held upright; classic and roomy smaller) and blown up in one copy; three parallax strips a biome (480 px, repeating) and each terrain chunk painted once, recoloured once per palette; a frame is a stretched sky strip, the strips, two or three chunk canvases and a few dozen sprites; critters, weather and particles scaled by an eased density; gap columns and crate lists worked out once per chunk; fixed 60 Hz steps (up to 20 catch-up); each new chunk proved one move set a step. 4.8% busy on Low, 5.8% on Medium, 8.0% on High at 4× throttle (§10.50) |
+| first-light | `bloom` (medium) | Textures (albedo, lights and their glow, the zone grid and its neighbours) once; screen tables per size and tilt, worked out inside the bake; the globe, the midnight line and the striking zone baked per pixel into `ImageData` in slices of 4 ms a frame (7 while dragging or previewing), crossfaded, redone only after half a pixel of turn at the rim, a new striking zone or 20 s; the sky, rim, dawn ring and sprites per size; line glow and halo as downscaled copies; sparks pooled and × density × sparkle; idles to the next second when nothing moves. 3.3% busy on Low, 5.4% on Medium, 10.3% on High at China's midnight at 4× throttle (§10.51) |
 
 #### In the panel
 
@@ -9290,6 +9293,123 @@ day and night by the real hour and seasons by the calendar.
 
 **Not done:** no sound; friends only follow; moving platforms (the boats
 are scenery); the planner never drops down through a ledge.
+
+### 10.51 First Light (`first-light`, owner request, 2026-12-07; **built 2026-12-07**)
+
+The real midnight rolling round the planet, as a slowly turning night-side
+globe. On New Year's Eve the midnight line lights each time zone's cities in
+champagne gold as it passes, from UTC+14 (Kiritimati, 10:00 UTC on 31
+December) to UTC−12 (Baker Island, 12:00 UTC on 1 January): a New Year's
+Eve that lasts a whole day. The rest of the year it keeps the same globe
+quieter, each zone glowing softly at its own midnight, and counts down to
+the next New Year.
+
+**The globe.** An orthographic globe, D device px across (capped at 1100 on
+High, 760 on Medium, 480 on Low), baked pixel by pixel into an `ImageData`:
+- *Textures, once* (`FirstLightGlobe.build()`): World Clock's Natural Earth
+  land as a mask; a painted albedo (biomes by latitude and a few boxes,
+  brushed noise, a sea lighter toward the tropics) for the day side and a
+  brush-noise layer for the night palette; the coast; the city lights, every
+  Natural Earth populated place as a cluster of specks by its size, with
+  roads as faint chains between near neighbours, kept to land, and a
+  blurred copy at 512 × 256 for their glow; and the time zones (below).
+- *Screen tables, per size and tilt* (`layout()`): for each disc pixel the
+  point of the Earth under it as a unit vector in the camera's frame, its
+  texture rows and coverage at the rim. Worked out a slice at a time inside
+  the bake, so a tilt change never stalls a frame.
+- *A bake* (`begin()`, `step(ms)`): each pixel is lit by the real sun and
+  moon (WorldClockMath), day, a thin twilight band (gold nearest the day,
+  blue beyond) and night; at night a painted palette of its own (slate land
+  on an ink-blue sea, brighter under the moon, a small moon glint on the
+  sea); lights cool silver for zones still waiting and gold for zones rung
+  in, a warm wash on their land; limb darkening and a blue rim. Three
+  pictures come out of one pass: the globe, the midnight line, and the zone
+  striking now. A bake runs in slices of a few ms a frame and crossfades
+  over the last; it is redone when the globe has turned half a pixel at the
+  rim, when the striking zone changes, or every 20 s.
+- *Looks* (V): **painted** (the above) and **enamel**, an heirloom globe:
+  lapis seas, dark enamel land, gold coasts and a 15° graticule under a lamp
+  from the upper left, the zones rung in gilded.
+- Over it, per frame and cheap: the starfield and Milky Way (baked per
+  size), the atmosphere's rim and an eclipse-thin ring of sunlight on the
+  sun's side (sprites), the line's glow and halo (downscaled copies of the
+  line picture, the `bloom` effect), the striking zone's glow, rings and
+  rising sparks (pooled motes, baked sprites), glints over the cities
+  already in the new year, labels, the corner and the card.
+
+**The time zones.** `first-light-data.js` is generated from Natural Earth's
+1:10m time zones (`make first-light-data`). Their shapes are right but
+their offsets are a decade old, so each polygon's cells take the IANA zone
+of the nearest anchor city inside it (World Clock's cities plus about 330
+anchors in the generator), and the wallpaper asks `Intl` for that zone's
+offset on the night in question; polygons without an anchor (the open sea,
+Antarctica) keep Natural Earth's fixed offset. Zones that behave alike
+from 2025 to 2032 are merged, except that two World Clock cities' zones
+never merge with each other: whether zones agree depends on the tz data of
+the machine that made the file, and CI's Node 22 split America/Edmonton
+from America/Denver (Alberta's 2027), so a merged pair answered wrongly for
+one of the two cities. 84 names (a zone's letter is base 64 then
+punctuation, up to 90), 38 distinct offsets on 1 January 2027, including +13:45 (the Chathams in their summer), +10:30, +9:30, +8:45,
++5:45, +5:30, +4:30, +3:30, −3:30 and −9:30. A 1440 × 720 grid of a
+quarter degree, run-length coded, 94 KB with the places. Every World Clock
+city is checked to sit in a zone that keeps its New Year (unit test). For
+the bake, each cell holds its offset in quarter hours and the least and
+greatest among its neighbours, so the midnight line is "a cell that has
+struck next to one that hasn't, within six hours of each other" (the date
+line, 24 hours apart, never draws).
+
+**Time** (`FirstLightLogic`, pure, unit-tested in
+`tools/first-light.test.mjs`): `newYearIn(zone, year)` is the moment a zone
+reads 00:00 on 1 January (no zone changes its clocks that night; tested);
+`strikes(year)` lists each distinct offset in order, +14 first and −12 last,
+26 hours apart; `season(ms)` keeps the New Year from a day before the first
+strike to half a day after the last (62 hours), else the ordinary year,
+which counts to the next. Everything reads `host.now()`, so
+`?date=2026-12-31T10:59:50Z` shows Kiritimati striking. **Preview** (D, or
+the setting) plays the New Year sped up on any date, from a minute before
+first light to an hour after the last zone and round again, at an hour every
+6, 15 or 40 seconds.
+
+**The camera** looks at the midnight meridian (15° west an hour) 14° ahead,
+so the next zone to strike is near the front and the one just rung in still
+in view. *Seen From* is auto (the camera's latitude follows where the people
+are within about 30° of the meridian, weighted by the square root of each
+city's size: south for New Zealand and Australia, north over Asia, Europe
+and North America), or fixed north, level or south. A drag turns the globe;
+six seconds after it lets go it eases back. `onScroll` pans it ±12°.
+
+**The celebration.** When a zone strikes: its land and lights flash gold
+(rise in 1.2 s, fall over a couple of minutes to the afterglow), rings
+spread from its biggest cities, sparks rise from them (× sparkle × density),
+and "2027 / HAPPY NEW YEAR, AUCKLAND · WELLINGTON" is set over the globe.
+The ten seconds before each zone count down large (the *Countdown*
+setting). Zones already in the new year keep a warm glow and twinkle;
+zones waiting stay cool silver.
+
+**Words.** The corner: the next zone's cities and the time to their
+midnight, and in the New Year how many zones and what share of the world's
+people (a rough population table by offset, about 8.2 billion) are in it,
+with a progress bar. A tap on a city (through `host.gestures`) shows a
+card: its local time, date and offset, and "2027 in 59 m 36 s", "In 2027 ·
+rang in 3 hours ago", or on an ordinary day its next midnight and the New
+Year. Keys: N (the next zone's card), D (preview), P (a progress toast), L
+(names), V (look).
+
+**Seasonal.** New Year's Eve and New Year's Day are First Light's, except
+22:00 to 01:00 local, which stay Bokeh Christmas's countdown and champagne
+(§4.2, `WP.NEW_YEAR`).
+
+**Cost.** Between bakes a frame is a handful of `drawImage`s; when nothing
+moves (no flash, no sparks, no drag) it idles to the next second. Bakes are
+sliced (≈ 4 ms a frame) and only follow the turn (half a pixel at the rim).
+Benched at the busiest moment (China's midnight, `&date=2026-12-31T15:59:58Z`):
+3.3% busy on Low, 5.4% on Medium, 10.3% on High at 4× throttle; an ordinary
+day 0.3%, 0.3% and 1.0%.
+
+**Not done:** no sound; the line runs on the zone grid at a quarter degree,
+so a tiny island zone can look boxy; populations are by offset, not by the
+grid; the polar day side is lit but not painted with care (it is rarely in
+view at midnight).
 
 ### 10.21 macOS: live desktop and screen saver (`mac/`, owner idea)
 

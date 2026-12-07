@@ -22,8 +22,17 @@
         ['advent', 'cat-ornament', 'last-bulb', 'bokeh-christmas', 'frost', 'christmas-village', 'lone-tree', 'small-christmas', 'sky-island'],   // Dec (wins over snow), a different one each day: the village has Christmas Eve, Lone Tree Christmas Day, Bokeh Christmas New Year's Eve
     ];
 
+    // New Year's Eve and New Year's Day are First Light's, the midnight
+    // rolling round the world, except the hours either side of the local
+    // midnight (22:00 to 01:00), which keep Bokeh Christmas's countdown and
+    // champagne.
+    WP.NEW_YEAR = { id: 'first-light', countdown: 'bokeh-christmas', from: 22, until: 1 };
+
     WP.seasonalFor = date => {
-        const pick = WP.SEASONS[date.getMonth()];
+        const month = date.getMonth(), day = date.getDate(), hour = date.getHours(), ny = WP.NEW_YEAR;
+        if (month === 11 && day === 31) return hour < ny.from ? ny.id : ny.countdown;
+        if (month === 0 && day === 1) return hour < ny.until ? ny.countdown : ny.id;
+        const pick = WP.SEASONS[month];
         return Array.isArray(pick) ? pick[(date.getDate() - 1) % pick.length] : pick;
     };
 

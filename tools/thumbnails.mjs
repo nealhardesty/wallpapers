@@ -73,6 +73,7 @@ SETTLE_MS['ski-run'] = 12000;      // the same, with a few hundred thousand tria
 SETTLE_MS['snow-globe'] = 6000;    // it paints itself, and the snow is still coming down
 SETTLE_MS['humbug-lane'] = 8000;   // the painted look brushes every sprite in view first
 PARAMS['humbug-lane'] = '&seed=7';
+PARAMS['first-light'] = '&date=2026-12-31T16:00:30Z';    // China's midnight, gold across the globe, Japan and Korea already glowing
 OVERRIDES['snow-globe'] = { configVersion: 1, cat: 'harry', scene: 'cottage' };     // the same cat and scene whatever the date
 // The mantel's garlands and the tree beside them, as a photo of them would be: out of focus.
 OVERRIDES['bokeh-christmas'] = { configVersion: 1, scene: 'mantel' };
