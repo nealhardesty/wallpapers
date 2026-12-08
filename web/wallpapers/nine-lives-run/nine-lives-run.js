@@ -22,6 +22,7 @@ class NineLivesRunAnimationManager {
         this.running = false;
         this.listeners = [];
         this.keys = new Set();
+        this.jumpKeys = new Set();      // jump keys held down (any of them keeps the jump held)
         this.acc = 0;
         this.time = 0;
         this.frames = 0;
@@ -50,8 +51,9 @@ class NineLivesRunAnimationManager {
         this.g = this.low.getContext('2d');
         this.bank = new NineArt.Bank(this.config.palette);
         this.touch = new NineTouch({
-            pad: d => { if (!this.game) return; if (this.paused && (d.left || d.right || d.up || d.down)) { this.paused = false; this.touch.sync(); } const dir = (d.right ? 1 : 0) - (d.left ? 1 : 0); this.game.input({ dir }); if (d.up && !this.padUp) this.game.input({ jump: true }); if (d.down && !this.padDown) this.game.input({ down: true }); this.padUp = d.up; this.padDown = d.down; },
-            jump: () => { if (this.paused) { this.paused = false; this.touch.sync(); } this.game?.input({ jump: true }); },
+            pad: d => { if (!this.game) return; if (this.paused && (d.left || d.right || d.up || d.down)) { this.paused = false; this.touch.sync(); } const dir = (d.right ? 1 : 0) - (d.left ? 1 : 0); this.game.input({ dir }); if (d.up && !this.padUp) this.game.input({ jump: true, hold: true }); if (!d.up && this.padUp) this.game.input({ hold: false }); if (d.down && !this.padDown) this.game.input({ down: true }); this.padUp = d.up; this.padDown = d.down; },
+            jump: () => { if (this.paused) { this.paused = false; this.touch.sync(); } this.game?.input({ jump: true, hold: true }); },
+            jumpUp: () => this.game?.input({ hold: false }),
             run: on => this.game?.input({ run: on }),
             auto: () => { this.keys.clear(); this.game?.release(); this.paused = false; this.touch.sync(); },
             pause: () => { this.paused = !this.paused; },
@@ -110,8 +112,8 @@ class NineLivesRunAnimationManager {
         const reserve = Math.max(this.host.insets.bottom || 0, this.touch?.height() || 0);
         const inset = Math.round(reserve * dpr);
         const portrait = this.portrait = innerWidth < innerHeight * 0.85;
-        // Zoom (cozy: big pixels, the default): [game px across a phone held upright, game px tall on a wide screen]
-        const Z = { cozy: [148, 164], classic: [184, 208], roomy: [228, 256] }[this.config.zoom] || [148, 164];
+        // Zoom (cozy: big pixels, the default; chunky: bigger still, Pixel Quest's): [game px across a phone held upright, game px tall on a wide screen]
+        const Z = { chunky: [120, 128], cozy: [148, 164], classic: [184, 208], roomy: [228, 256] }[this.config.zoom] || [148, 164];
         const s = Math.max(1, portrait ? Math.round(cw / Z[0]) : Math.round((ch - inset) / Z[1]));
         const T = NineLogic.TILE, R = NineLogic.ROWS;
         this.s = s;
@@ -145,31 +147,33 @@ class NineLivesRunAnimationManager {
             const k = MAP[e.key] || MAP[e.key.toLowerCase?.()];
             if (!k) return;
             e.preventDefault();
-            if (k === 'jump') { if (!e.repeat) this.game.input({ jump: true }); return; }
+            if (k === 'jump') { if (!e.repeat) { this.jumpKeys.add(e.key.toLowerCase()); this.game.input({ jump: true, hold: true }); } return; }
             if (k === 'down') { if (!e.repeat) this.game.input({ down: true }); return; }
             this.keys.add(k);
             push();
         });
         on(document, 'keyup', e => {
             const k = MAP[e.key] || MAP[e.key.toLowerCase?.()];
+            // Let go of the jump: the rise is cut short (a tap hops, a hold leaps)
+            if (k === 'jump') { this.jumpKeys.delete(e.key.toLowerCase()); if (!this.jumpKeys.size) this.game.input({ hold: false }); return; }
             if (!k || !this.keys.has(k)) return;
             this.keys.delete(k);
             push();
         });
-        on(window, 'blur', () => { if (this.keys.size) { this.keys.clear(); push(); } });
+        on(window, 'blur', () => { if (this.jumpKeys.size) { this.jumpKeys.clear(); this.game.input({ hold: false }); } if (this.keys.size) { this.keys.clear(); push(); } });
         // Taps jump, drags steer (never Android's page swipes)
         let from = null;
         const steer = (x, y) => {
             const dx = x - from.x, dy = y - from.y, dead = 14;
             this.game.input({ dir: Math.abs(dx) > dead ? Math.sign(dx) : 0 });
-            if (dy < -dead * 2 && !from.jumped) { from.jumped = true; this.game.input({ jump: true }); }
+            if (dy < -dead * 2 && !from.jumped) { from.jumped = true; this.game.input({ jump: true, hold: true }); }      // a swipe up jumps; held up, higher
             if (dy > dead * 2 && !from.down) { from.down = true; this.game.input({ down: true }); }
         };
         this.listeners.push(this.host.gestures({
             tap: () => { if (this.config.touch) this.game.input({ jump: true }); },
             start: (x, y) => { if (this.config.touch) from = { x, y }; },
             move: (x, y) => { if (this.config.touch && from) steer(x, y); },
-            end: () => { if (from) { from = null; this.game.input({ dir: 0 }); } },
+            end: () => { if (from) { this.game.input(from.jumped ? { dir: 0, hold: false } : { dir: 0 }); from = null; } },
         }));
     }
 
@@ -243,14 +247,32 @@ class NineLivesRunAnimationManager {
         if (!this.paused) {
             this.acc += dt * (this.config.gameSpeed || 1);
             let n = 0;
-            while (this.acc >= NineLogic.STEP && n++ < 20) { G.step(); this.acc -= NineLogic.STEP; }
+            while (this.acc >= NineLogic.STEP && n++ < 20) { this.snap(); G.step(); this.acc -= NineLogic.STEP; }
             if (n >= 20) this.acc = 0;
             this.stepCritters(dt);
             this.stepWeather(dt);
             for (const e of G.takeEvents()) if (e.k === 'fish') this.jumpFish(e.x);
         }
+        // Drawn between the last two fixed steps, so 30, 90 or 120 fps all glide
+        const undo = this.lerp(this.paused ? 1 : Math.min(1, this.acc / NineLogic.STEP));
         this.draw(dt);
+        undo();
         this.frames++;
+    }
+    // Where things were before a step...
+    snap() {
+        const G = this.game, h = G.hero;
+        h.px = h.x; h.py = h.y; G.pcamX = G.camX;
+        for (const f of G.foes) { f.px = f.x; f.py = f.y; }
+    }
+    // ...and, for drawing, a moment between then and now (never across a jump in place: a respawn, a warp)
+    lerp(a) {
+        const G = this.game, saved = [];
+        if (a >= 1 || G.pcamX == null) return () => {};
+        const mix = (o, k, p) => { const v = o[k], from = o[p]; if (from == null || Math.abs(v - from) > 24) return; saved.push(o, k, v); o[k] = from + (v - from) * a; };
+        mix(G.hero, 'x', 'px'); mix(G.hero, 'y', 'py'); mix(G, 'camX', 'pcamX');
+        for (const f of G.foes) { mix(f, 'x', 'px'); mix(f, 'y', 'py'); }
+        return () => { for (let i = 0; i < saved.length; i += 3) saved[i][saved[i + 1]] = saved[i + 2]; };
     }
 
     // ---- Time of day -----------------------------------------------------------------------
@@ -654,19 +676,61 @@ class NineLivesRunAnimationManager {
         const G = this.game, camX = Math.round(G.camX), top = this.worldTop, g = this.g;
         for (const f of G.foes) {
             const x = f.x - camX;
-            if (x < -16 || x > this.W + 16 || !f.out) {
-                if (f.m === 'pop' && !f.out && x > -16 && x < this.W + 16) { this.px('#c08448', x - 4, f.y + top - 2, 8, 2); this.px('#e8b878', x - 2, f.y + top - 3, 4, 1); }
+            if (x < -16 || x > this.W + 16) continue;
+            const d = NineLogic.FOES[f.k];
+            // Something that peeks out of a pot: the critter rises out of it, the pot in front
+            if (f.m === 'peek') { this.drawPeek(f, d, x, top, t); continue; }
+            if (!f.out) {
+                if (f.m === 'pop') { this.px('#c08448', x - 4, f.y + top - 2, 8, 2); this.px('#e8b878', x - 2, f.y + top - 3, 4, 1); }
+                continue;
+            }
+            // A shell: hiding in it, or sliding (spinning) after a kick
+            if (f.m === 'shell' && (f.st === 'shell' || f.st === 'slide') && !f.dead) {
+                const img = this.bank.spr(`${d.art}_shell`);
+                const spin = f.st === 'slide' && Math.floor(t * 16) % 2;
+                if (spin) g.drawImage(this.bank.sprFlip(`${d.art}_shell`), Math.round(x - img.width / 2), Math.round(f.y + top - img.height + 1));
+                else g.drawImage(img, Math.round(x - img.width / 2), Math.round(f.y + top - img.height + 1));
+                if (f.st === 'shell' && f.stT > 5 && Math.floor(t * 8) % 2) this.px('#140c1c', x - 1, f.y + top - 2, 1, 1);      // peeking out again
                 continue;
             }
             const art = this.bank.foe(f.k);
-            const n = art.left.length, fr = f.dead ? 0 : Math.floor(t * (f.m === 'walk' ? 6 : 5) + (f.s % 5)) % n;
+            const still = f.dead || (f.m === 'charge' && f.st !== 'walk' && f.st !== 'dash') || (f.m === 'dangle' && f.st !== 'climb');
+            const n = art.left.length, fr = still ? 0 : Math.floor(t * (f.m === 'walk' || f.st === 'dash' ? 6 : 5) * (f.st === 'dash' ? 2 : 1) + (f.s % 5)) % n;
             const img = (art.q ? art.left : f.dir > 0 ? art.right : art.left)[fr];
-            const y = f.y + top - img.height + (art.q ? 2 : 1);
-            if (f.dead) {
+            let y = f.y + top - img.height + (art.q ? 2 : 1);
+            // A dangler's thread, from the branch it hangs off
+            if (f.m === 'dangle' && !f.dead) { const ty = Math.round(f.top + top - 30); this.px('#e8e8f0', x, ty, 1, Math.round(y - ty + 1)); y = f.y + top - img.height + 3; }
+            const wob = f.m === 'charge' && f.st === 'wind' ? Math.round(Math.sin(t * 60)) : 0;        // winding up to charge: a shiver
+            if (f.dead === 'pounced') {
+                // Squashed flat where it stood
+                const sq = Math.max(2, Math.round(img.height * 0.35));
+                g.drawImage(img, Math.round(x - img.width / 2), Math.round(f.y + top - sq + 1), img.width, sq);
+            } else if (f.dead) {
                 g.save(); g.translate(Math.round(x), Math.round(y + img.height / 2)); g.scale(1, -1); g.drawImage(img, -Math.round(img.width / 2), -Math.round(img.height / 2)); g.restore();
-            } else g.drawImage(img, Math.round(x - img.width / 2), Math.round(y));
+            } else g.drawImage(img, Math.round(x - img.width / 2) + wob, Math.round(y));
+            if (f.m === 'charge' && f.st === 'dash' && Math.floor(t * 12) % 2) this.px('#c8b898', x - f.dir * (img.width / 2 + 2), f.y + top - 1, 2, 1);
+            if (f.m === 'charge' && f.st === 'wind') this.text('!', x, y - 6, '#fc5838', 'center');
             if (f.booped && G.time - f.booped < 0.6) this.text('!', x, y - 6, '#fcd800', 'center');
         }
+        // Thrown things, spinning
+        for (const s of G.shots) {
+            const img = this.bank.spr(s.k);
+            const sx = Math.round(s.x - camX - img.width / 2), sy = Math.round(s.y + top - img.height / 2);
+            if (Math.floor(s.t * 10) % 2) g.drawImage(this.bank.sprFlip(s.k), sx, sy); else g.drawImage(img, sx, sy);
+        }
+    }
+    drawPeek(f, d, x, top, t) {
+        const g = this.g, pot = this.bank.spr(d.pot), art = this.bank.foe(f.k);
+        const ground = Math.round(f.y + top) + 1, mouth = ground - pot.height + 2;
+        if (!f.dead && f.pop > 0) {
+            const img = (f.dir > 0 ? art.right : art.left)[f.st === 'up' ? Math.floor(t * 4 + (f.s % 3)) % art.left.length : 0];
+            const vis = Math.max(1, Math.round(img.height * f.pop));
+            g.drawImage(img, 0, 0, img.width, vis, Math.round(x - img.width / 2), mouth - vis, img.width, vis);
+        } else if (f.dead === 'pounced') {
+            const img = art.left[0];
+            g.drawImage(img, Math.round(x - img.width / 2), mouth - 2, img.width, 2);
+        }
+        g.drawImage(pot, Math.round(x - pot.width / 2), ground - pot.height);
     }
 
     drawFriends(t) {
@@ -693,7 +757,7 @@ class NineLivesRunAnimationManager {
         const set = this.bank.heroSet(G.heroKey, G.variant, this.config.hat || 'none');
         const hx = Math.round(h.x - camX), hy = Math.round(h.y + top);
         if (h.splash) { if (G.phaseT < 0.4) { const img = set.down[0]; g.drawImage(img, hx - 8, hy - 19 + Math.round(G.phaseT * 60)); } return; }
-        if (h.invuln > 0 && G.phase === 'play' && Math.floor(t * 12) % 2) return;
+        if ((h.invuln > 0 && G.phase === 'play' && Math.floor(t * 12) % 2) || (h.flash > 0 && Math.floor(t * 20) % 2)) return;
         const w = h.warp;
         let img;
         const moving = Math.abs(h.vx) > 1;
@@ -705,6 +769,8 @@ class NineLivesRunAnimationManager {
         else if (h.act === 'look') img = Math.floor(t * 0.8) % 2 ? set.up[0] : set.down[0];
         else if (moving) img = set[h.face < 0 ? 'left' : 'right'][Math.floor(h.x / 5) % 2];
         else img = set.down[0];
+        // A skid: kicking up dust at the heels
+        if (h.skid && h.ground) { const fx = hx + Math.sign(h.vx) * 4, k = Math.floor(t * 15) % 3; this.px('#e8dcc0', fx - k, hy - 2 - (k & 1), 2, 2); this.px('#fcfcfc', fx + k + 1, hy - 1, 1, 1); }
         // A warp: into the hole (small), out the other end
         if (w && (w.k === 'mousehole' || w.k === 'log' || w.k === 'chute')) {
             const k = w.t / w.dur;
@@ -1048,7 +1114,7 @@ class NineLivesRunAnimationManager {
         if (k > 4.5) this.text('ZZZ... OFF WE GO!', this.W / 2, y + h + 4, '#fcfcfc', 'center');
     }
     drawRestart() {
-        const w = 150, h = 34, x = Math.round(this.W / 2 - w / 2), y = Math.round(this.lowH * 0.3);
+        const w = Math.min(150, this.W - 4), h = 34, x = Math.round(this.W / 2 - w / 2), y = Math.round(this.lowH * 0.3);
         this.g.globalAlpha = 0.9; this.px('#140c1c', x, y, w, h); this.g.globalAlpha = 1;
         this.text('NINE NEW LIVES!', this.W / 2, y + 8, '#fcd800', 'center');
         this.text('THE TRIP BEGINS AGAIN', this.W / 2, y + 20, '#fcfcfc', 'center');

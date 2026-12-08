@@ -2,13 +2,13 @@
 // Nine Lives Run: the on-screen controller (SPEC §10.50)
 //
 // Pixel Quest's shared controller (quest/quest-touch.js, QuestTouch), with a
-// platformer's buttons: the pad walks (up jumps, down goes into a mouse
-// hole or a chute); the big button jumps; the wind runs (a tap on, a tap
+// platformer's buttons: the pad walks (up jumps, held higher; down goes into a mouse
+// hole or a chute); the big button jumps (held, higher); the wind runs (a tap on, a tap
 // off); the paw gives the hero back to the stroll; pause and settings sit
 // above. The same settings as Quest's: touchControls, touchScale,
 // touchPosition, touchSwap. Pad presses never reach the page's gestures.
 //
-//   new NineTouch({ pad(dirs), jump(), run(on), auto(), pause(), settings(), paused() })
+//   new NineTouch({ pad(dirs), jump(), jumpUp(), run(on), auto(), pause(), settings(), paused() })
 //   .mount(config, bottomInset)  .destroy()  .height()  (CSS px it covers at the bottom)
 // ============================================================================
 
@@ -42,7 +42,7 @@ class NineTouch {
                 [
                     { name: 'auto', cls: 'qt-mini qt-bomb', glyph: '🐾', label: 'Let it stroll (the autoplay takes over)', press: () => { this.setRun(false); this.on.auto(); } },
                     { name: 'run', cls: 'qt-act qt-interact', glyph: '💨', label: 'Run (tap on, tap off)', press: () => this.setRun(!this.running) },
-                    { name: 'jump', cls: 'qt-act qt-attack', glyph: '⬆️', label: 'Jump', press: () => this.on.jump() },
+                    { name: 'jump', cls: 'qt-act qt-attack', glyph: '⬆️', label: 'Jump (hold for higher)', press: () => this.on.jump(), release: () => this.on.jumpUp?.() },
                 ],
             ],
         });

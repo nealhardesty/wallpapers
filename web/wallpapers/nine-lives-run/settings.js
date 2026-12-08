@@ -26,7 +26,7 @@ WP.schema('nine-lives-run', [
     { key: 'gameSpeed', label: 'Game speed', type: 'range', min: 0.5, max: 2, step: 0.25, unit: '×', digits: 2 },
     { group: '🎨 Look' },
     { key: 'palette', label: 'Palette', type: 'select', options: [['none', 'NES (as drawn)'], ['gameboy', 'Game Boy'], ['pocket', 'Game Boy Pocket'], ['virtualboy', 'Virtual Boy'], ['cga', 'CGA'], ['pastel', 'Pastel Dream'], ['sepia', 'Old Photograph'], ['noir', 'Film Noir'], ['sunset', 'Golden Hour'], ['nightvision', 'Night Vision']] },
-    { key: 'zoom', label: 'Pixel size', type: 'select', options: [['cozy', 'Cozy (big pixels)'], ['classic', 'Classic'], ['roomy', 'Roomy (small pixels, see further)']] },
+    { key: 'zoom', label: 'Pixel size', type: 'select', options: [['chunky', 'Chunky (bigger still, like Pixel Quest)'], ['cozy', 'Cozy (big pixels)'], ['classic', 'Classic'], ['roomy', 'Roomy (small pixels, see further)']] },
     { key: 'hud', label: 'Lives and treats', type: 'select', options: [['off', 'Hidden'], ['subtle', 'Subtle'], ['full', 'Full']] },
     { key: 'bubbles', label: 'Speech bubbles', type: 'toggle' },
     { group: '🎮 Playing along', advanced: true },

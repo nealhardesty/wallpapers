@@ -5726,14 +5726,14 @@ const STAGE_CHECKS = {
     'nine-lives-run': [
         ['alive on frame one; the autoplay strolls on and keeps going; every chunk built is passable by every hero', async () => {
             if (!await stageWith('nine-lives-run', { configVersion: 1 }, '&seed=7&date=2026-06-20T11:00')) return record('not ready');
-            const first = await evaluate(`(m => ({ frames: WP.host.frames.count, phase: m.game.phase, x: m.game.hero.x, startX: m.game.world.chunks[0].x0 * 8 + 28, s: m.s, chunks: m.game.world.chunks.length }))(WP.stage.manager)`);
+            const first = await evaluate(`(m => ({ frames: WP.host.frames.count, phase: m.game.phase, x: m.game.hero.x, startX: m.game.world.chunks[1].x0 * 8 + 28, s: m.s, chunks: m.game.world.chunks.length }))(WP.stage.manager)`);
             if (first.frames > 12 || first.phase !== 'play' || first.x <= first.startX || first.chunks < 2) record(`not alive on frame one: ${JSON.stringify(first)}`);
             await shoot('nine-lives-run-stroll');
-            const run = await evaluate(`(m => { const g = m.game, x0 = g.hero.x, naps = g.stats.naps, biomes = new Set(); let stuck = 0, lastX = g.hero.x;
-                for (let i = 0; i < 60 * 150; i++) { g.step(); biomes.add(g.biome); if (i % 600 === 0) { if (Math.abs(g.hero.x - lastX) < 8 && g.phase === 'play') stuck++; lastX = g.hero.x; } }
+            const run = await evaluate(`(m => { const g = m.game, x0 = g.hero.x, naps = g.stats.naps, biomes = new Set(); let stuck = 0, lastX = g.hero.x, where = [];
+                for (let i = 0; i < 60 * 150; i++) { g.step(); biomes.add(g.biome); if (i % 600 === 0) { if (Math.abs(g.hero.x - lastX) < 8 && g.phase === 'play') { stuck++; where.push({ t: i / 60, hero: g.heroKey, x: Math.round(g.hero.x), y: Math.round(g.hero.y) }); } lastX = g.hero.x; } }
                 const failed = [];
-                for (const ch of g.world.chunks) for (const [k, h] of Object.entries(QuestArt.HEROES)) if (!NineLogic.passable(ch.raw, NineLogic.moves(k, h.speed))) failed.push(ch.biome + ':' + k);
-                return { moved: Math.round(g.hero.x - x0), naps: g.stats.naps - naps, stuck, biomes: biomes.size, phase: g.phase, failed, chunks: g.stats.chunks.length, proofs: g.stats.proofs, acts: Object.keys(g.stats.acts).length };
+                for (const ch of g.world.chunks) if (ch.raw) for (const [k, h] of Object.entries(QuestArt.HEROES)) if (!NineLogic.passable(ch.raw, NineLogic.moves(k, h.speed))) failed.push(ch.biome + ':' + k);
+                return { moved: Math.round(g.hero.x - x0), naps: g.stats.naps - naps, stuck, where: where.slice(0, 3), biomes: biomes.size, phase: g.phase, failed, chunks: g.stats.chunks.length, proofs: g.stats.proofs, acts: Object.keys(g.stats.acts).length };
             })(WP.stage.manager)`);
             if (run.moved < 2000 || run.naps < 1 || run.stuck > 1) record(`the stroll didn't keep going: ${JSON.stringify(run)}`);
             if (run.failed.length) record(`chunks someone can't cross: ${run.failed.slice(0, 6).join(', ')}`);
@@ -5781,6 +5781,46 @@ const STAGE_CHECKS = {
                 await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
                 if (!pressed.manual || pressed.dir !== 1 || !(pressed.x > x0)) record(`a press on the pad didn't move the hero: ${JSON.stringify({ x0, ...pressed })}`);
                 await shoot('nine-lives-run-phone-touch');
+            } finally { await cdp.send('Emulation.clearDeviceMetricsOverride'); }
+            return true;
+        }],
+        ['the classic feel: a jump key held, then let go; every newer critter drawn (pots, shells, a thread, thrown things); chunky pixels on a desktop and a phone', async () => {
+            if (!await stageWith('nine-lives-run', { configVersion: 1 }, '&seed=7&date=2026-06-20T11:00')) return record('not ready');
+            await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
+            await sleep(120);
+            const down = await evaluate('(g => ({ manual: g.manual.active, hold: g.manual.hold }))(WP.stage.manager.game)');
+            await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
+            await sleep(60);
+            const up = await evaluate('WP.stage.manager.game.manual.hold');
+            if (!down.manual || down.hold !== true || up !== false) record(`a held jump key isn't held, or letting go isn't: ${JSON.stringify({ down, up })}`);
+            // Every newer critter in a row on flat ground, in its telling pose
+            const drawn = await evaluate(`(m => { const g = m.game, N = NineLogic, T = N.TILE;
+                g.world = new N.World(); g.world.add(N.flatChunk(120, 4, 'garden')); g.pending = null; m.chunkArt.clear();
+                const y = (N.ROWS - 4) * T; Object.assign(g.hero, { x: 40, y, vx: 0, vy: 0, ground: true }); g.safe = { x: 40, y }; g.camX = 0; g.camV = 0;
+                g.manual.active = true; g.manual.dir = 0; g.manual.idle = -9999;
+                const kinds = Object.keys(N.FOES).filter(k => N.FOES[k].intro || N.FOES[k].m === 'shell');
+                g.foes = kinds.map((k, i) => { const d = N.FOES[k], f = N.newFoe(k, 60 + i * 15, d.m === 'wave' ? y - 24 : y, i + 1, -1); f.ground = d.m !== 'wave' && d.m !== 'dangle'; return f; });
+                for (const f of g.foes) { if (f.m === 'peek') Object.assign(f, { st: 'up', hop: 99, pop: 1, out: true, h: N.FOES[f.k].h }); if (f.k === 'snail') N.pounced(f); if (f.m === 'dangle') { f.top = y - 30; f.y = y - 14; f.st = 'wait'; f.stT = 99; } }
+                g.shots = [{ k: 'acorn', x: 120, y: y - 30, vx: 0, vy: -999, t: 0 }, { k: 'snowball', x: 140, y: y - 30, vx: 0, vy: -999, t: 0 }];
+                const art = kinds.every(k => m.bank.foe(k).left.every(c => c.width > 0)) && ['burrow', 'flowerpot', 'icehole', 'giftbox', 'snail_shell', 'hermit_shell', 'pillbug_shell', 'acorn', 'snowball'].every(s => m.bank.spr(s).width > 0);
+                return { art, kinds: kinds.length };
+            })(WP.stage.manager)`);
+            if (!drawn.art || drawn.kinds < 14) record(`newer critters without art: ${JSON.stringify(drawn)}`);
+            await sleep(150);
+            await shoot('nine-lives-run-critters');
+            // Chunky: bigger pixels than cozy, the ground still above the bottom
+            const cozy = await evaluate('WP.stage.manager.s');
+            if (!await stageWith('nine-lives-run', { configVersion: 1, zoom: 'chunky' }, '&seed=7&date=2026-06-20T11:00')) return record('not ready chunky');
+            const desk = await evaluate('(m => ({ s: m.s, lowH: m.lowH, playH: m.playH }))(WP.stage.manager)');
+            if (!(desk.s > cozy) || desk.lowH > 150) record(`chunky isn't bigger than cozy on a desktop: ${JSON.stringify({ cozy, ...desk })}`);
+            await shoot('nine-lives-run-chunky');
+            await cdp.send('Emulation.setDeviceMetricsOverride', { width: 412, height: 915, deviceScaleFactor: 2.625, mobile: true });
+            try {
+                if (!await stageWith('nine-lives-run', { configVersion: 1, zoom: 'chunky', touchControls: true }, '&seed=7&date=2026-06-20T11:00&host=android')) return record('not ready chunky on a phone');
+                const pad = await evaluate(`document.querySelector('#nine-touch .qt-pad').getBoundingClientRect().top`);
+                const phone = await evaluate(`(m => ({ W: m.W, s: m.s, ground: m.playH * m.s / devicePixelRatio, hud: m.W >= 100 }))(WP.stage.manager)`);
+                if (phone.W > 130 || !(phone.ground <= pad + 1) || !phone.hud) record(`chunky on a phone: ${JSON.stringify({ ...phone, pad })}`);
+                await shoot('nine-lives-run-chunky-phone');
             } finally { await cdp.send('Emulation.clearDeviceMetricsOverride'); }
             return true;
         }],

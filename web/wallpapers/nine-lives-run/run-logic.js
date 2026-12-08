@@ -32,7 +32,22 @@ const NineLogic = (() => {
     const HW = 3.5, HH = 12;       // half the hero's width, and its height
     const JUMP_K = 1.5;            // jumps here are a platformer's: half as high again as the tower's
     const SPRING_H = 60;           // how high a spring throws you
-    const MAX_FALL = 320;
+    const MAX_FALL = 320;          // critters' terminal velocity
+    // The feel of a classic NES platformer, scaled to these tiles (8 px, half
+    // the classic 16): every hero's `run` is its walking top speed, and the
+    // rest follow in the classic proportions. Speeds px/s, rates px/s².
+    const FEEL = {
+        runK: 1.64,                // running top speed, of walking's
+        acc: 1.43,                 // walking acceleration, in walking speeds a second
+        runAcc: 2.14,              // with the run button held
+        dec: 1.95,                 // letting go: slowing to a stop
+        skid: 3.9,                 // pushing the other way: a skid
+        airBrake: 1.95,            // pulling back in the air
+        riseG: 0.45,               // gravity while rising with jump held, of the hero's own
+        fallG: 1.6,                // falling, or rising once jump is let go: three and a half times as strong
+        runJump: 0.08,             // a running jump takes off this much faster (so goes ~17% higher)
+        terminal: 150,             // the fastest anyone falls
+    };
     const LIVES = 9;
     const TREATS_FOR_LIFE = 100;
 
@@ -49,43 +64,43 @@ const NineLogic = (() => {
     //   mood: the least darkness its sky shows (the rooftops are always at
     //   least dusk, the town at least night), whatever the clock says.
     const BIOMES = {
-        garden: { name: 'The Garden', group: 'home', foes: [['snail', 3], ['beetle', 2], ['bee', 1]], crate: 'yarn', warps: ['hose', 'mousehole'], pit: 'pond',
+        garden: { name: 'The Garden', group: 'home', foes: [['snail', 3], ['beetle', 2], ['bee', 1], ['grasshopper', 2], ['mole', 1], ['terrier', 1]], crate: 'yarn', warps: ['hose', 'mousehole'], pit: 'pond',
             pois: ['flower', 'flower', 'sunbeam', 'butterfly', 'leaf', 'flower'], ledge: 'planter', weather: ['clear', 'clear', 'rain', 'petals'], critters: ['bird', 'butterfly', 'washing'],
             lines: ['WHAT A LOVELY DAY.', 'FLOWERS!', 'THE GARDEN SMELLS NICE.'] },
-        fences: { name: 'Backyard Fences', group: 'home', foes: [['crow', 3], ['sock', 2], ['squirrel', 2]], crate: 'yarn', warps: ['chute', 'mousehole'], pit: 'yard',
+        fences: { name: 'Backyard Fences', group: 'home', foes: [['crow', 3], ['sock', 2], ['squirrel', 2], ['terrier', 2], ['plane', 1], ['nutkin', 1]], crate: 'yarn', warps: ['chute', 'mousehole'], pit: 'yard',
             pois: ['sunbeam', 'butterfly', 'leaf', 'washing'], ledge: 'fence', weather: ['clear', 'clear', 'rain'], critters: ['bird', 'washing'],
             lines: ['FENCE TOPS. MY FAVOURITE.', 'DON\'T LOOK DOWN.', 'HELLO, NEIGHBOURS!'] },
-        rooftops: { name: 'Rooftops at Dusk', group: 'home', foes: [['pigeon', 3], ['bat', 2], ['moth', 1]], crate: 'yarn', warps: ['chute'], pit: 'alley', mood: 19.2,
+        rooftops: { name: 'Rooftops at Dusk', group: 'home', foes: [['pigeon', 3], ['bat', 2], ['moth', 1], ['plane', 2], ['spider', 1]], crate: 'yarn', warps: ['chute'], pit: 'alley', mood: 19.2,
             pois: ['sunbeam', 'chimney', 'moon'], ledge: 'gutter', weather: ['clear', 'clear', 'clear', 'rain'], critters: ['bird', 'bat'],
             lines: ['WHAT A VIEW.', 'THE TOWN IS GOING TO BED.', 'ROOFTOP STROLL.'] },
-        park: { name: 'The Park', group: 'home', foes: [['goose', 3], ['squirrel', 2], ['bee', 1]], crate: 'yarn', warps: ['hose', 'mousehole'], pit: 'pond',
+        park: { name: 'The Park', group: 'home', foes: [['goose', 3], ['squirrel', 2], ['bee', 1], ['snail', 2], ['dragonfly', 2], ['mole', 1], ['nutkin', 1]], crate: 'yarn', warps: ['hose', 'mousehole'], pit: 'pond',
             pois: ['pond', 'flower', 'sunbeam', 'butterfly', 'bench', 'leaf'], ledge: 'bench', weather: ['clear', 'clear', 'rain', 'petals'], critters: ['bird', 'butterfly', 'ducks', 'fish'],
             lines: ['DUCKS!', 'A PARK. HOW NICE.', 'THE POND IS SPARKLY.'] },
-        market: { name: 'Market Street', group: 'home', foes: [['pigeon', 3], ['cart', 2], ['goose', 1]], crate: 'yarn', warps: ['mousehole'], pit: 'canal',
+        market: { name: 'Market Street', group: 'home', foes: [['pigeon', 3], ['cart', 2], ['goose', 1], ['snapdragon', 2], ['terrier', 1], ['plane', 1]], crate: 'yarn', warps: ['mousehole'], pit: 'canal',
             pois: ['stall', 'stall', 'sunbeam', 'flower'], ledge: 'awning', weather: ['clear', 'clear', 'rain'], critters: ['bird', 'bunting'],
             lines: ['SOMETHING SMELLS LIKE FISH.', 'MARKET DAY!', 'SO MANY STALLS.'] },
-        nighttown: { name: 'The Town at Night', group: 'home', foes: [['bat', 3], ['moth', 2], ['wisp', 1]], crate: 'yarn', warps: ['mousehole', 'chute'], pit: 'canal', mood: 22.5,
+        nighttown: { name: 'The Town at Night', group: 'home', foes: [['bat', 3], ['moth', 2], ['wisp', 1], ['spider', 2], ['snapdragon', 1]], crate: 'yarn', warps: ['mousehole', 'chute'], pit: 'canal', mood: 22.5,
             pois: ['lamp', 'lamp', 'moon'], ledge: 'sill', weather: ['clear', 'clear', 'rain'], critters: ['fireflies', 'bat'],
             lines: ['THE TOWN IS ASLEEP.', 'SO QUIET.', 'LAMPLIGHT.'] },
-        meadow: { name: 'Classic Meadows', group: 'quest', foes: [['slime', 3], ['bee', 2], ['goose', 1], ['octo', 1]], crate: 'paw', warps: ['balloon', 'mousehole'], pit: 'stream',
+        meadow: { name: 'Classic Meadows', group: 'quest', foes: [['slime', 3], ['bee', 2], ['goose', 1], ['octo', 1], ['grasshopper', 2], ['dragonfly', 1], ['mole', 1]], crate: 'paw', warps: ['balloon', 'mousehole'], pit: 'stream',
             pois: ['flower', 'flower', 'butterfly', 'sunbeam', 'leaf'], ledge: 'log', weather: ['clear', 'clear', 'petals', 'rain'], critters: ['bird', 'butterfly'],
             lines: ['WHAT A MEADOW!', 'BUTTERFLIES!', 'ADVENTURE AWAITS.'] },
-        woods: { name: 'Deep Woods', group: 'quest', foes: [['boar', 2], ['shroom', 2], ['acorn', 2], ['sporepuff', 1]], crate: 'paw', warps: ['log', 'mousehole'], pit: 'ravine',
+        woods: { name: 'Deep Woods', group: 'quest', foes: [['boar', 2], ['shroom', 2], ['acorn', 2], ['sporepuff', 1], ['pillbug', 2], ['spider', 1], ['nutkin', 2]], crate: 'paw', warps: ['log', 'mousehole'], pit: 'ravine',
             pois: ['mushroom', 'leaf', 'leaf', 'sunbeam', 'butterfly'], ledge: 'branch', weather: ['clear', 'leaves', 'rain'], critters: ['bird', 'fireflies'],
             lines: ['SO MANY TREES.', 'IT\'S SHADY IN HERE.', 'WAS THAT AN OWL?'] },
-        desert: { name: 'Sun-Baked Desert', group: 'quest', foes: [['cactus', 2], ['tumbleweed', 2], ['sandshark', 1]], crate: 'urn', warps: ['balloon'], pit: 'quicksand',
+        desert: { name: 'Sun-Baked Desert', group: 'quest', foes: [['cactus', 2], ['tumbleweed', 2], ['sandshark', 1], ['grasshopper', 1]], crate: 'urn', warps: ['balloon'], pit: 'quicksand',
             pois: ['sunbeam', 'sunbeam', 'oasis'], ledge: 'sandstone', weather: ['clear', 'clear', 'sand'], critters: ['bird'],
             lines: ['HOT HOT HOT.', 'SAND. EVERYWHERE.', 'A SUNBEAM THE SIZE OF THE WORLD.'] },
-        islands: { name: 'Island Hopping', group: 'quest', foes: [['crab', 3], ['gull', 2], ['octo', 1]], crate: 'coconut', warps: ['balloon'], pit: 'sea',
+        islands: { name: 'Island Hopping', group: 'quest', foes: [['crab', 3], ['gull', 2], ['octo', 1], ['hermit', 3]], crate: 'coconut', warps: ['balloon'], pit: 'sea',
             pois: ['shell', 'sunbeam', 'pond', 'boat'], ledge: 'dock', weather: ['clear', 'clear', 'clear', 'rain'], critters: ['bird', 'fish'],
             lines: ['BEACH DAY!', 'SO MUCH WATER. HMM.', 'SEASHELLS!'] },
-        winter: { name: 'Winter Wonderland', group: 'quest', foes: [['snowman', 2], ['penguin', 2], ['bat', 1]], crate: 'gift', warps: ['log', 'mousehole'], pit: 'ice',
+        winter: { name: 'Winter Wonderland', group: 'quest', foes: [['snowman', 2], ['penguin', 2], ['bat', 1], ['seal', 2], ['snowkid', 2]], crate: 'gift', warps: ['log', 'mousehole'], pit: 'ice',
             pois: ['snowdrift', 'pine', 'sunbeam'], ledge: 'ice', weather: ['snow', 'snow', 'snow'], critters: ['bird'],
             lines: ['BRRR!', 'SNOW!!', 'MY PAWS ARE COLD.'] },
-        candy: { name: 'Candy Kingdom', group: 'quest', foes: [['gummy', 2], ['cupcake', 2], ['gingerbread', 2]], crate: 'gift', warps: ['balloon', 'mousehole'], pit: 'cocoa',
+        candy: { name: 'Candy Kingdom', group: 'quest', foes: [['gummy', 2], ['cupcake', 2], ['gingerbread', 2], ['jackbox', 2]], crate: 'gift', warps: ['balloon', 'mousehole'], pit: 'cocoa',
             pois: ['lolly', 'lolly', 'sunbeam'], ledge: 'wafer', weather: ['clear', 'sprinkles'], critters: ['butterfly'],
             lines: ['IS THAT... CANDY?', 'EVERYTHING IS STICKY.', 'SWEET!'] },
-        spooky: { name: 'Spooky Hollow', group: 'quest', foes: [['ghost', 3], ['skeleton', 2], ['pumpkinhead', 2], ['bat', 1]], crate: 'pumpkin', warps: ['log', 'mousehole'], pit: 'mist',
+        spooky: { name: 'Spooky Hollow', group: 'quest', foes: [['ghost', 3], ['skeleton', 2], ['pumpkinhead', 2], ['bat', 1], ['spider', 2]], crate: 'pumpkin', warps: ['log', 'mousehole'], pit: 'mist',
             pois: ['grave', 'moon', 'pumpkin'], ledge: 'branch', weather: ['mist', 'mist', 'clear'], critters: ['bat', 'fireflies'], mood: 20.5,
             lines: ['I DON\'T LIKE THIS...', 'W-WHO\'S THERE?', 'SPOOKY.'] },
     };
@@ -110,11 +125,35 @@ const NineLogic = (() => {
     }
 
     // ---- Critters (foes) ----------------------------------------------------------------
-    //   m: walk | hop | fly | float | still | roll | pop
+    //   m: walk | hop | fly | float | still | roll | pop, and the newer ones:
+    //     shell   walks; pounced, it hides in its shell, which a touch kicks
+    //             sliding (bowling over other critters, bouncing off walls)
+    //     leap    a hopper: sits, then springs at you in a long arc
+    //     wave    flies straight on along a wavy line, never turning
+    //     peek    pops up out of its pot (a burrow, a flowerpot, an ice
+    //             hole, a gift box) on a timer; never while you stand right by it
+    //     throw   stands and lobs things at you in an arc
+    //     charge  ambles; sees you level with it, digs in, and charges
+    //     dangle  hangs on a thread; drops when you pass under, climbs back
     //   art: 'q:<key>' is one of Pixel Quest's monsters; anything else is run-art.js's
-    //   stomp: can be pounced on (cacti can't)
+    //   stomp: can be pounced on (cacti can't, nor anything that bites from a pot)
+    //   intro: how many stretches into a journey it starts turning up (the
+    //   newer critters come in gradually; difficulty brings them sooner or later)
     const FOES = {
-        snail: { m: 'walk', speed: 5, art: 'snail', w: 5, h: 7 },
+        snail: { m: 'shell', speed: 5, art: 'snail', w: 5, h: 7, shellH: 6 },
+        hermit: { m: 'shell', speed: 10, art: 'hermit', w: 5, h: 7, shellH: 6, intro: 1 },
+        pillbug: { m: 'shell', speed: 9, art: 'pillbug', w: 4, h: 5, shellH: 5, intro: 1 },
+        dragonfly: { m: 'wave', speed: 26, amp: 11, art: 'dragonfly', w: 4, h: 4, intro: 1 },
+        plane: { m: 'wave', speed: 34, amp: 8, art: 'plane', w: 4, h: 4, intro: 1 },
+        grasshopper: { m: 'leap', speed: 52, art: 'grasshopper', w: 4, h: 6, intro: 2 },
+        mole: { m: 'peek', art: 'mole', pot: 'burrow', w: 4, h: 8, intro: 2 },
+        snapdragon: { m: 'peek', art: 'snapdragon', pot: 'flowerpot', w: 4, h: 12, stomp: false, intro: 2 },
+        seal: { m: 'peek', art: 'seal', pot: 'icehole', w: 5, h: 8, intro: 2 },
+        jackbox: { m: 'peek', art: 'jackbox', pot: 'giftbox', w: 4, h: 13, stomp: false, intro: 2 },
+        terrier: { m: 'charge', speed: 14, dash: 92, art: 'terrier', w: 5, h: 8, intro: 3 },
+        nutkin: { m: 'throw', art: 'nutkin', shot: 'acorn', w: 4, h: 9, intro: 4 },
+        snowkid: { m: 'throw', art: 'snowkid', shot: 'snowball', w: 4, h: 10, intro: 4 },
+        spider: { m: 'dangle', speed: 22, art: 'spider', w: 4, h: 5, intro: 4 },
         beetle: { m: 'walk', speed: 13, art: 'beetle', w: 4, h: 6 },
         bee: { m: 'fly', speed: 14, amp: 7, range: 28, art: 'q:bee', w: 4, h: 8 },
         crow: { m: 'hop', speed: 22, art: 'crow', w: 4, h: 9 },
@@ -128,7 +167,7 @@ const NineLogic = (() => {
         wisp: { m: 'float', speed: 10, art: 'q:wisp', w: 4, h: 8 },
         slime: { m: 'hop', speed: 16, art: 'q:slime', w: 5, h: 8 },
         octo: { m: 'walk', speed: 10, art: 'q:octo', w: 5, h: 11 },
-        boar: { m: 'walk', speed: 22, art: 'q:boar', w: 6, h: 11 },
+        boar: { m: 'charge', speed: 12, dash: 84, art: 'q:boar', w: 6, h: 11 },
         shroom: { m: 'walk', speed: 8, art: 'q:shroom', w: 5, h: 11 },
         acorn: { m: 'walk', speed: 12, art: 'q:acorn', w: 4, h: 10 },
         sporepuff: { m: 'float', speed: 8, art: 'q:sporepuff', w: 5, h: 9 },
@@ -146,7 +185,9 @@ const NineLogic = (() => {
         skeleton: { m: 'walk', speed: 12, art: 'q:skeleton', w: 5, h: 13 },
         pumpkinhead: { m: 'hop', speed: 16, art: 'q:pumpkinhead', w: 5, h: 11 },
     };
-    for (const f of Object.values(FOES)) if (f.stomp === undefined) f.stomp = true;
+    for (const f of Object.values(FOES)) { if (f.stomp === undefined) f.stomp = true; f.intro = f.intro || 0; }
+    const SHELL_V = 124;           // a kicked shell's slide, a little faster than anyone runs
+    const SHOT_G = 420;            // what thrown things fall by
 
     // ---- Power-ups ----------------------------------------------------------------------
     // Seconds each lasts; the box lasts until it takes a hit.
@@ -182,11 +223,26 @@ const NineLogic = (() => {
     const hourOf = date => date.getHours() + date.getMinutes() / 60 + date.getSeconds() / 3600;
 
     // ---- Heroes ---------------------------------------------------------------------------
-    // The tower's moves, with platformer jumps; power-ups change them.
+    // The tower's moves, with platformer jumps: `jump` is the height of a
+    // full jump (button held) at walking speed, `run` the walking top speed;
+    // the rest is the classic feel (FEEL). Power-ups change them.
+    function feel(m) {
+        m.runMax = m.run * FEEL.runK;
+        m.acc = m.run * FEEL.acc;
+        m.runAcc = m.run * FEEL.runAcc;
+        m.dec = m.run * FEEL.dec;
+        m.skid = m.run * FEEL.skid;
+        m.airAcc = m.acc * Math.max(1, m.airRun / m.run);       // the frog steers far in the air
+        m.airBrake = m.run * FEEL.airBrake;
+        m.gU = m.g * FEEL.riseG;
+        m.gD = m.g * FEEL.fallG;
+        return m;
+    }
     function moves(key, questSpeed = 1) {
         const m = TL.moves(key, questSpeed);
         m.jump = Math.round(m.jump * JUMP_K);
-        m.jumpV = Math.sqrt(2 * m.g * m.jump);
+        feel(m);
+        m.jumpV = Math.sqrt(2 * m.gU * m.jump);
         return m;
     }
     function powered(M, power) {
@@ -195,10 +251,16 @@ const NineLogic = (() => {
         if (power === 'catnip') { m.run *= 1.5; m.airRun *= 1.35; m.jumpV *= 1.08; }
         if (power === 'balloon') { m.g *= 0.4; m.flutter = Math.min(m.flutter || 999, 34); m.jumpV *= 0.75; m.airRun = Math.max(m.airRun, m.run); }
         if (power === 'laser') { m.run *= 1.25; m.airRun *= 1.15; }
+        feel(m);
         m.sig = sigOf(m);
         return m;
     }
     const sigOf = m => [m.run, m.airRun, m.jumpV.toFixed(2), m.g, m.hover, m.flutter].join('|');
+    // Speeds by tier, what the planner takes off at: standing, walking, running
+    const tierSpeed = (M, t) => (t === 2 ? M.runMax : t === 1 ? M.run : 0);
+    const tierOf = (M, v) => (v >= M.runMax * 0.92 ? 2 : v >= M.run * 0.9 ? 1 : 0);
+    // How far from a standstill to reach a tier's speed (walking, or running)
+    const rampTo = (M, t) => (t === 2 ? M.runMax * M.runMax / (2 * M.runAcc) : t === 1 ? M.run * M.run / (2 * M.acc) : 0);
 
     // ---- The world --------------------------------------------------------------------------
     // Chunks side by side, each { x0, w, t: Uint8Array(w * ROWS) (column-major),
@@ -276,28 +338,56 @@ const NineLogic = (() => {
 
     // ---- Physics -----------------------------------------------------------------------------
     function newBody(x, y) {
-        return { x, y, vx: 0, vy: 0, ground: true, face: 1, peak: y, hoverT: 0, airT: 0, jumped: false, events: null };
+        return { x, y, vx: 0, vy: 0, ground: true, face: 1, peak: y, hoverT: 0, airT: 0, jumped: false, held: false, sprung: false, airMax: 0, skid: false, events: null };
     }
-    // One fixed step. inp: { dir, jump }. opts: { speed (ground), coyote (s) }.
+    // One fixed step, the classic way: momentum on the ground (walk or run up
+    // to a top speed, slow to a stop, skid when reversing), a jump that goes
+    // higher the longer it's held and a little higher still from a run,
+    // gravity over three times as strong once you fall or let go, a terminal
+    // velocity, and only a little steering in the air (never past the speed
+    // you took off at, unless the hero leaps far).
+    //   inp: { dir, jump (pressed now), hold (jump held; default true), run,
+    //   top (a top speed to walk at: the autoplay's pace) }. opts: { coyote (s) }.
     // Events (landed, bonk, spring, fell, wall) go in b.events.
     function stepBody(b, inp, W, M, dt = STEP, opts = {}) {
         const ev = b.events = [];
         const dir = inp.dir || 0;
         if (dir) b.face = dir;
+        b.skid = false;
         const canJump = b.ground || (opts.coyote && !b.jumped && b.airT < opts.coyote);
         if (inp.jump && canJump) {
-            b.ground = false; b.jumped = true; b.vy = -M.jumpV; b.peak = b.y; b.hoverT = M.hover || 0; b.airT = 0;
+            const sp = Math.abs(b.vx);
+            const k = clamp((sp - M.run) / Math.max(1, M.runMax - M.run), 0, 1);
+            b.ground = false; b.jumped = true; b.held = true; b.vy = -M.jumpV * (1 + FEEL.runJump * k); b.peak = b.y; b.hoverT = M.hover || 0; b.airT = 0;
+            b.airMax = Math.max(M.airRun, sp);
         }
+        if (inp.hold === false) b.held = false;
         if (b.ground) {
-            b.vx = dir * M.run * (opts.speed || 1);
+            const top = inp.top !== undefined ? inp.top : inp.run ? M.runMax : M.run;
+            const v = b.vx;
+            if (dir && v * dir < 0) {
+                // A skid: dig in, and turn
+                b.skid = true;
+                const nv = v + dir * M.skid * dt;
+                b.vx = nv * v < 0 ? 0 : nv;
+            } else if (dir) {
+                const sp = Math.abs(v);
+                if (sp < top) b.vx = dir * Math.min(top, sp + (top > M.run + 0.01 ? M.runAcc : M.acc) * dt);
+                else b.vx = dir * Math.max(top, sp - M.dec * dt);
+            } else if (v) b.vx = Math.sign(v) * Math.max(0, Math.abs(v) - M.dec * dt);
             b.airT = 0; b.jumped = false;
         } else {
             b.airT += dt;
             if (b.hoverT > 0 && b.vy >= 0) { b.hoverT -= dt; b.vy = 0; }
-            else b.vy += M.g * dt;
+            else b.vy += (b.vy < 0 && (b.held || b.sprung) ? M.gU : M.gD) * dt;
+            if (b.vy >= 0) b.sprung = false;
             if (M.flutter && b.vy > M.flutter) b.vy = M.flutter;
-            if (b.vy > MAX_FALL) b.vy = MAX_FALL;
-            b.vx = dir * M.airRun * (opts.air || 1);
+            if (b.vy > FEEL.terminal) b.vy = FEEL.terminal;
+            if (dir) {
+                const v = b.vx;
+                if (v * dir < 0) b.vx = v + dir * M.airBrake * dt;
+                else if (Math.abs(v) < b.airMax) b.vx = dir * Math.min(b.airMax, Math.abs(v) + M.airAcc * dt);
+            }
         }
         // Across
         if (b.vx) {
@@ -336,7 +426,7 @@ const NineLogic = (() => {
                         ny = r * TILE;
                         const fall = ny - b.peak;
                         if (spring) {
-                            b.vy = -Math.sqrt(2 * M.g * SPRING_H); b.peak = ny; b.hoverT = M.hover || 0;
+                            b.vy = -Math.sqrt(2 * M.gU * SPRING_H); b.peak = ny; b.hoverT = M.hover || 0; b.sprung = true;
                             ev.push({ k: 'spring', c: land, r, fall });
                         } else {
                             b.vy = 0; b.ground = true; b.airT = 0; b.jumped = false;
@@ -354,7 +444,7 @@ const NineLogic = (() => {
             const r = Math.round(b.y / TILE);
             let held = false;
             for (let c = c0; c <= c1; c++) if (supportT(W.tile(c, r))) { held = true; break; }
-            if (!held) { b.ground = false; b.vy = 0; b.peak = b.y; b.hoverT = 0; b.airT = 0; }
+            if (!held) { b.ground = false; b.vy = 0; b.peak = b.y; b.hoverT = 0; b.airT = 0; b.held = false; b.airMax = Math.max(M.airRun, Math.abs(b.vx)); }
         }
         return b;
     }
@@ -362,15 +452,26 @@ const NineLogic = (() => {
     // ---- Foes in motion ----------------------------------------------------------------------
     function newFoe(kind, x, y, seed, dir = -1) {
         const d = FOES[kind];
-        return { k: kind, m: d.m, x, y, vx: 0, vy: 0, dir, ground: false, t: 0, s: seed >>> 0, home: x, baseY: y, w: d.w, h: d.h, hop: 0.6, out: d.m !== 'pop', dead: null, deadT: 0 };
+        const e = { k: kind, m: d.m, x, y, vx: 0, vy: 0, dir, ground: false, t: 0, s: seed >>> 0, home: x, baseY: y, w: d.w, h: d.h, hop: 0.6, out: d.m !== 'pop' && d.m !== 'peek', dead: null, deadT: 0, st: 'walk', stT: 0, pop: 0, combo: 0, safe: 0 };
+        if (d.m === 'peek') { e.st = 'down'; e.hop = 0.6 + (e.s % 7) * 0.3; e.h = 0; }
+        if (d.m === 'dangle') { e.top = y - 44; e.y = e.top; e.st = 'hang'; }
+        if (d.m === 'throw') e.hop = 1 + (e.s % 5) * 0.3;
+        if (d.m === 'leap') e.hop = 0.5 + (e.s % 5) * 0.2;
+        return e;
     }
+    // Has someone the critter can see come level with it, close?
+    const level = (e, hero, dx) => hero && Math.abs(hero.y - e.y) < 12 && Math.abs(hero.x - e.x) < dx;
+    // One step for a critter. opts: { speed, flee (the bell), shots (an array
+    // thrown things go in) }.
     function stepFoe(e, W, dt, hero, opts = {}) {
         const d = FOES[e.k];
         e.t += dt;
         if (e.dead) {
-            e.deadT += dt; e.vy += 600 * dt; e.y += e.vy * dt; e.x += e.vx * dt;
+            e.deadT += dt;
+            if (e.dead !== 'pounced') { e.vy += 600 * dt; e.y += e.vy * dt; e.x += e.vx * dt; }     // pounced flat, it stays put
             return;
         }
+        if (e.safe > 0) e.safe -= dt;
         const flee = opts.flee && hero && Math.abs(hero.x - e.x) < 90;
         const away = hero ? Math.sign(e.x - hero.x) || 1 : 1;
         const speed = (d.speed || 0) * (opts.speed || 1) * (flee ? 1.8 : 1);
@@ -380,6 +481,13 @@ const NineLogic = (() => {
                 e.x += e.dir * speed * dt;
                 if (e.x > e.home + d.range) e.dir = -1; else if (e.x < e.home - d.range) e.dir = 1;
                 e.y = e.baseY + Math.sin(e.t * 2.2 + (e.s % 7)) * d.amp;
+                return;
+            }
+            case 'wave': {
+                // Straight on, along a wavy line, whatever's in the way
+                if (flee) e.dir = away;
+                e.x += e.dir * speed * dt;
+                e.y = e.baseY + Math.sin(e.t * 2.6 + (e.s % 7)) * d.amp;
                 return;
             }
             case 'float': {
@@ -399,22 +507,96 @@ const NineLogic = (() => {
                 else if (e.out && e.hop <= 0) { e.out = false; e.hop = 1.8; }
                 return;
             }
+            case 'peek': {
+                // Up out of its pot for a while, down for a while; never up while
+                // someone stands right by it (so you can always step past)
+                e.hop -= dt;
+                if (e.hop <= 0) {
+                    if (e.st === 'down') {
+                        if (hero && Math.abs(hero.x - e.x) < 15 && Math.abs(hero.y - e.y) < 24) e.hop = 0.2;
+                        else { e.st = 'rise'; e.hop = 0.35; }
+                    } else if (e.st === 'rise') { e.st = 'up'; e.hop = 1.5; }
+                    else if (e.st === 'up') { e.st = 'sink'; e.hop = 0.35; }
+                    else { e.st = 'down'; e.hop = 2.2; }
+                }
+                e.pop = e.st === 'rise' ? 1 - e.hop / 0.35 : e.st === 'up' ? 1 : e.st === 'sink' ? e.hop / 0.35 : 0;
+                e.h = Math.round(d.h * e.pop);
+                e.out = e.pop > 0.35;
+                return;
+            }
+            case 'dangle': {
+                // On its thread: drops when someone passes under, waits, climbs back
+                if (e.st === 'hang') {
+                    e.y = e.top + Math.sin(e.t * 2) * 1.5;
+                    e.hop -= dt;
+                    if (e.hop <= 0 && hero && !flee && Math.abs(hero.x - e.x) < 20 && hero.y > e.y) e.st = 'drop';
+                } else if (e.st === 'drop') {
+                    e.y = Math.min(e.baseY - 1, e.y + 150 * dt);
+                    if (e.y >= e.baseY - 1) { e.st = 'wait'; e.stT = 0.8; }
+                } else if (e.st === 'wait') {
+                    if ((e.stT -= dt) <= 0) e.st = 'climb';
+                } else {
+                    e.y -= speed * dt;
+                    if (e.y <= e.top) { e.y = e.top; e.st = 'hang'; e.hop = 1.2; }
+                }
+                return;
+            }
+            case 'throw': {
+                // Faces you and lobs something so it comes down about where you are
+                if (hero) e.dir = Math.sign(hero.x - e.x) || e.dir;
+                e.hop -= dt;
+                if (e.stT > 0) e.stT -= dt;
+                if (e.hop <= 0 && hero && !flee && Math.abs(hero.x - e.x) < 110 && Math.abs(hero.y - e.y) < 56) {
+                    e.hop = 2.4 + (e.s % 5) * 0.25;
+                    const y0 = e.y - e.h + 2, vy = -150, dy = hero.y - 6 - y0;
+                    const t = (-vy + Math.sqrt(vy * vy + 2 * SHOT_G * Math.max(-50, dy))) / SHOT_G;
+                    const vx = clamp((hero.x + (hero.vx || 0) * 0.4 - e.x) / Math.max(0.3, t), -88, 88);
+                    if (opts.shots) opts.shots.push({ k: d.shot, x: e.x + e.dir * 3, y: y0, vx, vy, t: 0 });
+                    e.stT = 0.3;
+                } else if (e.hop <= 0) e.hop = 0.3;
+                return;
+            }
         }
-        // Walkers, hoppers and rollers fall and land
-        if (flee) e.dir = away;
+        // Walkers, hoppers, chargers, shells and rollers fall and land
+        if (flee && !(e.m === 'shell' && e.st !== 'walk')) e.dir = away;
         if (e.ground) {
             if (e.m === 'hop') {
                 e.vx = 0;
                 e.hop -= dt;
                 if (e.hop <= 0) { e.ground = false; e.vy = -130; e.vx = e.dir * speed * 1.6; e.hop = 0.8 + ((e.s >>> 3) % 5) * 0.12; }
+            } else if (e.m === 'leap') {
+                // Sits a moment, then springs, at you if you're about
+                e.vx = 0;
+                e.hop -= dt;
+                if (e.hop <= 0) {
+                    if (hero && !flee && Math.abs(hero.x - e.x) < 100) e.dir = Math.sign(hero.x - e.x) || e.dir;
+                    e.ground = false; e.vy = -170; e.vx = e.dir * speed; e.hop = 1.1 + ((e.s >>> 3) % 5) * 0.15;
+                }
+            } else if (e.m === 'shell' && e.st !== 'walk') {
+                e.vx = e.st === 'slide' ? e.dir * SHELL_V : 0;
+                // Left in its shell long enough, it peeks out and walks on
+                if (e.st === 'shell' && (e.stT += dt) > 7) { e.st = 'walk'; e.h = d.h; e.stT = 0; }
+            } else if (e.m === 'charge') {
+                if (e.st === 'walk') {
+                    e.vx = e.dir * speed;
+                    if (hero && !flee && level(e, hero, 40) && Math.sign(hero.x - e.x) === -e.dir) e.dir = -e.dir;     // heard you behind it
+                    if (hero && !flee && level(e, hero, 86) && Math.sign(hero.x - e.x) === e.dir) { e.st = 'wind'; e.stT = 0.45; e.vx = 0; }
+                } else if (e.st === 'wind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'dash'; e.stT = 1.5; } }
+                else if (e.st === 'dash') { e.vx = e.dir * d.dash * (opts.speed || 1); if ((e.stT -= dt) <= 0) { e.st = 'rest'; e.stT = 0.9; } }
+                else { e.vx = 0; if ((e.stT -= dt) <= 0) e.st = 'walk'; }
             } else e.vx = e.dir * speed;
         } else e.vy = Math.min(MAX_FALL, e.vy + 600 * dt);
         const nx = e.x + e.vx * dt;
-        // Turn at walls; walkers turn at edges too (rollers tumble off)
+        // Turn at walls; walkers turn at edges too (rollers and kicked shells go over)
+        const sliding = e.m === 'shell' && e.st === 'slide';
         const ahead = Math.floor((nx + e.dir * e.w) / TILE), row = Math.floor((e.y - 2) / TILE);
-        if (solidT(W.tile(ahead, row)) || solidT(W.tile(ahead, row - 1))) { e.dir = -e.dir; e.vx = 0; }
-        else if (e.ground && e.m !== 'roll' && !supportT(W.tile(ahead, Math.round(e.y / TILE)))) { e.dir = -e.dir; e.vx = 0; }
-        else e.x = nx;
+        if (solidT(W.tile(ahead, row)) || (e.h > 7 && solidT(W.tile(ahead, row - 1)))) {
+            e.dir = -e.dir; e.vx = sliding ? e.dir * SHELL_V : 0; e.bumped = true;
+            if (e.m === 'charge' && e.st === 'dash') { e.st = 'rest'; e.stT = 1.2; }
+        } else if (e.ground && e.m !== 'roll' && !sliding && !supportT(W.tile(ahead, Math.round(e.y / TILE)))) {
+            if (e.m === 'charge' && e.st === 'dash') { e.st = 'rest'; e.stT = 0.9; e.vx = 0; }
+            else { e.dir = -e.dir; e.vx = 0; }
+        } else e.x = nx;
         let ny = e.y + e.vy * dt;
         if (e.ground) {
             if (!supportT(W.tile(Math.floor(e.x / TILE), Math.round(e.y / TILE)))) { e.ground = false; e.vy = 0; }
@@ -425,79 +607,147 @@ const NineLogic = (() => {
         e.y = ny;
         if (e.y > ROWS * TILE + 20) e.dead = 'fell';
     }
-    // Does a foe touch the hero's box? 'pounce' if the hero came down on it.
+    // Does a foe touch the hero's box? 'pounce' if the hero came down on it;
+    // 'kick' if it's a shell lying still (a touch sends it sliding); 'hit'.
     function foeHit(e, b, prevY) {
         if (e.dead || !e.out) return null;
         if (Math.abs(b.x - e.x) >= HW + e.w) return null;
         const top = e.y - e.h;
         if (b.y <= top || b.y - HH >= e.y) return null;
+        if (e.m === 'shell' && e.st === 'shell') return 'kick';
         if (FOES[e.k].stomp && b.vy > 0 && prevY <= top + 4) return 'pounce';
+        if (e.safe > 0) return null;           // a shell just kicked, leaving your foot
         return 'hit';
     }
+    // Pounced on: most critters are done for; a shelled one hides in its
+    // shell (or a sliding shell stops). Returns true if it's still about.
+    function pounced(e) {
+        if (e.m === 'shell') { e.st = 'shell'; e.stT = 0; e.vx = 0; e.h = FOES[e.k].shellH; e.combo = 0; return true; }
+        e.dead = 'pounced'; e.vx = 0; e.vy = 0; e.deadT = 0;
+        return false;
+    }
+    // Kicked: a shell slides away from the foot that kicked it
+    function kicked(e, fromX, face = 1) {
+        e.st = 'slide'; e.dir = Math.sign(e.x - fromX) || face; e.vx = e.dir * SHELL_V; e.safe = 0.3; e.combo = 0;
+    }
+    // Thrown things: fly in an arc until they hit the ground or a wall
+    function stepShot(s, W, dt) {
+        s.t += dt;
+        s.vy = Math.min(MAX_FALL, s.vy + SHOT_G * dt);
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        const t = W.tile(Math.floor(s.x / TILE), Math.floor(s.y / TILE));
+        if (solidT(t) || (s.vy > 0 && supportT(t)) || s.y > ROWS * TILE + 10 || s.t > 4) s.gone = true;
+    }
+    const shotHit = (s, b) => !s.gone && Math.abs(s.x - b.x) < HW + 2 && s.y > b.y - HH - 2 && s.y < b.y + 1;
 
     // ---- The planner -------------------------------------------------------------------------
-    // Standing spots: a support tile with room for the hero above it.
-    const key = (c, r) => c * 32 + r;
-    const colOf = k => Math.floor(k / 32), rowOf = k => k - Math.floor(k / 32) * 32;
+    // Standing spots: a support tile with room for the hero above it. In the
+    // search a spot also carries how fast the hero is going (rightwards) as
+    // it passes, a tier (standing, walking, running), since a running jump
+    // goes further than a standing one: a key is (spot) * 4 + tier.
+    const key = (c, r, s = 0) => (c * 32 + r) * 4 + s;
+    const spotOf = k => Math.floor(k / 4);
+    const colOf = k => Math.floor(k / 128), rowOf = k => spotOf(k) - Math.floor(k / 128) * 32, tierK = k => k - spotOf(k) * 4;
     function standable(W, c, r) {
         const t = W.tile(c, r);
         return r > 1 && r < ROWS && t !== SPRING && supportT(t) && !solidT(W.tile(c, r - 1)) && !solidT(W.tile(c, r - 2));
     }
     const nodeX = c => c * TILE + TILE / 2;
-    // Jump variants: steer for so many steps (or always), or wait first
+    // Room behind a spot to get up to speed: level standing spots in a row
+    function runway(W, c, r, d = 1) { let n = 0; while (n < 6 && standable(W, c - d * (n + 1), r)) n++; return n * TILE; }
+    function runTier(W, M, c, r, d = 1) { const L = runway(W, c, r, d) - 2; return L >= rampTo(M, 2) ? 2 : L >= rampTo(M, 1) ? 1 : 0; }
+    // Jumps: which way, steering for so many steps (then coasting, or pulling
+    // back for `brake` steps) or waiting first, and how long jump is held (a
+    // tap hops; held, it goes high). `at`: the speeds it's tried from ('go':
+    // walking or running only; 'still': from a standstill; else any).
     const JUMPS = [
-        { dir: 1, steer: 999 }, { dir: 1, steer: 6 }, { dir: 1, steer: 13 }, { dir: 1, steer: 22 },
-        { dir: 1, delay: 10, steer: 999 }, { dir: 0, steer: 0 }, { dir: -1, steer: 999 }, { dir: -1, steer: 10 },
+        { dir: 1, steer: 999 }, { dir: 1, steer: 999, hold: 6 }, { dir: 1, steer: 999, hold: 14 },
+        { dir: 1, steer: 0, at: 'go' }, { dir: 1, steer: 8, brake: 14 },
+        { dir: 1, delay: 10, steer: 999, at: 'still' }, { dir: 0, steer: 0, at: 'still' },
+        { dir: -1, steer: 999, at: 'still' }, { dir: -1, steer: 10, brake: 10, at: 'still' },
     ];
-    const inputAt = (j, k) => (j.delay ? (k >= j.delay ? j.dir : 0) : (k < j.steer ? j.dir : 0));
+    const inputAt = (j, k) => (j.delay ? (k >= j.delay ? j.dir : 0) : k < j.steer ? j.dir : k < j.steer + (j.brake || 0) ? -j.dir : 0);
+    const holdAt = (j, k) => k < (j.hold || 999);
+    const TIER_COST = [0.6, 0, 1];         // a stroll would rather not stop dead, and runs only when it must
 
-    // Run a move with the real physics from a standing spot; where does it land?
-    function simulate(W, M, x, y, j, walkOff = false) {
+    // Run a move with the real physics from a standing spot, going at v0;
+    // where does it land, and how fast? A landing only counts if, skidding
+    // to a stop from there, the hero stays on its feet: momentum carries you
+    // on, and every landing must be one you could stop on.
+    function simulate(W, M, x, y, j, walkOff = false, v0 = 0) {
         const b = newBody(x, y);
+        b.vx = v0 * (j.dir || 0);
+        const top = v0 || M.run;
         let airborne = false;
         for (let k = 0; k < 400; k++) {
-            stepBody(b, walkOff ? { dir: j.dir } : { dir: inputAt(j, k), jump: k === 0 }, W, M);
+            stepBody(b, walkOff ? { dir: j.dir, top } : { dir: inputAt(j, k), jump: k === 0, hold: holdAt(j, k) }, W, M);
             let landed = null;
             for (const e of b.events) { if (e.k === 'fell') return null; if (e.k === 'landed') landed = e; }
             if (!b.ground) airborne = true;
-            else if (airborne) return { c: landed ? landed.c : Math.floor(b.x / TILE), r: Math.round(b.y / TILE), steps: k + 1, x: b.x };
-            else if (walkOff && Math.abs(b.x - x) > TILE * 1.6) return null;      // never left the ledge
+            else if (airborne) {
+                const at = { c: landed ? landed.c : Math.floor(b.x / TILE), r: Math.round(b.y / TILE), steps: k + 1, x: b.x, vx: b.vx };
+                return stoppable(b, W, M) ? at : null;
+            } else if (walkOff && Math.abs(b.x - x) > TILE * 1.6) return null;      // never left the ledge
         }
         return null;
     }
+    // Skid to a stop: still standing at the end?
+    function stoppable(b, W, M) {
+        if (Math.abs(b.vx) < 0.01) return true;
+        const s = { ...b, events: null };
+        for (let n = 0; n < 90 && Math.abs(s.vx) > 0.01; n++) { stepBody(s, { dir: -Math.sign(s.vx) }, W, M); if (!s.ground) return false; }
+        return true;
+    }
     // A move only counts if a pixel or so either side it still lands somewhere
-    function robust(W, M, c, r, j, walkOff) {
-        const at = simulate(W, M, nodeX(c), r * TILE, j, walkOff);
+    function robust(W, M, c, r, j, walkOff, v0 = 0) {
+        const at = simulate(W, M, nodeX(c), r * TILE, j, walkOff, v0);
         if (!at || !standable(W, at.c, at.r)) return null;
         for (const dx of [-1.5, 1.5]) {
-            const o = simulate(W, M, nodeX(c) + dx, r * TILE, j, walkOff);
+            const o = simulate(W, M, nodeX(c) + dx, r * TILE, j, walkOff, v0);
             if (!o || !standable(W, o.c, o.r)) return null;      // it may land elsewhere, but never in a gap
         }
         return at;
     }
-    // Every move out of a standing spot. Cached per chunk and per move set.
-    function edgesFrom(W, M, c, r, cache) {
-        const k = key(c, r);
-        let out = cache && cache.get(k);
+    // Every move out of a standing spot, going at tier s. Cached per chunk and
+    // per move set, by the fastest it can take off at here (its own speed, or
+    // what the room behind gets it up to). Walking on keeps the speed; each
+    // jump and walk-off is tried from each speed up to that, and lands at
+    // the speed it comes down with.
+    function edgesFrom(W, M, c, r, s, cache) {
+        const e = Math.max(s || 0, runTier(W, M, c, r, 1));
+        const ck = key(c, r, e);
+        let out = cache && cache.get(ck);
         if (out) return out;
         out = [];
-        const seen = new Set();
-        const add = (to, e) => { if (to.c === c && to.r === r) return; const tk = key(to.c, to.r); if (seen.has(tk + e.k)) return; seen.add(tk + e.k); out.push({ to: tk, ...e }); };
-        for (const d of [1, -1]) {
-            if (standable(W, c + d, r)) add({ c: c + d, r }, { k: 'walk', dir: d, cost: d > 0 ? 1 : 1.3 });
-            else if (!solidT(W.tile(c + d, r - 1)) && !solidT(W.tile(c + d, r - 2))) {
-                const at = robust(W, M, c, r, { dir: d }, true);
-                if (at) add(at, { k: 'off', dir: d, cost: 1.5 + Math.abs(at.c - c) + at.steps / 40 + (d < 0 ? 2 : 0) });
-            }
-        }
-        for (const j of JUMPS) {
-            const at = robust(W, M, c, r, j, false);
-            if (at) add(at, { k: 'jump', j, cost: 3 + Math.abs(at.c - c) * 1.1 + at.steps / 30 + (j.dir < 0 ? 3 : 0) });   // dearer than walking: a stroll, not a hop
-        }
+        for (const d of [1, -1]) if (standable(W, c + d, r)) out.push({ to: key(c + d, r, d > 0 ? e : 0), k: 'walk', dir: d, cost: d > 0 ? 1 : 1.3 });
+        for (let t = 0; t <= e; t++) for (const ed of tierEdges(W, M, c, r, t, cache)) out.push(ed);
         // Warps out of this spot (mouse holes, chutes, hoses, logs, balloons)
         const ch = W.chunkAt(c);
         if (ch) for (const w of ch.warps) if (w.c === c && w.r === r && standable(W, w.to.c, w.to.r)) out.push({ to: key(w.to.c, w.to.r), k: 'warp', warp: w, cost: 3 });
-        if (cache && c < W.maxCol - 10) cache.set(k, out);   // near the end, the world isn't all there yet
+        if (cache && c < W.maxCol - 10) cache.set(ck, out);   // near the end, the world isn't all there yet
+        return out;
+    }
+    // The jumps and walk-offs from a spot taking off at one tier's speed
+    // (each simulated once, whatever speed the spot is reached at)
+    function tierEdges(W, M, c, r, t, cache) {
+        const tc = cache && (cache.tiers || (cache.tiers = new Map())), ck = key(c, r, t);
+        let out = tc && tc.get(ck);
+        if (out) return out;
+        out = [];
+        const seen = new Set();
+        const add = (at, d, ed) => { if (at.c === c && at.r === r) return; const tk = key(at.c, at.r, d > 0 ? tierOf(M, at.vx) : 0), sk = tk + ed.k; if (seen.has(sk)) return; seen.add(sk); out.push({ to: tk, t, ...ed }); };
+        const v0 = tierSpeed(M, t);
+        for (const d of t ? [1] : [1, -1]) {
+            if (standable(W, c + d, r) || solidT(W.tile(c + d, r - 1)) || solidT(W.tile(c + d, r - 2))) continue;
+            const at = robust(W, M, c, r, { dir: d }, true, v0);
+            if (at) add(at, d, { k: 'off', dir: d, cost: 1.5 + Math.abs(at.c - c) + at.steps / 40 + (d < 0 ? 2 : 0) + TIER_COST[t] });
+        }
+        for (const j of JUMPS) {
+            if ((j.at === 'go' && !t) || (j.at === 'still' && t)) continue;
+            const at = robust(W, M, c, r, j, false, v0);
+            if (at) add(at, j.dir, { k: 'jump', j, cost: 3 + Math.abs(at.c - c) * 1.1 + at.steps / 30 + (j.dir < 0 ? 3 : 0) + TIER_COST[t] });   // dearer than walking: a stroll, not a hop
+        }
+        if (tc && c < W.maxCol - 10) tc.set(ck, out);
         return out;
     }
     // A small binary heap of [cost, key]
@@ -520,24 +770,26 @@ const NineLogic = (() => {
         return ch.graph[sig] || (ch.graph[sig] = new Map());
     }
     // Dijkstra from a spot over columns [lo, hi]; returns { dist, prev }.
-    // `edgeLimit` keeps moves away from where the world isn't built yet.
+    // `edgeLimit` keeps moves away from where the world isn't built yet;
+    // `goal`, a column to head for, makes it best-first (any way will do).
     function search(W, M, from, lo, hi, opts = {}) {
         const dist = new Map(), prev = new Map(), heap = new Heap();
-        const start = key(from.c, from.r);
+        const start = key(from.c, from.r, from.s || 0);
         dist.set(start, 0); heap.push(0, start);
-        const limit = opts.edgeLimit ?? (W.maxCol - 10);
+        const limit = opts.edgeLimit ?? (W.maxCol - 10), goal = opts.goal;
+        const togo = c => (goal === undefined ? 0 : Math.max(0, goal - c) * 2);
         let n = 0;
         while (heap.size) {
-            const [d, k] = heap.pop();
-            if (d > dist.get(k)) continue;
+            const [p, k] = heap.pop(), d = dist.get(k);
+            if (p > d + togo(colOf(k)) + 1e-9) continue;
             const c = colOf(k), r = rowOf(k);
             if (opts.until && opts.until(c, r)) return { dist, prev, found: k };
             if (c > limit || ++n > (opts.max || 6000)) continue;
-            for (const e of edgesFrom(W, M, c, r, cacheFor(W, M, c))) {
+            for (const e of edgesFrom(W, M, c, r, tierK(k), cacheFor(W, M, c))) {
                 const tc = colOf(e.to);
                 if (tc < lo || tc > hi) continue;
                 const nd = d + e.cost;
-                if (nd < (dist.has(e.to) ? dist.get(e.to) : Infinity)) { dist.set(e.to, nd); prev.set(e.to, { from: k, e }); heap.push(nd, e.to); }
+                if (nd < (dist.has(e.to) ? dist.get(e.to) : Infinity)) { dist.set(e.to, nd); prev.set(e.to, { from: k, e }); heap.push(nd + togo(tc), e.to); }
             }
         }
         return { dist, prev, found: null };
@@ -551,7 +803,7 @@ const NineLogic = (() => {
     function passable(ch, M) {
         const { W, from, toCol } = proofWorld(ch);
         if (!standable(W, from.c, from.r)) return false;
-        const res = search(W, M, from, W.minCol, W.maxCol, { edgeLimit: W.maxCol - 2, until: c => c >= toCol, max: 20000 });
+        const res = search(W, M, from, W.minCol, W.maxCol, { edgeLimit: W.maxCol - 2, until: c => c >= toCol, goal: toCol, max: 20000 });
         return res.found !== null;
     }
 
@@ -593,7 +845,7 @@ const NineLogic = (() => {
                 const n = Math.min(room, 3 + Math.floor(r() * 5));
                 for (let i = 0; i < n; i++) setCol(c + i, h);
                 if (n >= 4 && r() < 0.5 * treatsK) for (let i = 1; i < n - 1; i++) ch.items.push({ k: 'treat', x: nodeX(c + i), y: (ROWS - h) * TILE - 6 - (r() < 0.3 ? 10 : 0) });
-                if (n >= 4 && r() < 0.42 * density) ch.spawns.push({ k: foeFor(B, r), x: nodeX(c + n - 2), y: (ROWS - h) * TILE });
+                if (n >= 4 && r() < 0.42 * density) ch.spawns.push({ k: foeFor(B, r, spec.level), x: nodeX(c + n - 2), y: (ROWS - h) * TILE });
                 if (r() < 0.7) ch.pois.push({ k: pick(r, B.pois), x: nodeX(c + Math.floor(r() * n)), y: (ROWS - h) * TILE });
                 c += n;
             } else if (p === 'step') {
@@ -707,11 +959,14 @@ const NineLogic = (() => {
         ch.heights = H;
         return ch;
     }
-    function foeFor(B, r) {
-        const total = B.foes.reduce((s, f) => s + f[1], 0);
+    // A critter for a biome, by weight, among those the journey has got to
+    // (the newer ones come in a few stretches along: FOES' intro)
+    function foeFor(B, r, level = 0) {
+        const list = B.foes.filter(([k]) => FOES[k].intro <= level);
+        const total = list.reduce((s, f) => s + f[1], 0);
         let x = r() * total;
-        for (const [k, wt] of B.foes) if ((x -= wt) < 0) return k;
-        return B.foes[0][0];
+        for (const [k, wt] of list) if ((x -= wt) < 0) return k;
+        return (list[0] || B.foes[0])[0];
     }
     // The biome's own way about: a mouse hole through a wall, a hollow log, a
     // laundry chute down, a garden hose that squirts you over a pond, a ride in
@@ -1031,7 +1286,7 @@ const NineLogic = (() => {
     };
     // Lay a set piece down at an entry height. Warps: an upper-case letter
     // marks where you go in, its lower case where you come out.
-    function setPiece(biome, index, entry, seed) {
+    function setPiece(biome, index, entry, seed, level = 0) {
         const list = SET_PIECES[biome] || [];
         const def = list[index % list.length];
         const rows = def.rows, w = rows[0].length, n = rows.length;
@@ -1055,7 +1310,7 @@ const NineLogic = (() => {
                     case 'C': put(CRATE); ch.crates[`${c},${row}`] = { treats: 3 + Math.floor(r() * 3) }; break;
                     case 'P': put(CRATE); ch.crates[`${c},${row}`] = { power: pick(r, POWER_ORDER) }; break;
                     case 'o': ch.items.push({ k: 'treat', x: nodeX(c), y: y + 4 }); break;
-                    case 'e': ch.spawns.push({ k: foeFor(BIOMES[biome], r), x: nodeX(c), y: y + TILE }); break;
+                    case 'e': ch.spawns.push({ k: foeFor(BIOMES[biome], r, level), x: nodeX(c), y: y + TILE }); break;
                     case 'f': ch.pois.push({ k: pick(r, BIOMES[biome].pois), x: nodeX(c), y: y + TILE }); break;
                     case 'n': ch.nap = { x: nodeX(c), y: y + TILE }; break;
                     default:
@@ -1130,10 +1385,10 @@ const NineLogic = (() => {
         TITLE, STEP, TILE, ROWS, HW, HH, JUMP_K, SPRING_H, LIVES, TREATS_FOR_LIFE,
         EMPTY, GROUND, BLOCK, PLAT, CRATE, USED, SPRING, solidT, topT, supportT,
         BIOMES, JOURNEY, STRETCHES_PER_BIOME, CHUNKS_PER_STRETCH, journeyFor, FOES, POWERS, POWER_ORDER, SET_PIECES,
-        season, darkness, skyHour, hourOf, moves, powered, sigOf,
-        World, place, flatChunk, proofWorld, newBody, stepBody, newFoe, stepFoe, foeHit,
-        key, colOf, rowOf, standable, nodeX, JUMPS, inputAt, simulate, edgesFrom, search, route, passable, cacheFor,
-        genChunk, setPiece, nextSpec, buildChunk, isGap, MIN_H, MAX_H,
+        FEEL, season, darkness, skyHour, hourOf, moves, powered, sigOf, tierSpeed, tierOf, rampTo,
+        World, place, flatChunk, proofWorld, newBody, stepBody, newFoe, stepFoe, foeHit, pounced, kicked, stepShot, shotHit, SHELL_V, SHOT_G,
+        key, spotOf, colOf, rowOf, tierK, standable, nodeX, runway, runTier, JUMPS, inputAt, holdAt, simulate, stoppable, edgesFrom, search, route, passable, cacheFor,
+        genChunk, setPiece, nextSpec, buildChunk, isGap, foeFor, MIN_H, MAX_H,
         mulberry, pick, clamp,
     };
 })();
