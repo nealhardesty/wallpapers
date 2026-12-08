@@ -333,7 +333,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🛰️ [Satellites](https://nealhardesty.github.io/wallpapers/?w=satellites) | 👆 📡 | The real satellites crossing your sky |
 | 🌦️ [Weather](https://nealhardesty.github.io/wallpapers/?w=weather) | 👆 📡 | Your forecast, over a sky that matches outside |
 | 🌍 [World Clock](https://nealhardesty.github.io/wallpapers/?w=world-clock) | 👆 | Your cities on the real day-and-night world |
-| 🥂 [First Light](https://nealhardesty.github.io/wallpapers/?w=first-light) | 👆 | The real midnight rolling round a turning night-side globe: on New Year's Eve each time zone's cities light up gold as it passes, from UTC+14 to UTC−12, a New Year's Eve that lasts all day; tap a city for its countdown, or press D to preview it any day |
+| 🥂 [First Light](https://nealhardesty.github.io/wallpapers/?w=first-light) | 👆 | The real midnight rolling round a turning night-side globe: on New Year's Eve each time zone's cities light up gold as it passes, from UTC+14 to UTC−12, a New Year's Eve that lasts all day; tap a city for its countdown, or press D to preview it any day; Z (or *View*) zooms to a curved horizon from low orbit that follows the midnight from zone to zone |
 | 🪐 [Orrery](https://nealhardesty.github.io/wallpapers/?w=orrery) | 👆 | The solar system as it is right now |
 | 🌊 [Lighthouse](https://nealhardesty.github.io/wallpapers/?w=lighthouse) | 📡 | A lighthouse keeping a real light's rhythm |
 | 🪷 [Wiki Pond](https://nealhardesty.github.io/wallpapers/?w=wiki-pond) | 📡 | Every Wikipedia edit as a ripple on a pond |
