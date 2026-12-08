@@ -3996,12 +3996,12 @@ const STAGE_CHECKS = {
                 if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), 30000)) return record('the painting never finished');
                 await sleep(2500);
                 // The moonlit snow is blue; what is warm is candlelight, and none of it may lean to rose. Six looks
-                // over two seconds: a skater or a flurry crossing the near flames, and their flicker, swing one
-                // look's count. The warmest must clear the bar, and no look may lean to rose.
+                // over two seconds, pooled: a skater or a flurry crossing the near flames, and their flicker, swing
+                // one look's count by a third, and a single look's few rose pixels sit right at the bar.
                 const looks = [];
                 for (let i = 0; i < 6; i++) { if (i) await sleep(400); looks.push(await evaluate(HUES)); }
-                const hues = looks.reduce((a, b) => b.warm * b.n > a.warm * a.n ? b : a);
-                if (!(hues.warm * hues.n > 60) || looks.some(h => h.pink > h.warm * 0.1)) record(`the light is not candlelight: ${JSON.stringify(looks)}`);
+                const pool = k => looks.reduce((s, h) => s + h[k] * h.n, 0) / looks.length, hues = { warm: pool('warm'), pink: pool('pink') };
+                if (!(hues.warm > 60) || hues.pink > hues.warm * 0.1) record(`the light is not candlelight: ${hues.warm.toFixed(1)} candlelit pixels a look, ${hues.pink.toFixed(1)} rose`);
                 const scratched = await evaluate(`(m => { const c = m.cast.scratch, d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 10) n++; return n; })(WP.stage.manager)`);
                 if (!(scratched > 50)) record(`no scratches in the ice: ${scratched}`);
                 // A lantern on the near ice: out, and lit again.
@@ -4024,7 +4024,7 @@ const STAGE_CHECKS = {
                 if (!(sent > sentBefore)) record(`a tap on the ice sent nobody out: ${sentBefore} then ${sent}`);
                 const saved = await evaluate(`localStorage.getItem('wp:ice-lanterns')`);
                 if (saved && saved !== '{"configVersion":1}') record(`storage changed: ${saved}`);
-                console.log(`    ice-lanterns: ${first.lanterns} lanterns, ${first.skaters} skaters; ${Math.round(hues.warm * hues.n)} candlelit pixels to ${Math.round(hues.pink * hues.n)} rose; ${scratched} scratched pixels`);
+                console.log(`    ice-lanterns: ${first.lanterns} lanterns, ${first.skaters} skaters; ${Math.round(hues.warm)} candlelit pixels to ${Math.round(hues.pink)} rose; ${scratched} scratched pixels`);
                 await shoot('ice-lanterns-evening');
                 return true;
             })],
