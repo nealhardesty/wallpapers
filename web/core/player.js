@@ -343,6 +343,43 @@
         toastTimer = setTimeout(() => element.classList.remove('show'), ms);
     }
 
+    // ---- Corner holds (touch) ------------------------------------------------
+    // The stage reports a hold filling under a finger, and a ring there fills
+    // with it. When the hold fires, the rest of that press is swallowed here:
+    // iOS sends mouse events and a click after the finger lifts, aimed at
+    // whatever is under it by then, and that's the panel that just opened,
+    // whose × sits in the hot corner. They stop at the release (with a grace
+    // for iOS's late click), or after a while if the release never comes.
+    let ring = null, swallowing = false, swallowTimer = null;
+    function holdRing(at, ms) {
+        if (!ring) {
+            const svg = (tag, attrs) => {
+                const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+                for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+                return element;
+            };
+            ring = svg('svg', { id: 'hold', class: 'hold-ring', viewBox: '0 0 80 80', 'aria-hidden': 'true' });
+            ring.append(svg('circle', { class: 'hold-track', cx: 40, cy: 40, r: 36 }), svg('circle', { class: 'hold-fill', cx: 40, cy: 40, r: 36, pathLength: 1 }));
+            document.body.append(ring);
+        }
+        ring.classList.remove('show');
+        if (!at || liveWallpaper) return;
+        // Wholly on screen, even when the finger is in the very corner.
+        ring.style.left = `${Math.min(Math.max(at.x, 44), innerWidth - 44)}px`;
+        ring.style.top = `${Math.min(Math.max(at.y, 44), innerHeight - 44)}px`;
+        ring.style.setProperty('--hold-ms', `${ms}ms`);
+        ring.getBoundingClientRect();   // restart the fill
+        ring.classList.add('show');
+    }
+    function swallow(ms) {
+        swallowing = true;
+        clearTimeout(swallowTimer);
+        swallowTimer = setTimeout(() => { swallowing = false; }, ms);
+    }
+    for (const type of ['mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu']) {
+        window.addEventListener(type, event => { if (swallowing) event.stopPropagation(), event.preventDefault(); }, true);
+    }
+
     window.addEventListener('message', event => {
         const message = event.data;
         if (!stage || event.source !== stage.frame.contentWindow || !message?.wp) return;
@@ -355,7 +392,16 @@
                 focusStage();
             }
         } else if (message.wp === 'key') {
+            if (message.held) {
+                // A corner hold fired. Holding on only ever opens: it never closes what it opened.
+                holdRing(null);
+                swallow(8000);
+                if (message.key === ',' && WP.panel.isOpen) return;
+            }
             key(message.key);
+        } else if (message.wp === 'hold') {
+            holdRing(message.at, message.ms);
+            if (message.released) swallow(600);
         } else if (message.wp === 'stats') {
             stats = message;
             WP.clockface?.view?.setQuality(message.tier);

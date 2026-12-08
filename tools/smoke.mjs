@@ -6032,6 +6032,53 @@ async function playerSuite(catalog) {
         return true;
     });
 
+    // The owner's iPad (2026-12): a short hold showed nothing, and a long one
+    // opened the panel and closed it again at once. iOS sends a click after
+    // the finger lifts, and it landed on the freshly opened panel's ×, which
+    // sits inside the hot corner. Real touches through the player, then the
+    // click iOS adds, aimed at the × on purpose.
+    await check('a corner hold on touch: a tap does nothing, a hold opens, a long hold stays open', async () => {
+        await fresh(`${WEB}/index.html?w=rain`, { 'wp:hinted': true });
+        await playerReady();
+        const p = await evaluate(`(() => { WP.panel.open(); const r = document.querySelector('#panel .panel-close').getBoundingClientRect(); WP.panel.close(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+        await waitFor(async () => !await evaluate(PANEL_OPEN), 1000);
+        const touch = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [p] });
+        const click = async () => {
+            for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+        };
+        const ring = `(() => { const r = document.getElementById('hold'); return !!r && r.classList.contains('show'); })()`;
+        // A tap, with its click: nothing opens, and the ring goes away.
+        await touch('touchStart');
+        await sleep(150);
+        await touch('touchEnd');
+        await click();
+        await sleep(800);
+        if (await evaluate(PANEL_OPEN)) record('a short tap in the corner opened the panel');
+        if (await evaluate(ring)) record('the hold ring stayed up after a tap');
+        // A hold: the ring shows while it fills, and the panel opens in under a second.
+        const started = Date.now();
+        await touch('touchStart');
+        await sleep(250);
+        if (!await evaluate(ring)) record('no ring while holding the corner');
+        await shoot('player-corner-hold');
+        const opened = await waitFor(() => evaluate(PANEL_OPEN), 1500);
+        const took = Date.now() - started;
+        if (!opened) { await touch('touchEnd'); return record('holding the top right never opened the panel'); }
+        if (took > 1000) record(`the hold took ${took} ms to open the panel`);
+        // Hold on well past it, let go, and take iOS's click on the ×: still open.
+        await sleep(1200);
+        await touch('touchEnd');
+        await click();
+        await sleep(700);
+        if (!await evaluate(PANEL_OPEN)) record('a long hold opened the panel, and letting go closed it');
+        if (await evaluate(ring)) record('the hold ring stayed up after the panel opened');
+        // Only that gesture is swallowed: a real click on the × afterwards closes it.
+        await sleep(400);
+        await click();
+        if (!await waitFor(async () => !await evaluate(PANEL_OPEN), 1500)) record('a later click on the × no longer closes the panel');
+        return true;
+    });
+
     // Every wallpaper, through the real panel: its controls render, and a
     // change reaches storage and then the running wallpaper.
     for (const entry of catalog.filter(e => !e.pseudo && !e.disabled && e.id !== 'blank')) {
@@ -6751,6 +6798,12 @@ async function main(only) {
             console.log('clock');
             const failed = await clockSuite();
             console.log(failed ? `smoke ✗ ${failed} failed` : 'smoke ✓ clock · screenshots in dist/smoke/');
+            return failed ? 1 : 0;
+        }
+        if (only.length === 1 && only[0] === 'player') {
+            console.log('player');
+            const failed = await playerSuite(catalog);
+            console.log(failed ? `smoke ✗ ${failed} failed` : 'smoke ✓ player · screenshots in dist/smoke/');
             return failed ? 1 : 0;
         }
         const ids = only.length ? only : catalog.filter(e => !e.pseudo).map(e => e.id);
