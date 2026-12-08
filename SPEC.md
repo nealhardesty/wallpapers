@@ -10074,7 +10074,7 @@ and 0.68 (a storm) against 1.93 before (√3 is pure noise). A space-time
 slice of one row shows the old as horizontal bands every five frames and
 the new as smooth diagonal streaks, rays crossing both ways on a storm.
 
-**What real aurora does, and the numbers it drove** (sources in PR #PRNUM):
+**What real aurora does, and the numbers it drove** (sources in PR #132):
 
 - *Time-lapse lies.* Most aurora footage is 50–250× faster than life (Phil
   Hart, comparing real-time video with Moltke's 1899–1901 paintings); the
