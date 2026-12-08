@@ -390,7 +390,7 @@ class IceLanternsAnimationManager {
         this.gust = Math.max(0, this.gust - dt * 0.25);
         this.wind = cfg.wind * (0.5 + 0.5 * Math.sin(this.time * 0.13) + 0.3 * Math.sin(this.time * 0.41 + 1)) + this.gust * 2.4;
         if ((this.lostCheck = (this.lostCheck || 0) + dt) > 2 && !this.next) { this.lostCheck = 0; if (this.paintLost()) { this.recoveries = (this.recoveries || 0) + 1; console.warn('ice-lanterns: the painting was lost; painting it again'); this.rebuild(true); return; } }
-        this.updateLighter();
+        this.updateLighter(dt);
         this.updateGroups(dt);
         this.updateSnow(dt);
         this.updateSmoke(dt);
@@ -398,15 +398,18 @@ class IceLanternsAnimationManager {
     }
 
     // The lamplighter, walking the route with a taper while the lanterns are being lit.
-    updateLighter() {
+    updateLighter(dt) {
         const since = this.since, rt = this.L.route;
         this.lighterNow = null;
         if (!this.config.lamplighter || !(since >= 0) || since > rt.total + 2 || this.light.dark < 0.22) return;
         const w = IceLogic.lighter(rt, since);
         if (!w || w.state === 'done') return;
         this.lighterNow = w;
-        const f = this.lighterFig ||= { L: [0.3, 0.3, 0.4, 0], lt: 0, look: { coat: [0.24, 0.2, 0.17], legs: [0.12, 0.1, 0.1], hat: [0.3, 0.12, 0.08], scarf: [0.82, 0.62, 0.2], skin: [0.9, 0.72, 0.6], mitts: [0.3, 0.12, 0.08], long: true, bobble: false, fur: true }, fade: 1 };
-        f.x = w.x; f.d = w.d; f.a = w.heading; f.state = w.state; f.bend = w.bend || 0; f.moving = w.state === 'walk'; f.ph = (w.walked / 1.0) % 1; f.speed = w.state === 'walk' ? IceLogic.WALK : 0;
+        const f = this.lighterFig ||= { L: [0.3, 0.3, 0.4, 0], lt: 0, look: { coat: [0.24, 0.2, 0.17], legs: [0.12, 0.1, 0.1], hat: [0.34, 0.15, 0.07], scarf: [0.82, 0.62, 0.2], skin: [0.9, 0.72, 0.6], mitts: [0.34, 0.15, 0.07], long: true, bobble: false, fur: true }, fade: 1 };
+        // Turning to the next lantern as someone walking does, not on the spot.
+        const turn = f.a == null ? 0 : Math.atan2(Math.sin(w.heading - f.a), Math.cos(w.heading - f.a));
+        f.a = f.a == null ? w.heading : f.a + Math.sign(turn) * Math.min(Math.abs(turn), dt * 3);
+        f.x = w.x; f.d = w.d; f.state = w.state; f.bend = w.bend || 0; f.moving = w.state === 'walk'; f.ph = (w.walked / 1.0) % 1; f.speed = w.state === 'walk' ? IceLogic.WALK : 0;
     }
 
     flakeCount() { return Math.round(380 * this.config.snowfall * this.density() * Math.min(2.2, this.W * this.H / 1.3e6 + 0.35)); }

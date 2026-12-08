@@ -943,7 +943,7 @@ and the commits.
 | ski-run | `shadows`, `sparkle` (medium) | WebGL with instancing: 61 chunks of ground mesh at four levels of detail, built one or two a frame as the run goes by; trees as instances of 15 models, sorted into batches and culled on the main thread each frame (a few thousand), their detail distances and far thinning × density; riders and the lift stamped into one soup; one shadow map (2048 High, 1024 Medium), compiled out when shed (after fading); spray and flakes × density. The ground's grid thins by tier (113, 69 or 49 columns); far riders are stamped from plainer parts; trees are re-batched every 2 to 4 frames. About 75, 230 and 420 thousand triangles a frame on Low, Medium and High in some 100 draw calls (§10.39). The GPU is watched by the wallpaper itself, as Ice Patrol's. No WebGL: some 550 strips of slope, the trees and the riders a frame in 2D |
 | nine-lives-run | — | Drawn at its own pixels (cozy: about 164 tall, 148 across a phone held upright; classic and roomy smaller) and blown up in one copy; three parallax strips a biome (480 px, repeating) and each terrain chunk painted once, recoloured once per palette; a frame is a stretched sky strip, the strips, two or three chunk canvases and a few dozen sprites; critters, weather and particles scaled by an eased density; gap columns and crate lists worked out once per chunk; fixed 60 Hz steps (up to 20 catch-up); each new chunk proved one move set a step. 4.8% busy on Low, 5.8% on Medium, 8.0% on High at 4× throttle (§10.50) |
 | first-light | `bloom` (medium) | Textures (albedo, lights and their glow, the zone grid and its neighbours) once; screen tables per size and tilt, worked out inside the bake; the globe, the midnight line and the striking zone baked per pixel into `ImageData` in slices of 4 ms a frame (7 while dragging or previewing), crossfaded, redone only after half a pixel of turn at the rim, a new striking zone or 20 s; the sky, rim, dawn ring and sprites per size; line glow and halo as downscaled copies; sparks pooled and × density × sparkle; idles to the next second when nothing moves. 3.3% busy on Low, 5.4% on Medium, 10.3% on High at China's midnight at 4× throttle (§10.51) |
-| ice-lanterns | `reflections` (medium) | Christmas Village's plates and bake (§10.41): the lake baked once per layout, each lantern its own light group, so its pool on the snow comes and goes without a repaint. A frame is the blit, the sky's stars, the cast, and per lantern a baked glow sprite (its own silhouette), a halo and a flame sprite; reflections (flame streaks and mirrored skaters) only while the effect is on. Skaters × density × the evening's crowd; nearer lanterns mask the skaters behind them with silhouettes cut once per layout (redrawn only where a skater overlaps); scratches go into one canvas faded every few seconds, lit by the light plate. 7.4% busy on Low, 23.5% on Medium, 40.7% on High at 4× throttle (§10.52) |
+| ice-lanterns | `reflections` (medium) | Christmas Village's plates and bake (§10.41): the lake baked once per layout, each lantern its own light group, so its pool on the snow comes and goes without a repaint. A frame is the blit, the sky's stars, the cast, and per lantern a baked glow sprite (its own silhouette), a halo and a flame sprite; reflections (flame streaks and mirrored skaters) only while the effect is on. Skaters × density × the evening's crowd; nearer lanterns mask the skaters behind them with silhouettes cut once per layout (redrawn only where a skater overlaps); scratches go into one canvas faded every few seconds, lit by the light plate. 8.2% busy on Low, 26.6% on Medium, 41.4% on High at 4× throttle (§10.52) |
 
 #### In the panel
 
@@ -9569,11 +9569,49 @@ side the nearest lantern is on; mirrored in the ice (`reflections`);
 drawn far to near with the lanterns and the bank's trees, a nearer
 lantern's silhouette masking whoever is behind it. Modes: round the rink,
 along the trail keeping right, wandering, or out to a tapped spot;
-couples hand in hand (`couples`); now and then a sled (`sled`). They steer
-round lanterns and each other. Their blades cut lines (`scratches`) into a
-canvas lit by the light plate, faded slowly so they build over an evening.
-How many: `skaters` × density × `IceLogic.crowd` (some by day, the most
-toward midnight; New Year's Eve stays up).
+couples hand in hand (`couples`); now and then a sled (`sled`). Their
+blades cut lines (`scratches`) into a canvas lit by the light plate, faded
+slowly so they build over an evening. How many: `skaters` × density ×
+`IceLogic.crowd` (some by day, the most toward midnight; New Year's Eve
+stays up).
+
+**How they move** (owner, 2026-12-08: "ice skating on Ice Lanterns is a
+little jumpy and unnatural. The transitions of direction are jarring").
+The cast only decides where each skater means to go and how fast; the
+move is `IceLogic.glide`, pure and unit-tested, run in steps no longer
+than 1/60 s cut from each frame's time (every frame moves them, so 120 Hz
+doesn't stutter, and 10 fps draws the same arcs). Nothing is ever set,
+only steered toward:
+
+- **Heading:** steering asks for a turn rate (0.8 × the heading error, at
+  most 1.1 rad/s and inside a 3 m turning circle at speed); the actual
+  turn rate eases toward it (0.6 s), so the line has no kinks, a change of
+  direction is a long arc and a turnaround a loop some 8 m wide. Slowing,
+  the circle shrinks with them.
+- **Speed:** pushes and glides. Below their pace they push, each stroke of
+  the stride a pulse of acceleration in its first 0.6; over it they finish
+  the stroke, bring the feet together and glide, ice and air draining a
+  little (about 0.1 m/s²), harder only when they mean to slow (a coast in
+  to a tapped spot, the hush). Now and then a long glide anyway. About two
+  seconds of pushing to four of gliding at cruise.
+- **Body:** the stride (`ph`) holds still on a glide, feet together; a
+  forward lean while pushing, taller on the glide; the hips swing in over
+  the blades into a turn (`roll`, tan = v·ω/g, to 0.35 rad); slowing to a
+  stand, the skating pose eases into the standing one (`IceLogic.blend`).
+- **Where to:** free skaters go from waypoint to waypoint on open ice,
+  picking the next 6 m before arriving (and a new one toward the middle
+  if the way ahead runs off the ice or the picture); rink skaters steer
+  toward Village's lap heading rather than take it; the trail turns round
+  in a wide loop 8 m from its end; those leaving keep the side they chose.
+- **Room:** lanterns, other skaters and the bank add nudges to the way
+  they want to go, each growing with nearness and passing on the side
+  they are already turning toward, so a dodge never flips side; someone
+  close ahead slows them a little.
+- **Facing:** the body is turned in 3D to the heading, so with the heading
+  smooth there is nothing to flip; the back of the head (hair, hat) grows
+  in as they turn away instead of popping. A tap spins a skater's body
+  one full turn (1.4 s, eased) while they keep their line. The
+  lamplighter turns toward the next lantern at a walker's pace too.
 
 #### 10.52.4 Midnight
 
@@ -9603,11 +9641,19 @@ ambers to the yellow, and what they add up to is grey. Measured on the
 dusk render: no pixel in the violet-to-rose band (it was 1.6%, faint
 lilac on the snow). The candle colour is amber.
 
+The clothes keep out of it too (2026-12-08): no maroon (in moonlight it
+reads plum), the reds rust and brick, the blue a steel blue that candlelight
+greys rather than turns violet. The evening check's few rose pixels
+(2 to 4 of 65 to 72 candlelit) come from the painting, not the skaters:
+with every skater taken off they stay, on the snow under the right-hand
+spruce where a lantern's pool meets the moonlit blue.
+
 - **Keys:** N midnight now, L light (or put out) every lantern, S a skater,
   W a flurry, P paint it again, M what is happening on the lake.
-- **Cost** (§4.8): 7.4% busy on Low, 23.5% on Medium, 40.7% on High at 4×
-  throttle on a phone.
-- **Unit tests** (`tools/ice-lanterns.test.mjs`, 10): the camera's round
+- **Cost** (§4.8): 8.2% busy on Low, 26.6% on Medium, 41.4% on High at 4×
+  throttle on a phone (2026-12-08, with the new skating; the old, on the
+  same machine that day: 9.0%, 24.4%, 40.4%).
+- **Unit tests** (`tools/ice-lanterns.test.mjs`, 12): the camera's round
   trips; the layout on eight screens and three counts (all placed, in the
   picture, off the land, never on top of each other, seeded, the kinds and
   places); the lamplighter's round (every lantern once, bank first, at
@@ -9615,8 +9661,15 @@ lilac on the snow). The candle colour is amber.
   burnt down late, later on New Year's Eve, never at dawn; the crowd); the
   hush, the wave and the numerals' timing, and each lantern's part in it;
   the calendar; the year in candles on every screen; the bodies' bone
-  lengths, a blade always down, the arm swing, the walk's stride; no hue
-  comes out of `unpink` pink.
+  lengths, a blade always down, the arm swing, the walk's stride; leaning
+  into a turn (hips toward it, blades where they were, bones whole) and a
+  blend between poses; a simulated minute of skating against the worst
+  steering (a waypoint anywhere every 4 s, random dodges, a hush): the
+  heading never turns faster than the top rate or tighter than the
+  circle, the turn rate never kinks, speed never jumps, glides start feet
+  together and hold the stride, pushes and glides alternate, no flip
+  between facing left and right within 1.5 s, a coast to a stand, a
+  turnaround at least a circle wide; no hue comes out of `unpink` pink.
 - **Smoke** (`STAGE_CHECKS`): an evening lit on frame one, skaters out, one
   bake; the bright warm pixels candlelight with no rose among them;
   scratches; a tap puts a lantern out and lights it again, a tap on the ice

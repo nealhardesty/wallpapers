@@ -9,7 +9,8 @@
 //     down, how busy the ice is by the hour, and midnight: the hush, the wave
 //     of light from the shore outward, the year traced in candles
 //   - the skaters' bodies: a push-and-glide stride, a walk, a stoop, as
-//     joints in metres, legs by two-bone IK
+//     joints in metres, legs by two-bone IK; and how they move: momentum,
+//     arcs, pushes and glides
 //   - no pink: the shared light's dusk roses turned to amber or blue
 
 const IceLogic = (() => {
@@ -384,7 +385,8 @@ const IceLogic = (() => {
     // turns: `ph` 0 to 1 is both), 'walk' (heels planted: `ph` advances by
     // speed / (2 × stride)), 'stand' or 'stoop'. o: { arms: 'swing' |
     // 'behind' | 'pockets' | 'balance' | 'taper' | 'rope' | 'hold', k (size),
-    // lean (extra), bend (stoop, 0 to 1), holdSide (+1 left) }.
+    // lean (extra), bend (stoop, 0 to 1), holdSide (+1 left), roll (skate:
+    // leaning into a turn, + left) }.
     function pose(kind, ph, o = {}) {
         const k = o.k ?? 1, B = BODY, side = i => i === 0 ? 1 : -1;
         const legLen = (B.thigh + B.shin) * k, ankleH = B.ankle * k;
@@ -426,6 +428,10 @@ const IceLogic = (() => {
             px = -0.12 * k * bend;
             lean = 0.04 + 0.95 * bend + (o.lean ?? 0);
         }
+        // Leaning into a turn (`roll`, radians, + toward the left): the hips swing over toward the
+        // middle of the turn while the blades stay where they are.
+        const roll = kind === 'skate' ? clamp(o.roll ?? 0, -0.4, 0.4) : 0;
+        pz += Math.sin(roll) * py * 0.55;
         const ankles = feet.map(f => add3(f, [0, ankleH, 0]));
         // A foot beyond a straight leg's reach: sink into the knees until it isn't.
         const reach = legLen * 0.985;
@@ -437,9 +443,11 @@ const IceLogic = (() => {
         const knees = [0, 1].map(i => ik3(hips[i], ankles[i], B.thigh * k, B.shin * k, [1, 0.15, side(i) * 0.12]));
         // The blades: along the foot, turned out as it pushes.
         const blades = feet.map((f, i) => { const a = (kind === 'skate' ? blade[i] * side(i) : blade[i] * 0.5), dir = [Math.cos(a), 0, Math.sin(a)]; return [add3(f, mul3(dir, -0.15 * k)), add3(f, mul3(dir, 0.17 * k))]; });
-        const T = B.torso * k, chest = add3(pelvis, [Math.sin(lean) * T, Math.cos(lean) * T, 0]);
-        const neck = add3(chest, [Math.sin(lean * 0.55) * B.neck * k, Math.cos(lean * 0.55) * B.neck * k, 0]);
-        const hk = k < 0.9 ? Math.pow(k, 0.6) : k, head = add3(neck, [0.035 * hk, B.head * hk, 0]);
+        // Into a turn: the body tips over the blades, its back held straight.
+        const cr = Math.cos(roll), sr = Math.sin(roll);
+        const T = B.torso * k, chest = add3(pelvis, [Math.sin(lean) * T, Math.cos(lean) * cr * T, Math.cos(lean) * sr * T]);
+        const neck = add3(chest, [Math.sin(lean * 0.55) * B.neck * k, Math.cos(lean * 0.55) * cr * B.neck * k, Math.cos(lean * 0.55) * sr * B.neck * k]);
+        const hk = k < 0.9 ? Math.pow(k, 0.6) : k, head = add3(neck, [0.035 * hk, B.head * hk * cr, B.head * hk * sr]);
         const sh = [0, 1].map(i => add3(chest, [Math.sin(yaw) * side(i) * B.shW * k, -0.03 * k, Math.cos(yaw) * side(i) * B.shW * k]));
         const elbows = [null, null], hands = [null, null], arms = o.arms || 'swing', U = B.upper * k, F = B.fore * k;
         for (const i of [0, 1]) {
@@ -466,6 +474,68 @@ const IceLogic = (() => {
         return { pelvis, chest, neck, head, hips, knees, ankles, feet, blades, sh, elbows, hands, onIce, k, headR: B.head * hk * 0.95 };
     }
 
+    // Between two poses (a skater slowing to a stand): every joint part way.
+    function blend(p, q, t) {
+        if (t <= 0) return p;
+        if (t >= 1) return q;
+        const j = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], out = { k: p.k, headR: p.headR, onIce: t < 0.5 ? p.onIce : q.onIce };
+        for (const key of ['pelvis', 'chest', 'neck', 'head']) out[key] = j(p[key], q[key]);
+        for (const key of ['hips', 'knees', 'ankles', 'feet', 'sh', 'elbows', 'hands']) out[key] = [j(p[key][0], q[key][0]), j(p[key][1], q[key][1])];
+        out.blades = [0, 1].map(i => [j(p.blades[i][0], q.blades[i][0]), j(p.blades[i][1], q.blades[i][1])]);
+        return out;
+    }
+
+    // ---- Skating ---------------------------------------------------------------------
+    // How a recreational skater moves: one fixed step `dt` (the cast steps at
+    // 60 Hz). Nothing snaps. The heading turns at a rate that itself eases
+    // toward what steering asks (`o.want`), within a turning circle and a top
+    // rate, so a change of direction is a long arc and a turnaround a wide
+    // loop. Speed comes from pushes, each stroke of the stride adding a
+    // pulse, and drains on the glide by ice and air (harder only when they
+    // mean to slow: `o.pace` below their speed). Below their pace they push;
+    // over it they finish the stroke, bring the feet together and glide; now
+    // and then a long glide anyway. `ph`: the stride (0 to 1, two pushes),
+    // held on a glide. `roll`: the lean into the turn (tan = v·ω/g, to 0.35);
+    // `pk`: how much they are pushing (a forward lean); `rest`:
+    // how far they have come to a stand.
+    // s: { x, d, a, speed, w, ph, held, coast, roll, pk, rest }.
+    const SKATE = { radius: 3, rate: 1.1, ease: 0.6, gain: 0.8, mu: 0.05, drag: 0.004, brake: 0.5, push: 0.3, boost: 1.4, cadence: [0.3, 0.09] };
+    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const PULSE = 0.6 * 2 / Math.PI;    // a stroke's pulse, sin over the first 0.6 of it, averaged over the stroke
+    function glide(s, o, dt, random) {
+        const S = SKATE, v = s.speed, vt = Math.max(0, o.pace);
+        // Turning: the rate steering wants, as a curvature inside the turning circle, eased into.
+        const vs = Math.max(0.9, v), err = wrap(o.want - s.a);
+        const w = clamp(clamp(err * S.gain, -S.rate, S.rate) / vs, -1 / S.radius, 1 / S.radius) * vs;
+        s.w = clamp(s.w + (w - s.w) * (1 - Math.exp(-dt / S.ease)), -vs / S.radius, vs / S.radius);    // slowing, the circle shrinks with them
+        s.a = wrap(s.a + s.w * dt);
+        // The stride: a stroke ends every half; at its end, push on or glide.
+        let acc = 0;
+        if (s.held) {
+            s.coast = Math.max(0, (s.coast || 0) - dt);
+            if (!s.coast && vt > 0.3 && v < vt * 0.92 - 0.05) s.held = false;
+        }
+        if (!s.held) {
+            const next = s.ph + (S.cadence[0] + S.cadence[1] * v) * dt;
+            if (Math.floor(next * 2) > Math.floor(s.ph * 2)) {
+                const glideNow = vt < 0.3 || v > vt * 1.02, long = !glideNow && v > vt * 0.7 && random() < 0.06;
+                if (glideNow || long) { s.held = true; s.coast = long ? 2 + 3 * random() : 0; s.ph = (Math.floor(next * 2) / 2) % 1; }
+                else s.ph = next % 1;
+            } else s.ph = next;
+            const u = (s.ph * 2) % 1;
+            if (!s.held && u < 0.6) acc = (S.push + S.boost * clamp((vt - v) / Math.max(1, vt))) * Math.sin(Math.PI * u / 0.6) / PULSE;
+        }
+        const dec = S.mu + S.drag * v * v + S.brake * clamp((v - vt) / 1.2);
+        s.speed = Math.max(0, v + (acc - dec) * dt);
+        s.x += Math.cos(s.a) * s.speed * dt;
+        s.d += Math.sin(s.a) * s.speed * dt;
+        const by = t => 1 - Math.exp(-dt / t);
+        s.pk += ((s.held ? 0 : 1) - s.pk) * by(0.4);
+        s.rest += ((s.held && s.speed < 0.35 ? 1 : 0) - s.rest) * by(0.6);
+        s.roll = clamp(Math.atan(s.speed * s.w / 9.8), -0.35, 0.35);
+        return s;
+    }
+
     // ---- No pink ---------------------------------------------------------------------
     // The shared light (VillageLogic.light) has rose dusks; this picture has
     // amber ones. A colour whose hue falls in the magenta-to-rose band is
@@ -489,5 +559,5 @@ const IceLogic = (() => {
     const hueOf = c => { const [r, g, b] = c, mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn; if (!dl) return { h: 0, s: 0 }; let h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; h *= 60; if (h < 0) h += 360; return { h, s: dl / mx }; };
 
     return { TAU, clamp, lerp, smooth, ease, camera, layout, catmull, polyline, route, lighter, WALK, STOOP, LIGHT, evening, crowd, midnight, MIDNIGHT, lanternWant, calendar, comingYear,
-        DIGITS, yearStrokes, numerals, BODY, ik3, pose, unpink, duskK, hueOf, KINDS, FAR };
+        DIGITS, yearStrokes, numerals, BODY, ik3, pose, blend, SKATE, glide, unpink, duskK, hueOf, KINDS, FAR };
 })();

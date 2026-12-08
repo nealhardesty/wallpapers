@@ -164,8 +164,9 @@ class IceCast {
     }
 
     // ---- Who is on the ice ------------------------------------------------------------------
-    static COATS = [[0.13, 0.17, 0.28], [0.32, 0.1, 0.08], [0.2, 0.25, 0.19], [0.42, 0.32, 0.2], [0.12, 0.12, 0.14], [0.4, 0.39, 0.37], [0.5, 0.36, 0.12], [0.16, 0.26, 0.34], [0.26, 0.16, 0.1]];
-    static ACCENTS = [[0.72, 0.16, 0.1], [0.84, 0.64, 0.2], [0.18, 0.44, 0.4], [0.9, 0.88, 0.8], [0.24, 0.32, 0.6], [0.86, 0.42, 0.12], [0.3, 0.5, 0.24]];
+    static COATS = [[0.13, 0.17, 0.28], [0.34, 0.14, 0.06], [0.2, 0.25, 0.19], [0.42, 0.32, 0.2], [0.12, 0.13, 0.14], [0.4, 0.39, 0.37], [0.5, 0.36, 0.12], [0.16, 0.26, 0.34], [0.26, 0.16, 0.1]];
+    static ACCENTS = [[0.68, 0.2, 0.07], [0.84, 0.64, 0.2], [0.18, 0.44, 0.4], [0.9, 0.88, 0.8], [0.17, 0.31, 0.55], [0.86, 0.42, 0.12], [0.3, 0.5, 0.24]];
+    static STEP = 1 / 60;
     static SKINS = [[0.93, 0.76, 0.64], [0.78, 0.58, 0.44], [0.55, 0.38, 0.27], [0.88, 0.7, 0.56]];
     dress(k) {
         const C = IceCast.COATS, A = IceCast.ACCENTS;
@@ -188,8 +189,9 @@ class IceCast {
     addSkater(seed, target) {
         const { L, cam } = this, k = this.random() < 0.16 ? this.rr(0.58, 0.72) : this.rr(0.94, 1.06);
         const modes = ['rink', 'rink', 'trail', 'trail', 'free', 'free'], mode = target ? 'goto' : this.pick(modes);
-        const s = { x: 0, d: 0, a: 0, v: this.rr(3, 5.2) * (k < 0.9 ? 0.72 : 1), ph: this.random(), k, mode, want: this.rr(0.35, 0.85), turn: this.random() < 0.7 ? 1 : -1, look: this.dress(k), fade: seed ? 1 : 0, L: [0.3, 0.3, 0.4, 0], lt: 0,
-            arms: k < 0.9 ? 'balance' : this.pick(['swing', 'swing', 'behind', 'behind', 'pockets']), wander: this.rr(0, 100), blades: [null, null], trailDir: 1, ts: 0, goto: target || null, speed: 0 };
+        const s = { x: 0, d: 0, a: 0, v: this.rr(3, 5.2) * (k < 0.9 ? 0.72 : 1), ph: this.random(), k, mode, want: this.rr(0.5, 0.85), turn: this.random() < 0.7 ? 1 : -1, look: this.dress(k), fade: seed ? 1 : 0, L: [0.3, 0.3, 0.4, 0], lt: 0,
+            arms: k < 0.9 ? 'balance' : this.pick(['swing', 'swing', 'behind', 'behind', 'pockets']), blades: [null, null], trailDir: 1, ts: 0, goto: target || null, speed: 0, w: 0, held: false, coast: 0, roll: 0, pk: 1, rest: 0, wp: null, wpAge: 0 };
+        s.speed = s.v * this.rr(0.8, 1);
         if (seed) {
             if (mode === 'rink') { const R = L.rink, t = this.rr(0, 6.28), r = this.rr(0.3, 0.85); s.x = R.x + Math.cos(t) * R.rx * r; s.d = R.d + Math.sin(t) * R.rd * r; s.a = t + s.turn * Math.PI / 2; }
             else if (mode === 'trail') { s.ts = this.rr(4, L.trail.length - 6); s.trailDir = this.random() < 0.5 ? 1 : -1; const p = L.trail.at(s.ts); s.x = p.x; s.d = p.d; s.a = p.heading + (s.trailDir < 0 ? Math.PI : 0); }
@@ -205,7 +207,7 @@ class IceCast {
         this.skaters.push(s);
         // A couple: someone to hold hands with.
         if (this.m.config.couples && k > 0.9 && !target && this.random() < 0.3) {
-            const f = { ...s, look: this.dress(1), k: this.rr(0.94, 1.04), follows: s, arms: 'hold', holdSide: -1, blades: [null, null], L: s.L.slice() };
+            const f = { ...s, look: this.dress(1), wp: null, k: this.rr(0.94, 1.04), follows: s, arms: 'hold', holdSide: -1, blades: [null, null], L: s.L.slice() };
             s.arms = 'hold'; s.holdSide = 1; s.partner = f;
             this.skaters.push(f);
         }
@@ -215,7 +217,7 @@ class IceCast {
         const { L, cam } = this, d = L.bankD + this.rr(5, 14), dir = this.random() < 0.5 ? 1 : -1, x = seed ? cam.at(this.rr(0.2, 0.8), d / cam.zm) : -dir * (cam.half(d / cam.zm) + 3);
         this.sled = { x, d, a: dir > 0 ? 0 : Math.PI, dir, v: 1.05, ph: 0, look: this.dress(1), child: this.dress(0.6), sx: x - dir * 2.4, sd: d, L: [0.3, 0.3, 0.4, 0], lt: 0, fade: seed ? 1 : 0, blades: [null, null], wob: this.rr(0, 6) };
     }
-    leave(s) { s.leaving = true; if (s.partner) s.partner.leaving = true; }
+    leave(s) { s.leaving = true; s.leaveSide = s.x < 0 ? -1 : 1; if (s.partner) s.partner.leaving = true; }
     send(x, d) {
         // A tap on open ice: somebody skates out to it.
         const s = this.addSkater(false, { x, d });
@@ -227,10 +229,11 @@ class IceCast {
     update(dt) {
         const m = this.m;
         this.populate(dt, false);
+        for (const s of this.skaters) if (!s.follows) this.steer(s, dt);
+        for (const s of this.skaters) if (s.spin) this.spin(s, dt);
         for (let i = this.skaters.length - 1; i >= 0; i--) {
             const s = this.skaters[i];
             if (s.follows) continue;
-            this.steer(s, dt);
             if (s.leaving && s.fade <= 0 && (Math.abs(s.x) > this.cam.half(s.d / this.cam.zm) + 1.5 || s.mode !== 'gone')) {
                 this.skaters.splice(i, 1);
                 if (s.partner) { const j = this.skaters.indexOf(s.partner); if (j >= 0) this.skaters.splice(j, 1); }
@@ -247,81 +250,112 @@ class IceCast {
         for (let i = this.puffs.length - 1; i >= 0; i--) { const p = this.puffs[i]; p.t += dt; if (p.t > 2.5) this.puffs.splice(i, 1); }
     }
 
+    // Where they mean to go and how fast; IceLogic.glide moves them: momentum, arcs, pushes and glides.
     steer(s, dt) {
         const { L, cam } = this, m = this.m, still = m.mid ? m.mid.still : 0;
         const z = s.d / cam.zm, half = cam.half(z);
-        let target = null;
+        let target = null, pace = s.v;
         if (s.leaving) {
             s.fade = Math.max(0, s.fade - dt * 0.6 * (Math.abs(s.x) > half ? 3 : 0.25));
-            const side = s.x < 0 ? -1 : 1;
-            target = { x: side * (half + 6), d: s.d + 4 };
+            target = { x: (s.leaveSide || 1) * (half + 6), d: s.d + 4 };
         } else s.fade = Math.min(1, s.fade + dt * 0.8);
         if (!target && s.mode === 'goto') {
             target = s.goto;
-            if (Math.hypot(s.x - target.x, s.d - target.d) < 2.5) { s.mode = 'free'; s.goto = null; target = null; }
+            const r = Math.hypot(s.x - target.x, s.d - target.d);
+            // Coasting in to the spot, then off again wherever.
+            pace *= Math.max(0.4, Math.min(1, r / 8));
+            if (r < 2.5) { s.mode = 'free'; s.goto = null; target = null; }
         }
         let want = s.a;
         if (target) want = Math.atan2(target.d - s.d, target.x - s.x);
         else if (s.mode === 'rink') {
+            // Laps: the heading that circles at this spot (Village's pond skating), steered toward, not taken.
             const R = L.rink, e = { cx: R.x, cy: R.d, rx: R.rx, ry: R.rd };
-            if (VillageLogic.pondR(e, s.x, s.d) > 1.6) want = Math.atan2(R.d - s.d, R.x - s.x);
-            else { s.a = VillageLogic.skate(e, s.x, s.d, s.a, s.want, s.turn, dt, 1.4 + 3 * (VillageLogic.pondR(e, s.x, s.d) > 1)); want = s.a; }
+            want = VillageLogic.pondR(e, s.x, s.d) > 1.6 ? Math.atan2(R.d - s.d, R.x - s.x) : VillageLogic.skate(e, s.x, s.d, s.a, s.want, s.turn, 1, 50);
             if (this.random() < dt / 70) s.mode = this.pick(['trail', 'free']);
         } else if (s.mode === 'trail') {
             const T = L.trail;
             // Back onto the trail if off it; along it, keeping to the right.
-            const ahead = T.at(s.ts + s.trailDir * 5), off = 0.9 * s.trailDir;
+            const ahead = T.at(s.ts + s.trailDir * 6), off = 0.9 * s.trailDir;
             const tx = ahead.x + ahead.ny * off, td = ahead.d - ahead.nx * off;
             want = Math.atan2(td - s.d, tx - s.x);
             // How far along: wherever we are nearest, near where we were.
             let best = s.ts, bd = Infinity;
             for (let q = s.ts - 3; q <= s.ts + 6; q += 0.5) { const r = T.at(q), e = Math.hypot(r.x - s.x, r.d - s.d); if (e < bd) { bd = e; best = q; } }
             s.ts = Math.max(0, Math.min(T.length, best));
-            if (s.trailDir > 0 && s.ts > T.length - 6) s.trailDir = -1;
+            // At either end, round in a wide loop (the turning circle sees to it) and back.
+            if (s.trailDir > 0 && s.ts > T.length - 8) s.trailDir = -1;
             if (s.trailDir < 0 && s.ts < 4) { s.trailDir = 1; if (this.random() < 0.5) s.mode = this.pick(['rink', 'free']); }
         } else {
-            // Free: a wandering line, kept on the lake and in the picture.
-            s.wander += dt * 0.25;
-            want = s.a + Math.sin(s.wander * 1.3) * 0.35 * dt * 6;
+            // Free: from one spot on the open ice to the next, picking the next before reaching this one.
+            s.wpAge += dt;
+            if (!s.wp || Math.hypot(s.wp.x - s.x, s.wp.d - s.d) < 6) this.waypoint(s);
             const ax = s.x + Math.cos(s.a) * 7, ad = s.d + Math.sin(s.a) * 7;
-            if (L.onLand(ax, ad, 2) || !L.inView(ax, ad, -2) || ad > 150) want = Math.atan2(55 - s.d, cam.at(0.5, 55 / cam.zm) - s.x);
-            if (this.random() < dt / 50) s.mode = this.pick(['rink', 'trail']);
+            if (s.wpAge > 2.5 && (L.onLand(ax, ad, 2) || !L.inView(ax, ad, -2) || ad > 150)) this.waypoint(s, true);
+            want = Math.atan2(s.wp.d - s.d, s.wp.x - s.x);
+            if (this.random() < dt / 50) { s.mode = this.pick(['rink', 'trail']); s.wp = null; }
         }
-        // Round any lantern in the way.
+        // Room for the lanterns, each other and the bank: nudges added to the way they want to go, each
+        // growing with nearness and passing on the side they are already turning toward, so a dodge
+        // never flips from one side to the other.
+        let wx = Math.cos(want), wd = Math.sin(want);
+        const ca = Math.cos(s.a), sa = Math.sin(s.a), bias = 0.25 * Math.sign(s.w);
+        const dodge = (dx, dd, r, R, k) => {
+            const ahead = (dx * ca + dd * sa) / r;
+            if (ahead <= 0) return 0;
+            const f = k * (1 - r / R) ** 2 * Math.min(1, ahead * 2), side = (-dx * sa + dd * ca) < bias ? 1 : -1;
+            wx -= side * f * sa; wd += side * f * ca;
+            return f;
+        };
         for (const l of L.lanterns) {
-            const dx = l.x - s.x, dd = l.d - s.d, r = Math.hypot(dx, dd);
-            if (r > 3.2 || r < 0.01) continue;
-            const ahead = (dx * Math.cos(s.a) + dd * Math.sin(s.a)) / r;
-            if (ahead < 0.2) continue;
-            const crossSide = Math.sign(dx * Math.sin(s.a) - dd * Math.cos(s.a)) || 1;
-            want += crossSide * (1 - r / 3.2) * 1.4;
+            const dx = l.x - s.x, dd = l.d - s.d;
+            if (Math.abs(dx) > 3.5 || Math.abs(dd) > 3.5) continue;
+            const r = Math.hypot(dx, dd);
+            if (r < 3.5 && r > 0.01) dodge(dx, dd, r, 3.5, 1.6);
         }
-        // And each other.
+        let slow = 1;
         for (const o of this.skaters) {
-            if (o === s || o.follows === s || s.follows === o) continue;
-            const dx = o.x - s.x, dd = o.d - s.d, r = Math.hypot(dx, dd);
-            if (r > 2.2 || r < 0.01) continue;
-            want += (Math.sign(dx * Math.sin(s.a) - dd * Math.cos(s.a)) || 1) * (1 - r / 2.2) * 0.8;
+            if (o === s || o.follows === s || s.follows === o || o.fade < 0.05) continue;
+            const dx = o.x - s.x, dd = o.d - s.d;
+            if (Math.abs(dx) > 2.8 || Math.abs(dd) > 2.8) continue;
+            const r = Math.hypot(dx, dd);
+            if (r > 2.8 || r < 0.01) continue;
+            const push = 0.7 * (1 - r / 2.8) ** 2;
+            wx -= dx / r * push; wd -= dd / r * push;
+            if (dodge(dx, dd, r, 2.8, 1.1) > 0.2) slow = Math.min(slow, 0.7 + 0.3 * r / 2.8);
         }
-        let da = Math.atan2(Math.sin(want - s.a), Math.cos(want - s.a));
-        const turnRate = 1.2 + 0.5 / Math.max(0.5, s.speed);
-        if (s.mode !== 'rink' || target) s.a += Math.max(-turnRate * dt, Math.min(turnRate * dt, da));
-        // The pace: a surge with each push, and the hush slowing everyone to a stand.
-        const goal = s.v * (1 - still);
-        s.speed += (goal - s.speed) * Math.min(1, dt * (goal < s.speed ? 0.6 : 0.8));
-        if (s.speed < 0.05) s.speed = 0;
-        const surge = 1 + 0.07 * Math.sin(s.ph * Math.PI * 4 - 1);
-        s.x += Math.cos(s.a) * s.speed * surge * dt;
-        s.d += Math.sin(s.a) * s.speed * surge * dt;
-        if (s.d < L.bankD + 0.3 && !s.leaving) { s.d = L.bankD + 0.3; s.a = Math.abs(s.a) < Math.PI / 2 ? 0.4 : Math.PI - 0.4; }
-        // Strides come with speed; standing, a slow shift of weight.
-        const stride = 2.2 + s.speed * 0.75;
-        s.ph = (s.ph + dt * (s.speed > 0.4 ? s.speed / stride : 0.15)) % 1;
-        s.standing = s.speed < 0.4;
+        const bank = s.d - L.bankD;
+        if (bank < 4 && !s.leaving) wd += 2.2 * (1 - Math.max(0, bank) / 4) ** 2;
+        // The move itself by the frame's time, cut into steps no longer than a 60th of a second: the same
+        // arcs at 10 fps as at 120, and every frame moves them (a fixed step would move them on some
+        // frames and not others at 120 Hz, a stutter).
+        const n = Math.ceil(dt / IceCast.STEP - 1e-6), go = { want: Math.atan2(wd, wx), pace: pace * slow * (1 - still) };
+        for (let i = 0; i < n; i++) IceLogic.glide(s, go, dt / n, this.random);
+        if (s.d < L.bankD + 0.3 && !s.leaving) s.d = L.bankD + 0.3;
+        s.standing = s.rest > 0.5;
+    }
+    // The next spot on the open ice, on the lake and in the picture, a good way off (nearer the
+    // middle when turning `back` from an edge).
+    waypoint(s, back) {
+        const { L, cam } = this;
+        s.wpAge = 0;
+        for (let i = 0; i < 24; i++) {
+            const d = L.bankD + 4 + this.random() ** 1.3 * (back ? 45 : 75), x = cam.at(back ? this.rr(0.3, 0.7) : this.rr(0.1, 0.9), d / cam.zm);
+            if (!L.onLand(x, d, 3) && Math.hypot(x - s.x, d - s.d) > 10) { s.wp = { x, d }; return; }
+        }
+        s.wp = { x: cam.at(0.5, 40 / cam.zm), d: 40 };
+    }
+    // A tap's spin: one turn of the body where they glide, easing in and out; their line stays.
+    spin(s, dt) {
+        s.spinT += dt;
+        const t = Math.min(1, s.spinT / 1.4);
+        s.yaw = s.spin * IceLogic.ease(t);
+        if (t >= 1) { s.spin = 0; s.yaw = 0; }
     }
     follow(s) {
         const p = s.follows;
         s.a = p.a; s.ph = (p.ph + 0.02) % 1; s.speed = p.speed; s.standing = p.standing; s.fade = p.fade; s.leaving = p.leaving;
+        s.w = p.w; s.roll = p.roll; s.pk = p.pk; s.rest = p.rest; s.held = p.held;
         s.x = p.x - Math.sin(p.a) * 0.72; s.d = p.d + Math.cos(p.a) * 0.72;
     }
     moveSled(dt) {
@@ -461,7 +495,9 @@ class IceCast {
             const H = q.head, r = Math.max(0.9, p.headR * s), facing = a.facing ?? 0;
             ctx.fillStyle = T('skin', look.skin, 0.95); ctx.beginPath(); ctx.ellipse(H[0], H[1], r * 0.86, r, 0, 0, 6.2832); ctx.fill();
             // Hair or the back of a hat, where we see the back of the head.
-            if (facing < 0.3) { ctx.fillStyle = T('hat', look.hat); ctx.beginPath(); ctx.ellipse(H[0] - (a.side || 0) * r * 0.2, H[1], r * 0.88, r * (facing < -0.3 ? 1.02 : 0.7), 0, 0, 6.2832); ctx.fill(); }
+            // (Grown in as they turn away, so nothing pops.)
+            const back = IceLogic.smooth(0.3, 0.05, facing);
+            if (back > 0) { ctx.globalAlpha = ga * back; ctx.fillStyle = T('hat', look.hat); ctx.beginPath(); ctx.ellipse(H[0] - (a.side || 0) * r * 0.2, H[1], r * 0.88, r * (0.7 + 0.32 * IceLogic.smooth(0, -0.5, facing)), 0, 0, 6.2832); ctx.fill(); ctx.globalAlpha = ga; }
             ctx.fillStyle = T('hat', look.hat);
             ctx.beginPath();
             if (look.fur) { ctx.rect(H[0] - r * 1.0, H[1] - r * 1.45, r * 2.0, r * 0.95); }
@@ -486,13 +522,19 @@ class IceCast {
         const cam = this.cam, z = a.d / cam.zm, s = cam.sc(z);
         if (!o.reflection) this.relight(a, 1 / 30, 1);
         let p;
-        if (kind === 'skate') p = a.standing ? IceLogic.pose('stand', a.ph, { arms: a.arms === 'swing' || a.arms === 'balance' ? 'pockets' : a.arms, k: a.k, holdSide: a.holdSide }) : IceLogic.pose('skate', a.ph, { arms: a.arms, k: a.k, holdSide: a.holdSide });
+        if (kind === 'skate') {
+            // Pushing, leaning forward into it; gliding, a little taller; into a turn, tipped over the blades;
+            // slowing to a stand, eased into standing.
+            const r = a.rest || 0, go = r < 1 ? IceLogic.pose('skate', a.ph, { arms: a.arms, k: a.k, holdSide: a.holdSide, roll: a.roll, lean: ((a.pk ?? 1) - 1) * 0.14 }) : null;
+            p = r > 0.01 ? IceLogic.blend(go, IceLogic.pose('stand', a.ph, { arms: a.arms === 'swing' || a.arms === 'balance' ? 'pockets' : a.arms, k: a.k, holdSide: a.holdSide }), r) : go;
+        }
         else if (kind === 'walk') p = IceLogic.pose(a.moving === false ? 'stand' : 'walk', a.ph, { arms: o.arms || 'swing', k: 1 });
         else p = IceLogic.pose('stoop', a.ph, { arms: 'taper', bend: a.bend, k: 1 });
         // Which way they face us: -1 away, +1 toward; and which side is lit.
-        a.facing = -Math.sin(a.a); a.side = Math.cos(a.a);
-        a.tail = [-Math.cos(a.a) * 0.38 * s * (a.speed ?? 1) / 4, (0.02 - Math.sin(a.a) * 0.04) * s];
-        const q = this.project(p, a.x, a.d, a.a, !!o.reflection);
+        const h = a.a + (a.yaw || 0);
+        a.facing = -Math.sin(h); a.side = Math.cos(h);
+        a.tail = [-Math.cos(h) * 0.38 * s * (a.speed ?? 1) / 4, (0.02 - Math.sin(h) * 0.04) * s];
+        const q = this.project(p, a.x, a.d, h, !!o.reflection);
         ctx.globalAlpha = (o.alpha ?? 1) * (a.fade ?? 1);
         this.figure(ctx, a, q, s, p, a.look, !!o.reflection);
         ctx.globalAlpha = 1;
@@ -731,7 +773,7 @@ class IceCast {
         const cam = this.cam;
         for (const s of this.skaters) {
             const z = s.d / cam.zm, sc = cam.sc(z), px = cam.sx(s.x, z), py = cam.sy(z);
-            if (Math.abs(x - px) < 0.6 * sc && y < py + 4 && y > py - 1.9 * sc * s.k) { s.a += Math.PI * (this.random() < 0.5 ? 1 : -1) * 0.9; return true; }
+            if (Math.abs(x - px) < 0.6 * sc && y < py + 4 && y > py - 1.9 * sc * s.k) { if (!s.spin) { s.spin = Math.PI * 2 * (this.random() < 0.5 ? 1 : -1); s.spinT = 0; } return true; }
         }
         return false;
     }
