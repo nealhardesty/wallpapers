@@ -199,6 +199,25 @@ const FirstLightLogic = (() => {
         return from + mod(elapsed * HOUR / (hourSeconds * 1000), span);
     }
 
+    // ---- The close view's camera ----------------------------------------------------
+
+    // Where the close view looks at `ms`: { lon, lat }, between the zone that
+    // struck last and the next, each { at, lon, lat } (or null). It lingers
+    // on the last for `linger` ms, glides to the next over `glide` (eased,
+    // both at most a share of the gap), then drifts west with the midnight,
+    // from `drift` degrees east of the next zone to right over it as it
+    // strikes. Continuous through every strike: it reaches each zone as the
+    // zone reaches midnight, and leaves from there.
+    function follow(ms, prev, next, { linger = 45000, glide = 75000, drift = 5 } = {}) {
+        if (!next) return prev ? { lon: prev.lon, lat: prev.lat } : { lon: 0, lat: 0 };
+        const from = prev ? prev.at : next.at - HOUR, gap = Math.max(1, next.at - from);
+        const target = { lon: wrap(next.lon + drift * clamp((next.at - ms) / gap, 0, 1)), lat: next.lat };
+        if (!prev) return target;
+        const hold = Math.min(linger, gap * 0.25), move = Math.min(glide, gap * 0.5);
+        const e = clamp((ms - prev.at - hold) / move, 0, 1), k = e * e * e * (e * (e * 6 - 15) + 10);
+        return { lon: wrap(prev.lon + wrap(target.lon - prev.lon) * k), lat: prev.lat + (target.lat - prev.lat) * k };
+    }
+
     // ---- Light curves -----------------------------------------------------------------
 
     // A zone's flash at its midnight, by seconds since: up fast, then a long
@@ -215,6 +234,6 @@ const FirstLightLogic = (() => {
         offsetOf, offsetsAt, newYearIn, newYearOffsets, strikes, windowOf, season, meridian, sinceMidnight,
         POPULATION, WORLD, population, progress,
         duration, clock, ago, offsetLabel,
-        demoAt, flash, midnightGlow,
+        demoAt, follow, flash, midnightGlow,
     };
 })();

@@ -334,6 +334,7 @@
               { keys: ['p'], label: 'How much of the world is in the new year?', run: fl => fl.report() },
               { keys: ['l'], label: 'City names on or off', run: fl => fl.toggleLabels() },
               { keys: ['v'], label: 'Next look: painted night, lapis and gold', run: fl => fl.nextLook() },
+              { keys: ['z'], label: 'The whole globe, or close from low orbit', run: fl => fl.toggleView() },
           ] },
         { id: 'orrery', name: 'Orrery', icon: '🪐', accent: '#e8c17a', background: '#04060c',
           scripts: ['orrery/orrery-math.js', 'orrery/orrery-art.js', 'orrery/orrery-looks.js', 'orrery/orrery.js'],
