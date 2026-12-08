@@ -6,7 +6,8 @@
 //
 // The player talks to the stage only through postMessage, because file://
 // frames can't reach into each other. Messages carry a `wp` field:
-//   stage → player  ready {id}, key {key}, rebuild, saved {value}, corner {near},
+//   stage → player  ready {id}, key {key, held}, rebuild, saved {value}, corner {near},
+//                   hold {at, ms, released}   (a corner hold filling, ended, let go)
 //                   toast {text, ms}, error {message}, panel {feed}
 //                   quality {quality, rung, of}, stats {fps, ms, label, rung, of, tier}
 //                   luma {value}, pointer {x, y}   (for the clock overlay, SPEC §4.9)
@@ -141,7 +142,7 @@
             const up = event => {
                 if (!press) return;
                 if (press.dragging) on.end?.();
-                else if (!press.swipe && event.type === 'pointerup' && event.timeStamp - press.at < 600) on.tap?.(press.x, press.y);
+                else if (!press.swipe && event.type === 'pointerup' && event.timeStamp - press.at < 600 && held !== event.pointerId) on.tap?.(press.x, press.y);
                 press = null;
             };
             const listeners = [['pointerdown', down], ['pointermove', moved], ['pointerup', up], ['pointercancel', up]];
@@ -314,27 +315,47 @@
     // go fullscreen. A mouse near one gets a button from the player; a long
     // press there does it on a touch screen, where there's no keyboard.
     // Both sides come in pairs because Safari's status bar can cover the top.
-    const CORNER = 72, HOLD_MS = 600;
+    // While a hold fills, the player draws a ring under the finger. Once it
+    // fires, the rest of that press belongs to it: the release is no tap for
+    // the wallpaper, there's no context menu, and the player swallows the
+    // click iOS sends after the lift, which would land on the freshly opened
+    // panel's × and close it again (SPEC §4.4).
+    const CORNER = 72, HOLD_MS = 500;
     const cornerAt = event => {
         const x = event.clientX < CORNER ? 'l' : event.clientX > innerWidth - CORNER ? 'r' : '';
         const y = event.clientY < CORNER ? 't' : event.clientY > innerHeight - CORNER ? 'b' : '';
         return x && y ? y + x : null;
     };
-    let near = null, hold = null;
+    let near = null, hold = null, held = null;   // held: the pointer whose hold fired, until it lifts
     const setNear = corner => { if (corner !== near) tell({ type: 'corner', near: near = corner }); };
+    const dropHold = () => { if (hold) clearTimeout(hold.timer), hold = null, tell({ type: 'hold', at: null }); };
     window.addEventListener('pointermove', event => {
         if (params.thumb) return;
         if (event.pointerType === 'mouse') setNear(cornerAt(event));
-        if (hold && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 12) clearTimeout(hold.timer), hold = null;
+        if (hold && event.pointerId === hold.id && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 12) dropHold();
     }, { passive: true });
     document.addEventListener('pointerleave', () => setNear(null));
     window.addEventListener('pointerdown', event => {
         const corner = cornerAt(event);
-        if (event.pointerType === 'mouse' || !corner) return;
-        const key = corner[1] === 'r' ? ',' : 'f';
-        hold = { x: event.clientX, y: event.clientY, timer: setTimeout(() => { hold = null; tell({ type: 'key', key }); }, HOLD_MS) };
+        if (event.pointerType === 'mouse' || !corner || params.thumb) return;
+        dropHold();
+        const key = corner[1] === 'r' ? ',' : 'f', id = event.pointerId;
+        hold = { id, x: event.clientX, y: event.clientY, timer: setTimeout(() => {
+            hold = null;
+            held = id;
+            tell({ type: 'key', key, held: true });
+        }, HOLD_MS) };
+        tell({ type: 'hold', at: { x: event.clientX, y: event.clientY }, ms: HOLD_MS });
     }, { passive: true });
-    window.addEventListener('pointerup', () => { if (hold) clearTimeout(hold.timer), hold = null; });
+    // A cancel (the browser took the touch for a scroll or a system gesture)
+    // ends a hold like a lift does.
+    const lifted = event => {
+        if (hold?.id === event.pointerId) dropHold();
+        if (held === event.pointerId) held = null, tell({ type: 'hold', at: null, released: true });
+    };
+    window.addEventListener('pointerup', lifted);
+    window.addEventListener('pointercancel', lifted);
+    window.addEventListener('contextmenu', event => { if (hold || held !== null) event.preventDefault(); });
 
     // The clock overlay lives in the player, and can't see in here. It asks
     // how bright the wallpaper is under it (adaptive colour) and, for Follow

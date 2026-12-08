@@ -174,3 +174,37 @@ test('light curves: the flash and the year-round glow', () => {
     assert.equal(L.midnightGlow(0), 1);
     assert.ok(L.midnightGlow(3 * HOUR) < 0.1);
 });
+
+test('close view: the camera reaches each zone as it strikes, gliding between them, never jumping', () => {
+    // Each zone at its offset's own meridian, its latitude swinging, as a
+    // stand-in for the cities' middles: big hops east and west, north and south.
+    const list = L.strikes(2027).map((s, i) => ({ at: s.at, lon: L.wrap(s.offset / 4 + (i % 3 - 1) * 25), lat: i % 2 ? 40 : -30 }));
+    const opts = { linger: 45000, glide: 75000, drift: 5 };
+    const at = ms => {
+        let prev = null, next = null;
+        for (const s of list) { if (s.at <= ms) prev = s; else if (!next) next = s; }
+        return L.follow(ms, prev, next, opts);
+    };
+    for (const s of list) {
+        const f = at(s.at);
+        assert.ok(Math.abs(L.wrap(f.lon - s.lon)) < 1e-6 && Math.abs(f.lat - s.lat) < 1e-6, `over the zone as it strikes: ${JSON.stringify([f, s])}`);
+        assert.ok(Math.abs(L.wrap(at(s.at - 1000).lon - s.lon)) < 0.01, 'arriving from just east of it');
+    }
+    // Every second from an hour before first light to an hour after the last.
+    let last = at(list[0].at - HOUR), fastest = 0;
+    for (let ms = list[0].at - HOUR + 1000; ms < list.at(-1).at + HOUR; ms += 1000) {
+        const f = at(ms);
+        fastest = Math.max(fastest, Math.hypot(L.wrap(f.lon - last.lon), f.lat - last.lat));
+        last = f;
+    }
+    // A glide of 75 s, eased (smootherstep): at most 1.875 × the longest hop / 75 s.
+    const hop = Math.max(...list.slice(1).map((s, i) => Math.hypot(L.wrap(s.lon - list[i].lon), s.lat - list[i].lat)));
+    assert.ok(fastest < 1.875 * (hop + opts.drift) / 75, `at most ${fastest.toFixed(2)}° in a second, hops up to ${hop.toFixed(0)}°`);
+    // Lingers over the zone just struck, then is on its way, there within two minutes.
+    const s = list[5], n = list[6];
+    assert.deepEqual(plain(at(s.at + 30000)), plain({ lon: s.lon, lat: s.lat }));
+    assert.ok(Math.abs(L.wrap(at(s.at + 120000).lon - n.lon)) <= opts.drift + 1e-6);
+    // After the last: still; before the first: waiting a little east of it.
+    assert.deepEqual(plain(at(list.at(-1).at + 5 * HOUR)), plain({ lon: list.at(-1).lon, lat: list.at(-1).lat }));
+    assert.ok(Math.abs(L.wrap(at(list[0].at - 5 * HOUR).lon - list[0].lon - 5)) < 1e-6);
+});

@@ -140,6 +140,23 @@ const FirstLightArt = (() => {
         return c;
     }
 
+    // The close view's horizon, painted into its sky (`c`, device px): the
+    // atmosphere seen edge-on from low orbit, a thin bright band of blue
+    // along the limb of a globe at (cx, cy), radius R, fading up into space.
+    function horizon(c, cx, cy, R) {
+        const g = c.getContext('2d'), t = Math.max(24, R * 0.03);
+        const top = Math.max(0, cy - R - t * 1.2);
+        const air = g.createRadialGradient(cx, cy, R - 2, cx, cy, R + t);
+        air.addColorStop(0, 'rgba(130,190,255,0.7)');
+        air.addColorStop(0.12, 'rgba(100,165,255,0.42)');
+        air.addColorStop(0.35, 'rgba(60,110,220,0.16)');
+        air.addColorStop(0.7, 'rgba(30,60,160,0.05)');
+        air.addColorStop(1, 'rgba(20,40,120,0)');
+        g.fillStyle = air;
+        g.fillRect(0, top, c.width, c.height - top);
+        return c;
+    }
+
     // A rounded panel for the HUD and the cards: smoked glass.
     function panel(g, x, y, w, h, r, alpha = 0.5) {
         g.save();
@@ -153,5 +170,5 @@ const FirstLightArt = (() => {
         g.restore();
     }
 
-    return { SERIF, SANS, sky, rim, dawn, mote, glint, panel };
+    return { SERIF, SANS, sky, rim, dawn, horizon, mote, glint, panel };
 })();
