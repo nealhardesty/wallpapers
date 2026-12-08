@@ -23,10 +23,18 @@
 // line (to draw over it, pulsing); and the zone that has just struck (to
 // flash). It runs in slices of a few milliseconds, so a frame never waits
 // for a whole one; the manager shows the last finished bake meanwhile.
+//
+// The close view lays out a window onto a globe far bigger than the screen
+// rather than the whole disc, and bakes it in detail: the land smooth from
+// the fine mask, each city speck splatted where it falls (splat()), and the
+// midnight line crisp along the zone cells' edges.
 
 const FIRST_LIGHT_TEX = { AW: 1024, AH: 512, LW: 2048, LH: 1024, GW: 512, GH: 256 };
 const FIRST_LIGHT_Q0 = 48;          // quarter hours: offset index q = minutes / 15 + 48, so −12 h is 0 and +14 h is 104
 const FIRST_LIGHT_QN = 105;
+const FIRST_LIGHT_SPECK = 1.6;
+const FIRST_LIGHT_HALO = 0.12;      // the close view's glow round the specks
+const FIRST_LIGHT_SPECK_PX = 0.00075;   // the close view's pixel (radians) those two are set for      // a speck's brightness close up, against its share of a texel on the globe
 
 class FirstLightGlobe {
     constructor() {
@@ -76,10 +84,13 @@ class FirstLightGlobe {
             const e = alL[y * AW + (x + 1) % AW] > 127, w = alL[y * AW + (x + AW - 1) % AW] > 127, n = alL[i - AW] > 127, s = alL[i + AW] > 127;
             coast[i] = l && (!e || !w || !n || !s) ? 255 : 0;
         }
-        const lights = FirstLightGlobe.lights(mask, rng);
+        const specks = [];
+        const lights = FirstLightGlobe.lights(mask, rng, specks);
         const glow = FirstLightGlobe.blurDown(lights, LW, LH, GW, GH);
         const z = FirstLightLogic.zoneGrid();
-        this.tex = { alR, alG, alB, alL, alN, coast, lights, glow, ZW: z.width, ZH: z.height, names: z.grid,
+        // The mask and the specks stay for the close view, which samples the
+        // land smoothly and draws each speck where it falls on the screen.
+        this.tex = { alR, alG, alB, alL, alN, coast, lights, glow, mask, specks: FirstLightGlobe.speckVectors(specks), ZW: z.width, ZH: z.height, names: z.grid,
             q: new Uint8Array(z.width * z.height), mn1: new Uint8Array(z.width * z.height), mx1: new Uint8Array(z.width * z.height) };
         return this.tex;
     }
@@ -99,32 +110,41 @@ class FirstLightGlobe {
 
     // ---- The disc's tables ----------------------------------------------------------
 
-    // A disc D pixels across, the camera at latitude `tilt` (degrees). The
-    // disc's pixels are found at once; the points of the Earth under them
-    // are worked out by step(), a slice at a time, before the next bake.
-    layout(D, tilt) {
+    // A view of the globe, the camera at latitude `tilt` (degrees). `view` is
+    // a disc D pixels across (a number), or a window onto a bigger globe:
+    // { W, H, x0, y0, s, detail }, its top left corner at (x0, y0) in units
+    // of the globe's radius (y up) and `s` of them to a pixel; `detail` asks
+    // for the close view's smooth land, crisp specks and lines. The view's
+    // pixels on the globe are found at once; the points of the Earth under
+    // them are worked out by step(), a slice at a time, before the next bake.
+    layout(view, tilt) {
         this.build();
-        if (!this.table || this.table.D !== D) {
-            const r = D / 2, max = Math.ceil(Math.PI * (r + 1) * (r + 1)) + 4 * D;
+        if (typeof view === 'number') view = { W: view, H: view, x0: -1, y0: 1, s: 2 / view, detail: false };
+        const key = `${view.W},${view.H},${view.x0},${view.y0},${view.s},${!!view.detail}`;
+        if (!this.table || this.table.key !== key) {
+            const { W, H, x0, y0 } = view, step = view.s, r = 1 / step;
+            const max = Math.min(W * H, Math.ceil(Math.PI * (r + 1) * (r + 1)) + 4 * Math.max(W, H));
             const at = new Uint32Array(max), px = new Float32Array(max), py = new Float32Array(max), cover = new Uint8Array(max);
             let n = 0;
-            for (let j = 0; j < D; j++) {
-                const y = (r - (j + 0.5)) / r;
-                for (let i = 0; i < D; i++) {
-                    const x = (i + 0.5 - r) / r, d = Math.sqrt(x * x + y * y);
+            for (let j = 0; j < H; j++) {
+                const y = y0 - (j + 0.5) * step;
+                if (Math.abs(y) > 1 + step) continue;
+                for (let i = 0; i < W; i++) {
+                    const x = x0 + (i + 0.5) * step, d = Math.sqrt(x * x + y * y);
                     // Coverage of the rim, for a smooth edge.
                     const c = FirstLightLogic.clamp((1 - d) * r + 0.5, 0, 1);
                     if (c <= 0) continue;
-                    at[n] = j * D + i;
+                    at[n] = j * W + i;
                     px[n] = d > 1 ? x / d : x;
                     py[n] = d > 1 ? y / d : y;
                     cover[n] = Math.round(c * 255);
                     n++;
                 }
             }
-            this.table = { D, n, at, px, py, cover, tilt: null, ready: 0,
+            this.table = { key, D: W, W, H, x0, y0, s: step, r, detail: !!view.detail, n, at, px, py, cover, tilt: null, ready: 0,
                 ex: new Float32Array(n), ey: new Float32Array(n), ez: new Float32Array(n), lon: new Float32Array(n),
-                rowA: new Uint32Array(n), rowL: new Uint32Array(n), rowZ: new Uint32Array(n), gv: new Float32Array(n) };
+                rowA: new Uint32Array(n), rowL: new Uint32Array(n), rowZ: new Uint32Array(n), gv: new Float32Array(n),
+                vv: view.detail ? new Float32Array(n) : null };
         }
         const T = this.table;
         if (T.tilt !== tilt) {
@@ -141,7 +161,7 @@ class FirstLightGlobe {
 
     tableSlice(end) {
         const { AW, AH, LW, LH, GH } = FIRST_LIGHT_TEX, t = this.tex, T = this.table;
-        const { px, py, ex, ey, ez, lon, rowA, rowL, rowZ, gv, sp, cp } = T, ZW = t.ZW, ZH = t.ZH, DEG = 180 / Math.PI;
+        const { px, py, ex, ey, ez, lon, rowA, rowL, rowZ, gv, vv, sp, cp } = T, ZW = t.ZW, ZH = t.ZH, DEG = 180 / Math.PI;
         for (let n = T.ready; n < end; n++) {
             const x = px[n], y = py[n], zc = Math.sqrt(Math.max(0, 1 - x * x - y * y));
             const X = -y * sp + zc * cp, Y = x, Z = y * cp + zc * sp;
@@ -152,6 +172,7 @@ class FirstLightGlobe {
             rowL[n] = Math.min(LH - 1, Math.floor(v * LH)) * LW;
             rowZ[n] = Math.min(ZH - 1, Math.floor(v * ZH)) * ZW;
             gv[n] = FirstLightLogic.clamp(v * GH - 0.5, 0, GH - 1.001);
+            if (vv) vv[n] = v;
         }
         T.ready = end;
     }
@@ -163,11 +184,14 @@ class FirstLightGlobe {
     // flashQ (or −1), quiet (the year-round colours) }. Pictures are
     // ImageData of D × D.
     begin(s) {
-        const T = this.table, D = T.D;
-        if (!this.pics || this.pics.D !== D) {
-            this.pics = { D, globe: new ImageData(D, D), line: new ImageData(D, D), flash: new ImageData(D, D) };
+        const T = this.table, { W, H } = T;
+        if (!this.pics || this.pics.W !== W || this.pics.H !== H) {
+            const hw = (W >> 2) + 2, hh = (H >> 2) + 2;
+            this.pics = { W, H, globe: new ImageData(W, H), line: new ImageData(W, H), flash: new ImageData(W, H),
+                specks: T.detail ? new Float32Array(W * H) : null, halo: T.detail ? new Float32Array(hw * hh) : null, hw, hh };
         }
         const P = this.pics;
+        if (T.detail) this.splat(s.lon);
         new Uint32Array(P.line.data.buffer).fill(0);
         new Uint32Array(P.flash.data.buffer).fill(0);
         // Vectors in the camera-turned frame.
@@ -201,12 +225,74 @@ class FirstLightGlobe {
         return true;
     }
 
+    // The close view's city lights: every speck facing the camera, splatted
+    // where it falls in the window (bilinear, so it sits between pixels),
+    // into a brightness per pixel that the bake tone-maps like the texture;
+    // and their glow, summed a cell of 4 × 4 pixels at a time and blurred.
+    splat(camLon) {
+        const T = this.table, P = this.pics, { W, H, x0, y0, sp, cp } = T, inv = T.r, out = P.specks, halo = P.halo, hw = P.hw, hh = P.hh;
+        out.fill(0);
+        halo.fill(0);
+        const R = Math.PI / 180, c = Math.cos(camLon * R), sn = Math.sin(camLon * R);
+        const { x: SX, y: SY, z: SZ, w: SW, n } = this.tex.specks;
+        // Bigger pixels gather more specks: dim them (a speck less than its
+        // glow, which sums whole cells) to look the same at any resolution.
+        const big = FirstLightLogic.clamp(T.s / FIRST_LIGHT_SPECK_PX, 0.5, 4), gain = 1 / big, haloGain = 1 / (big * big);
+        for (let k = 0; k < n; k++) {
+            const x = SX[k], y = SY[k], Z = SZ[k];
+            const X = x * c + y * sn, Y = y * c - x * sn;
+            if (X * cp + Z * sp <= 0) continue;
+            const fi = (Y - x0) * inv - 0.5, fj = (y0 - (Z * cp - X * sp)) * inv - 0.5;
+            if (fi < 0 || fj < 0 || fi >= W - 1 || fj >= H - 1) continue;
+            const i = fi | 0, j = fj | 0, fx = fi - i, fy = fj - j, o = j * W + i, w = SW[k] * gain;
+            out[o] += w * (1 - fx) * (1 - fy); out[o + 1] += w * fx * (1 - fy);
+            out[o + W] += w * (1 - fx) * fy; out[o + W + 1] += w * fx * fy;
+            halo[((j >> 2) + 1) * hw + (i >> 2) + 1] += SW[k] * haloGain;
+        }
+        FirstLightGlobe.boxBlur(halo, hw, hh, 2);
+        FirstLightGlobe.boxBlur(halo, hw, hh, 2);
+    }
+
+    // A box blur of radius r across a grid and down it, in place.
+    static boxBlur(a, w, h, r) {
+        const tmp = this.blurTmp && this.blurTmp.length >= Math.max(w, h) ? this.blurTmp : (this.blurTmp = new Float32Array(Math.max(w, h) * 2));
+        const k = 1 / (2 * r + 1);
+        for (let y = 0; y < h; y++) {
+            const row = y * w;
+            for (let x = 0; x < w; x++) tmp[x] = a[row + x];
+            let sum = 0;
+            for (let x = -r; x <= r; x++) sum += x >= 0 && x < w ? tmp[x] : 0;
+            for (let x = 0; x < w; x++) {
+                a[row + x] = sum * k;
+                const add = x + r + 1, drop = x - r;
+                if (add < w) sum += tmp[add];
+                if (drop >= 0) sum -= tmp[drop];
+            }
+        }
+        for (let x = 0; x < w; x++) {
+            for (let y = 0; y < h; y++) tmp[y] = a[y * w + x];
+            let sum = 0;
+            for (let y = -r; y <= r; y++) sum += y >= 0 && y < h ? tmp[y] : 0;
+            for (let y = 0; y < h; y++) {
+                a[y * w + x] = sum * k;
+                const add = y + r + 1, drop = y - r;
+                if (add < h) sum += tmp[add];
+                if (drop >= 0) sum -= tmp[drop];
+            }
+        }
+    }
+
     slice(job, end) {
         const T = this.table, t = this.tex, P = this.pics, s = job.s;
-        const { AW, LW, GW } = FIRST_LIGHT_TEX;
+        const { AW, AH, LW, LH, GW } = FIRST_LIGHT_TEX;
         const G = P.globe.data, L = P.line.data, F = P.flash.data;
-        const { at, ex, ey, ez, lon, rowA, rowL, rowZ, gv, cover } = T;
-        const { alR, alG, alB, alL, alN, coast, lights, glow, q: Q, mn1, mx1, ZW } = t;
+        const { at, ex, ey, ez, lon, rowA, rowL, rowZ, gv, vv, cover } = T;
+        const { alR, alG, alB, alL, alN, coast, lights, glow, mask, q: Q, mn1, mx1, ZW, ZH } = t;
+        // The close view: the land's edge sharpened to about a pixel, the
+        // specks' brightness by pixel, the zone cells' size in pixels.
+        const detail = T.detail, SPK = P.specks, HALO = P.halo, HWD = P.hw, HHT = P.hh, BW = T.W, bil = FirstLightGlobe.bilinear;
+        const sharp = FirstLightLogic.clamp(0.6 * T.s * LW / (2 * Math.PI), 0.04, 0.5), cellPx = 2 * Math.PI / ZW / T.s, HW = 0.8;
+        const crosses = (a, b) => a !== b && (LIT[a] ? !LIT[b] && TAU[a] - TAU[b] < SIX : LIT[b] && TAU[b] - TAU[a] < SIX);
         const [SA, SB, SC] = job.sun, [MA, MB, MC] = job.moon, [HA, HB, HC] = job.half;
         const moonLight = 0.10 * (s.moon.illum ?? 0.5), base = job.base, cp = T.cp, sp = T.sp;
         const { warm: WARM, cool: COOL, lit: LIT, tau: TAU, flashQ } = s;
@@ -216,12 +302,22 @@ class FirstLightGlobe {
         const cr = quiet ? 205 : 182, cg = quiet ? 212 : 204, cb = quiet ? 228 : 246;
         const gr = 255, gg = quiet ? 210 : 190, gb = quiet ? 150 : 96;
         // The enamel look's graticule: lines every 15°, about a pixel wide.
-        const lineDeg = 0.6 * 360 / (Math.PI * T.D), GH = FIRST_LIGHT_TEX.GH;
+        const lineDeg = 0.6 * 180 / (Math.PI * T.r), GH = FIRST_LIGHT_TEX.GH;
         for (let i = job.i; i < end; i++) {
             let u = lon[i] + base;
             u -= Math.floor(u);
-            const ia = rowA[i] + ((u * AW) | 0), land = alL[ia] * (1 / 255);
-            const iz = rowZ[i] + ((u * ZW) | 0), q = Q[iz];
+            const ia = rowA[i] + ((u * AW) | 0), iz = rowZ[i] + ((u * ZW) | 0), q = Q[iz];
+            let land, grain, edge = 9;
+            if (detail) {
+                // The land from the fine mask, its edge a smooth curve a pixel wide.
+                const e = (bil(mask, LW, LH, u * LW - 0.5, vv[i] * LH - 0.5) * (1 / 255) - 0.5) / sharp;
+                land = e <= -1 ? 0 : e >= 1 ? 1 : 0.5 + e * (0.75 - 0.25 * e * e);
+                edge = e < 0 ? -e : e;
+                grain = bil(alN, AW, AH, u * AW - 0.5, vv[i] * AH - 0.5);
+            } else {
+                land = alL[ia] * (1 / 255);
+                grain = alN[ia];
+            }
             const X = ex[i], Y = ey[i], Z = ez[i];
             const sun = X * SA + Y * SB + Z * SC, moon = X * MA + Y * MB + Z * MC;
             const view = X * cp + Z * sp;                    // toward the eye: 1 at the centre, 0 at the rim
@@ -231,13 +327,21 @@ class FirstLightGlobe {
             const night = 1 - day;
             const warm = WARM[q], cool = COOL[q];
             // City lights, crisp and their glow (bilinear), only at night.
-            const il = rowL[i] + ((u * LW) | 0);
             const gx = u * GW - 0.5, gy = gv[i];
             let x0 = Math.floor(gx), fx = gx - x0;
             if (x0 < 0) x0 += GW;
             const x1 = x0 + 1 >= GW ? 0 : x0 + 1, y0 = gy | 0, fy = gy - y0, r0 = y0 * GW, r1 = r0 + GW;
-            const gl = (glow[r0 + x0] * (1 - fx) + glow[r0 + x1] * fx) * (1 - fy) + (glow[r1 + x0] * (1 - fx) + glow[r1 + x1] * fx) * fy;
-            const lt = (lights[il] * 0.9 + gl * 1.3) * (1 / 255) * night;
+            let gl = (glow[r0 + x0] * (1 - fx) + glow[r0 + x1] * fx) * (1 - fy) + (glow[r1 + x0] * (1 - fx) + glow[r1 + x1] * fx) * fy;
+            let crisp = 0;
+            if (!detail) crisp = lights[rowL[i] + ((u * LW) | 0)];
+            else {
+                // Close up: the specks, and a glow of their own, finer than the texture's.
+                const a = at[i], pj = (a / BW) | 0, pi = a - pj * BW;
+                if (SPK[a] > 0) crisp = 255 * (1 - Math.exp(-SPK[a] * 1.3));
+                const h = bil(HALO, HWD, HHT, pi * 0.25 + 0.625, pj * 0.25 + 0.625);
+                gl = gl * 0.35 + 255 * (1 - Math.exp(-h * FIRST_LIGHT_HALO));
+            }
+            const lt = (crisp * 0.9 + gl * 1.3) * (1 / 255) * night;
             let r, g, b;
             if (enamel) {
                 // An heirloom globe: lapis seas and dark enamel land, gold
@@ -245,11 +349,11 @@ class FirstLightGlobe {
                 // from the upper left rather than the sun; the zones rung in
                 // gilded, the lights pinpricks of gold or of pale silver.
                 const lamp = 0.5 + 0.62 * Math.max(0, view * 0.75 + (Z * cp - X * sp) * 0.4 - Y * 0.3);
-                const sh = 0.86 + alN[ia] * (0.28 / 255);
+                const sh = 0.86 + grain * (0.28 / 255);
                 r = (10 + 16 * land) * lamp * sh; g = (24 + 14 * land) * lamp * sh; b = (66 - 18 * land) * lamp * sh;
                 const gold = land * warm * 0.42;
                 r += 176 * gold * lamp; g += 120 * gold * lamp; b += 40 * gold * lamp;
-                const c = coast[ia] * (1 / 255) * (0.55 + 0.45 * lamp);
+                const c = (detail ? (edge < 1.3 ? 1.3 - (edge > 0.3 ? edge : 0.3) : 0) : coast[ia] * (1 / 255)) * (0.55 + 0.45 * lamp);
                 r += c * 168; g += c * 124; b += c * 52;
                 const lonDeg = u * 360, latDeg = 90 - (gv[i] + 0.5) / GH * 180, w = lineDeg / Math.max(0.25, view);
                 const dl = Math.abs(((lonDeg + 7.5) % 15) - 7.5), dt = Math.abs(((latDeg + 97.5) % 15) - 7.5);
@@ -261,7 +365,12 @@ class FirstLightGlobe {
                 // By night a painted palette of its own, slate land on an
                 // ink-blue sea, brushed, and brighter where the moon is up;
                 // by day the day's colours, sunlit.
-                const ar = alR[ia], ag = alG[ia], ab = alB[ia], sh = 0.72 + alN[ia] * (0.56 / 255);
+                let ar = alR[ia], ag = alG[ia], ab = alB[ia];
+                if (detail && day > 0) {
+                    const ax = u * AW - 0.5, ay = vv[i] * AH - 0.5;
+                    ar = bil(alR, AW, AH, ax, ay); ag = bil(alG, AW, AH, ax, ay); ab = bil(alB, AW, AH, ax, ay);
+                }
+                const sh = 0.72 + grain * (0.56 / 255);
                 const ml = (1 + moonLight * 9 * (moon > 0 ? moon : 0)) * sh * night;
                 const sl = (0.3 + 0.9 * (sun > 0 ? Math.sqrt(sun) : 0)) * day;
                 r = (5 + 13 * land) * ml + ar * sl;
@@ -302,7 +411,22 @@ class FirstLightGlobe {
             // hasn't, within six hours of each other (not the date line).
             const a1 = mn1[iz], b1 = mx1[iz];
             let line = 0;
-            if (a1 !== b1 && (LIT[q] ? !LIT[a1] && TAU[q] - TAU[a1] < SIX : LIT[b1] && TAU[b1] - TAU[q] < SIX)) line = LIT[q] ? 255 : 150;
+            if (detail) {
+                // Close up, a crisp line along the cells' own edges: how far
+                // this pixel is from each edge it shares with a zone across
+                // the midnight, in pixels.
+                if (a1 !== b1) {
+                    const zu = u * ZW, fx = zu - Math.floor(zu), zv = vv[i] * ZH, fy = zv - Math.floor(zv);
+                    const row = rowZ[i], col = iz - row, hx = cellPx * Math.sqrt(1 - Z * Z), hy = cellPx * (view > 0.1 ? view : 0.1);
+                    let k = 0;
+                    const edgeAt = (b, d) => { if (crosses(q, b)) { const c = HW + 0.5 - d; if (c > k) k = c > 1 ? 1 : c; } };
+                    edgeAt(Q[row + (col + 1) % ZW], (1 - fx) * hx);
+                    edgeAt(Q[row + (col + ZW - 1) % ZW], fx * hx);
+                    if (row > 0) edgeAt(Q[iz - ZW], fy * hy);
+                    if (row < (ZH - 1) * ZW) edgeAt(Q[iz + ZW], (1 - fy) * hy);
+                    if (k > 0) line = k * (LIT[q] ? 255 : 150);
+                }
+            } else if (a1 !== b1 && (LIT[q] ? !LIT[a1] && TAU[q] - TAU[a1] < SIX : LIT[b1] && TAU[b1] - TAU[q] < SIX)) line = LIT[q] ? 255 : 150;
             if (line) {
                 // Full on land and along the coast; faint over the open sea,
                 // where the zones are only bands and boxes.
@@ -329,6 +453,28 @@ class FirstLightGlobe {
             t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
+    }
+
+    // A W × H grid sampled between its cells at (x, y) in cells, wrapping
+    // east–west and held at the poles.
+    static bilinear(t, W, H, x, y) {
+        let x0 = Math.floor(x), y0 = Math.floor(y), fy = y - y0;
+        const fx = x - x0;
+        if (x0 < 0) x0 += W;
+        const x1 = x0 + 1 >= W ? 0 : x0 + 1;
+        if (y0 < 0) { y0 = 0; fy = 0; }
+        const r0 = y0 * W, r1 = y0 + 1 < H ? r0 + W : r0;
+        return (t[r0 + x0] * (1 - fx) + t[r0 + x1] * fx) * (1 - fy) + (t[r1 + x0] * (1 - fx) + t[r1 + x1] * fx) * fy;
+    }
+
+    // The specks as unit vectors and brightnesses, for the close view.
+    static speckVectors(list) {
+        const n = list.length / 3, x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n), w = new Float32Array(n), R = Math.PI / 180;
+        for (let k = 0; k < n; k++) {
+            const lon = list[3 * k] * R, lat = list[3 * k + 1] * R, c = Math.cos(lat);
+            x[k] = c * Math.cos(lon); y[k] = c * Math.sin(lon); z[k] = Math.sin(lat); w[k] = list[3 * k + 2] * FIRST_LIGHT_SPECK;
+        }
+        return { x, y, z, w, n };
     }
 
     // Smooth value noise in [0, 1], wrapping east–west at whole periods.
@@ -379,12 +525,22 @@ class FirstLightGlobe {
     // The city lights: every place as a cluster of specks, the roads between
     // near neighbours as chains of fainter ones, on the land (or within a few
     // texels of it: the coast is coarse), tone-mapped to a byte.
-    static lights(mask, rng) {
+    static lights(mask, rng, specks) {
         const { LW, LH } = FIRST_LIGHT_TEX, acc = new Float32Array(LW * LH);
+        const near = i => {
+            const x = i % LW, y = (i - x) / LW;
+            let ok = mask[i];
+            for (let r = 1; r <= 3 && !ok; r++) {
+                ok = mask[y * LW + (x + r) % LW] || mask[y * LW + (x + LW - r) % LW] || (y >= r && mask[i - r * LW]) || (y + r < LH && mask[i + r * LW]);
+            }
+            return ok;
+        };
         const add = (lon, lat, v) => {
             const x = Math.floor((lon + 180) / 360 * LW), y = Math.floor((90 - lat) / 180 * LH);
             if (y < 0 || y >= LH) return;
-            acc[y * LW + ((x % LW) + LW) % LW] += v;
+            const i = y * LW + ((x % LW) + LW) % LW;
+            acc[i] += v;
+            if (near(i)) specks.push(lon, lat, v);
         };
         const gauss = () => Math.sqrt(-2 * Math.log(rng() + 1e-9)) * Math.cos(2 * Math.PI * rng());
         const places = FirstLightLogic.placeList();
@@ -426,12 +582,7 @@ class FirstLightGlobe {
         const out = new Uint8Array(LW * LH);
         for (let y = 0; y < LH; y++) for (let x = 0; x < LW; x++) {
             const i = y * LW + x;
-            if (!acc[i]) continue;
-            let near = mask[i];
-            for (let r = 1; r <= 3 && !near; r++) {
-                near = mask[y * LW + (x + r) % LW] || mask[y * LW + (x + LW - r) % LW] || (y >= r && mask[i - r * LW]) || (y + r < LH && mask[i + r * LW]);
-            }
-            if (near) out[i] = 255 * (1 - Math.exp(-acc[i] * 1.3));
+            if (acc[i] && near(i)) out[i] = 255 * (1 - Math.exp(-acc[i] * 1.3));
         }
         return out;
     }

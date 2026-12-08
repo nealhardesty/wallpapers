@@ -123,7 +123,8 @@ and from midnight to 01:00 Ice Lanterns relights the lake from the shore.
 | `?` | All keys, including the current wallpaper's own |
 | `Esc` | Close |
 
-On a touch screen, hold a right-hand corner for the panel; with a mouse, a
+On a touch screen, hold a right-hand corner for the panel (half a second: a
+ring fills under your finger, and holding on longer is fine); with a mouse, a
 gear appears near that corner. The left-hand corners toggle fullscreen. The
 Android live wallpaper leaves its corners to the launcher: its settings are
 in the app.
@@ -234,7 +235,7 @@ Run `make` (that's `make help`) to list every target with its description.
 | Area | Targets |
 |---|---|
 | Run it | `open` (opens `web/index.html`; `PAGE='?w=harvest'`), `serve-http` (:8000; `HOST=0.0.0.0` for the LAN), `serve-https` (:8443, self-signed; `make serve` is the same), `cert` |
-| Check | `lint`, `audit`, `audit-staged`, `audit-history`, `test`, `smoke` (screenshots in `dist/smoke/`), `smoke-clock`, `smoke-live` (against the deployed site), `ci` (everything CI runs) |
+| Check | `lint`, `audit`, `audit-staged`, `audit-history`, `test`, `smoke` (screenshots in `dist/smoke/`), `smoke-clock`, `smoke-player` (the player: panel, keys, corner holds), `smoke-live` (against the deployed site), `ci` (everything CI runs) |
 | Performance | `bench` (every wallpaper, every tier, simulated phone; writes the ⚡ badges), `bench-clock`, `android-bench` (on a real phone), `wayfarer-sight`, `wayfarer-budget` (Wayfarer's triangles a frame, by tier and place) |
 | Generated, committed | `thumbnails`, `screenshots`, `icons`, `world-land`, `world-atlas`, `first-light-data` (First Light's time zones and city lights), `kotoba-data` (Kotoba's JLPT decks), `jellyfin-fixtures` (review the diffs) |
 | Build | `extension`, `site` (GitHub Pages copy), `bing-json`, `docker-build`, `docker-run`, `clean` |
@@ -332,7 +333,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🛰️ [Satellites](https://nealhardesty.github.io/wallpapers/?w=satellites) | 👆 📡 | The real satellites crossing your sky |
 | 🌦️ [Weather](https://nealhardesty.github.io/wallpapers/?w=weather) | 👆 📡 | Your forecast, over a sky that matches outside |
 | 🌍 [World Clock](https://nealhardesty.github.io/wallpapers/?w=world-clock) | 👆 | Your cities on the real day-and-night world |
-| 🥂 [First Light](https://nealhardesty.github.io/wallpapers/?w=first-light) | 👆 | The real midnight rolling round a turning night-side globe: on New Year's Eve each time zone's cities light up gold as it passes, from UTC+14 to UTC−12, a New Year's Eve that lasts all day; tap a city for its countdown, or press D to preview it any day |
+| 🥂 [First Light](https://nealhardesty.github.io/wallpapers/?w=first-light) | 👆 | The real midnight rolling round a turning night-side globe: on New Year's Eve each time zone's cities light up gold as it passes, from UTC+14 to UTC−12, a New Year's Eve that lasts all day; tap a city for its countdown, or press D to preview it any day; Z (or *View*) zooms to a curved horizon from low orbit that follows the midnight from zone to zone |
 | 🪐 [Orrery](https://nealhardesty.github.io/wallpapers/?w=orrery) | 👆 | The solar system as it is right now |
 | 🌊 [Lighthouse](https://nealhardesty.github.io/wallpapers/?w=lighthouse) | 📡 | A lighthouse keeping a real light's rhythm |
 | 🪷 [Wiki Pond](https://nealhardesty.github.io/wallpapers/?w=wiki-pond) | 📡 | Every Wikipedia edit as a ripple on a pond |

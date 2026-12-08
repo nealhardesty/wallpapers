@@ -4679,6 +4679,46 @@ const STAGE_CHECKS = {
         await sleep(2000);
         if (await evaluate(DRAWN) < 2) record('nothing drawn on Low');
         return true;
+    }],
+    // The close view, half a minute before China's midnight: the camera is
+    // already over Shanghai · Beijing's zone (look alive on the first frame),
+    // Shanghai sits on screen below the horizon, the bake keeps to the
+    // tier's pixels; over the next hour the camera glides to Jakarta ·
+    // Bangkok's zone, never faster than 2° a second, and is over it as it
+    // strikes; a drag turns it and it eases back; Z returns to the globe.
+    ['close view: follows the next zone, gently; a drag, then Z back to the globe', async () => {
+        if (!await stageWith('first-light', { configVersion: 1, view: 'close' }, '&date=2026-12-31T15:59:30Z')) return record('no boot');
+        await sleep(1500);
+        let s = await evaluate(`(m => { const ms = m.simNow(), ctx = m.context(ms), { prev, next } = m.around(ms, ctx), sh = m.cities.find(c => c.name === 'Shanghai'), p = m.project(sh.v, m.shownLon());
+            return { close: m.close, next: next.group.offset, gap: FirstLightLogic.wrap(m.bakedLon - next.lon), shanghai: { x: p.x, y: p.y, z: p.z }, W: innerWidth, H: innerHeight, limb: m.limb,
+                pixels: m.view.W * m.view.H, budget: FIRST_LIGHT_BUDGET[m.quality.tier], detail: m.view.detail }; })(WP.stage.manager)`);
+        if (!s.close || s.next !== 480 || Math.abs(s.gap) > 6) record(`not over China's zone: ${JSON.stringify(s)}`);
+        const sh = s.shanghai;
+        if (!(sh.z > 0.3 && Math.abs(sh.x - s.W / 2) < s.W * 0.3 && sh.y > s.limb && sh.y < s.H)) record(`Shanghai not centre stage: ${JSON.stringify(s)}`);
+        if (!s.detail || !(s.pixels <= s.budget * 1.01)) record(`the bake: ${s.pixels} px for ${s.budget}, detail ${s.detail}`);
+        if (await evaluate(DRAWN) < 2) record('nothing drawn close up');
+        await shoot('first-light-close');
+        s = await evaluate(`(m => { const L = FirstLightLogic, from = Date.UTC(2026, 11, 31, 16), to = Date.UTC(2026, 11, 31, 17);
+            let last = null, fastest = 0;
+            for (let ms = from; ms <= to; ms += 1000) {
+                m.focused = null;
+                const f = m.focus(ms);
+                if (last) fastest = Math.max(fastest, Math.hypot(L.wrap(f.lon - last.lon) * Math.cos(f.lat * Math.PI / 180), f.lat - last.lat));
+                last = f;
+            }
+            m.focused = null;
+            const jakarta = m.context(to).groups.get(420);
+            return { fastest, miss: Math.hypot(L.wrap(last.lon - jakarta.lon), last.lat - jakarta.lat) }; })(WP.stage.manager)`);
+        if (!(s.fastest > 0.01 && s.fastest < 2) || s.miss > 0.01) record(`the camera's hour: ${JSON.stringify(s)}`);
+        await drag([[640, 500], [560, 500], [480, 500], [400, 500]]);
+        await sleep(300);
+        const spin = await evaluate('WP.stage.manager.spin');
+        if (!(Math.abs(spin) > 1)) record(`a drag didn't turn the close view: ${spin}`);
+        await press('z');
+        await sleep(1200);
+        s = await evaluate('({ close: WP.stage.manager.close, view: WP.stage.manager.config.view })');
+        if (s.close || s.view !== 'globe' || await evaluate(DRAWN) < 2) record(`Z: ${JSON.stringify(s)}`);
+        return true;
     }]],
     'world-clock': [
         ['V cycles the map, the faces and the board, each drawn', async () => {
@@ -6072,6 +6112,53 @@ async function playerSuite(catalog) {
         return true;
     });
 
+    // The owner's iPad (2026-12): a short hold showed nothing, and a long one
+    // opened the panel and closed it again at once. iOS sends a click after
+    // the finger lifts, and it landed on the freshly opened panel's ×, which
+    // sits inside the hot corner. Real touches through the player, then the
+    // click iOS adds, aimed at the × on purpose.
+    await check('a corner hold on touch: a tap does nothing, a hold opens, a long hold stays open', async () => {
+        await fresh(`${WEB}/index.html?w=rain`, { 'wp:hinted': true });
+        await playerReady();
+        const p = await evaluate(`(() => { WP.panel.open(); const r = document.querySelector('#panel .panel-close').getBoundingClientRect(); WP.panel.close(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; })()`);
+        await waitFor(async () => !await evaluate(PANEL_OPEN), 1000);
+        const touch = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [p] });
+        const click = async () => {
+            for (const type of ['mousePressed', 'mouseReleased']) await cdp.send('Input.dispatchMouseEvent', { type, x: p.x, y: p.y, button: 'left', clickCount: 1 });
+        };
+        const ring = `(() => { const r = document.getElementById('hold'); return !!r && r.classList.contains('show'); })()`;
+        // A tap, with its click: nothing opens, and the ring goes away.
+        await touch('touchStart');
+        await sleep(150);
+        await touch('touchEnd');
+        await click();
+        await sleep(800);
+        if (await evaluate(PANEL_OPEN)) record('a short tap in the corner opened the panel');
+        if (await evaluate(ring)) record('the hold ring stayed up after a tap');
+        // A hold: the ring shows while it fills, and the panel opens in under a second.
+        const started = Date.now();
+        await touch('touchStart');
+        await sleep(250);
+        if (!await evaluate(ring)) record('no ring while holding the corner');
+        await shoot('player-corner-hold');
+        const opened = await waitFor(() => evaluate(PANEL_OPEN), 1500);
+        const took = Date.now() - started;
+        if (!opened) { await touch('touchEnd'); return record('holding the top right never opened the panel'); }
+        if (took > 1000) record(`the hold took ${took} ms to open the panel`);
+        // Hold on well past it, let go, and take iOS's click on the ×: still open.
+        await sleep(1200);
+        await touch('touchEnd');
+        await click();
+        await sleep(700);
+        if (!await evaluate(PANEL_OPEN)) record('a long hold opened the panel, and letting go closed it');
+        if (await evaluate(ring)) record('the hold ring stayed up after the panel opened');
+        // Only that gesture is swallowed: a real click on the × afterwards closes it.
+        await sleep(400);
+        await click();
+        if (!await waitFor(async () => !await evaluate(PANEL_OPEN), 1500)) record('a later click on the × no longer closes the panel');
+        return true;
+    });
+
     // Every wallpaper, through the real panel: its controls render, and a
     // change reaches storage and then the running wallpaper.
     for (const entry of catalog.filter(e => !e.pseudo && !e.disabled && e.id !== 'blank')) {
@@ -6791,6 +6878,12 @@ async function main(only) {
             console.log('clock');
             const failed = await clockSuite();
             console.log(failed ? `smoke ✗ ${failed} failed` : 'smoke ✓ clock · screenshots in dist/smoke/');
+            return failed ? 1 : 0;
+        }
+        if (only.length === 1 && only[0] === 'player') {
+            console.log('player');
+            const failed = await playerSuite(catalog);
+            console.log(failed ? `smoke ✗ ${failed} failed` : 'smoke ✓ player · screenshots in dist/smoke/');
             return failed ? 1 : 0;
         }
         const ids = only.length ? only : catalog.filter(e => !e.pseudo).map(e => e.id);
