@@ -1,15 +1,15 @@
 // Aurora Cabin (SPEC §10.53). A lone log cabin in deep snow under the
 // northern lights: its windows warm, their light lying in pools on the snow,
-// smoke from the stone chimney drifting off over the frozen lake, the aurora
-// folding slowly in green and teal over the open ridge beyond, and now and
+// smoke from the stone chimney drifting off over the frozen lake, the aurora's
+// rayed curtains in green and teal over the open ridge beyond, and now and
 // then reindeer along that ridge against it, a fox mousing in the meadow, a
 // raccoon at the porch or a red squirrel in the day.
 //
 // One canvas. The painting (cabin-art.js) is four layers in plates (the
 // sky's light, the lamps', the decorations', the aurora's), brushed over the
 // first seconds; they are composited into three canvases only when a light's
-// level or the page's scroll moves. A frame is the sky, the aurora (a small
-// canvas redrawn a dozen times a second and laid on soft), its reflection in
+// level or the page's scroll moves. A frame is the sky, the aurora (drawn
+// every frame as ribbons, in WebGL by cabin-aurora.js or in 2D), its reflection in
 // the ice, the land, the lights and the smoke, the visitors, the drift in
 // front, and the snow.
 
@@ -26,7 +26,8 @@ class AuroraCabinAnimationManager {
         this.smoke = [];
         this.sparks = [];
         this.fade = null;
-        this.surge = { k: 0, f: 0.5, local: 0 };
+        this.surge = { k: 0, f: 0.5, local: 0, rise: 0 };   // rise: what a surge has still to add (it comes up over a second, not in a frame)
+        this.aurBuf = [];
         this.flurry = 0;
         this.house = { level: 1, want: 1 };     // the lamps: on, or switched off by a tap
         this.stats = { frames: 0, composites: 0, builds: 0, aurora: 0 };
@@ -80,6 +81,7 @@ class AuroraCabinAnimationManager {
         this.listeners = [];
         this.canvas.remove();
         this.canvas = this.ctx = null;
+        this.aurGL?.destroy(); this.aurGL = undefined;
     }
 
     listen() {
@@ -248,6 +250,7 @@ class AuroraCabinAnimationManager {
             this.glints.push({ x, y, ph: R() * 6.28, rate: 0.3 + R() * 0.9, r: 0.8 + R() * 1.4 });
         }
         this.curtains = CabinLogic.curtains(this.seed + new Date(this.host.now().getTime() - 12 * 3600e3).getDate(), 3);
+        this.aurClock = this.aurClock || { t: (this.seed * 37.7) % 400, m: (this.seed * 53.3) % 400, pace: 0.5 };
         this.makeSprites();
     }
 
@@ -323,13 +326,25 @@ class AuroraCabinAnimationManager {
 
     // ---- The aurora -----------------------------------------------------------------------------
 
-    // Its canvas: small (a soft thing needs few pixels), smaller on a low tier.
+    // Its canvas, as a share of the screen's width: in WebGL big enough for
+    // fine rays (the shader is cheap per pixel), less on a software
+    // renderer; in 2D small, as a soft thing needs few pixels. Its columns
+    // a curtain: enough that a fold's turn stays round.
     auroraSize() {
         if (!this.canvas) return;
-        const k = { low: 0.22, medium: 0.32 }[this.q().tier] || 0.45;
+        const tier = this.q().tier, gl = this.glOk();
+        let k = gl ? ({ low: 0.4, medium: 0.55 }[tier] || 0.75) * Math.min(window.devicePixelRatio || 1, 1.5) * (this.aurGL.software ? 0.6 : 1)
+            : ({ low: 0.22, medium: 0.32 }[tier] || 0.45);
+        this.aurCols = gl ? ({ low: 110, medium: 150 }[tier] || 200) : Math.max(60, Math.round(this.W * k / 1.6));
+        // In WebGL at least 300 px across (three or more to a ray, so sliding rays don't shimmer), whatever the render scale.
+        if (gl) k = Math.max(k, Math.min(1.5, 300 / this.W));
         const w = Math.max(32, Math.round(this.W * k)), h = Math.max(16, Math.round(this.scene.cam.hY * k));
         this.aur = this.aur || document.createElement('canvas');
-        if (this.aur.width !== w || this.aur.height !== h) { this.aur.width = w; this.aur.height = h; this.aurAt = -1; }
+        if (this.aur.width !== w || this.aur.height !== h) { this.aur.width = w; this.aur.height = h; }
+    }
+    glOk() {
+        if (this.aurGL === undefined) this.aurGL = new CabinAurora.Renderer();
+        return !!this.aurGL?.ok;
     }
     // The activity now (0 by day; faint at the blue hour), the night's strength × the setting.
     activity() {
@@ -340,59 +355,84 @@ class AuroraCabinAnimationManager {
         const k = look === 'dusk' ? 0.22 : 1;
         return CabinLogic.auroraActivity(night, hour, now.getTime() / 1000, this.surge.k) * this.config.aurora * k;
     }
-    // Redraw the curtains into the aurora canvas: strips of light hanging
-    // from the lower border up, each a baked gradient, added over a soft
-    // veil. Restrained: a quiet glow most of the time (lvl saturates, so a
-    // storm or a surge is brighter but never blazes), fine rays that only
-    // shade the sheet, and a fold turned edge-on a little brighter.
-    drawAurora(act, tSec) {
+    // The aurora's clocks: t plain seconds, m the motion clock (pace × dt,
+    // the pace eased over a second and a half so a surge speeds it up, not
+    // jumps it). Small numbers from a seeded start, so the shader's floats
+    // keep their precision.
+    stepAurora(dt, act) {
+        const ck = this.aurClock;
+        ck.pace += (CabinLogic.auroraPace(act) - ck.pace) * Math.min(1, dt / 1.5);
+        ck.t += dt; ck.m += dt * ck.pace;
+    }
+    // Draw the curtains into the aurora canvas, every frame: each a ribbon of
+    // columns from curtainAt, in WebGL (rays per pixel) or, without it, as
+    // baked strips in 2D. Restrained: a quiet glow most of the time (lvl
+    // saturates, so a storm or a surge is brighter but never blazes), rays
+    // that shade the sheet, and a fold turned edge-on brighter (at most 2.5×).
+    drawAurora(act) {
         const c = this.aur, g = c.getContext('2d'), w = c.width, h = c.height;
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
         g.clearRect(0, 0, w, h);
         this.stats.aurora++;
         if (act <= 0.01) return;
-        g.globalCompositeOperation = 'lighter';
-        const lvl = 0.2 + 0.65 * (1 - Math.exp(-act * 1.4));
+        const lvl = 0.2 + 0.65 * (1 - Math.exp(-act * 1.4)), ck = this.aurClock, sk = this.surge;
+        const n = this.aurCols, span = CabinLogic.clamp(this.W / (this.H * 1.4), 0.4, 1), nominal = w * 1.3 / n;
+        const ribbons = this.curtains.map((cu, ci) => {
+            const cols = this.aurBuf[ci] = this.aurBuf[ci]?.x.length === n + 1 ? this.aurBuf[ci]
+                : Object.fromEntries(['x', 'yb', 'yt', 'yp', 'b', 'reach', 'f', 'cl'].map(k => [k, new Float32Array(n + 1)]));
+            for (let i = 0; i <= n; i++) {
+                // A narrow (portrait) screen sees the middle of the display, not all of it squeezed in.
+                const f = 0.5 + (i / n * 1.3 - 0.65) * span, s = CabinLogic.curtainAt(cu, f, ck.m, ck.t, act);
+                const focus = 1 + 0.6 * sk.local * Math.exp(-Math.pow(((f - 0.5) / span + 0.5 - sk.f) / 0.12, 2));
+                cols.f[i] = f; cols.x[i] = (0.5 + (s.x - 0.5) / span) * w;
+                cols.yb[i] = h * (1 - s.lo); cols.yt[i] = h * (1 - s.lo - cu.tall * 1.25); cols.yp[i] = h * (1 - s.lo + 0.16);
+                cols.reach[i] = (s.hi - s.lo) / cu.tall; cols.cl[i] = s.cluster;
+                cols.b[i] = s.sheet * lvl * focus * 1.25;
+            }
+            // Where the sheet turns edge-on it crowds into fewer pixels and brightens (eased, capped).
+            let prev = cols.x[0];
+            for (let i = 0; i <= n; i++) {
+                const next = cols.x[Math.min(n, i + 1)], dx = (next - prev) / (i === 0 || i === n ? 1 : 2);
+                prev = cols.x[i];
+                cols.b[i] *= Math.min(1.8, nominal / Math.sqrt(dx * dx + 0.0625 * nominal * nominal)) * (0.4 + 0.6 * cols.cl[i]);
+            }
+            const tk = CabinLogic.clamp((act - 0.6) / 0.8, 0, 1), row = (Math.min(2, Math.round(cu.teal * 2)) * 2 + 0.5 + tk) / 8;
+            return { cu, cols, pad: 0.16 / cu.tall, top: 1.25, phase: CabinLogic.rayPhases(cu, ck.m, ck.t).map(v => ((v % 289) + 289) % 289), k: [cu.rayF, row, cu.tall / 0.05, 0.3] };
+        });
+        if (this.glOk() && this.aurGL.render(w, h, n, ribbons)) {
+            g.globalCompositeOperation = 'copy';
+            g.drawImage(this.aurGL.canvas, 0, 0);
+        } else this.drawAurora2D(g, w, h, n, nominal, act, ribbons);
         // A broad glow low over the hills, the light of the whole display.
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1;
         const glow = g.createLinearGradient(0, h, 0, h * 0.4);
         glow.addColorStop(0, `rgba(110,200,150,${Math.min(0.1, 0.06 * act)})`); glow.addColorStop(1, 'rgba(100,180,150,0)');
         g.fillStyle = glow; g.fillRect(0, 0, w, h);
-        const n = Math.max(80, Math.round(w / 1.1)), sk = this.surge, span = CabinLogic.clamp(this.W / (this.H * 1.4), 0.4, 1);
-        const set = this.auroraSprites[act > 1 ? 1 : 0], nominal = w * 1.3 / n;
-        for (const cu of this.curtains) {
-            const [spr, veil] = set[Math.min(2, Math.round(cu.teal * 2))];
-            let prev = null;
-            for (let i = 0; i <= n; i++) {
-                // A narrow (portrait) screen sees the middle of the display, not all of it squeezed in.
-                const f = 0.5 + (i / n * 1.3 - 0.65) * span, s = CabinLogic.curtainAt(cu, f, tSec, act);
-                const x = (0.5 + (s.x - 0.5) / span) * w;
-                if (prev && x > -12 && x < w + 12) {
-                    const spacing = Math.max(0.5, Math.abs(x - prev.x)), crowd = Math.min(nominal / spacing, 2);
-                    const focus = 1 + 0.6 * sk.local * Math.exp(-Math.pow(((f - 0.5) / span + 0.5 - sk.f) / 0.12, 2));
-                    const yb = h * (1 - s.lo), yt = h * (1 - Math.min(1.4, s.hi)), xc = (x + prev.x) / 2;
-                    // Rays lean in toward the zenith overhead (perspective along the field lines).
-                    const kx = (xc / w - 0.5) * 0.2;
-                    g.setTransform(1, 0, kx, 1, -kx * yb, 0);
-                    // The veil, every few strips, wide and soft.
-                    if (i % 5 === 0 && s.glow > 0.02) {
-                        g.globalAlpha = Math.min(1, s.glow * crowd * lvl * focus * 0.45);
-                        g.drawImage(veil, xc - nominal * 6, yt, nominal * 12, yb - yt + 1);
-                    }
-                    const a = s.b * crowd * lvl * focus;
-                    // Each strip overlaps its neighbours (no comb at the strips' spacing): the rays are the noise's alone.
-                    if (a > 0.006) { g.globalAlpha = Math.min(1, a * 0.5); g.drawImage(spr, xc - spacing * 1.6, yt, spacing * 3.2, yb - yt); }
-                    g.setTransform(1, 0, 0, 1, 0, 0);
-                    // The faint light it throws down into the dark sky under the hem.
-                    if (i % 3 === 0 && s.glow > 0.02) {
-                        const hh = h * 0.16;
-                        g.globalAlpha = Math.min(1, s.glow * lvl * focus * 0.7);
-                        g.drawImage(this.under, xc - nominal * 3, yb - hh * 0.05, nominal * 6, hh);
-                    }
-                }
-                prev = { x };
+        g.globalCompositeOperation = 'source-over';
+    }
+    // Without WebGL: each column a baked strip (overlapping its neighbours,
+    // so there's no comb), its alpha from the rays at its place, over a
+    // soft veil every few columns and the glow under the hem.
+    drawAurora2D(g, w, h, n, nominal, act, ribbons) {
+        g.globalCompositeOperation = 'lighter';
+        const set = this.auroraSprites[act > 1 ? 1 : 0];
+        for (const { cu, cols } of ribbons) {
+            const [spr, veil] = set[Math.min(2, Math.round(cu.teal * 2))], ph = CabinLogic.rayPhases(cu, this.aurClock.m, this.aurClock.t);
+            for (let i = 1; i <= n; i++) {
+                const x = cols.x[i], px = cols.x[i - 1];
+                if (x < -12 || x > w + 12) continue;
+                const spacing = Math.max(0.5, Math.abs(x - px)), xc = (x + px) / 2, yb = cols.yb[i];
+                const ray = CabinLogic.rays(cu, cols.f[i], ph), yt = yb - (yb - cols.yt[i]) / 1.25 * cols.reach[i] * (0.55 + 0.45 * ray), b = cols.b[i];
+                const kx = (xc / w - 0.5) * 0.2;
+                g.setTransform(1, 0, kx, 1, -kx * yb, 0);
+                if (i % 5 === 0) { g.globalAlpha = Math.min(1, b * 0.4); g.drawImage(veil, xc - nominal * 6, yt, nominal * 12, yb - yt + 1); }
+                const a = b * (0.2 + 0.7 * ray);
+                if (a > 0.006) { g.globalAlpha = Math.min(1, a * 0.5); g.drawImage(spr, xc - spacing * 1.6, yt, spacing * 3.2, yb - yt); }
+                g.setTransform(1, 0, 0, 1, 0, 0);
+                if (i % 3 === 0) { const hh = h * 0.16; g.globalAlpha = Math.min(1, b * 0.7); g.drawImage(this.under, xc - nominal * 3, yb - hh * 0.05, nominal * 6, hh); }
             }
         }
-        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = 1;
     }
 
     // ---- Taps and keys --------------------------------------------------------------------------
@@ -408,7 +448,7 @@ class AuroraCabinAnimationManager {
         return null;
     }
     auroraSurge(f = 0.3 + Math.random() * 0.4) {
-        this.surge = { k: 0.7, f, local: 1 };
+        Object.assign(this.surge, { rise: 0.7 - this.surge.k, f, local: 1 });
         this.wake();
         return this.scene.look === 'day' ? '🌌 The aurora: after dark' : '🌌 The aurora surges';
     }
@@ -620,14 +660,14 @@ class AuroraCabinAnimationManager {
         }
         // The lamps ease toward on or off; a surge dies away.
         this.house.level += (this.house.want - this.house.level) * Math.min(1, dt * 1.6);
-        this.surge.k *= Math.exp(-dt / 14); this.surge.local *= Math.exp(-dt / 9);
+        const rise = this.surge.rise * Math.min(1, dt / 0.6);
+        this.surge.rise -= rise; this.surge.k = (this.surge.k + rise) * Math.exp(-dt / 14); this.surge.local *= Math.exp(-dt / 9);
         if (this.lightUp && this.clock - this.lightUp.at > 22) this.lightUp = null;
         const act = this.activity(), house = this.houseLevel(), deco = this.decoLevel();
         this.composite(house, deco, act);
-        // The aurora a dozen times a second (it moves slowly).
-        const tSec = this.host.now().getTime() / 1000;
-        if (act > 0.01 && (this.clock - (this.aurAt ?? -1) > 1 / 12 || this.aurAt < 0)) { this.aurAt = this.clock; this.drawAurora(act, tSec); this.aurAct = act; }
-        else if (act <= 0.01 && this.aurAct > 0) { this.drawAurora(0, tSec); this.aurAct = 0; }
+        // The aurora every frame, at this frame's time: it moves continuously.
+        this.stepAurora(dt, act);
+        if (act > 0.01 || this.aurAct > 0) { this.drawAurora(act); this.aurAct = act > 0.01 ? act : 0; }
         if (this.flakes.length || this.flakeWant()) this.stepFlakes(dt);
         this.stepSmoke(dt);
         this.stepAnimals(dt);
@@ -812,7 +852,7 @@ class AuroraCabinAnimationManager {
             frames: this.stats.frames, composites: this.stats.composites, builds: this.stats.builds, auroraDraws: this.stats.aurora,
             windows: this.windows.map(w => ({ x: +w.c[0].toFixed(1), y: +w.c[1].toFixed(1), box: w.box.map(v => +v.toFixed(1)) })),
             chimney: this.chimney.px.map(v => +v.toFixed(1)), cabinBox: this.cabinBox.map(v => +v.toFixed(1)), lakeTop: +sc.lakeTop.toFixed(1), hY: +sc.cam.hY.toFixed(1),
-            lights: this.config.lights, pattern: this.config.pattern, surge: +this.surge.k.toFixed(3),
+            lights: this.config.lights, pattern: this.config.pattern, surge: +(this.surge.k + this.surge.rise).toFixed(3), gl: this.glOk(), aurW: this.aur?.width,
             animals: this.animals.map(a => ({ kind: a.kind, state: a.state, x: +a.x.toFixed(2), z: a.z, spawnX: a.spawnX, x0: a.x0, x1: a.x1, seen: a.seen || null, done: !!a.done })),
             prints: this.prints.length,
         };

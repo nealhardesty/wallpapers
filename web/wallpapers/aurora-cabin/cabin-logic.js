@@ -339,11 +339,21 @@ const CabinLogic = (() => {
         const swell = 0.55 + 0.35 * fbm(t / 95, 3.1, 2), substorm = 0.45 * smooth((fbm(t / 260, 8.7, 2) - 0.58) / 0.14);
         return clamp(night.strength * auroraHour(hour) * (swell + substorm) + surge * 0.9, 0, 1.6);
     }
+    // How fast the display moves at an activity: quiet arcs drift, an active
+    // one runs. The manager advances a motion clock m by pace × dt (eased),
+    // so the patterns' positions never depend on act × time (SPEC §10.53:
+    // a rate × the epoch's seconds re-scrambled the folds whenever the
+    // activity moved, which read as jerks).
+    function auroraPace(act) {
+        return 0.35 + 0.8 * smooth((act - 0.3) / 0.9) + 0.35 * Math.max(0, act - 1);
+    }
     // The curtains: a few folded sheets, far to near, each its own height,
-    // folds, rays, drift and slow breathing; teal (0..1) mixes its colour
-    // from green toward teal. Low over the hills, as a real display seen
-    // from a long way south of it is: its hem just over the far peaks,
-    // its rays fading out over a tall height above.
+    // folds, rays and slow breathing; teal (0..1) mixes its colour from green
+    // toward teal. Low over the hills, as a real display seen from a long way
+    // south of it is: its hem just over the far peaks, its rays fading out
+    // over a tall height above. Speeds are in display widths per second of
+    // the motion clock (pace 1 is a lively display); dir is the way its waves
+    // run along it (the eastward or westward drift of real rays).
     function curtains(seed, n = 3) {
         const R = rng(seed * 7 + 31), list = [];
         for (let i = 0; i < n; i++) {
@@ -352,40 +362,59 @@ const CabinLogic = (() => {
                 depth, base: mix(0.58, 0.45, depth) + (R() - 0.5) * 0.06, // the lower border, as a share of the sky above the horizon
                 arcC: 0.2 + R() * 0.6, arcA: (0.3 + R() * 0.4) * (R() < 0.5 ? 1 : -0.5), tilt: (R() - 0.5) * 0.2,
                 tall: mix(0.3, 0.44, depth) * (0.85 + R() * 0.3),
-                foldF: 1.2 + R() * 1.4, foldA: 0.045 + R() * 0.045, bowA: (R() - 0.5) * 0.2,
-                drift: (R() < 0.5 ? -1 : 1) * (0.004 + R() * 0.006), phase: R() * 50, seed: R() * 90, rayF: 90 + R() * 60,
+                foldF: 1.2 + R() * 1.4, foldA: 0.04 + R() * 0.035, bowA: (R() - 0.5) * 0.2,
+                dir: R() < 0.5 ? -1 : 1,
+                fold: (0.007 + R() * 0.004) * mix(0.8, 1.2, depth),      // folds and festoons travelling along it
+                phase: R() * 50, seed: R() * 90,
+                rayF: 50 + R() * 30,                                     // rays across the display (fifty to eighty: some 15 km apart, seen from a few hundred km)
                 teal: R() * 0.6, weight: i === 0 ? 0.55 : mix(0.75, 1, depth), span: [-0.2 + R() * 0.45, 0.6 + R() * 0.55],
                 pulse: 24 + R() * 30,                                    // seconds: its slow breathing
             });
         }
+        // Drawn after the rest, so a seed's curtains keep the shapes they had before these were added.
+        for (const c of list) Object.assign(c, {
+            wave: (0.034 + R() * 0.018) * mix(0.8, 1.2, c.depth),        // brightenings running along it
+            ray: (0.011 + R() * 0.006) * mix(0.8, 1.2, c.depth),         // rays sliding along it
+        });
         return list;
     }
-    // A curtain across the sky at f (0..1 of the width) at time t, activity
-    // act: its x (f displaced by the folds), its lower border and top as
-    // shares of the sky above the horizon (0 the horizon, 1 the top), its
-    // brightness b (the sheet × fine rays) and glow (the sheet alone, for
-    // the soft veil the rays stand in). The sheet is continuous: rays only
-    // shade it, finely and gently, and everything moves slowly (folds
-    // travel along it over minutes, the brightness breathes over tens of
-    // seconds), so nothing flickers. Where a fold turns edge-on the sheet
-    // crowds into fewer pixels and brightens a little: the caller works
-    // that out from neighbouring x.
-    function curtainAt(c, f, t, act) {
-        const a1 = Math.min(1, act), k = 0.6 + 0.4 * a1, u = f * c.foldF + c.phase + t * c.drift;
-        const fold = (fbm(u, c.seed + t * 0.012 * k, 3) - 0.5) * 2;
-        const x = f + fold * c.foldA * (0.7 + 0.5 * a1) + c.bowA * (f - 0.5) * (f - 0.5);
-        // Rays: bundles of fine ones (a warped noise, so they never fall in a regular hatching).
-        const warp = 2.5 * noise2(f * 14 + c.seed, t * 0.004);
-        const cluster = smooth((fbm(f * c.rayF * 0.11 + warp + c.seed, t * 0.009 + c.phase, 2) - 0.32) / 0.42);
-        const fine = 0.55 * noise2(f * c.rayF + warp * 4 + c.seed, t * 0.018 * k + c.phase) + 0.45 * noise2(f * c.rayF * 2.37 + warp * 7 + c.seed * 1.7, t * 0.023 * k);
-        const bundle = 0.3 + 0.7 * smooth((fbm(f * 2.2 + c.seed * 2, t * 0.006, 2) - 0.3) / 0.45);
+    // A curtain across the sky at f (0..1 of the width) on the motion clock m
+    // and the plain clock t (both seconds, small numbers), activity act: its x
+    // (f displaced by the folds), its lower border and its top as shares of
+    // the sky above the horizon (0 the horizon, 1 the top), the sheet's
+    // brightness and how high its rays reach here (cluster, 0..1). Every
+    // pattern is a smooth noise translated along the curtain by m (so folds,
+    // festoons, brightenings and rays travel, as in real-time footage) and
+    // morphed slowly by t; act only scales amplitudes, never a rate. Where a
+    // fold turns edge-on the sheet crowds into fewer pixels and brightens:
+    // the caller works that out from neighbouring x.
+    function curtainAt(c, f, m, t, act) {
+        const a1 = Math.min(1, act), d = c.dir;
+        const fold = (fbm(f * c.foldF - m * c.fold * c.foldF * d + c.phase, c.seed + t * 0.011, 3) - 0.5) * 2;
+        const x = f + fold * c.foldA * (0.7 + 0.6 * a1) + c.bowA * (f - 0.5) * (f - 0.5);
+        const wave = 0.3 + 0.7 * smooth((fbm(f * 2.2 - m * c.wave * 2.2 * d + c.seed * 2, t * 0.017, 2) - 0.3) / 0.45);
         const breathe = 0.8 + 0.2 * Math.sin(t * TAU / c.pulse + c.seed) * (0.5 + 0.5 * fbm(t / 70, c.seed, 2));
-        const sheet = bundle * breathe * smooth((f - c.span[0]) / 0.2) * smooth((c.span[1] - f) / 0.2) * c.weight;
-        // The lower border: an arc across the sky, a slow swing up and down along it, festoons.
-        const festoon = fbm(f * 3 + c.seed, t * 0.012, 2) - 0.5;
+        const sheet = wave * breathe * smooth((f - c.span[0]) / 0.2) * smooth((c.span[1] - f) / 0.2) * c.weight;
+        const cluster = smooth((fbm(f * c.rayF * 0.11 - m * c.ray * c.rayF * 0.11 * d + c.seed, t * 0.009 + c.phase, 2) - 0.32) / 0.42);
+        // The lower border: an arc across the sky, a slow swing, festoons that travel with the folds.
+        const festoon = fbm(f * 3 - m * c.fold * 3 * d + c.seed, t * 0.012, 2) - 0.5;
         const lo = c.base + c.arcA * 0.6 * (f - c.arcC) * (f - c.arcC) + c.tilt * (f - 0.5) + 0.16 * festoon + 0.05 * Math.sin(f * 3.3 + c.seed + t * 0.003) + 0.045 * Math.sin(f * 7.1 + c.phase - t * 0.006) - act * 0.02;
-        const hi = lo + c.tall * (0.5 + 0.6 * cluster * (0.6 + 0.4 * fine)) * (0.85 + 0.25 * a1);
-        return { x, lo: Math.max(0.03, lo), hi, b: sheet * (0.3 + 0.7 * cluster * (0.5 + 0.5 * fine)), glow: sheet };
+        const hi = lo + c.tall * (0.5 + 0.6 * cluster) * (0.85 + 0.25 * a1);
+        return { x, lo: Math.max(0.03, lo), hi, sheet, cluster };
+    }
+    // The fine rays at f: two sets of a few dozen, one sliding along the
+    // curtain with its waves and a finer one the other way at 0.6 the speed
+    // (rays pass one another), each changing at about 1 Hz at a point at
+    // most (oxygen's green line glows ~0.7 s after it is struck, so real rays
+    // brighten and fade over tenths of a second, never per frame). 0..1.
+    // The shader in cabin-aurora.js draws the same thing per pixel; this one
+    // is for the 2D fallback and the tests; rayPhases() gives both the offsets.
+    function rayPhases(c, m, t) {
+        return [m * c.ray * c.rayF * c.dir, m * c.ray * 0.6 * c.rayF * 2.37 * c.dir, t * 0.05 + c.seed, t * 0.07];
+    }
+    function rays(c, f, ph) {
+        const s = f * c.rayF, a = noise2(s - ph[0], ph[2]), b = noise2(s * 2.37 + ph[1] + 31, ph[3]);
+        return smooth((0.6 * a + 0.4 * b - 0.25) / 0.7);
     }
     // Colours from the lower border up: a pale, grey-green hem (oxygen's
     // 557.7 nm as a camera sees a faint display, not neon), the same green
@@ -428,7 +457,7 @@ const CabinLogic = (() => {
         CAM_H, RIDGE_Z, CABIN, baseGround, ground, onLake, camera, sx, sy, project, worldX, worldY, groundY, groundDepthAt,
         crestRise, crestPx, crestH, cabinPoint, cabinLocal, cabinRidge, PORCH_PITCH, porchEave, surface, openings, windowPool, layout,
         DECOR, DECOR_KEYS, LEVELS, LEVEL_ORDER, inSeason, decorFor,
-        auroraNight, auroraHour, auroraActivity, curtains, curtainAt, auroraProfile, AURORA_LIGHT,
+        auroraNight, auroraHour, auroraActivity, auroraPace, curtains, curtainAt, rayPhases, rays, auroraProfile, AURORA_LIGHT,
         smokeStep, houseLevel, decoLevel, lookAt, isEveningDusk, dayKey, moonPhase, festive,
     };
 })();

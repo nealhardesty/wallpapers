@@ -1646,6 +1646,19 @@ const STAGE_CHECKS = {
             return { lit, pink, g: g / Math.max(1, lit), r: r / Math.max(1, lit) }; })(WP.stage.manager)`);
         if (aur.lit < 200 || aur.pink > 0 || !(aur.g > aur.r * 1.5)) record(`the aurora: ${JSON.stringify(aur)}`);
         await shoot('aurora-cabin-night');
+        // The aurora moves every frame and smoothly (§10.53.2): it was redrawn a dozen times a
+        // second with its folds re-scrambled whenever the activity moved, which read as jerks.
+        // Its canvas over 40 frames: every frame a little different, no frame a jump (change per
+        // millisecond, so a slow frame on a busy runner isn't one).
+        const motion = `new Promise(done => { const m = WP.stage.manager, c = m.aur, g = c.getContext('2d'), orig = m.draw.bind(m), diffs = []; let prev = null, at = 0, n = 0;
+            m.draw = (...a) => { orig(...a); const p = g.getImageData(0, 0, c.width, c.height).data, now = performance.now(); let d = 0;
+                if (prev) { for (let i = 1; i < p.length; i += 4) d += Math.abs(p[i] - prev[i]); diffs.push(d / (p.length / 4) / Math.max(1, now - at) * 16.7); }
+                prev = p; at = now; if (++n > 40) { m.draw = orig; const s = [...diffs].sort((x, y) => x - y); done({ gl: m.glOk(), min: s[0], median: s[s.length >> 1], max: s.at(-1) }); } }; })`;
+        for (const fallback of [false, true]) {
+            if (fallback) await evaluate('(m => { m.aurGL = null; m.auroraSize(); })(WP.stage.manager)');
+            const mo = await evaluate(motion);
+            if (!(mo.min > 0) || mo.max > mo.median * 3 + 0.02) record(`the aurora's motion${fallback ? ' in 2D' : ''}: ${JSON.stringify(mo)}`);
+        }
         // A tap on the cabin puts its lamps out; L lights them again.
         const b = s.cabinBox;
         await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: (b[0] + b[2]) / 2, y: b[3] - 8, button: 'left', buttons: 1, clickCount: 1 });

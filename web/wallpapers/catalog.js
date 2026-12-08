@@ -154,7 +154,7 @@
           ] },
         // A lone log cabin in deep snow under the northern lights: Lone Tree's plates and brush, its own aurora, reindeer on the ridge (SPEC §10.53).
         { id: 'aurora-cabin', name: 'Aurora Cabin', icon: '🛖', accent: '#6fe3b4', background: '#050a16',
-          scripts: ['lone-tree/lone-logic.js', 'lone-tree/lone-art.js', 'lone-tree/lone-animals.js', 'aurora-cabin/cabin-logic.js', 'aurora-cabin/cabin-art.js', 'aurora-cabin/cabin-animals.js', 'aurora-cabin/aurora-cabin.js'],
+          scripts: ['lone-tree/lone-logic.js', 'lone-tree/lone-art.js', 'lone-tree/lone-animals.js', 'aurora-cabin/cabin-logic.js', 'aurora-cabin/cabin-art.js', 'aurora-cabin/cabin-animals.js', 'aurora-cabin/cabin-aurora.js', 'aurora-cabin/aurora-cabin.js'],
           make: host => new AuroraCabinAnimationManager(host), cost: 'medium', interactive: true,
           keys: [
               { keys: ['a'], label: 'The aurora surges', run: m => m.auroraSurge() },

@@ -164,7 +164,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `frost` | frost-logic.js, frost-art.js, frost.js | ~1k lines | Interactive (drag to draw in the frost, tap to breathe on it); fern frost grown tip by tip on an occupancy grid, the window and the doodles (`FrostLogic`), unit-tested; follows `host.now()` (Christmas Eve and Day); keys B, D, T |
 | `bokeh-christmas` | bokeh-optics.js, bokeh-logic.js, bokeh-christmas.js | ~1.3k lines | Interactive (drag to sway the camera, tap to pull the focus toward a light); Christmas lights and nothing else, every one a soft disc through a thin lens focused just past the camera, from a hidden scene of real strands in metres (a porch, a tree in the yard, a street of festoons, a window, a row of houses, a mantel); the shared lens (`BokehOptics`: circle of confusion, aperture shapes, cat's eye, energy, fringe, onion rings, a sprite baker), the scenes, the controller's eight functions, the filament, Almost and the holiday nights (`BokehLogic`), unit-tested; follows `host.now()` (stars on Christmas Eve and Day, Silent Night at midnight, New Year's countdown and champagne); keys N, P, L, A, R (§10.47) |
 | `lone-tree` | lone-logic.js, lone-art.js, lone-animals.js, lone-tree.js (and the shared bokeh-optics.js) | ~2.5k lines | Interactive (tap to focus there); a snowy evergreen hillside at night and one fir in a clearing very brightly lit, painted in four depth layers into ambient and warm plates (its pool on the snow, the neighbours' near sides, glints, flakes lit as they pass), each baked at a few blur steps that a rack focus cross-fades; bulbs and snow as `BokehOptics` discs of their real blur; focus on the tree, the foreground or breathing; a line of footprints up to the tree; often a deer, a fox or, rarely, a young black bear (skeletons on IK gaits; the bear stands up to look at the tree, masked behind what stands nearer, prints that fill); follows `host.now()` (a snowy day, the blue hour, night; the lights come on at dusk bulb by bulb; Christmas Eve's star, a sleigh's tracks, presents; the moon's phase); keys R, A, L, P, N, U (§10.48) |
-| `aurora-cabin` | cabin-logic.js, cabin-art.js, cabin-animals.js, aurora-cabin.js (and Lone Tree's lone-logic.js, lone-art.js, lone-animals.js) | ~3k lines | Interactive (tap the chimney, the cabin, the lit spruce, the sky); a lone log cabin in deep snow by a frozen lake under the northern lights, painted in Lone Tree's plates (the lamps' pools through the panes on the snow, the decorations' light, the aurora's green on sky-facing snow); round logs with saddle-notched corners, a steep snow-loaded roof with icicles, a stone chimney whose smoke drifts and catches the light, a porch, a woodpile; a faint, pale green aurora of slowly folding curtains whose strength is set by the date, reflected in the ice, never pink; forested far ranges and a spruce-footed ridge; configurable decorations (in season by default); reindeer crossing by the lake, a mousing fox, a raccoon at the window, a red squirrel; follows `host.now()` (a snowy day, the blue hour, night; lamps at dusk; Christmas Eve's candles, Christmas Day's presents and roof tracks; the moon's phase); keys A, R, S, L, D, N, I (§10.53) |
+| `aurora-cabin` | cabin-logic.js, cabin-art.js, cabin-animals.js, cabin-aurora.js, aurora-cabin.js (and Lone Tree's lone-logic.js, lone-art.js, lone-animals.js) | ~3k lines | Interactive (tap the chimney, the cabin, the lit spruce, the sky); a lone log cabin in deep snow by a frozen lake under the northern lights, painted in Lone Tree's plates (the lamps' pools through the panes on the snow, the decorations' light, the aurora's green on sky-facing snow); round logs with saddle-notched corners, a steep snow-loaded roof with icicles, a stone chimney whose smoke drifts and catches the light, a porch, a woodpile; a restrained, pale green aurora of rayed curtains drawn every frame in WebGL (2D without it), folds and brightenings travelling along them as in real-time footage, its strength set by the date, reflected in the ice, never pink; forested far ranges and a spruce-footed ridge; configurable decorations (in season by default); reindeer crossing by the lake, a mousing fox, a raccoon at the window, a red squirrel; follows `host.now()` (a snowy day, the blue hour, night; lamps at dusk; Christmas Eve's candles, Christmas Day's presents and roof tracks; the moon's phase); keys A, R, S, L, D, N, I (§10.53) |
 | `small-christmas` | small-christmas-logic.js, small-christmas-art.js, small-christmas.js | ~800 lines | Interactive (tap the tree, the train, the floor); pixel art at its own resolution, scaled up pixelated; palettes, blink patterns, the train's oval and the hops (`SmallXmasLogic`), unit-tested; follows `host.now()` (the sleigh on Christmas Eve, presents on Christmas Day); keys T, M, L, S |
 | `christmas-village` | village-logic.js, village-plates.js, village-art.js, village-buildings.js, village-bake.js, village-looks.js, village-cast.js, christmas-village.js (and Harvest's harvest-sky.js) | ~4.2k lines | Interactive (tap a house, a lamp, a skater, the grand tree, the snowman, a cat, a squirrel, the deer, the bears, the cardinal, the night sky); a New England town (Evergreen Hollow) from the hill above the pond, in metres, as about 325,000 brush strokes laid once and lit by canvas arithmetic: the sky's light, two key lights, and a patch of light for every lamp and every floor of windows; the camera, the hour's light, the layout for three shapes of screen, the sledding hill and its sleds, and the plates' arithmetic (`VillageLogic`), unit-tested; drawn four ways from the same plates (*Drawn As*: painted, toy bricks, storybook, picture-book; `village-looks.js`), each lit the same; follows `host.now()` (the real sun and moon, the meetinghouse clock, the lamplighter at dusk, Christmas Eve) (§10.41, §10.41.8) |
 | `torchlight` | torch-logic.js, torch-art.js, torch-cast.js, torchlight.js (and Christmas Village's village-logic.js, village-plates.js, village-art.js, village-bake.js; Harvest's harvest-sky.js) | ~2.5k lines | Interactive (tap the hut or the mountain to send the torches down, a window to light it, a cat, the St Bernard, the night sky for a rocket); an alpine valley at nightfall painted by §10.41's method: far peaks that take the alpenglow, a ski mountain painted cell by cell (a massif's skyline, ribs, rock bands and couloirs, a tree line with glades, a torch run, a red and a blue cut through the forest, groomed), a summit station and cross, a chairlift, the inn at the foot with its parlour window and balconies, chalets, a chapel with an onion dome and a clock that keeps the real time; a procession of skiers with flaming torches snaking down, every torch lighting the snow it passes, planted at the bottom in a heart (or a ring, a star, a guard of honour); the camera, the layout for three shapes of screen, the track, the procession and its tumbles, the figures, the year and the calendar (`TorchLogic`), unit-tested; follows `host.now()` (the real sun and moon, the season for the tree and the candles, and New Year's Eve, when the grand descent spells the new year on the mountain at midnight and the fireworks go up) (§10.42) |
@@ -926,7 +926,7 @@ and the commits.
 | frost | `glints` (medium) | Three canvases: the room and frost (redrawn ten times a second at most, six on a slow tier), the frame (baked once) and the snow (every frame, only while it's snowing, else idleUntil the next tenth); the room's blur, the bokeh discs and the frost's backlit colour baked per resize; frost accumulates on a mask (new ice only) and is re-tinted through it when it changes; tips capped at 9,000 × density; a render-scale change keeps the frost, rescaled; snow × density |
 | bokeh-christmas | `foreground` (medium) | One canvas: the background (the night's gradient, a vague dark shape of the place, the lights' haze, a vignette) baked per scene, size and palette, at a quarter size then blurred up once; a frame is one copy of it and a `drawImage` per lit bulb from sprites baked per colour, size bucket (×1.18 steps, capped at 164 device px and scaled up past it), fringe side and cat's-eye step (round discs one sprite turned to face the centre, shaped ones twelve directions), missing ones stood in for by the nearest baked size and baked from a queue 2 ms a frame; crowding dims bulbs whose discs pile up (worked out once per scene); bulbs × density, eased in and out over 1.5 s; snow, drops or bubbles × density, entering and leaving at the edges; discs composited with `screen` (a soft shoulder) and a baked grain tile filled over the frame; steady, on a tripod and between Almosts it sends no frames (idleUntil the next pull, scene or minute). 2.3% busy on Low, 3.6% on Medium, 7.5% on High at 4× throttle (§10.47) |
 | lone-tree | `glints` (medium) | Four depth layers painted once per layout (underpainting on frame one, brushwork in slices of about 300/fps ms, the tree's layer first), at a size capped by tier (0.8, 1.4, 2.6 megapixels), each in an ambient and a warm plate baked at three or four blur steps stored small; composited into a back and a front canvas only when the focus, the light's level, the scroll or the bake moves; a frame is two blits, the glints, the bulbs (a `BokehOptics` disc each, a glow while sharp) and the snow (× density, spawn rate too), and a visitor's strip when one is about (its sprite, masked, blurred by shrinking); still, steady and with no snow it sends no frames. 7.6% busy on Low, 16.3% on Medium, 22.3% on High at 4× throttle; a visitor (on the slope about 40% of the time at the default *Often*) adds 3 to 11 points: 13.7%, 23.9%, 36.9% with a bear walking (§10.48) |
-| aurora-cabin | — | Four depth layers painted once per layout in Lone Tree's plates (amb, warm, deco and a quarter-size aurora-light plate; underpainting on frame one, brushwork in slices of about 300/fps ms, land first), at a size capped by tier (0.8, 1.4, 2.6 megapixels); composited into three canvases only when a light's level or the scroll moves; a frame is three blits, the aurora (a canvas 22%, 32% or 45% of the width, redrawn at most 12 times a second from baked strip, veil and under-glow sprites) and its reflection, foreground glints, the window glows, bulbs, smoke puffs and snow (× density), and a visitor's masked sprite when one is about. 7.8% busy on Low, 12.7% on Medium, 16.7% on High at 4× throttle at night with the aurora up (§10.53) |
+| aurora-cabin | — | Four depth layers painted once per layout in Lone Tree's plates (amb, warm, deco and a quarter-size aurora-light plate; underpainting on frame one, brushwork in slices of about 300/fps ms, land first), at a size capped by tier (0.8, 1.4, 2.6 megapixels); composited into three canvases only when a light's level or the scroll moves; a frame is three blits, the aurora (every frame: three ribbons of 110, 150 or 200 columns in WebGL, the rays per pixel, on a canvas 40%, 55% or 75% of the width × the DPR to 1.5, at least 300 px; without WebGL baked strips on a canvas 22%, 32% or 45% of the width) and its reflection, foreground glints, the window glows, bulbs, smoke puffs and snow (× density), and a visitor's masked sprite when one is about. 6.2% busy on Low, 10.9% on Medium, 21.0% on High at 4× throttle at night with the aurora up (§10.53) |
 | small-christmas | — | The canvas is the picture's own pixels (a few hundred across), scaled up by CSS with `image-rendering: pixelated`, so a frame is tiny; 12 fps by default (a setting), idleUntil between frames, and a frame the stage sends early (a wake for input, settings or quality) waits for its time; sky, moon and snow floor one baked layer; every sprite baked per palette; scanlines a baked overlay canvas; snow × density |
 | harvest | `mist`, `beams` (medium) | Land is one baked layer per resize; trees, leaves, apples, geese and clouds are baked sprites; the world is washed once per frame with the hour's light; leaves, apples, smoke, sparks and flocks × density; squirrels × (0.5 + 0.5 density) |
 | christmas-village | `reflections`, `moving-lights`, `aurora` (medium) | The picture is brush strokes baked once per layout into plates (in slices of a third of a frame, shown as it goes); the hour is about a dozen canvas blends when its colour has moved, most at half size, and only a patch's rectangle when a window or lamp changes; a frame is one blit, the cast (a dozen dabs each, lit in JavaScript a few times a second, the lit picture put back over whoever is behind something), smoke sprites, a few bulbs and the snow as two paths. The picture's size is capped by tier (0.8, 1.4, 2.5 megapixels) and a change of render scale repaints nothing. 8.6% busy on Low, 17.3% on Medium, 33.3% on High at 4× throttle, the bake included; the other looks are baked from the same plates without a brush, and cost about the same a frame (bricks 11.1/14.9/29.9%, picture-book, the dearest, 11.5/18.1/38.2%: its line round the cast is a second stroke of every shape) (§10.41, §10.41.8) |
@@ -9801,6 +9801,10 @@ Owner, on review (2026-12-08): the aurora "looks like green lightning",
 make it subtle and realistic; the day's snow is hard to see; the far
 mountains are boring; some birch twigs float free of the tree. All four
 fixed (below).
+Owner, on review (2026-12-08, second pass): "be more accurate to a real
+aurora. Do your research. It's better now, but still seems too jerky and
+not fluid." The jerk was two bugs, and the aurora is now drawn every frame
+as ribbons from what real-time footage and the literature say (§10.53.7).
 
 **Rules it keeps.** Realistic means painted and lit, never flat vector
 (Lone Tree's plates and brush, §10.48.2). No pink or magenta anywhere: the
@@ -9815,7 +9819,8 @@ below).
 **Files.** `cabin-logic.js` (pure: camera, ground, cabin frame, openings,
 the windows' pools, layout, decorations, the aurora, smoke), `cabin-art.js`
 (the painting), `cabin-animals.js` (the visitors, on Lone Tree's
-`lone-animals.js`), `aurora-cabin.js` (the manager). It loads Lone Tree's
+`lone-animals.js`), `cabin-aurora.js` (the aurora's WebGL ribbons),
+`aurora-cabin.js` (the manager). It loads Lone Tree's
 `lone-logic.js`, `lone-art.js` and `lone-animals.js` and uses their brush,
 plates, `paintFir`, `farFir`, `moonDisc`, glows and animal rigs; Lone Tree
 exports those (`makeLayer`, `both`, `firShapes`, `paintFir`, `farFir`,
@@ -9897,8 +9902,8 @@ with `K.scale` in the bear's pose) that Lone Tree never sets.
   the decorations' or the aurora's level or the scroll moves: amb, then the
   warm plate × the lamps' level, the deco plate × its level and the sky plate
   tinted green × the aurora's activity, added.
-- **A frame:** the sky; the aurora (a canvas a quarter to half the screen's
-  width, redrawn at most 12 times a second from baked strip sprites, added)
+- **A frame:** the sky; the aurora (drawn every frame at the frame's own
+  time, in WebGL onto a canvas 40% to 75% of the screen's width, added)
   and its reflection in the ice (flipped about the horizon, clipped below
   the lake's top, half strength); the land; reindeer and their prints; the
   windows' glow, flickering with the fire; the candles, the lantern, the
@@ -9909,29 +9914,52 @@ with `K.scale` in the bear's pose) that Lone Tree never sets.
   core and a faint grey rim, drawn a touch long as falling flakes look, so
   they read on the bright sky and the bright snow alike; the nearest are big
   soft discs out of focus).
-- **The aurora** (`cabin-logic.js`), as a photo of a faint display looks,
-  not neon. Each night (noon to noon) has its own strength from the date
-  (quiet, lively, strong, a storm; a Kp-like index for the report), × an
-  hour curve that peaks before midnight, × a slow swell over minutes, + now
-  and then a substorm's brightening (a few minutes, eased in and out), + a
-  surge from a tap or A. Three curtains, far to near, low over the far
-  peaks, each a continuous sheet: its lower border arcs across the sky with
-  festoons and a slow swing; folds travel along it over minutes; it
-  breathes over tens of seconds (each its own 24–54 s); fine rays in
-  bundles (a warped noise, so never a regular hatching) shade it gently and
-  set how high it reaches, and a fold turned edge-on is a little brighter
-  (at most 2×). Colour from the hem up: a pale grey-green near the hem
-  (≈557.7 nm as a camera sees a faint display), fading through a cooler
-  teal over a tall height, the faintest violet-blue at the very top only on
-  strong nights; the hem is the brightest part, a soft-sharp edge, with a
-  faint glow thrown down into the dark sky under it. Brightness saturates
-  (a quiet glow most of the time; a storm or a surge is brighter but never
-  blazes), it is added over the sky so the stars show through, and nothing
-  flickers or flashes. Drawn from baked strips (each overlapping its
-  neighbours, so there's no comb at the strips' spacing) over a soft, wider
-  veil every few strips. A narrow (portrait) screen sees the middle of the
-  display rather than all of it squeezed in. Faint at the blue hour, none
-  by day. Its light on the snow is a desaturated green, gentler than before.
+- **The aurora** (`cabin-logic.js`, `cabin-aurora.js`), as real-time
+  footage of a display looks, not neon and not time-lapse. Each night (noon
+  to noon) has its own strength from the date (quiet, lively, strong, a
+  storm; a Kp-like index for the report), × an hour curve that peaks before
+  midnight, × a slow swell over minutes, + now and then a substorm's
+  brightening (a few minutes, eased in and out), + a surge from a tap or A
+  (it comes up over about a second, never in a frame). Three curtains, far
+  to near, low over the far peaks, each a continuous ribbon whose shape is a
+  smooth function of two small clocks: t (seconds) and m, a motion clock
+  advanced by `auroraPace(act)` × dt (0.35 quiet, about 1.1 at act 1, at
+  most about 1.5; eased over 1.5 s). Every pattern is a smooth noise
+  translated along the curtain by m and morphed slowly by t; the activity
+  only scales amplitudes, never a rate. Along each curtain: folds and the
+  hem's festoons travel at 0.6–1.3% of the display's width per motion
+  second; brightenings run along it at 2.7–6.2%/s (so on an active night
+  a wave crosses the screen in 15–30 s, on a quiet one it creeps); two sets
+  of fine rays slide along it, 50–80 across the display, one with the
+  waves at 0.9–2%/s and a finer one the other way at 0.6 the speed (rays
+  pass one another), changing at a point at about 1 Hz at most; each
+  curtain breathes over 24–54 s. A fold turned edge-on is brighter (its
+  columns crowd: at most 1.8×), where folds double back the sheets add.
+  Rays set how high it reaches; the hem is sharp and the brightest part,
+  ruffled a little with the rays, with a faint glow thrown down into the
+  dark sky under it. Colour from the hem up (`auroraProfile`, as a 256 × 8
+  texture): a pale grey-green near the hem (≈557.7 nm as a camera sees a
+  faint display), fading through a cooler teal over a tall height, the
+  faintest violet-blue at the very top only on strong nights; never pink,
+  never red. Brightness saturates (a quiet glow most of the time; a storm
+  or a surge is brighter but never blazes), it is added over the sky so the
+  stars show through, and nothing flickers or flashes (real flickering, at
+  ~10 Hz in breakups, is left out: it read as "green lightning").
+  **Drawing:** each frame, 110, 150 or 200 columns a curtain by tier from
+  `curtainAt` (x, hem, top, brightness, reach), three rows a column (the
+  under-glow, the hem, the top, leaning a little toward the zenith), as
+  one triangle list a curtain in WebGL 1 (`CabinAurora.Renderer`, additive,
+  sub-pixel, no extensions); the fragment shader adds the rays per pixel
+  (a sine-free hash periodic in 289, so the offsets wrap without a seam)
+  and the colour; the canvas (40%, 55%, 75% of the width × the DPR to 1.5,
+  × 0.6 on a software renderer, never under 300 px) is copied into the
+  aurora's 2D canvas, which the frame draws and mirrors in the ice. A lost
+  context, or none, draws the same ribbons in 2D: a baked strip a column
+  with its alpha from `CabinLogic.rays`, a veil every five, the under-glow
+  every three, on a canvas 22%, 32% or 45% of the width. A narrow
+  (portrait) screen sees the middle of the display rather than all of it
+  squeezed in. Faint at the blue hour, none by day. Its light on the snow
+  is a desaturated green.
 
 #### 10.53.3 Time, decorations, interaction
 
@@ -9988,30 +10016,90 @@ another December wallpaper comes along); until then it isn't in the list.
 
 #### 10.53.6 Cost and tests
 
-- **Cost:** see §4.8's table: at 4× throttle on the phone profile, 7.8% busy
-  on Low, 12.7% on Medium, 16.7% on High at night with the aurora up
-  (`&date=…T22:30`; by day 6.1%, 6.7%, 15.2%). Painting is capped by tier (0.8, 1.4, 2.6
-  megapixels); the aurora canvas is 22%, 32% or 45% of the screen's width;
-  flakes and smoke × density.
-- **Unit tests** (`tools/aurora-cabin.test.mjs`, 10): no pink anywhere; the
+- **Cost:** see §4.8's table: at 4× throttle on the phone profile, 6.2% busy
+  on Low, 10.9% on Medium, 21.0% on High at night with the aurora up
+  (`&date=…T22:30`; before the every-frame aurora 7.8%, 12.7%, 16.7%: the
+  WebGL ribbons cost less on the main thread than the old 12 Hz 2D strips
+  did, and High pays for drawing them 60 times a second; by day 6.1%, 6.7%,
+  15.2%). Painting is capped by tier (0.8, 1.4, 2.6 megapixels); the aurora
+  as above; flakes and smoke × density.
+- **Unit tests** (`tools/aurora-cabin.test.mjs`, 11): no pink anywhere; the
   camera on four screens; the cabin's frame inverts; the pools lie on the
   surface in front of their walls; the layout (deterministic, nothing on the
   ice or in the yard, sorted); decorations by season, level and toggle; one
   aurora a night, a mix over a season, a peak before midnight; the curtains;
-  the smoke at 10 and 120 fps. `tools/aurora-cabin-animals.test.mjs` (11):
+  the curtains move continuously (a frame's change of time and activity
+  moves folds under 0.0015 of the width, the sheet under 0.01; rays change
+  under 6/s at a point at the fastest pace; speeds within what real rays and
+  waves look like from this far, never frozen); the smoke at 10 and 120 fps. `tools/aurora-cabin-animals.test.mjs` (11):
   coats without pink, hours and rates, whole visits at 10 and 60 fps, the
   herd's spacing, no sliding feet, the raccoon's stand, the fox's pounce, the
   squirrel's fours.
 - **Smoke** (`node tools/smoke.mjs aurora-cabin`): the windows warmer than the
   snow at night and the snow cool; the aurora's lit pixels green, none pink;
-  a tap on the cabin puts the lamps out and L lights them; A surges; no
+  the aurora's canvas over 40 frames, in WebGL and in the 2D fallback:
+  every frame changed, none by more than 3× the median change per
+  millisecond (the old 12 Hz redraw left most frames unchanged); a tap on
+  the cabin puts the lamps out and L lights them; A surges; no
   decorations means no bulbs, custom with only the spruce its bulbs alone,
   none in March; the light-up at dusk, remembered; Christmas Eve's candles;
   each visitor in at an edge, never popping in, its path masked, prints, out
   the far side; none with animals off.
 
 **Not done:** no sound; the ridge's woods and the cabin's back are fixed for
-a seed (N repaints); smoke doesn't cast shadows on the roof.
+a seed (N repaints); smoke doesn't cast shadows on the roof; no pulsating
+aurora (the dim patches that blink every 6–10 s after midnight) and no
+corona overhead (the camera looks north at a display far off).
+
+#### 10.53.7 The aurora: research and the jerk (2026-12-08)
+
+**Why it was jerky** (measured with a 60 fps capture of the sky at
+1280 × 800, every draw sampled, 8 × 8 box-averaged luminance):
+
+1. `curtainAt` multiplied noise rates by an activity factor and by the
+   epoch's seconds (`t * 0.012 * k`, `k = 0.6 + 0.4 · min(1, act)`, t ≈
+   1.8 × 10⁹). The activity moves a little every frame (its swell), so the
+   noise's argument jumped by hundreds of cells per redraw: at act 0.56 a
+   1/60 s step moved the folds 0.011 of the width with act moving and
+   0.00001 with it held, a thousand times as much; the rays' brightness 100
+   times. Every redraw re-scrambled the folds and rays: random twitching,
+   not motion. (At act ≥ 1, storms, it froze instead.)
+2. The aurora was redrawn at most 12 times a second: 20% of 60 Hz frames
+   changed (the rest identical), frame-to-frame change CV 2.09, the
+   biggest step 9× the mean.
+
+After (the same capture): every frame changes, CV 0.07, the biggest step
+1.2× the mean; the second difference over the first 0.91 (a lively night)
+and 0.68 (a storm) against 1.93 before (√3 is pure noise). A space-time
+slice of one row shows the old as horizontal bands every five frames and
+the new as smooth diagonal streaks, rays crossing both ways on a storm.
+
+**What real aurora does, and the numbers it drove** (sources in PR #PRNUM):
+
+- *Time-lapse lies.* Most aurora footage is 50–250× faster than life (Phil
+  Hart, comparing real-time video with Moltke's 1899–1901 paintings); the
+  real thing is often a slow glow, and an active display "dramatically
+  fast… every second" (Babak Tafreshi, TWAN); strong displays need 25 fps
+  (Thierry Legault). So: real-time speeds, slow when quiet, a clear
+  difference when active, nothing time-lapse-fast.
+- *Speeds along the arc.* Rays drift east or west at up to ~8–13 km/s
+  (rocket and camera studies), structures along an arc at several km/s
+  near midnight, whole arcs a few hundred m/s; folds 0–5 km/s, small curls
+  to 22 km/s. Seen from a few hundred km, 5–13 km/s is ≈ 1–2.5°/s, 1–3% of
+  a wide view per second: the rays' 0.9–2%/s × pace; brightenings faster.
+- *Rays.* Field-aligned, down to ~5 km wide, ~15 km apart (fifty to eighty
+  across a wide view at that distance), they "merge and split
+  continuously", sometimes pass one another (Hallinan, UAF Geophysical
+  Institute); a sharp lower border, 100+ km tall, fading upward.
+- *Brightness changes smoothly.* Oxygen's 557.7 nm line glows ~0.7 s after
+  it is struck, so rays brighten and fade over tenths of a second; an arc
+  brightening takes ~2 s. Hence nothing faster than ~1 Hz at a point, and
+  no per-frame noise. Flickering (7–13 Hz) and pulsating patches (6–10 s,
+  2–20 s) exist but are left out (above).
+- *Colour by height.* Green 557.7 nm peaks ~100–150 km (mean ~115 km), red
+  630 nm only above ~150–200 km (its 110 s lifetime is quenched lower);
+  dim aurora looks nearly colourless to the eye. Kept: a pale green hem,
+  teal above, no red, no pink lower hem (the owner's rule over physics).
 
 ### 10.21 macOS: live desktop and screen saver (`mac/`, owner idea)
 
