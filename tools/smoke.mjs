@@ -3977,9 +3977,16 @@ const STAGE_CHECKS = {
         // A point on the picture (the painting's own pixels) to where to click on the page.
         const CSS = (x, y) => `(m => { const [kx, ky, tx, ty] = m.fit(), dx = m.canvas.width / m.view.W, dy = m.canvas.height / m.view.H; return { x: (${x} * kx + tx) / dx, y: (${y} * ky + ty) / dy }; })(WP.stage.manager)`;
         const click = async p => { await mouse('mousePressed', p.x, p.y); await mouse('mouseReleased', p.x, p.y); await sleep(250); };
+        // One size and High, as Lone Tree's and Aurora Cabin's colour checks are: the candlelight counted on
+        // the downscaled picture depends on the layout, and Linux's headless window is shorter than a Mac's;
+        // on a slow runner Auto also drops to Low (half the pixels, no reflections).
+        const pinned = check => async () => {
+            await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
+            try { return await check(); } finally { await cdp.send('Emulation.clearDeviceMetricsOverride'); }
+        };
         return [
-            ['an evening on frame one: the lanterns lit, skaters out, the painting finished once; the light warm and never pink; blades scratch the ice; a tap puts a lantern out and lights it again, a tap on the ice sends someone out to it; nothing saved', async () => {
-                if (!await stageWith('ice-lanterns', { configVersion: 1 }, '&seed=7&date=2026-12-20T20:30')) return record('not ready');
+            ['an evening on frame one: the lanterns lit, skaters out, the painting finished once; the light warm and never pink; blades scratch the ice; a tap puts a lantern out and lights it again, a tap on the ice sends someone out to it; nothing saved', pinned(async () => {
+                if (!await stageWith('ice-lanterns', { configVersion: 1 }, '&seed=7&tier=high&date=2026-12-20T20:30')) return record('not ready');
                 const first = await evaluate(`(m => { const T = m.scene, d = T.lit.getContext('2d', { willReadFrequently: true }).getImageData(T.pw >> 1, T.ph - 20, 4, 4).data;
                     return { frames: WP.host.frames.count, lit: d[0] + d[1] + d[2], alpha: d[3], skaters: m.cast.skaters.length, flakes: m.flakes.length, lanterns: m.L.lanterns.length, dark: m.light.dark }; })(WP.stage.manager)`);
                 const lit = await evaluate(LIT);
@@ -3988,9 +3995,13 @@ const STAGE_CHECKS = {
                 if (lit.n !== first.lanterns || lit.on < lit.n * 0.9) record(`a dark lake of an evening: ${lit.on} of ${lit.n} lanterns lit`);
                 if (!await waitFor(() => evaluate('WP.stage.manager.scene.done'), 30000)) return record('the painting never finished');
                 await sleep(2500);
-                const hues = await evaluate(HUES);
-                // The moonlit snow is blue; what is warm is candlelight, and none of it may lean to rose.
-                if (!(hues.warm * hues.n > 60) || hues.pink > hues.warm * 0.1) record(`the light is not candlelight: ${JSON.stringify(hues)}`);
+                // The moonlit snow is blue; what is warm is candlelight, and none of it may lean to rose. Six looks
+                // over two seconds: a skater or a flurry crossing the near flames, and their flicker, swing one
+                // look's count. The warmest must clear the bar, and no look may lean to rose.
+                const looks = [];
+                for (let i = 0; i < 6; i++) { if (i) await sleep(400); looks.push(await evaluate(HUES)); }
+                const hues = looks.reduce((a, b) => b.warm * b.n > a.warm * a.n ? b : a);
+                if (!(hues.warm * hues.n > 60) || looks.some(h => h.pink > h.warm * 0.1)) record(`the light is not candlelight: ${JSON.stringify(looks)}`);
                 const scratched = await evaluate(`(m => { const c = m.cast.scratch, d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 10) n++; return n; })(WP.stage.manager)`);
                 if (!(scratched > 50)) record(`no scratches in the ice: ${scratched}`);
                 // A lantern on the near ice: out, and lit again.
@@ -4016,7 +4027,7 @@ const STAGE_CHECKS = {
                 console.log(`    ice-lanterns: ${first.lanterns} lanterns, ${first.skaters} skaters; ${Math.round(hues.warm * hues.n)} candlelit pixels to ${Math.round(hues.pink * hues.n)} rose; ${scratched} scratched pixels`);
                 await shoot('ice-lanterns-evening');
                 return true;
-            }],
+            })],
             ['by day the lanterns stand dark and people skate; at dusk the lamplighter goes round with a taper and lights them one by one', async () => {
                 if (!await stageWith('ice-lanterns', { configVersion: 1 }, '&seed=7&date=2026-12-20T12:30')) return record('not ready by day');
                 await sleep(800);
