@@ -168,6 +168,69 @@ test('the skaters’ bodies: bones keep their lengths through a stride; a blade 
     assert.ok(hi - lo > 0.4 && hi - lo < 0.7 && lifted);
 });
 
+test('leaning into a turn: the hips swing toward the turn, the blades stay down, the bones keep their lengths; a blend between poses lands on both ends', () => {
+    const B = L.BODY, len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    for (const roll of [-0.35, 0.35]) for (let ph = 0; ph < 1; ph += 0.05) {
+        const p = L.pose('skate', ph, { roll }), flat = L.pose('skate', ph);
+        assert.ok(Math.sign(p.head[2] - flat.head[2]) === Math.sign(roll), `roll ${roll} at ${ph}`);
+        assert.ok(p.onIce[0] || p.onIce[1]);
+        for (const i of [0, 1]) {
+            assert.ok(Math.abs(len(p.hips[i], p.knees[i]) - B.thigh) < 0.02 && Math.abs(len(p.knees[i], p.ankles[i]) - B.shin) < 0.02, `roll ${roll}: leg at ${ph}`);
+            assert.deepEqual(p.feet[i], flat.feet[i]);
+        }
+        assert.ok(Math.abs(len(p.pelvis, p.chest) - B.torso) < 1e-9);
+    }
+    const a = L.pose('skate', 0), b = L.pose('stand', 0), mid = L.blend(a, b, 0.5);
+    assert.equal(L.blend(a, b, 0), a); assert.equal(L.blend(a, b, 1), b);
+    assert.ok(Math.abs(mid.pelvis[1] - (a.pelvis[1] + b.pelvis[1]) / 2) < 1e-9);
+});
+
+test('skating: a minute on the ice is all momentum: the heading turns smoothly within a turning circle, speed never jumps, a turnaround is a wide arc, pushes and glides take turns, and nobody flips left and right', () => {
+    const S = L.SKATE, dt = 1 / 60, rnd = seeded(11), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const peak = (S.push + S.boost) / (0.6 * 2 / Math.PI), maxDec = S.mu + S.drag * 64 + S.brake;
+    for (const seed of [1, 2, 3]) {
+        const r = seeded(seed);
+        const s = { x: 0, d: 30, a: 0, speed: 3.5, w: 0, ph: 0, held: false, coast: 0, roll: 0, pk: 1, rest: 0 };
+        // Steering as the cast does it, at its worst: a fresh waypoint every few seconds anywhere
+        // (often behind them), with a burst of random dodges, and the pace cut to nothing for a hush.
+        let wp = { x: 20, d: 30 }, side = Math.sign(Math.cos(s.a)), flips = [], glides = 0, pushes = 0, wasHeld = false;
+        for (let i = 0; i < 60 * 60; i++) {
+            const t = i * dt;
+            if (i % 240 === 0) wp = { x: (r() - 0.5) * 60, d: 10 + r() * 50 };
+            const dodge = (r() - 0.5) * 1.2, pace = t > 40 && t < 50 ? 0 : 4;
+            const before = { a: s.a, speed: s.speed, w: s.w, ph: s.ph };
+            L.glide(s, { want: Math.atan2(wp.d - s.d, wp.x - s.x) + dodge, pace }, dt, rnd);
+            const da = Math.abs(wrap(s.a - before.a));
+            assert.ok(da <= S.rate * dt + 1e-9, `turned ${da / dt} rad/s at ${t.toFixed(2)}`);
+            if (before.speed > 1) assert.ok(da <= dt * Math.max(0.9, before.speed) / S.radius + 1e-9, `inside the turning circle at ${t.toFixed(2)}`);
+            // The turn rate itself eases: no kink in the line.
+            assert.ok(Math.abs(s.w - before.w) <= 2 * S.rate * (1 - Math.exp(-dt / S.ease)) + 1e-9, `the turn kinked at ${t.toFixed(2)}`);
+            assert.ok(Math.abs(s.speed - before.speed) <= (peak + maxDec) * dt + 1e-9, `speed jumped at ${t.toFixed(2)}`);
+            assert.ok(s.speed >= 0 && s.speed < 7);
+            if (s.held && wasHeld) assert.equal(s.ph, before.ph, 'the stride holds still on a glide');
+            if (s.held && !wasHeld) { glides++; assert.ok(Math.abs(s.ph * 2 - Math.round(s.ph * 2)) < 1e-9, 'a glide starts with the feet together'); }
+            if (!s.held && wasHeld) pushes++;
+            wasHeld = s.held;
+            assert.ok(Math.abs(s.roll) <= 0.35 && Math.sign(s.roll) === Math.sign(s.w) || s.roll === 0);
+            // Left or right on the screen, with a margin: no flip-flopping.
+            const c = Math.cos(s.a), now = c > 0.3 ? 1 : c < -0.3 ? -1 : side;
+            if (now !== side) { flips.push(t); side = now; }
+        }
+        for (let i = 1; i < flips.length; i++) assert.ok(flips[i] - flips[i - 1] > 1.5, `seed ${seed}: flipped back after ${(flips[i] - flips[i - 1]).toFixed(2)} s`);
+        assert.ok(glides >= 4 && pushes >= 3, `seed ${seed}: ${glides} glides, ${pushes} returns to pushing`);
+        assert.ok(s.speed > 2.5, 'back up to pace after the hush');
+    }
+    // The hush: everyone coasts to a stand, and stands.
+    const h = { x: 0, d: 30, a: 0, speed: 4, w: 0, ph: 0.3, held: false, coast: 0, roll: 0, pk: 1, rest: 0 };
+    for (let i = 0; i < 60 * 20; i++) L.glide(h, { want: 0, pace: 0 }, dt, rnd);
+    assert.ok(h.speed === 0 && h.held && h.rest > 0.95, JSON.stringify(h));
+    // A turnaround (the way they want to go suddenly behind them): a loop at least a turning circle wide.
+    const u = { x: 0, d: 30, a: 0, speed: 4, w: 0, ph: 0, held: false, coast: 0, roll: 0, pk: 1, rest: 0 };
+    let wide = 0, n = 0;
+    while (Math.abs(wrap(u.a - Math.PI)) > 0.05 && n++ < 600) { L.glide(u, { want: Math.PI, pace: 4 }, dt, rnd); wide = Math.max(wide, Math.abs(u.d - 30)); }
+    assert.ok(n < 600 && wide > S.radius * 1.8, `turned in ${(n * dt).toFixed(1)} s, ${wide.toFixed(1)} m wide`);
+});
+
 test('no pink: every hue in the rose and magenta band is turned to blue or amber, harder at dusk; blues and ambers are left alone', () => {
     const hsv = (h, s, v) => { const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
     for (const k of [0, 0.5, 1]) for (let h = 0; h < 360; h += 2) for (const s of [0.2, 0.5, 0.9]) {
