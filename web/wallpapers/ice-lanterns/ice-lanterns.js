@@ -1,4 +1,4 @@
-// Ice Lanterns on the Lake (SPEC §10.51): a frozen lake at night, scattered
+// Ice Lanterns on the Lake (SPEC §10.52): a frozen lake at night, scattered
 // with candles set in hand-carved blocks of ice; skaters glide between them
 // and leave scratched trails; at midnight on New Year's Eve the lanterns
 // gutter down in a hush, then relight from the shore outward until the whole

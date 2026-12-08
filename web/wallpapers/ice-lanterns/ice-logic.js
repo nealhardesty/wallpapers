@@ -1,4 +1,4 @@
-// Ice Lanterns on the Lake: the pure logic (SPEC §10.51). No DOM in here, so
+// Ice Lanterns on the Lake: the pure logic (SPEC §10.52). No DOM in here, so
 // tools/ice-lanterns.test.mjs can run it in Node:
 //   - the camera: we stand on the near bank, eyes a few metres over the ice
 //   - the lake: the bank at our feet, the wooded point with its cabin, the
