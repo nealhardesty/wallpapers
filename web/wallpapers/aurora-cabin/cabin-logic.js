@@ -330,61 +330,75 @@ const CabinLogic = (() => {
         const rise = smooth((h - 17) / 3), peak = Math.exp(-Math.pow((h - 23.2) / 1.6, 2)), late = 1 - 0.45 * smooth((h - 27) / 4);
         return clamp((0.45 + 0.35 * rise + 0.55 * peak) * late, 0, 1.2);
     }
-    // The activity now: tonight's strength, the hour, a slow swell and a
-    // surge (0..1, from a tap or A) that brings the curtains up and sets
-    // them folding. t: seconds (the clock, so a reload looks the same).
+    // The activity now: tonight's strength, the hour, a slow swell over a
+    // few minutes, now and then a substorm's brightening (a few minutes,
+    // eased in and out, restrained) and a surge (0..1, from a tap or A)
+    // that brings the curtains up. t: seconds (the clock, so a reload looks
+    // the same).
     function auroraActivity(night, hour, t, surge = 0) {
-        const swell = 0.7 + 0.3 * fbm(t / 95, 3.1, 2) * 2 - 0.3 + 0.25 * Math.max(0, fbm(t / 37, 8.7, 2) - 0.5);
-        return clamp(night.strength * auroraHour(hour) * swell + surge * 0.9, 0, 1.6);
+        const swell = 0.55 + 0.35 * fbm(t / 95, 3.1, 2), substorm = 0.45 * smooth((fbm(t / 260, 8.7, 2) - 0.58) / 0.14);
+        return clamp(night.strength * auroraHour(hour) * (swell + substorm) + surge * 0.9, 0, 1.6);
     }
     // The curtains: a few folded sheets, far to near, each its own height,
-    // folds, rays and drift; teal (0..1) mixes its colour from green toward teal.
+    // folds, rays, drift and slow breathing; teal (0..1) mixes its colour
+    // from green toward teal. Low over the hills, as a real display seen
+    // from a long way south of it is: its hem just over the far peaks,
+    // its rays fading out over a tall height above.
     function curtains(seed, n = 3) {
         const R = rng(seed * 7 + 31), list = [];
         for (let i = 0; i < n; i++) {
             const depth = n === 1 ? 0.4 : i / (n - 1);                 // 0 far, 1 near
             list.push({
-                depth, base: mix(0.5, 0.36, depth) + (R() - 0.5) * 0.08, // the lower border, as a share of the sky above the horizon
-                arcC: 0.2 + R() * 0.6, arcA: (0.35 + R() * 0.5) * (R() < 0.5 ? 1 : -0.6), tilt: (R() - 0.5) * 0.3,
-                tall: mix(0.22, 0.42, depth) * (0.85 + R() * 0.3),
-                foldF: 1.6 + R() * 1.8, foldA: 0.08 + R() * 0.07, bowA: (R() - 0.5) * 0.25,
-                drift: (R() < 0.5 ? -1 : 1) * (0.006 + R() * 0.01), phase: R() * 50, seed: R() * 90, rayF: 40 + R() * 30,
-                teal: R() * 0.8, weight: i === 0 ? 0.5 : mix(0.75, 1, depth), span: [-0.2 + R() * 0.45, 0.6 + R() * 0.55],
+                depth, base: mix(0.58, 0.45, depth) + (R() - 0.5) * 0.06, // the lower border, as a share of the sky above the horizon
+                arcC: 0.2 + R() * 0.6, arcA: (0.3 + R() * 0.4) * (R() < 0.5 ? 1 : -0.5), tilt: (R() - 0.5) * 0.2,
+                tall: mix(0.3, 0.44, depth) * (0.85 + R() * 0.3),
+                foldF: 1.2 + R() * 1.4, foldA: 0.045 + R() * 0.045, bowA: (R() - 0.5) * 0.2,
+                drift: (R() < 0.5 ? -1 : 1) * (0.004 + R() * 0.006), phase: R() * 50, seed: R() * 90, rayF: 90 + R() * 60,
+                teal: R() * 0.6, weight: i === 0 ? 0.55 : mix(0.75, 1, depth), span: [-0.2 + R() * 0.45, 0.6 + R() * 0.55],
+                pulse: 24 + R() * 30,                                    // seconds: its slow breathing
             });
         }
         return list;
     }
     // A curtain across the sky at f (0..1 of the width) at time t, activity
     // act: its x (f displaced by the folds), its lower border and top as
-    // shares of the sky above the horizon (0 the horizon, 1 the top), and
-    // its brightness. The lower border arcs across the sky as a ribbon;
-    // the sheet lights in bundles of rays with dark sky between. Where a
-    // fold turns edge-on the sheet crowds into fewer pixels and blazes:
-    // the caller works that out from neighbouring x.
+    // shares of the sky above the horizon (0 the horizon, 1 the top), its
+    // brightness b (the sheet × fine rays) and glow (the sheet alone, for
+    // the soft veil the rays stand in). The sheet is continuous: rays only
+    // shade it, finely and gently, and everything moves slowly (folds
+    // travel along it over minutes, the brightness breathes over tens of
+    // seconds), so nothing flickers. Where a fold turns edge-on the sheet
+    // crowds into fewer pixels and brightens a little: the caller works
+    // that out from neighbouring x.
     function curtainAt(c, f, t, act) {
-        const k = 0.5 + 0.8 * act, u = f * c.foldF + c.phase + t * c.drift;
-        const fold = (fbm(u, c.seed + t * 0.028 * k, 3) - 0.5) * 2;
-        const x = f + fold * c.foldA * (0.6 + 0.8 * act) + c.bowA * (f - 0.5) * (f - 0.5);
-        const rays = fbm(f * c.rayF + c.seed, t * 0.06 * k + c.phase, 2), fine = noise2(f * c.rayF * 2.3, t * 0.11 * k + c.seed);
-        const bundle = smooth((fbm(f * 2.6 + c.seed * 2, t * 0.012, 2) - 0.32) / 0.4);
-        const filament = clamp((0.55 * rays + 0.45 * fine - 0.28) / 0.5);
-        const b = Math.pow(filament, 1.2 + 1.4 * act) * bundle
-            * smooth((f - c.span[0]) / 0.15) * smooth((c.span[1] - f) / 0.15);
-        const festoon = fbm(f * 3.5 + c.seed, t * 0.03, 2) - 0.5;
-        const lo = c.base + c.arcA * 0.6 * (f - c.arcC) * (f - c.arcC) + c.tilt * (f - 0.5) + 0.12 * festoon + 0.1 * Math.sin(f * 4.1 + c.seed + t * 0.004) + 0.025 * (noise2(f * 30 + c.seed, t * 0.05) - 0.5) - act * 0.03;
-        const hi = lo + c.tall * (0.55 + 0.7 * rays) * (0.8 + 0.4 * act);
-        return { x, lo: Math.max(0.03, lo), hi, b: b * c.weight };
+        const a1 = Math.min(1, act), k = 0.6 + 0.4 * a1, u = f * c.foldF + c.phase + t * c.drift;
+        const fold = (fbm(u, c.seed + t * 0.012 * k, 3) - 0.5) * 2;
+        const x = f + fold * c.foldA * (0.7 + 0.5 * a1) + c.bowA * (f - 0.5) * (f - 0.5);
+        // Rays: bundles of fine ones (a warped noise, so they never fall in a regular hatching).
+        const warp = 2.5 * noise2(f * 14 + c.seed, t * 0.004);
+        const cluster = smooth((fbm(f * c.rayF * 0.11 + warp + c.seed, t * 0.009 + c.phase, 2) - 0.32) / 0.42);
+        const fine = 0.55 * noise2(f * c.rayF + warp * 4 + c.seed, t * 0.018 * k + c.phase) + 0.45 * noise2(f * c.rayF * 2.37 + warp * 7 + c.seed * 1.7, t * 0.023 * k);
+        const bundle = 0.3 + 0.7 * smooth((fbm(f * 2.2 + c.seed * 2, t * 0.006, 2) - 0.3) / 0.45);
+        const breathe = 0.8 + 0.2 * Math.sin(t * TAU / c.pulse + c.seed) * (0.5 + 0.5 * fbm(t / 70, c.seed, 2));
+        const sheet = bundle * breathe * smooth((f - c.span[0]) / 0.2) * smooth((c.span[1] - f) / 0.2) * c.weight;
+        // The lower border: an arc across the sky, a slow swing up and down along it, festoons.
+        const festoon = fbm(f * 3 + c.seed, t * 0.012, 2) - 0.5;
+        const lo = c.base + c.arcA * 0.6 * (f - c.arcC) * (f - c.arcC) + c.tilt * (f - 0.5) + 0.16 * festoon + 0.05 * Math.sin(f * 3.3 + c.seed + t * 0.003) + 0.045 * Math.sin(f * 7.1 + c.phase - t * 0.006) - act * 0.02;
+        const hi = lo + c.tall * (0.5 + 0.6 * cluster * (0.6 + 0.4 * fine)) * (0.85 + 0.25 * a1);
+        return { x, lo: Math.max(0.03, lo), hi, b: sheet * (0.3 + 0.7 * cluster * (0.5 + 0.5 * fine)), glow: sheet };
     }
-    // Colours from the lower border up: a near-white green edge, the
-    // oxygen green, teal, a blue-teal top and, on strong nights, a faint
-    // violet-blue fringe. Never the pink lower border: the owner's rule.
+    // Colours from the lower border up: a pale, grey-green hem (oxygen's
+    // 557.7 nm as a camera sees a faint display, not neon), the same green
+    // fading up through a cooler teal and, on strong nights, the faintest
+    // violet-blue at the very top. Never the pink lower border, nor red:
+    // the owner's rule.
     function auroraProfile(teal = 0, act = 0.5) {
-        const g = [[0, [200, 255, 220], 0], [0.012, [205, 255, 222], 1], [0.04, [125, 255, 178], 1], [0.12, [82, 242, 156], 0.68], [0.28, [58, 216, 160], 0.4],
-            [0.5, [48, 186, 182], 0.18], [0.72, [60, 145, 202], 0.07], [0.9, [96, 112, 210], 0.02 + 0.04 * clamp(act - 0.6, 0, 1)], [1, [96, 112, 210], 0]];
-        return g.map(([v, c, a]) => [v, [mix(c[0], c[0] * 0.55, teal * 0.6), c[1], mix(c[2], Math.min(255, c[2] * 1.25 + 20), teal)], a]);
+        const g = [[0, [150, 236, 152], 0], [0.025, [150, 236, 152], 1], [0.08, [122, 222, 130], 0.82], [0.2, [110, 212, 130], 0.52], [0.38, [98, 196, 138], 0.28],
+            [0.6, [90, 172, 154], 0.12], [0.82, [112, 108, 184], 0.02 + 0.05 * clamp(act - 0.7, 0, 1)], [1, [112, 108, 184], 0]];
+        return g.map(([v, c, a]) => [v, [mix(c[0], c[0] * 0.75, teal * 0.6), c[1], mix(c[2], Math.min(255, c[2] * 1.12 + 8), teal)], a]);
     }
     // The aurora's light on the snow (a colour to tint the snow's sky-facing light).
-    const AURORA_LIGHT = [70, 240, 170];
+    const AURORA_LIGHT = [112, 214, 160];
 
     // ---- Smoke -----------------------------------------------------------------------------------
     // A puff of wood smoke from the chimney, in metres from its top: it

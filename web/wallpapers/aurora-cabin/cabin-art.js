@@ -178,10 +178,15 @@ const CabinArt = (() => {
         // The far ranges: snow-covered peaks in the moonlight, two ranks, the
         // farther hazier. Each is modelled from a height field (ridged noise
         // stretched downslope, so gullies and spurs run from the crests),
-        // lit on the faces toward the moon, rock showing where it's steep
-        // high up, the crests catching the light, the feet lost in haze;
-        // painted small and laid in, then brushed with everything else.
-        const ranges = [{ z: 9000, top: 0.3, f: [2.1, 4.7, 10.3], a: [0.5, 0.32, 0.18], hz: 0.55 }, { z: 4200, top: 0.2, f: [2.9, 6.6, 14.1], a: [0.55, 0.3, 0.15], hz: 0.38 }];
+        // lit on the faces toward the moon, the crests and the spurs catching
+        // the light; above the treeline, rock in broken bands across the
+        // steep faces and in the scoured gullies, snowfields smooth in the
+        // high basins; below it, spruce forest, its edge ragged, climbing
+        // higher on the spurs, with the gullies left bare as avalanche paths
+        // and thinning upward to scattered clumps; the feet lost in the air
+        // between the ranges. Painted small and laid in, then brushed with
+        // everything else.
+        const ranges = [{ z: 9000, top: 0.3, f: [2.1, 4.7, 10.3], a: [0.5, 0.32, 0.18], hz: 0.55, tl: 0.24 }, { z: 4200, top: 0.25, f: [2.9, 6.6, 14.1], a: [0.55, 0.3, 0.15], hz: 0.34, tl: 0.2 }];
         const airC = look.cloud ? look.haze : lerp(look.sky[2], look.snowLit, 0.5);
         ctx.skyTop = hY;
         for (const [i, r] of ranges.entries()) {
@@ -191,7 +196,9 @@ const CabinArt = (() => {
             const body = new Path2D(); body.moveTo(x0, bot);
             for (let x = x0; x <= x1 + 3; x += 3) body.lineTo(x, yAt(x));
             body.lineTo(x1, bot); body.closePath();
-            const litC = lerp(lerp(look.snowLit, WHITE, 0.15), airC, r.hz * 0.6), shadeC = lerp(lerp(look.shadow, look.snow, 0.5), airC, 0.3 + r.hz * 0.5), rockC = lerp(scale(look.trunk, 1.4), airC, r.hz * 0.85);
+            const litC = lerp(lerp(look.snowLit, WHITE, 0.15), airC, r.hz * 0.6), shadeC = lerp(lerp(look.shadow, look.snow, 0.5), airC, 0.3 + r.hz * 0.5), rockC = lerp(scale(look.trunk, 1.4), airC, r.hz * (look.cloud ? 0.6 : 0.85));
+            const edgeC = lerp(litC, WHITE, 0.2), creaseC = lerp(shadeC, rockC, 0.4);
+            const forestLit = lerp(lerp(look.greenLit, look.snowLit, 0.18), airC, r.hz * 0.6), forestShade = lerp(lerp(look.green, look.shadow, 0.15), airC, r.hz * 0.55);
             // The height field, painted at half size.
             const k = 0.5, tw = Math.ceil((x1 - x0) * k * L.ps), th = Math.ceil((bot - top) * k * L.ps), tex = canvas(tw, th), tg = tex.getContext('2d'), img = tg.createImageData(tw, th), d8 = img.data;
             const field = (f, d) => 1 - Math.abs(2 * C.fbm(f * 26 + p, d * 2.2 + i * 7, 4) - 1);
@@ -205,12 +212,32 @@ const CabinArt = (() => {
                 lit = smooth(lit);
                 const ridged = field(f, d);
                 let col = lerp(shadeC, litC, lit);
-                // Rock: high, steep, where the gullies are scoured.
-                const rock = d < 0.55 && ridged < 0.3 + 0.15 * Math.abs(face) ? smooth((0.55 - d) / 0.3) * 0.7 : 0;
+                // The treeline: ragged, higher on the spurs, lower in the gullies.
+                const tl = r.tl + 0.1 * (C.fbm(f * 8 + p, i * 3.1, 2) - 0.5) * 2 - 0.12 * (ridged - 0.45);
+                // Snowfields: the high basins hold their snow, smooth and bright.
+                const snowfield = smooth((tl + 0.06 - d) / 0.1) * smooth((0.5 - ridged) / 0.2) * smooth((C.fbm(f * 5 + p * 2, d * 2 + 3 + i, 2) - 0.45) / 0.15);
+                // Rock: high, steep, where the gullies are scoured; and in broken bands across the faces.
+                const steep = clamp(Math.abs(face) + Math.abs(gx) * 0.6, 0, 1);
+                const strata = Math.sin(d * 26 + C.fbm(f * 7 + p, d * 3 + i, 2) * 7);
+                const band = smooth((strata - 0.55) / 0.3) * smooth((tl - d) / 0.12) * smooth((d - 0.03) / 0.05) * (0.35 + 0.65 * steep) * (C.noise2(f * 90 + p, d * 20) > 0.35 ? 1 : 0.3);
+                let rock = d < 0.55 && ridged < 0.3 + 0.15 * Math.abs(face) ? smooth((0.55 - d) / 0.3) * 0.7 : 0;
+                rock = Math.max(rock, band * 0.7) * (1 - snowfield);
                 if (rock) col = lerp(col, rockC, rock * (0.5 + 0.5 * (1 - lit)));
+                if (snowfield) col = lerp(col, edgeC, snowfield * 0.3 * lit);
+                // The spurs: a lit edge on the moon's side, a crease in shade on the other.
+                if (ridged > 0.86 && d < tl + 0.1) col = lerp(col, lit > 0.5 ? edgeC : creaseC, (ridged - 0.86) / 0.14 * 0.4);
+                // Forest below the treeline (stands, the trees taller than wide, snow between), thinning to clumps above it.
+                const stand = C.fbm(f * 70 + p, d * 16 + i * 5, 2);
+                const dens = clamp(smooth((d - tl) / 0.12) * (0.8 + 0.6 * (stand - 0.5)) + 0.45 * smooth((d - tl + 0.12) / 0.1) * smooth((stand - 0.6) / 0.1), 0, 0.95) * (1 - snowfield);
+                if (dens > 0.01) {
+                    if (C.hash((tx >> 1) + i * 7919, Math.floor(ty / 3) + ((tx >> 1) & 1)) < dens) {
+                        col = lerp(forestShade, forestLit, lit * 0.75);
+                        if (C.hash(tx * 3 + 1, ty) < 0.2) col = lerp(col, litC, 0.3);     // snow on the boughs
+                    } else col = lerp(col, shadeC, dens * 0.35);                         // snow in the trees' shade
+                }
                 // Crests catch the light; the feet go into the air.
                 if (d < 0.04 && lit > 0.4) col = lerp(col, WHITE, 0.18 * (1 - d / 0.04) * (1 - r.hz));
-                col = lerp(col, airC, clamp(0.1 + 0.55 * smooth((d - 0.4) / 0.8), 0, 0.7));
+                col = lerp(col, airC, clamp(0.08 + 0.5 * smooth((d - 0.55) / 0.8), 0, 0.6));
                 const o = (ty * tw + tx) * 4;
                 d8[o] = col[0]; d8[o + 1] = col[1]; d8[o + 2] = col[2]; d8[o + 3] = 255;
             }
@@ -273,6 +300,27 @@ const CabinArt = (() => {
             g.beginPath(); g.moveTo(x, y + 2.2); g.lineTo(x + 2, crest(x + 2) + 2.2); g.stroke();
             g.strokeStyle = css(lerp(look.snowLit, WHITE, 0.15), 0.8); g.lineWidth = 1.2;
             g.beginPath(); g.moveTo(x, y + 0.4); g.lineTo(x + 2, crest(x + 2) + 0.4); g.stroke();
+        }
+        // Spruce on its lower slopes: the forest's edge along its foot,
+        // thinning upward in clumps to a few on their own; the crest stays
+        // open. Each lit on the moon's side, snow on its boughs.
+        const RT = rng(lay.seed * 29 + 3), tH = cam.fpx * 7 / zr, trees = [];
+        const fShade = lerp(look.green, look.haze, hzr), fLit = lerp(lerp(look.greenLit, look.snowLit, 0.12), look.haze, hzr), fSnow = lerp(look.snowLit, look.haze, hzr * 0.5);
+        for (let n = 0; n < 3000 && trees.length < 260 * (x1 - x0) / W; n++) {
+            const x = x0 + RT() * (x1 - x0), cy = crest(x); if (cy > foot - 8) continue;
+            const v = RT(), clump = C.fbm(x / W * 14 + lay.seed, 4.4, 2);   // v: 0 at the crest, 1 at the foot
+            if (v < 0.22 || clump < 0.98 - 0.85 * v) continue;
+            const h = tH * (0.35 + 0.65 * v) * (0.6 + RT() * 0.6);
+            trees.push({ x, y: cy + v * (foot - cy) + h * 0.1, h, seed: Math.floor(RT() * 1e9) });
+        }
+        trees.sort((a, b) => a.y - b.y);
+        for (const t of trees) {
+            const w = t.h * 0.36;
+            farFir(g, rng(t.seed), t.x, t.y, t.h, w, css(fShade), css(fSnow, 0.5));
+            g.save(); g.beginPath(); g.rect(ctx.moonSide < 0 ? t.x - w : t.x, t.y - t.h - 2, w, t.h + 4); g.clip();
+            farFir(g, rng(t.seed), t.x, t.y, t.h, w, css(fLit), css(lerp(fSnow, WHITE, 0.1), 0.85));
+            g.restore();
+            farFir(gS, rng(t.seed), t.x, t.y, t.h, w, BLACK, grey(0.45));
         }
         // Its foot fades into the land in front (and the ice shows the sky, not this).
         for (const pg of [g, gS]) { pg.save(); pg.globalCompositeOperation = 'destination-out'; pg.fillStyle = lin(pg, 0, bot - 10, 0, bot, [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,1)']]); pg.fillRect(x0, bot - 10, x1 - x0, 10); pg.restore(); }
@@ -493,10 +541,24 @@ const CabinArt = (() => {
             const n = 2 + Math.floor(R() * 2);
             for (let i = 0; i < n; i++) branch(ex, ey, a + (R() - 0.5) * 1.1 + (depth < 2 ? 0.25 : -0.05), len * (0.55 + R() * 0.2), wd * 0.6, depth - 1);
         };
-        g.strokeStyle = css(lerp(look.trunk, look.haze, haze(look, b.z) * 0.5 + 0.2), 0.6); g.lineCap = 'round';
+        // The leader goes on up from where the white bark ends, thinning to
+        // the tip, so every branch springs from the trunk or the leader and
+        // every twig from its branch: nothing floats.
+        const T0 = 0.72, segs = 8, lt = j => T0 + (1 - T0) * j / segs;
+        g.lineCap = 'round';
+        for (let j = 0; j < segs; j++) {
+            const [xa, ya] = at(lt(j)), [xb, yb] = at(lt(j + 1));
+            g.strokeStyle = css(lerp(scale(look.birch, 0.7), look.trunk, Math.min(1, j / 3)), 0.9);
+            g.lineWidth = Math.max(0.4, w0 * 0.25 * (1 - j / segs * 0.8));
+            g.beginPath(); g.moveTo(xa, ya); g.lineTo(xb, yb); g.stroke();
+            twigs.moveTo(xa, ya); twigs.lineTo(xb, yb);
+        }
+        g.strokeStyle = css(lerp(look.trunk, look.haze, haze(look, b.z) * 0.5 + 0.2), 0.6);
+        // Off the trunk (from its edge, on the branch's side), then off the leader at its joints.
         for (let i = 0; i < 9; i++) {
-            const t = 0.38 + i / 9 * 0.5, [x, y] = at(t), side = i % 2 ? 1 : -1;
-            branch(x, y, -Math.PI / 2 + side * (0.35 + R() * 0.5), hp * (0.1 + R() * 0.06) * (1 - t * 0.4), w0 * 0.3 * (1 - t * 0.6), 3);
+            const onLeader = i >= 6, t = onLeader ? lt(1 + (i - 6) * 2) : 0.38 + i / 6 * (T0 - 0.4), [x, y] = at(t), side = i % 2 ? 1 : -1;
+            const edge = onLeader ? 0 : w0 * (1 - t / T0 * 0.75) * 0.4 * side;
+            branch(x + edge, y, -Math.PI / 2 + side * (0.35 + R() * 0.5), hp * (0.1 + R() * 0.06) * (1 - t * 0.4), w0 * 0.3 * (1 - t * 0.6), 3);
         }
         // Snow in its forks; the base in the snow.
         g.fillStyle = css(look.snowLit, 0.75);
@@ -1011,24 +1073,34 @@ const CabinArt = (() => {
         return c;
     }
     // A strip of aurora: its colour from the lower border (bottom) to the
-    // top, a soft falloff across, baked once per teal mix.
-    function auroraSprite(teal, act) {
-        const w = 16, h = 256, c = canvas(w, h), g = c.getContext('2d');
+    // top, a soft falloff across, baked once per teal mix and strength.
+    // soft: the veil the rays stand in, wider, its hem eased in.
+    function auroraSprite(teal, act, soft = false) {
+        const w = soft ? 32 : 16, h = 256, c = canvas(w, h), g = c.getContext('2d');
         const gr = g.createLinearGradient(0, h, 0, 0);
-        for (const [v, col, a] of C.auroraProfile(teal, act)) gr.addColorStop(v, css(col, clamp(a, 0, 1)));
+        for (const [i, [v, col, a]] of C.auroraProfile(teal, act).entries()) if (!(soft && i === 1)) gr.addColorStop(v, css(col, clamp(a * (soft ? 0.8 : 1), 0, 1)));
         g.fillStyle = gr; g.fillRect(0, 0, w, h);
         g.globalCompositeOperation = 'destination-in';
-        g.fillStyle = lin(g, 0, 0, w, 0, [[0, 'rgba(0,0,0,0)'], [0.5, 'rgba(0,0,0,1)'], [1, 'rgba(0,0,0,0)']]);
+        g.fillStyle = lin(g, 0, 0, w, 0, [[0, 'rgba(0,0,0,0)'], [0.25, 'rgba(0,0,0,0.35)'], [0.5, 'rgba(0,0,0,1)'], [0.75, 'rgba(0,0,0,0.35)'], [1, 'rgba(0,0,0,0)']]);
         g.fillRect(0, 0, w, h);
         return c;
     }
-
-    // The aurora's lower hem: a short bright edge fading up, baked once.
-    // under: the faint glow it throws down into the dark sky beneath it.
-    function hemSprite(under = false) {
-        const w = 16, h = 64, c = canvas(w, h), g = c.getContext('2d');
-        g.fillStyle = under ? lin(g, 0, 0, 0, h, [[0, 'rgba(90,230,160,0.5)'], [0.35, 'rgba(70,200,150,0.15)'], [1, 'rgba(60,180,150,0)']])
-            : lin(g, 0, h, 0, 0, [[0, 'rgba(210,255,225,0)'], [0.06, 'rgba(215,255,228,1)'], [0.3, 'rgba(120,255,175,0.55)'], [1, 'rgba(80,235,160,0)']]);
+    // A snowflake for the day: against a bright sky and bright snow a soft
+    // white glow vanishes, so a day flake is a white core with a faint grey
+    // rim (it reads on the snow as the core reads on the sky); soft: a near
+    // flake out of focus, a bigger, fainter disc with a soft edge.
+    function dayFlake(r, soft = false) {
+        const c = canvas(r * 2, r * 2), g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r);
+        const stops = soft ? [[0, [250, 251, 253], 0.75], [0.55, [244, 246, 250], 0.6], [0.8, [176, 184, 198], 0.25], [1, [176, 184, 198], 0]]
+            : [[0, [255, 255, 255], 1], [0.5, [250, 251, 254], 0.95], [0.7, [150, 158, 174], 0.4], [1, [150, 158, 174], 0]];
+        for (const [v, col, a] of stops) gr.addColorStop(v, css(col, a));
+        g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2);
+        return c;
+    }
+    // The faint light a curtain throws down into the dark sky under its hem, baked once.
+    function underSprite() {
+        const w = 32, h = 64, c = canvas(w, h), g = c.getContext('2d');
+        g.fillStyle = lin(g, 0, 0, 0, h, [[0, 'rgba(122,222,142,0.4)'], [0.35, 'rgba(112,206,146,0.12)'], [1, 'rgba(100,190,150,0)']]);
         g.fillRect(0, 0, w, h);
         g.globalCompositeOperation = 'destination-in';
         g.fillStyle = lin(g, 0, 0, w, 0, [[0, 'rgba(0,0,0,0)'], [0.5, 'rgba(0,0,0,1)'], [1, 'rgba(0,0,0,0)']]);
@@ -1036,5 +1108,5 @@ const CabinArt = (() => {
         return c;
     }
 
-    return { LOOKS, PAN, WIDTHS, underpaint, lanternAt, smokePuff, auroraSprite, hemSprite, haze };
+    return { LOOKS, PAN, WIDTHS, underpaint, lanternAt, smokePuff, auroraSprite, underSprite, dayFlake, haze };
 })();

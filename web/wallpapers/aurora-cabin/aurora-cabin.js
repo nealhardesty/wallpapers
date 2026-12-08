@@ -258,13 +258,15 @@ class AuroraCabinAnimationManager {
         this.flare = LoneArt.starburst(Math.ceil(26 * dpr), [255, 236, 200], 6);
         this.lampGlow = LoneArt.glow(64, CabinLogic.LAMP, 0.1, 0.18);
         this.flame = LoneArt.glow(24, [255, 200, 120], 0.25, 0.2);
-        this.flakeSprite = LoneArt.glow(16, look.flake, 0.3, 0.2);
+        this.flakeSprite = this.scene?.look === 'day' ? CabinArt.dayFlake(16) : LoneArt.glow(16, look.flake, 0.3, 0.2);
+        this.nearFlake = this.scene?.look === 'day' ? CabinArt.dayFlake(24, true) : this.flakeSprite;
         this.sparkSprite = LoneArt.glow(8, [255, 170, 80], 0.3, 0.1);
         // Smoke in three tones: lit by the sky, warmer near the flue, cooler and thinner high up.
         const sm = look.smoke;
         this.puffs = [LoneArt.lerp(sm, [150, 120, 96], 0.35), sm, LoneArt.lerp(sm, look.snow, 0.3)].map((c, i) => CabinArt.smokePuff(48, c, 7 + i));
-        this.auroraSprites = [0, 0.5, 1].map(t => CabinArt.auroraSprite(t, 0.6));
-        this.hem = CabinArt.hemSprite(); this.under = CabinArt.hemSprite(true);
+        // The aurora's strips and veils, per teal mix, on an ordinary night and a strong one (its violet top).
+        this.auroraSprites = [0.6, 1.4].map(a => [0, 0.5, 1].map(t => [CabinArt.auroraSprite(t, a), CabinArt.auroraSprite(t, a, true)]));
+        this.under = CabinArt.underSprite();
     }
     colours() { return (CabinLogic.PALETTES[this.config.lights] || CabinLogic.PALETTES.warm).colours; }
     colourOf(b) { if (b.colour < 0) return '#fff2d6'; const cs = this.colours(); return cs[b.colour % cs.length]; }
@@ -339,8 +341,10 @@ class AuroraCabinAnimationManager {
         return CabinLogic.auroraActivity(night, hour, now.getTime() / 1000, this.surge.k) * this.config.aurora * k;
     }
     // Redraw the curtains into the aurora canvas: strips of light hanging
-    // from the lower border up, each a baked gradient, added; where a fold
-    // turns edge-on the strips crowd and the sheet blazes.
+    // from the lower border up, each a baked gradient, added over a soft
+    // veil. Restrained: a quiet glow most of the time (lvl saturates, so a
+    // storm or a surge is brighter but never blazes), fine rays that only
+    // shade the sheet, and a fold turned edge-on a little brighter.
     drawAurora(act, tSec) {
         const c = this.aur, g = c.getContext('2d'), w = c.width, h = c.height;
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -348,40 +352,41 @@ class AuroraCabinAnimationManager {
         this.stats.aurora++;
         if (act <= 0.01) return;
         g.globalCompositeOperation = 'lighter';
+        const lvl = 0.2 + 0.65 * (1 - Math.exp(-act * 1.4));
         // A broad glow low over the hills, the light of the whole display.
-        const glow = g.createLinearGradient(0, h, 0, h * 0.5);
-        glow.addColorStop(0, `rgba(60,200,150,${Math.min(0.12, 0.05 * act)})`); glow.addColorStop(1, 'rgba(40,140,150,0)');
+        const glow = g.createLinearGradient(0, h, 0, h * 0.4);
+        glow.addColorStop(0, `rgba(110,200,150,${Math.min(0.1, 0.06 * act)})`); glow.addColorStop(1, 'rgba(100,180,150,0)');
         g.fillStyle = glow; g.fillRect(0, 0, w, h);
         const n = Math.max(80, Math.round(w / 1.1)), sk = this.surge, span = CabinLogic.clamp(this.W / (this.H * 1.4), 0.4, 1);
+        const set = this.auroraSprites[act > 1 ? 1 : 0], nominal = w * 1.3 / n;
         for (const cu of this.curtains) {
-            const spr = this.auroraSprites[Math.min(2, Math.round(cu.teal * 2))];
+            const [spr, veil] = set[Math.min(2, Math.round(cu.teal * 2))];
             let prev = null;
             for (let i = 0; i <= n; i++) {
                 // A narrow (portrait) screen sees the middle of the display, not all of it squeezed in.
                 const f = 0.5 + (i / n * 1.3 - 0.65) * span, s = CabinLogic.curtainAt(cu, f, tSec, act);
                 const x = (0.5 + (s.x - 0.5) / span) * w;
-                if (prev) {
-                    const spacing = Math.max(0.5, Math.abs(x - prev.x)), nominal = w * 1.3 / n;
-                    const focus = 1 + 2.2 * sk.local * Math.exp(-Math.pow(((f - 0.5) / span + 0.5 - sk.f) / 0.1, 2));
-                    let a = s.b * Math.min(nominal / spacing, 3.5) * (0.5 + 1.2 * act) * focus;
-                    if (a > 0.004 && x > -8 && x < w + 8) {
-                        const yb = h * (1 - s.lo), yt = h * (1 - Math.min(1.4, s.hi));
-                        const reps = a > 1 ? Math.min(3, Math.ceil(a)) : 1;
-                        // Rays lean in toward the zenith overhead (perspective along the field lines).
-                        const xc = (x + prev.x) / 2, kx = (xc / w - 0.5) * 0.4;
-                        g.setTransform(1, 0, kx, 1, -kx * yb, 0);
-                        g.globalAlpha = Math.min(1, a / reps);
-                        for (let r = 0; r < reps; r++) g.drawImage(spr, xc - spacing * 0.75, yt, spacing * 1.5, yb - yt);
-                        g.setTransform(1, 0, 0, 1, 0, 0);
+                if (prev && x > -12 && x < w + 12) {
+                    const spacing = Math.max(0.5, Math.abs(x - prev.x)), crowd = Math.min(nominal / spacing, 2);
+                    const focus = 1 + 0.6 * sk.local * Math.exp(-Math.pow(((f - 0.5) / span + 0.5 - sk.f) / 0.12, 2));
+                    const yb = h * (1 - s.lo), yt = h * (1 - Math.min(1.4, s.hi)), xc = (x + prev.x) / 2;
+                    // Rays lean in toward the zenith overhead (perspective along the field lines).
+                    const kx = (xc / w - 0.5) * 0.2;
+                    g.setTransform(1, 0, kx, 1, -kx * yb, 0);
+                    // The veil, every few strips, wide and soft.
+                    if (i % 5 === 0 && s.glow > 0.02) {
+                        g.globalAlpha = Math.min(1, s.glow * crowd * lvl * focus * 0.45);
+                        g.drawImage(veil, xc - nominal * 6, yt, nominal * 12, yb - yt + 1);
                     }
-                    // The hem: brighter and steadier than the rays above it.
-                    const hb = Math.pow(Math.max(0, s.b), 0.45) * Math.min(nominal / spacing, 3) * (0.35 + 0.6 * act) * focus;
-                    if (hb > 0.01 && x > -8 && x < w + 8) {
-                        const yb = h * (1 - s.lo), hh = Math.max(3, h * 0.06);
-                        g.globalAlpha = Math.min(1, hb);
-                        g.drawImage(this.hem, (x + prev.x) / 2 - spacing, yb - hh * 0.94, spacing * 2, hh);
-                        g.globalAlpha = Math.min(1, hb * 0.6);
-                        g.drawImage(this.under, (x + prev.x) / 2 - spacing * 1.5, yb - hh * 0.1, spacing * 3, hh * 2.5);
+                    const a = s.b * crowd * lvl * focus;
+                    // Each strip overlaps its neighbours (no comb at the strips' spacing): the rays are the noise's alone.
+                    if (a > 0.006) { g.globalAlpha = Math.min(1, a * 0.5); g.drawImage(spr, xc - spacing * 1.6, yt, spacing * 3.2, yb - yt); }
+                    g.setTransform(1, 0, 0, 1, 0, 0);
+                    // The faint light it throws down into the dark sky under the hem.
+                    if (i % 3 === 0 && s.glow > 0.02) {
+                        const hh = h * 0.16;
+                        g.globalAlpha = Math.min(1, s.glow * lvl * focus * 0.7);
+                        g.drawImage(this.under, xc - nominal * 3, yb - hh * 0.05, nominal * 6, hh);
                     }
                 }
                 prev = { x };
@@ -451,7 +456,7 @@ class AuroraCabinAnimationManager {
     flakeWant() {
         if (this.host.reducedMotion) return 0;
         const area = this.W * this.H / (1280 * 800), snow = Math.min(1, this.config.snow + this.flurry * 0.7);
-        return Math.round(snow * 340 * this.density() * Math.max(0.5, Math.min(1.6, area)));
+        return Math.round(snow * 340 * this.density() * Math.max(0.5, Math.min(1.6, area)) * (this.scene?.look === 'day' ? 1.3 : 1));
     }
     seedFlakes() { this.flakes = []; const n = this.flakeWant(); for (let i = 0; i < n; i++) this.flakes.push(this.flake(true)); }
     flake(anywhere) {
@@ -646,7 +651,7 @@ class AuroraCabinAnimationManager {
         this.last = { house, deco, act, scroll: this.scroll };
         this.dirty = false;
         this.stats.composites++;
-        const dpr = this.dpr, wash = Math.min(1, act * 0.3);
+        const dpr = this.dpr, wash = Math.min(0.6, act * 0.22);
         const put = (g, L, src, name, alpha = 1, box = false) => {
             if (!src || alpha <= 0.002) return;
             const pan = this.pan(name);
@@ -784,10 +789,15 @@ class AuroraCabinAnimationManager {
         // Falling snow, the near flakes big and soft.
         g.globalCompositeOperation = sc.look === 'day' ? 'source-over' : 'screen';
         const fa = look.flakeA;
+        // By day the flakes are a little bigger and opaque at the core, with a
+        // grey rim, so they read on the bright sky and the bright snow alike,
+        // drawn a little long as the eye sees them falling; the nearest are
+        // out of focus.
+        const day = sc.look === 'day', tall = day ? 1.3 : 1;
         for (const f of this.flakes) {
-            const r = Math.max(0.6, 2.4 / Math.pow(f.z, 0.62) * (H / 800)) * (f.z < 3 ? 2.2 : 1), x = f.x - (this.scroll - 0.5) * W * 0.06 / f.z;
-            g.globalAlpha = Math.min(1, f.born * fa * (f.z < 3 ? 0.45 : 1) * (sc.look === 'day' ? 1.1 : 1));
-            g.drawImage(this.flakeSprite, (x - r) * dpr, (f.y - r) * dpr, r * 2 * dpr, r * 2 * dpr);
+            const near = f.z < 3, r = (day ? (1.2 + 4.2 / Math.pow(f.z, 0.62)) * (H / 800) : Math.max(0.6, 2.4 / Math.pow(f.z, 0.62) * (H / 800))) * (near ? (day ? 2.4 : 2.2) : 1), x = f.x - (this.scroll - 0.5) * W * 0.06 / f.z;
+            g.globalAlpha = Math.min(1, f.born * fa * (near ? (day ? 0.75 : 0.45) : 1) * (day ? 1.3 : 1));
+            g.drawImage(near ? this.nearFlake : this.flakeSprite, (x - r) * dpr, (f.y - r * tall) * dpr, r * 2 * dpr, r * 2 * tall * dpr);
         }
         g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     }
