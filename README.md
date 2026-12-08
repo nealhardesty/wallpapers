@@ -123,7 +123,8 @@ and from midnight to 01:00 Ice Lanterns relights the lake from the shore.
 | `?` | All keys, including the current wallpaper's own |
 | `Esc` | Close |
 
-On a touch screen, hold a right-hand corner for the panel; with a mouse, a
+On a touch screen, hold a right-hand corner for the panel (half a second: a
+ring fills under your finger, and holding on longer is fine); with a mouse, a
 gear appears near that corner. The left-hand corners toggle fullscreen. The
 Android live wallpaper leaves its corners to the launcher: its settings are
 in the app.
@@ -234,7 +235,7 @@ Run `make` (that's `make help`) to list every target with its description.
 | Area | Targets |
 |---|---|
 | Run it | `open` (opens `web/index.html`; `PAGE='?w=harvest'`), `serve-http` (:8000; `HOST=0.0.0.0` for the LAN), `serve-https` (:8443, self-signed; `make serve` is the same), `cert` |
-| Check | `lint`, `audit`, `audit-staged`, `audit-history`, `test`, `smoke` (screenshots in `dist/smoke/`), `smoke-clock`, `smoke-live` (against the deployed site), `ci` (everything CI runs) |
+| Check | `lint`, `audit`, `audit-staged`, `audit-history`, `test`, `smoke` (screenshots in `dist/smoke/`), `smoke-clock`, `smoke-player` (the player: panel, keys, corner holds), `smoke-live` (against the deployed site), `ci` (everything CI runs) |
 | Performance | `bench` (every wallpaper, every tier, simulated phone; writes the ⚡ badges), `bench-clock`, `android-bench` (on a real phone), `wayfarer-sight`, `wayfarer-budget` (Wayfarer's triangles a frame, by tier and place) |
 | Generated, committed | `thumbnails`, `screenshots`, `icons`, `world-land`, `world-atlas`, `first-light-data` (First Light's time zones and city lights), `kotoba-data` (Kotoba's JLPT decks), `jellyfin-fixtures` (review the diffs) |
 | Build | `extension`, `site` (GitHub Pages copy), `bing-json`, `docker-build`, `docker-run`, `clean` |
