@@ -10,7 +10,7 @@
 //       id: 'quest-touch',                      // the root's id; its CSS hangs off it
 //       settings: { touchScale, touchPosition, touchSwap },
 //       pad: { press(), move(), set({ left, right, up, down }), release() },
-//       rows: [[button, ...], [button, ...]],   // top row first; button: { name, cls, glyph, label, press() }
+//       rows: [[button, ...], [button, ...]],   // top row first; button: { name, cls, glyph, label, press(), release()? }
 //       isolate: false,                         // true: a pad press never reaches the page (taps, drags, corners)
 //       bottom: 0,                              // CSS px to keep clear below it (Android's gesture bar)
 //   }) → { root, buttons: { name: element }, destroy() }
@@ -104,7 +104,8 @@ const QuestTouch = (() => {
                 el.classList.add('on');
                 b.press();
             });
-            const off = () => el.classList.remove('on');
+            // release() (optional): the finger lifted, for a press held to mean more (a higher jump)
+            const off = () => { if (el.classList.contains('on')) b.release?.(); el.classList.remove('on'); };
             for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, off);
             el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
             parent.appendChild(el);

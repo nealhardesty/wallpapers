@@ -142,6 +142,153 @@ test('critters: walk and turn at edges, hop, fly, float; a pounce from above, a 
     assert.equal(N.foeHit(cactus, top, top.y - 3), 'hit', 'nobody pounces on a cactus');
 });
 
+// The classic feel, on flat ground: a body stepped with the real physics
+const flat = (w = 120, h = 3) => { const W = new N.World(); W.add(N.flatChunk(w, h, 'garden')); return { W, y: (N.ROWS - h) * 8 }; };
+const feel = (key = 'cat') => N.moves(key, HEROES[key].speed);
+const steps = (b, W, M, n, inp) => { for (let i = 0; i < n; i++) N.stepBody(b, typeof inp === 'function' ? inp(i, b) : inp, W, M); return b; };
+// The highest a jump gets above where it started, holding jump for `hold` steps
+const jumpPeak = (W, y, M, hold, v0 = 0) => {
+    const b = N.newBody(40, y); b.vx = v0;
+    let top = y;
+    for (let i = 0; i < 200; i++) { N.stepBody(b, { dir: v0 ? 1 : 0, top: v0 || undefined, jump: i === 0, hold: i < hold }, W, M); top = Math.min(top, b.y); if (i > 2 && b.ground) break; }
+    return y - top;
+};
+
+test('feel: walk and run speeds reached with momentum; a skid to turn; a hop or a leap by how long jump is held; falls capped', () => {
+    const { W, y } = flat(), M = feel();
+    assert.ok(M.runMax > M.run * 1.5, 'running is much faster than walking');
+    // Walking: speeds up over a fraction of a second, never past the walk speed
+    const b = N.newBody(40, y);
+    steps(b, W, M, 6, { dir: 1, top: M.run });
+    assert.ok(b.vx > 0 && b.vx < M.run * 0.8, `an eased start, not instant: ${b.vx}`);
+    steps(b, W, M, 60, { dir: 1, top: M.run });
+    assert.ok(Math.abs(b.vx - M.run) < 0.01, 'up to walking speed and no further');
+    // Running: on up to the run speed
+    steps(b, W, M, 120, { dir: 1, top: M.runMax });
+    assert.ok(Math.abs(b.vx - M.runMax) < 0.01, 'up to running speed');
+    // Letting go: glides to a stop over a little way (momentum)
+    const glide = { ...b, events: null }; let gx = glide.x, n = 0;
+    while (glide.vx > 0.01 && n++ < 300) N.stepBody(glide, { dir: 0 }, W, M);
+    assert.ok(glide.x - gx > 8 && n > 10, `momentum carries it on a little: ${glide.x - gx} px`);
+    // Pushing the other way: a skid, which stops it much sooner than letting go
+    const skid = { ...b, events: null }; gx = skid.x; n = 0;
+    N.stepBody(skid, { dir: -1, top: M.run }, W, M);
+    assert.ok(skid.skid, 'reversing at speed skids');
+    while (skid.vx > 0.01 && n++ < 300) N.stepBody(skid, { dir: -1, top: M.run }, W, M);
+    assert.ok(skid.x - gx < (glide.x - b.x) * 0.7, 'a skid stops it sooner than letting go');
+    // The jump: a tap hops, held it leaps (more than twice as high), from a run higher still
+    const tap = jumpPeak(W, y, M, 1), held = jumpPeak(W, y, M, 999), run = jumpPeak(W, y, M, 999, M.runMax);
+    assert.ok(held > tap * 2, `held ${held} vs tapped ${tap}`);
+    assert.ok(Math.abs(held - M.jump) < 2, `held to the top, the hero's own jump height: ${held} vs ${M.jump}`);
+    assert.ok(run > held + 0.5, `a running jump goes higher: ${run} vs ${held}`);
+    // Falling: faster than rising, to a terminal velocity
+    const fall = N.newBody(40, 0); fall.ground = false;
+    let maxV = 0, k = 0;
+    for (; k < 120; k++) { N.stepBody(fall, { dir: 0 }, W, M); if (fall.ground) break; maxV = Math.max(maxV, fall.vy); }
+    assert.equal(maxV, N.FEEL.terminal, 'falls are capped');
+    // A little steering in the air, not a full turn
+    const air = N.newBody(40, y); air.vx = M.run;
+    N.stepBody(air, { dir: 1, jump: true, top: M.run }, W, M);
+    for (let i = 0; i < 12; i++) N.stepBody(air, { dir: -1, top: M.run }, W, M);
+    assert.ok(air.vx < M.run && air.vx > -M.run * 0.5, `air control slows, can't reverse at once: ${air.vx}`);
+});
+
+test('the stomp: a bounce off a critter\'s head, higher if jump is held', () => {
+    const bounce = held => {
+        const g = game({ hero: 'cat', difficulty: 'normal' });
+        const h = g.hero;
+        // A beetle under a hero falling onto it
+        const f = Object.assign(N.newFoe('beetle', h.x, h.y, 1, 1), { ground: true });
+        g.foes = [f];
+        g.manual.active = true; g.manual.hold = held; g.manual.holdT = 0; g.manual.dir = 0;
+        Object.assign(h, { y: h.y - f.h - 6, vy: 60, ground: false, jumped: true });
+        let top = Infinity, pounced = false;
+        for (let i = 0; i < 120; i++) { g.step(); if (f.dead) pounced = true; if (pounced) top = Math.min(top, h.y); if (pounced && h.ground) break; }
+        assert.ok(pounced, 'pounced on it');
+        return { rise: f.y - f.h - top, combo: h.combo, treats: g.treats };
+    };
+    const tap = bounce(false), held = bounce(true);
+    assert.ok(held.rise > tap.rise * 1.5, `held ${held.rise} vs not ${tap.rise}`);
+    assert.ok(tap.treats >= 1, 'a treat for it');
+});
+
+test('the newer critters: a shell to kick that bowls others over; a hopper, wavy fliers, peekers, a charger, throwers, a dangler', () => {
+    const { W, y } = flat(60);
+    const hero = N.newBody(200, y);
+    // Shelled: pounced, it hides; touched, it's kicked and slides off fast, over and through others
+    const snail = Object.assign(N.newFoe('snail', 100, y, 1, 1), { ground: true });
+    assert.equal(N.pounced(snail), true, 'still about, in its shell');
+    assert.equal(snail.st, 'shell');
+    const foot = N.newBody(103, y);
+    assert.equal(N.foeHit(snail, foot, foot.y), 'kick', 'a resting shell is kicked, not a bump');
+    N.kicked(snail, foot.x, -1);
+    assert.equal(snail.dir, -1); assert.equal(snail.vx, -N.SHELL_V);
+    assert.equal(N.foeHit(snail, foot, foot.y), null, 'it leaves the kicking foot alone a moment');
+    const x0 = snail.x; for (let i = 0; i < 20; i++) N.stepFoe(snail, W, N.STEP, null);
+    assert.ok(x0 - snail.x > 30, 'it slides off fast');
+    // ...and in the game, bowls over the critters in its way, a treat for each
+    const g = game({ hero: 'cat' });
+    const gy = g.hero.y, gx = g.hero.x + 30;
+    const shell = Object.assign(N.newFoe('snail', gx, gy, 1, 1), { ground: true });
+    N.pounced(shell); N.kicked(shell, gx - 10, 1);
+    const pig = Object.assign(N.newFoe('pigeon', gx + 20, gy, 2, -1), { ground: true });
+    g.foes = [shell, pig]; g.manual.active = true; g.manual.dir = 0;
+    const t0 = g.treats;
+    for (let i = 0; i < 30 && !pig.dead; i++) g.step();
+    assert.equal(pig.dead, 'bowled'); assert.ok(g.treats > t0);
+    // Left alone in its shell a while, it walks on
+    const nap = Object.assign(N.newFoe('pillbug', 60, y, 3, 1), { ground: true });
+    N.pounced(nap);
+    for (let i = 0; i < 60 * 8; i++) N.stepFoe(nap, W, N.STEP, null);
+    assert.equal(nap.st, 'walk');
+    // The hopper springs at you
+    const gh = Object.assign(N.newFoe('grasshopper', 150, y, 4, -1), { ground: true });
+    let leapt = false; for (let i = 0; i < 120; i++) { N.stepFoe(gh, W, N.STEP, hero); if (!gh.ground) leapt = true; }
+    assert.ok(leapt && gh.dir === 1, 'it leapt, towards the hero');
+    // A wavy flier: across, bobbing on a wave
+    const df = N.newFoe('dragonfly', 300, y - 20, 5, -1);
+    let lo = Infinity, hi = -Infinity; for (let i = 0; i < 120; i++) { N.stepFoe(df, W, N.STEP, null); lo = Math.min(lo, df.y); hi = Math.max(hi, df.y); }
+    assert.ok(df.x < 280 && hi - lo > 8, `it flew across on a wave: ${df.x}, ${hi - lo}`);
+    // A peeker comes up out of its pot, but never while someone stands right by it
+    const mole = N.newFoe('mole', 80, y, 6);
+    let up = false; for (let i = 0; i < 60 * 5; i++) { N.stepFoe(mole, W, N.STEP, hero); if (mole.out) up = true; }
+    assert.ok(up, 'up out of its burrow');
+    const shy = N.newFoe('mole', 80, y, 6), near = N.newBody(86, y);
+    let rose = false; for (let i = 0; i < 60 * 8; i++) { N.stepFoe(shy, W, N.STEP, near); if (shy.out) rose = true; }
+    assert.ok(!rose, 'not with the hero beside it');
+    // The charger: sees you level with it, winds up, dashes
+    const dog = Object.assign(N.newFoe('terrier', 160, y, 7, 1), { ground: true });
+    const seen = []; for (let i = 0; i < 90; i++) { N.stepFoe(dog, W, N.STEP, hero); seen.push(dog.st); }
+    assert.ok(seen.includes('wind') && seen.includes('dash'), `it wound up and charged: ${[...new Set(seen)]}`);
+    assert.ok(Math.abs(dog.vx) > 60 || dog.st === 'rest');
+    // The thrower lobs something that comes down near you
+    const shots = [], nut = Object.assign(N.newFoe('nutkin', 150, y, 8, -1), { ground: true });
+    for (let i = 0; i < 60 * 3 && !shots.length; i++) N.stepFoe(nut, W, N.STEP, hero, { shots });
+    assert.equal(shots.length, 1); assert.equal(shots[0].k, 'acorn');
+    const s = shots[0]; let landX = null;
+    for (let i = 0; i < 240 && !s.gone; i++) { N.stepShot(s, W, N.STEP); if (N.shotHit(s, hero)) landX = s.x; }
+    assert.ok(landX !== null || Math.abs(s.x - hero.x) < 24, `it came down by the hero: ${s.x}`);
+    // The dangler drops on its thread when you pass under, then climbs back
+    const sp = N.newFoe('spider', 200, y, 9);
+    const states = new Set(); for (let i = 0; i < 60 * 4; i++) { N.stepFoe(sp, W, N.STEP, hero); states.add(sp.st); }
+    assert.ok(states.has('drop') && states.has('climb'), [...states].join());
+    // Snapping flowers and jack-in-the-boxes can't be pounced
+    assert.equal(N.FOES.snapdragon.stomp, false); assert.equal(N.FOES.jackbox.stomp, false);
+});
+
+test('the newer critters come in gradually: none at first on Normal, sooner on Hard, never on Peaceful', () => {
+    const newer = Object.keys(N.FOES).filter(k => N.FOES[k].intro);
+    const B = N.BIOMES.garden, r = N.mulberry(5);
+    const at = level => { const seen = new Set(); for (let i = 0; i < 400; i++) seen.add(N.foeFor(B, r, level)); return seen; };
+    assert.ok(![...at(0)].some(k => newer.includes(k)), 'the first stretch: only the old friends');
+    assert.ok([...at(4)].filter(k => newer.includes(k)).length >= 2, 'later on, the newer ones');
+    assert.equal(game({ difficulty: 'peaceful' }).level, 0);
+    assert.ok(game({ difficulty: 'hard' }).level > game({ difficulty: 'normal' }).level, 'Hard brings them on sooner');
+    // Every biome has some, and each one we drew has its art
+    for (const [k, b] of Object.entries(N.BIOMES)) assert.ok(b.foes.length >= 2, k);
+    for (const k of newer) assert.ok(N.FOES[k].art, k);
+});
+
 test('the journey: home to Pixel Quest\'s lands and round, each biome blending out of the last; naps end the stretches', () => {
     const sched = { journey: N.journeyFor(5), bi: 0, stretch: 0, k: 0, prevBiome: null, route: 'journey', setAt: 1 };
     const r = N.mulberry(3), specs = [];
