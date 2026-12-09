@@ -132,9 +132,38 @@ test('the curtains: deterministic, in the sky, moving slowly', () => {
     const cs = C.curtains(7), again = C.curtains(7);
     assert.deepEqual(cs, again);
     for (const c of cs) for (let f = 0; f <= 1; f += 0.05) {
-        const s = C.curtainAt(c, f, 1000, 0.6), s2 = C.curtainAt(c, f, 1000.1, 0.6);
-        assert.ok(s.lo > 0 && s.hi > s.lo && s.b >= 0 && s.b <= 1.01, JSON.stringify(s));
+        const s = C.curtainAt(c, f, 300, 300, 0.6), s2 = C.curtainAt(c, f, 300.1, 300.1, 0.6);
+        assert.ok(s.lo > 0 && s.hi > s.lo && s.sheet >= 0 && s.sheet <= 1.01 && s.cluster >= 0 && s.cluster <= 1, JSON.stringify(s));
         assert.ok(Math.abs(s.x - s2.x) < 0.01, 'a tenth of a second moves it little');
+    }
+});
+
+// The jerk Aurora Cabin had (SPEC §10.53.2): a rate × act × the epoch's
+// seconds, so the faintest change of activity re-scrambled the folds and
+// rays. Now act only scales amplitudes: a frame's worth of change in act and
+// time moves the curtain about as little as time alone.
+test('the curtains move continuously: a frame later is a hair away, whatever the activity does', () => {
+    const fieldAt = (c, m, t, act) => Array.from({ length: 101 }, (_, i) => C.curtainAt(c, i / 100, m, t, act));
+    const gap = (a, b, k) => Math.max(...a.map((p, i) => Math.abs(p[k] - b[i][k])));
+    for (const c of C.curtains(7)) {
+        const pace = C.auroraPace(0.6), dt = 1 / 60;
+        const A = fieldAt(c, 200, 200, 0.6), B = fieldAt(c, 200 + dt * pace, 200 + dt, 0.6004);
+        assert.ok(gap(A, B, 'x') < 0.0015, `folds jump ${gap(A, B, 'x')}`);
+        assert.ok(gap(A, B, 'sheet') < 0.01 && gap(A, B, 'lo') < 0.002, `brightness or hem jumps: ${gap(A, B, 'sheet')}, ${gap(A, B, 'lo')}`);
+        // The rays at a point change at about 1 Hz at most (the green line's 0.7 s glow), even running fast.
+        const fast = C.auroraPace(1.6);
+        let worst = 0;
+        for (let i = 0; i <= 200; i++) {
+            const f = i / 200, r0 = C.rays(c, f, C.rayPhases(c, 50, 50)), r1 = C.rays(c, f, C.rayPhases(c, 50 + dt * fast, 50 + dt));
+            worst = Math.max(worst, Math.abs(r1 - r0) / dt);
+        }
+        assert.ok(worst < 6, `a ray brightens at ${worst.toFixed(2)}/s at most`);
+    }
+    // Quiet arcs drift; an active display runs (folds and rays travel along it), within reason.
+    assert.ok(C.auroraPace(0.2) < 0.45 && C.auroraPace(1) > 0.9 && C.auroraPace(1.6) < 1.8);
+    for (const c of C.curtains(7)) {
+        assert.ok(c.ray * C.auroraPace(1.6) < 0.04 && c.wave * C.auroraPace(1.6) < 0.1, 'never faster than real rays and waves can look from this far');
+        assert.ok(c.fold * C.auroraPace(0.3) > 0.001, 'never frozen');
     }
 });
 
