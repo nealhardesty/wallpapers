@@ -767,7 +767,7 @@ class NineLivesRunAnimationManager {
         else if (h.act === 'watch' || h.act === 'moon') img = set.up[0];
         else if (h.act === 'sniff' || h.act === 'peer') img = set[h.face < 0 ? 'left' : 'right'][0];
         else if (h.act === 'look') img = Math.floor(t * 0.8) % 2 ? set.up[0] : set.down[0];
-        else if (moving) img = set[h.face < 0 ? 'left' : 'right'][Math.floor(h.x / 5) % 2];
+        else if (moving) img = set[h.face < 0 ? 'left' : 'right'][Math.floor(h.x / 5) & 1];
         else img = set.down[0];
         // A skid: kicking up dust at the heels
         if (h.skid && h.ground) { const fx = hx + Math.sign(h.vx) * 4, k = Math.floor(t * 15) % 3; this.px('#e8dcc0', fx - k, hy - 2 - (k & 1), 2, 2); this.px('#fcfcfc', fx + k + 1, hy - 1, 1, 1); }
@@ -936,7 +936,7 @@ class NineLivesRunAnimationManager {
                 }
             }
             if (layer === 'front') {
-                if (c.k === 'butterfly') { const img = this.bank.spr(c.blue ? 'butterfly2' : 'butterfly', Math.floor(t * 8 + c.home) % 2); g.drawImage(img, x - 3, y - 2); }
+                if (c.k === 'butterfly') { const img = this.bank.spr(c.blue ? 'butterfly2' : 'butterfly', Math.floor(t * 8 + c.home) & 1); g.drawImage(img, x - 3, y - 2); }
                 else if (c.k === 'bat') { const f = Math.floor(t * 8) % 2; this.px('#2c1c3c', x, y, 3, 2); this.px('#2c1c3c', x - 2, y - f, 2, 1); this.px('#2c1c3c', x + 3, y - f, 2, 1); }
             }
         }
