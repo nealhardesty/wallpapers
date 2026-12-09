@@ -28,7 +28,7 @@ Each zip has a `.sha256` beside it.
 | **Any phone** | [Hosted copy](https://nealhardesty.github.io/wallpapers/) | Browser menu → *Add to Home screen*. Opens full screen |
 | **Chrome new tab** | `wallpapers-extension-<version>.zip` from [Releases](https://github.com/nealhardesty/wallpapers/releases/latest) | Unzip, then **Load unpacked** (below) |
 | **Android live wallpaper** | `wallpapers-<version>.apk` from [Releases](https://github.com/nealhardesty/wallpapers/releases/latest) | Sideload it, open **Wallpapers**, **Set as wallpaper** |
-| **macOS 14+ desktop and screen saver** | `wallpapers-mac-<version>.zip` from [Releases](https://github.com/nealhardesty/wallpapers/releases/latest) | Unzip, move `Wallpapers.app` to `~/Applications`, first open via right-click → **Open** |
+| **macOS 14+ desktop and screen saver** | `wallpapers-mac-<version>.zip` from [Releases](https://github.com/nealhardesty/wallpapers/releases/latest) | Unzip, move `Wallpapers.app` to `~/Applications`, open it (signed and notarized) |
 | **Windows 11 desktop and screen saver** | `wallpapers-windows-<version>.zip` from [Releases](https://github.com/nealhardesty/wallpapers/releases/latest) | Unzip, run `Wallpapers.exe`, choose **Install** or **Just Run** |
 | **Self-hosted** | A clone | `make docker-build && make docker-run`, then http://localhost:8000 |
 
@@ -79,9 +79,13 @@ pauses when covered and runs at Medium, 30 fps at most. More in SPEC §6.
 <details>
 <summary><b>macOS</b></summary>
 
-The app isn't notarized, so macOS blocks it the first time: right-click →
-**Open**, or `xattr -dr com.apple.quarantine ~/Applications/Wallpapers.app`.
-Or build it yourself: `make mac-run` / `make mac-install`. The wallpaper sits
+The release is signed with a Developer ID and notarized by Apple, so it opens
+with no warning. Or build it yourself: `make mac-run` / `make mac-install`
+(ad-hoc signed, which your own Mac trusts; `MAC_SIGN=auto make mac-install`
+signs with your own Developer ID if the login keychain has one). An ad-hoc
+build copied from elsewhere is blocked the first time: try to open it, then
+System Settings → Privacy & Security → **Open Anyway**, or
+`xattr -dr com.apple.quarantine ~/Applications/Wallpapers.app`. The wallpaper sits
 behind your icons on every display; the menu bar item picks a wallpaper,
 pauses, opens **Settings** and sets open-at-login. For the screen saver: menu
 bar item → **Screen Saver → Install Screen Saver…**, then pick **Wallpapers**
@@ -268,9 +272,13 @@ then point the wallpaper at `localhost:8096`. For a phone,
    extension zip, the universal Mac zip and the Windows zip, each with a
    `.sha256`. If the Mac build or the Windows self-test fails, the release
    goes out without it and the run warns.
-4. `gh workflow run ci.yml --ref <branch>` tries the Mac build without
-   publishing; every CI run uploads the Windows zip as an artifact.
-5. The Mac app is ad-hoc signed, not notarized. The Windows app is unsigned
+4. `gh workflow run ci.yml --ref <branch>` tries the Mac build, signed and
+   notarized, without publishing (the zip is the run's `wallpapers-mac`
+   artifact); every CI run uploads the Windows zip as an artifact.
+5. The Mac app is Developer ID signed and notarized when the six `MAC_*`
+   secrets are set (SPEC §10.21; on master pushes, tags and manual runs, not
+   pull requests); without them it's ad-hoc signed and `make mac-release`
+   ends by saying `NOT notarized`. The Windows app is unsigned
    unless all six `WALLPAPERS_SIGN_*` secrets (Azure Trusted Signing) are
    set; `make win-release` ends by saying `signed` or `unsigned`. Never
    commit a value. Details in SPEC §10.25.

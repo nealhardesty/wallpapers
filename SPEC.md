@@ -10231,26 +10231,80 @@ mac/
 The saver ships A with B as automatic fallback; M0 decides which is the
 default on each macOS version.
 
-#### Distribution (owner: no Apple Developer account)
+#### Distribution (owner: paid Apple Developer account since December 2026)
 
-- **Ad-hoc signed, not notarized.** No paid account, so no Developer ID and
-  no notarization. A downloaded build carries the quarantine flag and
-  Gatekeeper blocks it on first launch. Three ways round that, all in the
-  README: (1) `make mac-install` builds from source on the user's own Mac,
-  which is never quarantined and is the main path; (2) right-click → Open,
-  or `xattr -dr com.apple.quarantine`, for the downloaded zip. (A Homebrew
-  cask installed with `--no-quarantine`, as WebViewScreenSaver does, was
+- **Developer ID signed and notarized** (the release). `mac/build.sh` signs
+  inside-out: the saver bundle, then the app that carries it in
+  `Contents/Resources/`. Those two are the only Mach-O files in the bundle
+  (no frameworks, no helpers), so nothing else needs a signature. With a
+  Developer ID each gets `--options runtime --timestamp` (both required by
+  notarization) and keeps its identifier. There is no entitlements file: the
+  app isn't sandboxed, so it needs no `com.apple.security.network.client`
+  for Bing, and WebKit's JIT runs in WebKit's own processes, so no
+  `cs.allow-jit` either. `mac/release.sh` then zips the app with `ditto`,
+  submits it with `xcrun notarytool submit --wait` (an App Store Connect API
+  key; it prints the submission id, and on failure the `notarytool log`),
+  staples the ticket to the app, zips it again, and checks the unzipped copy
+  with `codesign --verify --deep --strict`, `xcrun stapler validate` and
+  `spctl --assess --type execute`. A downloaded release opens with no
+  Gatekeeper warning, offline too (the ticket is stapled).
+- **Who signs what, from where.** `MAC_SIGN_IDENTITY` (a name or SHA-1)
+  selects the identity; `MAC_SIGN=auto` takes the first "Developer ID
+  Application" identity in the keychain (the owner's Mac:
+  `MAC_SIGN=auto make mac-install`). `MAC_NOTARY_KEY` (path to the `.p8`),
+  `MAC_NOTARY_KEY_ID` and `MAC_NOTARY_ISSUER_ID` turn on notarization, which
+  refuses to start unless the app carries a Developer ID; `MAC_TEAM_ID`, if
+  set, must match the signature's team. With none of them the build is
+  ad-hoc exactly as before (the app with the hardened runtime, the saver
+  without), and `mac-release` ends `NOT notarized`. That is what forks, pull
+  requests and contributors' own builds get, and it needs nothing.
+- **CI secrets** (repository secrets; never a value in the repo):
+  - `MAC_CERT_P12_BASE64`: base64 of a `.p12` with the "Developer ID
+    Application: … (TEAMID)" certificate and its private key. Made once:
+    a CSR from Keychain Access, the certificate from developer.apple.com →
+    Certificates → Developer ID Application, then Keychain Access → My
+    Certificates → export the certificate with its key as `.p12`, and
+    `base64 -i cert.p12 | gh secret set MAC_CERT_P12_BASE64`. (A `.p12`
+    from OpenSSL 3 needs `-legacy`, or `security import` can't read it.)
+  - `MAC_CERT_PASSWORD`: that `.p12`'s password.
+  - `MAC_NOTARY_KEY_BASE64`: base64 of an App Store Connect **Team** API key
+    (`.p8`, Users and Access → Integrations → Team Keys) with Developer
+    access; Apple lets it be downloaded once.
+  - `MAC_NOTARY_KEY_ID`, `MAC_NOTARY_ISSUER_ID`: that key's id and the
+    team's issuer id, from the same page.
+  - `MAC_TEAM_ID`: the 10-character team id, which picks the identity out of
+    the `.p12` and is checked against the signature.
+- **How CI uses them.** On pushes to master, `vX.Y.Z` tags and manual runs
+  (never pull requests, which also keeps the key away from PR code), when
+  `MAC_CERT_P12_BASE64` isn't empty, the `mac` job makes a throwaway
+  keychain in `$RUNNER_TEMP` with a random password (`create-keychain`,
+  `set-keychain-settings -lut 21600`, `unlock-keychain`, `import … -T
+  /usr/bin/codesign`, `set-key-partition-list -S apple-tool:,apple:`, put
+  first in the user search list), adds Apple's Developer ID G2 intermediate
+  in case the `.p12` lacks it, and exports the identity's SHA-1 as
+  `MAC_SIGN_IDENTITY`. The `.p8` is written to `$RUNNER_TEMP` with mode 600
+  as `MAC_NOTARY_KEY`. An `always()` step deletes the keychain and both
+  files. The self-tests run after the import, so they test the same
+  Developer ID build (hardened runtime and all) that ships; the owner's
+  Apple Development certificate was used to confirm both pass with a real
+  signature. An empty secret means the ad-hoc path with a log line; a
+  certificate without a matching identity fails the job.
+- **Notarization runs** on every master push, tag and manual run: a few
+  minutes each, well inside Apple's limits, and a problem shows up on the
+  merge, not on release day.
+- **Ad-hoc builds** (forks, `make mac-install` without `MAC_SIGN`): a copy
+  that was downloaded carries the quarantine flag and Gatekeeper blocks it.
+  Try to open it, then System Settings → Privacy & Security → **Open
+  Anyway**, or `xattr -dr com.apple.quarantine` (right-click → Open no
+  longer bypasses it on current macOS). A build from source on the user's
+  own Mac is never quarantined. (A Homebrew cask with `--no-quarantine` was
   considered and left out: a second repo and a token for little gain.)
-- Hardened runtime stays on; the app needs only
-  `com.apple.security.network.client` (Bing), like Android's `INTERNET`.
-- No Mac App Store (a `.saver` can't go there, and it needs the paid account).
-- Release: an ad-hoc signed zip and its checksum on the GitHub Release beside
-  the APK and the extension zip. The app installs the `.saver` into
+- No Mac App Store (a `.saver` can't go there).
+- Release: the signed, notarized zip and its checksum on the GitHub Release
+  beside the APK and the extension zip. The app installs the `.saver` into
   `~/Library/Screen Savers/` with one button (no admin rights).
 - Bundle ID `com.roadwaffle.wallpapers.mac`; saver
   `com.roadwaffle.wallpapers.mac.saver`.
-- If an account arrives later, notarization is an extra step in
-  `mac-release`; nothing else changes.
 - **Releases are automatic** (built, §6.6 is the Android half). `make
   mac-release` (`mac/release.sh`) builds both architectures
   (`ARCHS="arm64 x86_64"`), then checks before it zips: the app and the saver
@@ -10266,8 +10320,8 @@ default on each macOS version.
     `mac` but does not need it to succeed: a failed Mac build ships the
     Android app and extension without it, with a warning. Otherwise it
     attaches the zip and checksum to the same GitHub Release.
-  - `gh workflow run ci.yml --ref <branch>` exercises the whole Mac job without
-    tagging.
+  - `gh workflow run ci.yml --ref <branch>` exercises the whole Mac job,
+    signing and notarizing included, without tagging.
 
 #### Make targets (new)
 
@@ -10459,8 +10513,10 @@ CI `mac` job.
 
 #### Decisions (owner)
 
-1. **No Apple Developer account:** ad-hoc signing, build-from-source first
-   (see Distribution).
+1. **Apple Developer account** (paid since December 2026; at first there was
+   none, so ad-hoc and build-from-source): releases are Developer ID signed
+   and notarized in CI, ad-hoc stays the no-credentials fallback (see
+   Distribution).
 2. **Minimum macOS 14 (Sonoma).** `SMAppService` and current `WKWebView` APIs
    are fine.
 3. **The desktop background is the must-have; the screen saver is a

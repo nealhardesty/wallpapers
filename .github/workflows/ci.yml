@@ -82,6 +82,11 @@ jobs:
   # gives a web view a screen (v0.8.0's first run passed all 41 checks), so the
   # self-tests gate the build. mac-release goes last because the tests build a
   # host-only app into the same folder.
+  #
+  # Signing and notarizing (SPEC §10.21) run on pushes to master, tags and
+  # manual runs, once the MAC_* secrets exist; pull requests and forks build
+  # ad-hoc as before. The certificate goes into a throwaway keychain that the
+  # last step deletes, so the self-tests run on the same Developer ID build.
   mac:
     if: github.event_name != 'schedule'
     runs-on: macos-26
@@ -90,12 +95,67 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: Import the Developer ID certificate
+        if: github.event_name != 'pull_request'
+        env:
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          MAC_NOTARY_KEY_BASE64: ${{ secrets.MAC_NOTARY_KEY_BASE64 }}
+          MAC_TEAM_ID: ${{ secrets.MAC_TEAM_ID }}
+        run: |
+          if [ -z "$MAC_CERT_P12_BASE64" ]; then
+            echo "no MAC_CERT_P12_BASE64 secret: the Mac app is ad-hoc signed and not notarized"
+            exit 0
+          fi
+          umask 077
+          KEYCHAIN="$RUNNER_TEMP/wallpapers-signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$KEYCHAIN_PASSWORD"
+          printf '%s' "$MAC_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$KEYCHAIN" -f pkcs12 -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign >/dev/null
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+          # Apple's Developer ID intermediate, in case the .p12 and the runner
+          # both lack it: codesign must build the chain to Apple's root.
+          if curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"; then
+            security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$KEYCHAIN" >/dev/null 2>&1 || true
+          fi
+          # Ours first, then whatever the runner already searches.
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          # The SHA-1, so a second certificate of the same name can't make it ambiguous.
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | awk -v team="$MAC_TEAM_ID" '/"Developer ID Application: / && (team == "" || index($0, "(" team ")\"")) { print $2; exit }')
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::MAC_CERT_P12_BASE64 holds no valid Developer ID Application identity for team MAC_TEAM_ID"
+            exit 1
+          fi
+          echo "MAC_SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
+          if [ -n "$MAC_NOTARY_KEY_BASE64" ]; then
+            printf '%s' "$MAC_NOTARY_KEY_BASE64" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+            chmod 600 "$RUNNER_TEMP/notary.p8"
+            echo "MAC_NOTARY_KEY=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+          else
+            echo "::warning::no MAC_NOTARY_KEY_BASE64 secret: the Mac app is signed but not notarized"
+          fi
       - name: Self-tests
         timeout-minutes: 8
         run: |
           make mac-test
           make mac-saver-test
-      - run: make mac-release
+      - name: Build, sign and notarize the release zip
+        timeout-minutes: 40
+        env:
+          MAC_NOTARY_KEY_ID: ${{ secrets.MAC_NOTARY_KEY_ID }}
+          MAC_NOTARY_ISSUER_ID: ${{ secrets.MAC_NOTARY_ISSUER_ID }}
+          MAC_TEAM_ID: ${{ secrets.MAC_TEAM_ID }}
+        run: make mac-release
+      - name: Delete the signing keychain and keys
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/wallpapers-signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/developer-id.p12" "$RUNNER_TEMP/notary.p8"
       - uses: actions/upload-artifact@v7
         with:
           name: wallpapers-mac

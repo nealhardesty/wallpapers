@@ -119,10 +119,10 @@ mac-test: mac-build ## Run the macOS app's self-test against a throwaway setting
 	@pkill -x Wallpapers 2>/dev/null || true
 	@dist/mac/Wallpapers.app/Contents/MacOS/Wallpapers --selftest 2>/dev/null
 
-mac-release: ## Build the universal macOS app and zip it: dist/wallpapers-mac-<version>.zip and .sha256 (ad-hoc signed, not notarized)
+mac-release: ## Build the universal macOS app and zip it: dist/wallpapers-mac-<version>.zip and .sha256 (ad-hoc; MAC_SIGN_IDENTITY= or MAC_SIGN=auto signs, MAC_NOTARY_KEY*= notarizes)
 	@mac/release.sh
 
-mac-install: mac-build ## Install the macOS app into ~/Applications
+mac-install: mac-build ## Install the macOS app into ~/Applications (MAC_SIGN=auto signs with your Developer ID)
 	@mkdir -p $(HOME)/Applications
 	@rm -rf $(HOME)/Applications/Wallpapers.app
 	@cp -R dist/mac/Wallpapers.app $(HOME)/Applications/

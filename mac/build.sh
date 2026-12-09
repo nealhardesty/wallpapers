@@ -7,6 +7,28 @@ APP=$OUT/Wallpapers.app
 VERSION=$(node -p "require('./web/manifest.json').version")
 ARCHS=${ARCHS:-$(uname -m)}
 
+# Signing (SPEC §10.21): a Developer ID when one is given, by name or SHA-1 in
+# MAC_SIGN_IDENTITY (CI), or found in the keychain with MAC_SIGN=auto (the
+# owner's Mac). Otherwise ad-hoc, which needs no account and no keychain.
+IDENTITY=${MAC_SIGN_IDENTITY:-}
+if [ -z "$IDENTITY" ] && [ "${MAC_SIGN:-}" = auto ]; then
+  IDENTITY=$(security find-identity -v -p codesigning | awk '/"Developer ID Application: / { print $2; exit }')
+  [ -n "$IDENTITY" ] || { echo "mac-build: MAC_SIGN=auto, but the keychain has no Developer ID Application identity" >&2; exit 1; }
+fi
+# sign <identifier> <bundle>. Inside-out: the saver is signed before it is
+# copied into the app, and the app last, which seals the saver in. A Developer
+# ID signature gets the hardened runtime and a secure timestamp, both of which
+# notarization requires; ad-hoc stays as it always was.
+sign() {
+  if [ -n "$IDENTITY" ]; then
+    codesign --force --sign "$IDENTITY" --options runtime --timestamp --identifier "$1" "$2"
+  elif [ "$1" = com.roadwaffle.wallpapers.mac ]; then
+    codesign --force --sign - --options runtime --identifier "$1" "$2"
+  else
+    codesign --force --sign - --identifier "$1" "$2"
+  fi
+}
+
 rm -rf "$APP" "$OUT/obj"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$OUT/obj"
 
@@ -40,7 +62,7 @@ rsync -a --exclude bing.json --exclude manifest.json --exclude app.webmanifest -
 # The picture beside its name in System Settings.
 sips -s format png -z 116 180 web/wallpapers/fireflies/thumb.webp --out "$SAVER/Contents/Resources/thumbnail@2x.png" >/dev/null
 sips -s format png -z 58 90 web/wallpapers/fireflies/thumb.webp --out "$SAVER/Contents/Resources/thumbnail.png" >/dev/null
-codesign --force --sign - --identifier com.roadwaffle.wallpapers.mac.saver "$SAVER"
+sign com.roadwaffle.wallpapers.mac.saver "$SAVER"
 cp -R "$SAVER" "$APP/Contents/Resources/Wallpapers.saver"
 
 # The icon, from the same artwork as the others.
@@ -53,7 +75,9 @@ for size in 16 32 128 256; do cp "$ICONS/icon_$((size*2))x$((size*2)).png" "$ICO
 cp "$ICONS/icon_512x512.png" "$ICONS/icon_256x256@2x.png"
 iconutil -c icns "$ICONS" -o "$APP/Contents/Resources/Wallpapers.icns"
 
-# Ad-hoc signed (no paid developer account): runs on the Mac that built it,
-# and anywhere once the quarantine flag is cleared (README).
-codesign --force --sign - --options runtime --identifier com.roadwaffle.wallpapers.mac "$APP"
-echo "built $APP ($VERSION, $ARCHS)"
+# The app, last. Ad-hoc runs on the Mac that built it, and elsewhere once the
+# quarantine flag is cleared (README); a Developer ID build is notarized by
+# mac/release.sh.
+sign com.roadwaffle.wallpapers.mac "$APP"
+SIGNER=$(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -n 1)
+echo "built $APP ($VERSION, $ARCHS, signed ${SIGNER:+by }${SIGNER:-ad-hoc})"
