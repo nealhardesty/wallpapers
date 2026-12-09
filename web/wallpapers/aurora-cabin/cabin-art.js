@@ -917,6 +917,8 @@ const CabinArt = (() => {
             L.gA.strokeStyle = css(WHITE, 0.5); L.gA.lineWidth = 0.5; L.gA.beginPath(); L.gA.moveTo(x - wd * 0.3, y); L.gA.lineTo(x, y + len * 0.8); L.gA.stroke();
         }
     }
+    // How far the flue's mouth stands above the chimney's top, m (the smoke and sparks leave from it).
+    const FLUE_TOP = 0.42;
     // The chimney: fieldstone up the gable end, wide at the hearth, its
     // stack narrower above a sloped shoulder, a cap with snow on it.
     function chimney(L, ctx, P, s, R) {
@@ -935,6 +937,15 @@ const CabinArt = (() => {
         fill(L, poly([capA, capB, P(-out - 0.06, ch.v1 + 0.06, ch.top + 0.08), P(-out - 0.06, ch.v0 - 0.06, ch.top + 0.08)]), css(scale(look.stone, 0.8)));
         const cap = new Path2D(); cap.moveTo(capA[0], capA[1] - 1); cap.bezierCurveTo(capA[0], capA[1] - s * 0.2, capB[0], capB[1] - s * 0.22, capB[0], capB[1] - 1); cap.lineTo(capC[0], capC[1] - 1); cap.closePath();
         fill(L, cap, css(lerp(look.snowLit, WHITE, 0.1)), BLACK, BLACK, grey(0.7));
+        // The flue: a clay liner standing out of the cap's snow, its mouth dark; the smoke leaves from it.
+        const fu = -out / 2, fv = (ch.v0 + ch.v1) / 2, fb = P(fu, fv, ch.top + 0.12), ft = P(fu, fv, ch.top + FLUE_TOP), fw = s * 0.15;
+        const clay = lerp(look.stone, [104, 78, 60], 0.3);
+        fill(L, poly([[fb[0] - fw, fb[1]], [fb[0] + fw, fb[1]], [ft[0] + fw, ft[1]], [ft[0] - fw, ft[1]]]), css(clay));
+        fill(L, poly([[fb[0] + fw * 0.25, fb[1]], [fb[0] + fw, fb[1]], [ft[0] + fw, ft[1]], [ft[0] + fw * 0.25, ft[1]]]), css(scale(clay, 0.72)));   // its shaded side
+        fill(L, ellipse(ft[0], ft[1], fw * 1.08, Math.max(0.8, fw * 0.32)), css(scale(clay, 1.15)));                                            // the rim
+        fill(L, ellipse(ft[0], ft[1], fw * 0.72, Math.max(0.5, fw * 0.2)), css([10, 9, 10]));                                                  // the mouth
+        const drift = new Path2D(); drift.ellipse(fb[0], fb[1], fw * 1.7, Math.max(1, s * 0.07), 0, Math.PI, TAU); drift.closePath();
+        fill(L, drift, css(lerp(look.snowLit, WHITE, 0.1)), BLACK, BLACK, grey(0.7));                                                         // snow banked round its foot
     }
     // The woodpile under its lean-to: split logs stacked, their ends to us.
     function woodpile(L, ctx, P, s) {
@@ -1108,5 +1119,5 @@ const CabinArt = (() => {
         return c;
     }
 
-    return { LOOKS, PAN, WIDTHS, underpaint, lanternAt, smokePuff, auroraSprite, underSprite, dayFlake, haze };
+    return { LOOKS, PAN, WIDTHS, FLUE_TOP, underpaint, lanternAt, smokePuff, auroraSprite, underSprite, dayFlake, haze };
 })();

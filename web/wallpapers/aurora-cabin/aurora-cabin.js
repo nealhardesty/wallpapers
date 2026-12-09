@@ -234,7 +234,8 @@ class AuroraCabinAnimationManager {
             const [x0, y1] = P(e0.x, e0.y, e0.z), [x1, y0] = P(e1.x, e1.y, e1.z);
             return { c: P(c.x, c.y, c.z), sill: P(lo.x, lo.y, lo.z), box: [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)], z: c.z, world: c };
         });
-        const ch = lay.ops.chimney, top = CabinLogic.cabinPoint(cab, -ch.out / 2, (ch.v0 + ch.v1) / 2, ch.top + 0.1);
+        // The flue's mouth, standing out of the cap's snow: smoke and sparks leave from it, not the chimney's face.
+        const ch = lay.ops.chimney, top = CabinLogic.cabinPoint(cab, -ch.out / 2, (ch.v0 + ch.v1) / 2, ch.top + CabinArt.FLUE_TOP);
         this.chimney = { world: top, px: P(top.x, top.y, top.z), s: cam.fpx / top.z };
         const ln = CabinArt.lanternAt(cab, lay.ops);
         this.lantern = decor.has('lantern') ? { px: P(ln.x, ln.y, ln.z), s: cam.fpx / ln.z } : null;
@@ -528,7 +529,7 @@ class AuroraCabinAnimationManager {
 
     // ---- Smoke ----------------------------------------------------------------------------------
 
-    puff(age = 0) { return { x: (Math.random() - 0.5) * 0.15, y: -0.25, age, seed: Math.random() * 100, life: 9 + Math.random() * 5, r: 0.2, a: 0, tone: Math.random() }; }
+    puff(age = 0) { return { x: (Math.random() - 0.5) * 0.15, y: 0, age, seed: Math.random() * 100, life: 9 + Math.random() * 5, r: 0.2, a: 0, tone: Math.random() }; }
     stepSmoke(dt) {
         if (this.host.reducedMotion) return;
         const want = 7 * (0.5 + 0.5 * this.density());
