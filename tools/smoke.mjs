@@ -3882,10 +3882,12 @@ const STAGE_CHECKS = {
             const settle = async () => { await sleep(500); const f = await evaluate('WP.host.frames.count'); await waitFor(async () => await evaluate('WP.host.frames.count') >= f + 6, 5000); };
             await evaluate(`(m => { m.cast.proc.hold = { t: 30 }; m.fx.glints = m.fxTarget.glints = 1; })(WP.stage.manager)`);
             await settle();
-            const lit = await evaluate(around);
+            // A read of pure black caught the canvas between paintings, not the snow: settle and look again
+            const look = async () => { let v; for (let i = 0; i < 3; i++) { v = await evaluate(around); if (v.r || v.b) break; await settle(); } return v; };
+            const lit = await look();
             await evaluate(`(m => { m.fx.glints = m.fxTarget.glints = 0; })(WP.stage.manager)`);
             await settle();
-            const dark = await evaluate(around);
+            const dark = await look();
             await evaluate(`(m => { m.fx.glints = m.fxTarget.glints = 1; m.cast.proc.hold = null; })(WP.stage.manager)`);
             // Lit is plainly brighter (here about +16 of red) and warmer (red rising faster than blue)
             if (!(lit.r - dark.r >= 8) || !(lit.r - dark.r > (lit.b - dark.b) * 1.2)) record(`a torch's pool: lit ${JSON.stringify(lit)}, without ${JSON.stringify(dark)}`);
@@ -5780,6 +5782,21 @@ const STAGE_CHECKS = {
             if (run.moved < 2000 || run.naps < 1 || run.stuck > 1) record(`the stroll didn't keep going: ${JSON.stringify(run)}`);
             if (run.failed.length) record(`chunks someone can't cross: ${run.failed.slice(0, 6).join(', ')}`);
             console.log(`    nine-lives-run: strolled ${run.moved} px in 150 s through ${run.biomes} biomes, ${run.naps} naps, ${run.chunks} chunks proved (${run.proofs} proofs)`);
+            return true;
+        }],
+        ['left of zero still draws: a hero walking there and a butterfly fluttering there pick real frames', async () => {
+            if (!await stageWith('nine-lives-run', { configVersion: 1 }, '&seed=7&date=2026-06-20T11:00')) return record('not ready');
+            const r = await evaluate(`(m => { const g = m.game, h = g.hero, keep = { x: h.x, vx: h.vx, ground: h.ground, act: h.act, invuln: h.invuln, flash: h.flash, warp: h.warp }, n = m.critters.length, bad = [];
+                for (const x of [-3, -7, -12, -18]) {
+                    Object.assign(h, { x, vx: 40, ground: true, act: null, invuln: 0, flash: 0, warp: null });
+                    m.critters.push({ k: 'butterfly', x, y: 60, t: 0, blue: false, home: x - 1000.5 - m.time * 8 });
+                    try { m.draw(0); } catch (e) { bad.push(x + ': ' + e.message); }
+                    m.critters.length = n;
+                }
+                Object.assign(h, keep);
+                return bad;
+            })(WP.stage.manager)`);
+            if (r.length) record(`a frame left of zero: ${r[0]}`);
             return true;
         }],
         ['biomes change through a transition; a key takes over and the stroll resumes after ten quiet seconds', async () => {
