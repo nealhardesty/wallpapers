@@ -9871,7 +9871,9 @@ with `K.scale` in the bear's pose) that Lone Tree never sets.
   edge rounded over the eaves; a full-width cat-slide porch roof, posts,
   balustered rail with snow on it, two steps, snow drifted against the porch;
   icicles along the eaves and the rakes; a fieldstone chimney up the lake
-  gable (hearth and stack, a shoulder and a cap with snow); three mullioned
+  gable (hearth and stack, a shoulder and a cap with snow, a clay flue standing
+  out of the cap's snow: the smoke and the sparks leave from its mouth, not the
+  chimney's face); three mullioned
   windows (3×2 and 2×2 panes) with trim, curtains tied back, snowy sills; a
   plank door; the woodpile under a lean-to past the right corner, split ends
   to us.
