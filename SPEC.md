@@ -3367,7 +3367,13 @@ default is to spend as little as possible.
 - **Catalog:** `network: 'user'` declares "a single origin the user
   types". The tests accept it in place of a host list, and the audit
   still forbids any real server address in the repo, docs and fixtures.
-  Fixtures use `jellyfin.invalid`.
+  Fixtures use `jellyfin.invalid`. The mock keeps one token per DeviceId,
+  as a real server does, so the smoke run signs each fresh page in as its
+  own device (as each fresh page really is): one shared device let the
+  next page's sign-in revoke the token of the page still running, and its
+  last PlaybackInfo came back 401 now and then on CI. A check that skips
+  waits on `m.playing` (set once the server has answered), not `m.item`
+  (set the moment a skip starts).
 - **Extension:** `optional_host_permissions: ["http://*/*",
   "https://*/*"]`. The panel's *Connect* button calls
   `chrome.permissions.request({ origins: [serverOrigin + '/*'] })`, which

@@ -390,9 +390,14 @@ async function stageFps(ms = 3000) {
 // Jellyfin's: a fresh fixture server for this check, storage already signed
 // in to it, and a panel button pressed.
 const jellyfinServer = () => (current.jellyfin = createMock());
+// Each sign-in is its own device, as each fresh page is (its DeviceId lives in
+// the storage fresh() clears). With one device, the mock's sign-in revoked the
+// token of the page still running while the next one was set up, and that
+// page's next request (a PlaybackInfo on its way) came back 401.
+let jellyfinDevices = 0;
 function jellyfinSignedIn(mock, settings = {}) {
     const answer = mock.handle({ method: 'POST', url: `${MOCK_ORIGIN}/Users/AuthenticateByName`, body: JSON.stringify({ Username: MOCK_USER.name, Pw: MOCK_USER.password }),   // audit-allow: Jellyfin API path
-        headers: { Authorization: 'MediaBrowser Client="smoke", Device="smoke", DeviceId="smoke-setup", Version="1"' } });
+        headers: { Authorization: `MediaBrowser Client="smoke", Device="smoke", DeviceId="smoke-setup-${++jellyfinDevices}", Version="1"` } });
     const { AccessToken, User } = JSON.parse(answer.body);
     mock.state.log.length = 0;
     return { 'wp:jellyfin': { configVersion: 1, server: MOCK_ORIGIN, ...settings }, 'wp:jellyfin:auth': { server: MOCK_ORIGIN, token: AccessToken, userId: User.Id, user: User.Name } };
@@ -5690,11 +5695,13 @@ const STAGE_CHECKS = {
                 await press('mute');
                 if (!await waitFor(() => counts(`m.muted === ${!muted} && m.video.muted === ${!muted}`), 2000)) failed('the sound didn\'t switch');
                 const name = await counts('m.item.Name');
+                // m.item changes the moment a skip starts; m.playing only once the server has answered and the
+                // new video is on its way, which is what going to it means.
                 await press('next');
-                if (!await waitFor(() => counts(`m.state === 'playing' && m.item.Name !== ${JSON.stringify(name)}`), 8000)) failed('didn\'t go to the next');
+                if (!await waitFor(() => counts(`m.state === 'playing' && m.playing?.item.Name !== ${JSON.stringify(name)}`), 8000)) failed('didn\'t go to the next');
                 await sleep(300);
                 await press('prev');
-                if (!await waitFor(() => counts(`m.state === 'playing' && m.item.Name === ${JSON.stringify(name)}`), 8000)) failed(`didn't go back: on ${await counts('m.item?.Name')}`);
+                if (!await waitFor(() => counts(`m.state === 'playing' && m.playing?.item.Name === ${JSON.stringify(name)}`), 8000)) failed(`didn't go back: on ${await counts('m.playing?.item.Name')}`);
             }
             return true;
         }],
