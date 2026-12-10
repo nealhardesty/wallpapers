@@ -242,6 +242,7 @@
               { keys: ['s'], label: 'Shake it', run: globe => globe.keyShake() },
               { keys: ['w'], label: 'Wind the music box', run: globe => globe.keyWind() },
               { keys: ['b'], label: 'The cat takes a swipe at it', run: globe => globe.keyBat() },
+              { keys: ['p'], label: 'The cat peeks behind the globe', run: globe => globe.keyPeek() },
               { keys: ['n'], label: 'The next scene inside', run: globe => globe.keyScene() },
           ] },
         // harvest-sky.js (the sun and the moon) loads first: Sky Island shares Harvest Valley's astronomy.

@@ -111,8 +111,8 @@ test('snow lies on the roofs too, turns with the turntable, and comes off them f
         const after = balanced(sim);
         assert.ok(after.on / on < after.ground / (sim.flakes.length - on), `${scene}: roofs shed more than the ground`);
     }
-    const a = G.placed('cottage', 0, 0), b = G.placed('cottage', Math.PI / 2, 0);
-    assert.ok(Math.abs(Math.hypot(a[1].x, a[1].z) - Math.hypot(b[1].x, b[1].z)) < 1e-9 && Math.abs(a[1].x - b[1].x) > 0.1, 'a quarter turn moves them round, the same distance out');
+    const a = G.placed('village', 0, 0), b = G.placed('village', Math.PI / 2, 0);
+    assert.ok(Math.abs(Math.hypot(a[1].x, a[1].z) - Math.hypot(b[1].x, b[1].z)) < 1e-9 && Math.hypot(a[1].x - b[1].x, a[1].z - b[1].z) > 0.1, 'a quarter turn moves them round, the same distance out');
 });
 
 test('more or fewer flakes: added settled, taken settled first, the books still balance', () => {
@@ -221,12 +221,20 @@ test('by the date: the scene and the cat', () => {
     assert.equal(G.sceneFor('auto', d('2026-12-26T09:00')), 'tree');
     const advent = new Set(); for (let day = 1; day <= 23; day++) advent.add(G.sceneFor('auto', d(`2026-12-${String(day).padStart(2, '0')}T20:00`)));
     assert.deepEqual([...advent].sort(), Array.from(G.ADVENT).sort(), 'through Advent, each of the Christmas ones');
-    assert.equal(G.sceneFor('auto', d('2026-12-01T20:00')), 'village', 'the village first');
-    assert.equal(G.sceneFor('pond', d('2026-12-24T20:00')), 'pond', 'a chosen scene stays chosen');
+    assert.equal(G.sceneFor('auto', d('2026-12-01T20:00')), 'viaduct', 'the viaduct express first in Advent');
+    assert.equal(G.sceneFor('dragon', d('2026-12-24T20:00')), 'dragon', 'a chosen scene stays chosen');
+    assert.equal(G.sceneFor('cottage', d('2026-12-01T20:00')), 'village', 'legacy scene ids map cleanly');
+    assert.equal(G.sceneFor('lighthouse', d('2026-12-01T20:00')), 'ship', 'legacy lighthouse maps to ship');
     const year = new Set(); let last = null;
     for (let day = 1; day <= 28; day++) { const sc = G.sceneFor('auto', d(`2026-03-${String(day).padStart(2, '0')}T12:00`)); assert.notEqual(sc, last, 'never the same two days running'); last = sc; year.add(sc); }
     assert.equal(year.size, G.YEAR.length, 'the rest of the year, a different one each day, every one of them in turn');
-    for (const sc of ['lighthouse', 'gingerbread', 'polar', 'carousel', 'penguins', 'cabin']) assert.ok(G.YEAR.includes(sc) && G.SCENE_ORDER.includes(sc) && G.SCENE_NAMES[sc] && G.GROUND[sc], `${sc} is in the rotation, named, with its ground`);
+    for (const sc of ['viaduct', 'dragon', 'observatory', 'onsen', 'ship', 'hollow', 'moon', 'market', 'catbakery', 'village', 'gingerbread', 'tree']) {
+        assert.ok(G.SCENE_ORDER.includes(sc) && G.SCENE_NAMES[sc] && G.GROUND[sc] && G.SCENE_META[sc], `${sc} is named, grounded, and has scene meta`);
+    }
+    assert.equal(G.flakesFor('auto', 'observatory'), 'stardust', 'auto flakes match observatory');
+    assert.equal(G.flakesFor('auto', 'onsen'), 'petals', 'auto flakes match onsen');
+    assert.equal(G.flakesFor('auto', 'dragon'), 'embers', 'auto flakes match dragon');
+    assert.equal(G.tuneFor('auto', 'onsen', 0), 'lantern', 'auto tune matches onsen');
     assert.ok(G.festive(d('2026-12-24T20:00')) && G.festive(d('2026-12-25T08:00')) && !G.festive(d('2026-12-26T08:00')));
     assert.equal(G.catFor('none', d('2026-12-01')), null);
     assert.equal(G.catFor('turkey', d('2026-12-01')), 'turkey');
@@ -247,7 +255,7 @@ test('the turntable is solid: faces turn by their cosine, things pass behind, th
     assert.ok(G.at(G.view(p), 0, 0, 0.2)[2] > G.at(G.view(p), 0, 0, -0.2)[2], 'its front nearer than its back');
     assert.deepEqual(Array.from(G.world(G.view({ ...p, face: Math.PI / 2 }), 0, 0, 1)).map(x => Math.round(x * 1e9) / 1e9 + 0), [1, 0, 0], 'a quarter turn: its front faces the side (where the light comes from)');
     // Round the turntable: what was in front goes behind (it is drawn earlier, and the things in front over it).
-    const a = G.placed('cottage', 0, 0), b = G.placed('cottage', Math.PI, 0), i = a.findIndex(t => t.kind === 'deer');
+    const a = G.placed('viaduct', 0, 0), b = G.placed('viaduct', Math.PI, 0), i = a.findIndex(t => t.kind === 'deer');
     assert.ok(Math.sign(a[i].depth) === -Math.sign(b[i].depth), 'half a turn: the deer passes from one side of the middle to the other');
     // An ellipsoid's outline: a ball is a circle whatever the turn; a long body foreshortens end on.
     for (const face of [0, 1, 2.5]) { const v1 = G.view({ ...p, face }), B = G.ellipseOf(v1, [0.1, 0, 0], [0, 0.1, 0], [0, 0, 0.1]); assert.ok(Math.abs(B[0] / v1.k - 0.1) < 1e-6 && Math.abs(B[1]) < 1e-6, `a ball at ${face}: ${B.map(x => x.toFixed(3))}`); }
@@ -284,4 +292,33 @@ test('brushwork: a stroke runs until the colour changes or the shape ends', () =
     assert.equal(G.run(data, W, H, 22, 5, 1, 0, 100, 1), 7, 'stops where the shape ends');
     assert.equal(G.run(data, W, H, 5, 5, 1, 0, 6, 1), 6, 'or at its length');
     assert.equal(G.run(data, W, H, 5, 5, -1, 0, 100, 1), 5, 'and at the edge');
+});
+
+test('trapped air bubble, vortex swirl, parallax camera, and cat peeking behind the glass', () => {
+    const rand = seeded(42);
+    // Air bubble kicks, splits on a strong shake, and settles back at the crown.
+    const b = G.makeBubble();
+    G.bubbleKick(b, 1.2, 1.3, rand);
+    assert.ok(b.sats.length >= 1 && Math.abs(b.vx) > 0.5, 'strong kick splits satellite bubbles and pushes main bubble');
+    for (let i = 0; i < 180; i++) G.bubbleStep(b, 1 / 30, 0);
+    assert.ok(Math.abs(b.x) < 0.02 && b.sats.length === 0, 'bubble coalesces and returns to the crown');
+
+    // Circular swirl vortex lifts snow and keeps the books balanced.
+    const sim = G.makeSim(300, { rand, kind: 'stardust' });
+    const lifted = G.swirl(sim, 1, 1.1, rand);
+    assert.ok(lifted > 40 && G.stir(sim) > 0.4, `vortex swirl lifted ${lifted} flakes`);
+    balanced(sim);
+
+    // Parallax shifts projection cleanly without changing default no-cam projection.
+    const p0 = G.project(0.2, 0.1, 0.45), p1 = G.project(0.2, 0.1, 0.45, { yaw: 0.15, tilt: 0.06 });
+    assert.ok(Math.abs(p1.sx - p0.sx) > 0.02 && Math.abs(p1.sy - p0.sy) > 0.01, 'camera parallax shifts projection');
+
+    // Cat peeking behind the glass rises, lingers, and ducks back down.
+    const c = G.makeCat('loaf');
+    G.triggerPeek(c, 4);
+    assert.equal(c.state, 'peek');
+    for (let i = 0; i < 60; i++) G.catStep(c, 1 / 30, { rand, swirl: 0, mischief: 0.5 });
+    assert.ok(c.peek > 0.7, `cat peeks high behind the glass (${c.peek.toFixed(2)})`);
+    for (let i = 0; i < 120; i++) G.catStep(c, 1 / 30, { rand, swirl: 0, mischief: 0.5 });
+    assert.ok(c.state !== 'peek' && c.peek < 0.05, `cat returns to the sill (${c.state}, peek ${c.peek.toFixed(2)})`);
 });
