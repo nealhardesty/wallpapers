@@ -1870,7 +1870,10 @@ const STAGE_CHECKS = {
         await press('b');
         if (!await waitFor(async () => (s = await st()).stats.catShakes >= 1 && s.loose > 50, 4000)) record(`B: no swipe: ${JSON.stringify({ cat: s.catState, shakes: s.stats.catShakes, loose: s.loose })}`);
         // No cat, no candle, no props, no snow outside, static scene: at rest, the stage sleeps.
-        if (!await stageWith('snow-globe', { configVersion: 2, cat: 'none', autoShake: 'off', candle: false, props: false, lights: false, snowOutside: 0, deskTree: 'off', scene: 'village' }, '&seed=7&date=2026-12-10T20:00')) return record('no boot without a cat');
+        // A pinned tier: under Auto, a slow runner (CI) is still stepping quality down while
+        // this counts, and every render-scale step repaints the globe's brushwork, which is
+        // rightly busy (CPU throttled 6x here: 122 frames, three steps; pinned: 2).
+        if (!await stageWith('snow-globe', { configVersion: 2, cat: 'none', autoShake: 'off', candle: false, props: false, lights: false, snowOutside: 0, deskTree: 'off', scene: 'village' }, '&seed=7&tier=medium&date=2026-12-10T20:00')) return record('no boot without a cat');
         await evaluate('WP.stage.manager.sim.settleSeconds = 2');
         if (!await waitFor(async () => (s = await st()).loose === 0 && s.calm && s.painted >= 1, 25000)) return record(`no cat: never at rest: ${JSON.stringify(s)}`);
         await sleep(500);
