@@ -16,7 +16,7 @@ DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 DOTNET_FOUND := $(shell command -v $(DOTNET) 2>/dev/null)
 export DOTNET
 
-.PHONY: help first-light-data kotoba-data wayfarer-sight wayfarer-gait wayfarer-models wayfarer-budget hooks open serve serve-https cert bing-json thumbnails ski-filmstrip world-land icons screenshots extension site android-build android-install android-logcat android-emulator android-release android-keystore android-bench jellyfin-media jellyfin-fixtures jellyfin-dev jellyfin-stop jellyfin-mock mac-build mac-run mac-dev mac-test mac-install mac-uninstall mac-release mac-saver-test mac-saver-live mac-saver-log win-build win-release win-sign win-sign-tools win-unit win-ci win-run win-dev win-reload win-test win-test-zip win-install win-uninstall win-saver win-log docker-build docker-run lint audit audit-staged audit-history test smoke smoke-clock smoke-player smoke-live bench bench-clock ci clean
+.PHONY: help first-light-data kotoba-data wayfarer-sight wayfarer-gait wayfarer-models wayfarer-budget hooks open serve serve-https cert bing-json thumbnails ski-filmstrip world-land icons screenshots extension site android-build android-install android-logcat android-emulator android-release android-keystore android-bench jellyfin-media jellyfin-fixtures jellyfin-dev jellyfin-stop jellyfin-mock mac-build mac-run mac-dev mac-test mac-install mac-uninstall mac-release mac-saver-test mac-saver-live mac-saver-log win-build win-release win-sign win-sign-tools win-unit win-ci win-run win-dev win-reload win-test win-test-zip win-install win-uninstall win-saver win-log update-key release-sign docker-build docker-run lint audit audit-staged audit-history test smoke smoke-clock smoke-player smoke-live bench bench-clock ci clean
 
 help: ## List every target
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -142,6 +142,14 @@ mac-saver-live: ## Run the installed screen saver in Apple's real host for a few
 
 mac-saver-log: ## Show the screen saver's own log (it writes inside the host's sandbox)
 	@tail -40 "$(HOME)/Library/Containers/com.apple.ScreenSaver.Engine.legacyScreenSaver/Data/wallpapers-saver.log"
+
+update-key: ## Make the desktop updaters' signing key, once ever: the private half outside the repo (KEY=, default ~/.wallpapers-update-key.pem; store it as the WALLPAPERS_UPDATE_KEY secret), the public half in tools/update-key.pem
+	@node tools/update-sign.mjs keygen "$${KEY:-$$HOME/.wallpapers-update-key.pem}"
+
+release-sign: ## Sign dist/'s Mac and Windows zips for the updaters (needs WALLPAPERS_UPDATE_KEY, the PEM text), then verify them against tools/update-key.pem
+	@set -e; zips=$$(ls dist/wallpapers-mac-*.zip dist/wallpapers-windows-*.zip 2>/dev/null || true); \
+	  [ -n "$$zips" ] || { echo "release-sign: no desktop zips in dist/ (make mac-release, win-release)" >&2; exit 1; }; \
+	  node tools/update-sign.mjs sign $$zips; node tools/update-sign.mjs verify $$zips
 
 win-build: ## Build the Windows app: dist/win/Wallpapers.exe (self-contained) and web/ beside it; cross-compiles in WSL or Linux (needs the .NET 10 SDK)
 	@windows/build.sh

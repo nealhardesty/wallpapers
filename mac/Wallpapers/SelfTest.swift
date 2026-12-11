@@ -1,4 +1,5 @@
 import Cocoa
+import CryptoKit
 import WebKit
 
 /// `Wallpapers --selftest` (make mac-test): runs the real app against a
@@ -10,12 +11,14 @@ final class SelfTest {
     private let desktop: Desktop
     private let settings: SettingsWindow
     private let sync: SaverSync
+    private let updater: Updater
     private var failures = 0
 
-    init(desktop: Desktop, settings: SettingsWindow, sync: SaverSync) {
+    init(desktop: Desktop, settings: SettingsWindow, sync: SaverSync, updater: Updater) {
         self.desktop = desktop
         self.settings = settings
         self.sync = sync
+        self.updater = updater
     }
 
     private func check(_ name: String, _ ok: Bool, _ detail: String = "") {
@@ -211,6 +214,18 @@ final class SelfTest {
                   "sky \(b) moon \(c)")
         } else { check("in colour the sky is dark blue and the moon pale gold", false, "no bitmap") }
 
+        // 9c. The update badge: a dot in the lower right, set off by a clear ring; the sky untouched.
+        let badged = MenuBarIcon.image(.monochrome, badge: true), badgedColour = MenuBarIcon.image(.colour, badge: true)
+        let dot = (CGFloat(14.6), CGFloat(14.6)), ring = (CGFloat(11.2), CGFloat(15.6))
+        if let d = pixel(badged, dot), let r = pixel(badged, ring), let k = pixel(badged, sky), let o = pixel(badgedColour, dot) {
+            check("the update badge is a dot ringed clear, in amber in colour, and leaves the sky alone",
+                  d.alphaComponent > 0.9 && r.alphaComponent < 0.1 && k.alphaComponent > 0.9 && o.redComponent > 0.9 && o.greenComponent > 0.5 && o.blueComponent < 0.3,
+                  "dot \(d.alphaComponent) ring \(r.alphaComponent) sky \(k.alphaComponent) colour \(o)")
+        } else { check("the update badge is a dot ringed clear, in amber in colour, and leaves the sky alone", false, "no bitmap") }
+
+        // 9d. The updater (SPEC §4.10), offline: the self-test never starts its clock, so it makes no network call.
+        await updaterChecks()
+
         // 10. The lock-screen still renders at the display's pixel size.
         if let screen = desktop.screens.first, let url = await Still.render(screen),
            let rep = NSBitmapImageRep(data: (try? Data(contentsOf: url)) ?? Data()) {
@@ -224,5 +239,102 @@ final class SelfTest {
 
         print(failures == 0 ? "All checks passed." : "\(failures) check(s) failed.")
         return failures == 0
+    }
+
+    /// The feed, the signature (one made by Node, as CI makes them), the staging folder, and a whole install on a
+    /// scratch copy of this very app: zipped, signed with a throwaway key, unpacked, its code signature checked
+    /// against this copy's team, and swapped in place; a tampered zip refused.
+    private func updaterChecks() async {
+        check("the updater asks the homepage's GitHub releases",
+              Updater.apiURL("https://github.com/owner/repo")?.absoluteString == "https://api.github.com/repos/owner/repo/releases/latest"
+              && Updater.apiURL("https://example.com/owner/repo") == nil && Updater.apiURL("https://github.com/owner") == nil)
+        check("the updater's build carries a homepage and key and is idle", updater.supported && updater.phase == .idle && !updater.waiting, updater.status())
+        check("versions compare by number", Updater.newer("0.37.0", than: "0.36.12") && Updater.newer("1.0.0", than: "0.99.99")
+              && !Updater.newer("0.36.5", than: "0.36.5") && !Updater.newer("0.36.4", than: "0.36.5") && !Updater.newer("nightly", than: "0.1.0"))
+
+        func release(_ tag: String = "v0.37.0", draft: Bool = false, size: Int = 26_000_000, drop: String? = nil) -> Data {
+            let names: [String] = ["wallpapers-mac-0.37.0.zip", "wallpapers-mac-0.37.0.zip.sig", "wallpapers-windows-0.37.0.zip"].filter { $0 != drop }
+            let assets = names.map { ["name": $0, "size": size, "browser_download_url": "https://github.com/owner/repo/releases/download/\(tag)/\($0)"] as [String: Any] }
+            return try! JSONSerialization.data(withJSONObject: ["tag_name": tag, "html_url": "https://github.com/owner/repo/releases/tag/\(tag)",
+                                                                "draft": draft, "prerelease": false, "assets": assets])
+        }
+        let parsed = Updater.parse(release(), platform: "mac")
+        check("the feed gives this platform's zip and signature, and refuses drafts, odd tags and missing signatures",
+              parsed?.version == "0.37.0" && parsed?.zip.lastPathComponent == "wallpapers-mac-0.37.0.zip" && parsed?.sig.lastPathComponent == "wallpapers-mac-0.37.0.zip.sig"
+              && Updater.parse(release(draft: true), platform: "mac") == nil && Updater.parse(release("nightly"), platform: "mac") == nil
+              && Updater.parse(release(drop: "wallpapers-mac-0.37.0.zip.sig"), platform: "mac") == nil
+              && Updater.parse(release(size: 0), platform: "mac") == nil && Updater.parse(Data("<html>".utf8), platform: "mac") == nil)
+
+        // windows/Wallpapers.Tests/Fixtures/update-signature.json: signed by Node with a throwaway key.
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("wallpapers-update-\(getpid())")
+        try? FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        let nodeFile = scratch.appendingPathComponent("node.bin")
+        try? Data(base64Encoded: "V2FsbHBhcGVycyB1cGRhdGUgZml4dHVyZTogYSBzdGFuZC1pbiBmb3IgYSByZWxlYXNlIHppcC4K")!.write(to: nodeFile)
+        let nodeKey = Updater.publicKey("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEN0o67gs8tvdc1M5HGByIipW4JHe+ChnlTBJ/tN5KoIFEvfiB5gQmbrA/9WCneCOKYKJpv1oGsK4Mih11Z/nyAQ==")
+        let nodeSig = "MEQCIBm7st++zd20nOcAbRkwnSjpPSJnqX63SLB2tip3XtXzAiB93iOHOt9zVhgD6L8pYgrMUTdvDWchzDoCnMj11E8GcQ=="
+        check("a signature made by Node verifies, and fails once the file changes",
+              nodeKey != nil && Updater.verify(zip: nodeFile, signature: nodeSig, key: nodeKey!)
+              && { try? Data("changed".utf8).write(to: nodeFile); return !Updater.verify(zip: nodeFile, signature: nodeSig, key: nodeKey!) }())
+
+        let key = P256.Signing.PrivateKey()
+        func sign(_ file: URL) { try? (try! key.signature(for: Data(contentsOf: file))).derRepresentation.base64EncodedString().write(to: file.appendingPathExtension("sig"), atomically: true, encoding: .utf8) }
+        let staging = scratch.appendingPathComponent("Updates")
+        for (version, good) in [("0.0.1", true), ("98.0.0", true), ("99.0.0", true), ("99.1.0", false)] {
+            let zip = Updater.zipURL(staging, version)
+            try? FileManager.default.createDirectory(at: zip.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Data("zip \(version)".utf8).write(to: zip)
+            sign(zip)
+            if !good { try? Data("tampered".utf8).write(to: zip) }
+        }
+        try? FileManager.default.createDirectory(at: staging.appendingPathComponent("junk"), withIntermediateDirectories: true)
+        let kept = Updater.tidy(staging, running: updater.running, key: key.publicKey)
+        let left = (try? FileManager.default.contentsOfDirectory(atPath: staging.path)) ?? []
+        check("staging keeps only the newest verified download", kept == "99.0.0" && left == ["99.0.0"], "\(kept ?? "none"); left \(left)")
+
+        // A whole install on a scratch copy of this app.
+        let target = scratch.appendingPathComponent("Installed/Wallpapers.app")
+        let zip = Updater.zipURL(staging, updater.running)
+        try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: zip.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let made = run("/usr/bin/ditto", Bundle.main.bundleURL.path, target.path) && run("/usr/bin/ditto", "-c", "-k", "--keepParent", Bundle.main.bundleURL.path, zip.path)
+        sign(zip)
+        let start = Date()
+        do {
+            let marker = target.appendingPathComponent("Contents/old-copy")
+            try Data().write(to: marker)
+            let app = try await Task.detached { [running = updater.running] in
+                try Updater.unpack(zip: zip, key: key.publicKey, version: running, near: target)
+            }.value
+            try Updater.replace(target, with: app)
+            try Updater.checkSignature(target, team: Updater.team(of: nil))
+            check("an update unpacks, passes the code-signature check and swaps the bundle in place",
+                  made && !FileManager.default.fileExists(atPath: marker.path) && FileManager.default.fileExists(atPath: target.appendingPathComponent("Contents/MacOS/Wallpapers").path),
+                  String(format: "team %@, %.1f s", Updater.team(of: nil) ?? "ad-hoc", Date().timeIntervalSince(start)))
+        } catch {
+            check("an update unpacks, passes the code-signature check and swaps the bundle in place", false, error.localizedDescription)
+        }
+        var refused = ""
+        do {
+            let handle = try FileHandle(forWritingTo: zip)
+            handle.seekToEndOfFile()
+            handle.write(Data("x".utf8))
+            try handle.close()
+            _ = try Updater.unpack(zip: zip, key: key.publicKey, version: updater.running, near: target)
+        } catch { refused = error.localizedDescription }
+        check("a tampered update is refused before it is unpacked", refused.contains("no longer verifies"), refused)
+        let wrongVersion: String
+        do { sign(zip); _ = try Updater.unpack(zip: zip, key: key.publicKey, version: "99.0.0", near: target); wrongVersion = "" }
+        catch { wrongVersion = error.localizedDescription }
+        check("an update holding another version is refused", wrongVersion.contains("something else") || wrongVersion.contains("didn't unpack"), wrongVersion)
+    }
+
+    private func run(_ tool: String, _ args: String...) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = args
+        guard (try? process.run()) != nil else { return false }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
     }
 }

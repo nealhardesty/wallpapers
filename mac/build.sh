@@ -38,7 +38,11 @@ for arch in $ARCHS; do
 done
 lipo -create "$OUT"/obj/Wallpapers-* -output "$APP/Contents/MacOS/Wallpapers"
 
-sed "s/__VERSION__/$VERSION/g" mac/Info.plist > "$APP/Contents/Info.plist"
+# The updater (SPEC §4.10) asks the homepage's GitHub releases and trusts tools/update-key.pem's key, both
+# stamped in here so no Swift names them. WP_UPDATE_KEY (a PEM file) swaps the key for a test one.
+HOMEPAGE=$(node -p "require('./web/manifest.json').homepage_url")
+UPDATE_KEY=$(grep -v -- '-----' "${WP_UPDATE_KEY:-tools/update-key.pem}" | tr -d '\n')
+sed -e "s/__VERSION__/$VERSION/g" -e "s|__HOMEPAGE__|$HOMEPAGE|g" -e "s|__UPDATE_KEY__|$UPDATE_KEY|g" mac/Info.plist > "$APP/Contents/Info.plist"
 
 # The same web/ the other hosts ship, less the two web manifests and bing.json
 # (the app makes its own, like Android).

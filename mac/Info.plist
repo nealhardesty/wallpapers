@@ -15,4 +15,6 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>NSSupportsAutomaticTermination</key><false/>
 <key>NSSupportsSuddenTermination</key><false/>
+<key>WPHomepage</key><string>__HOMEPAGE__</string>
+<key>WPUpdateKey</key><string>__UPDATE_KEY__</string>
 </dict></plist>

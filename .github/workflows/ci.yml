@@ -265,12 +265,23 @@ jobs:
         if: needs.win.result != 'success'
         run: |
           echo "::warning::the Windows self-test ${{ needs.win.result }}; releasing without the Windows app"
+      # The desktop apps' updaters install only a zip signed by this key (SPEC §4.10). Without the
+      # secret the zips still ship, and the apps link to the release instead of installing it.
+      - name: Sign the desktop zips for the updaters
+        env:
+          WALLPAPERS_UPDATE_KEY: ${{ secrets.WALLPAPERS_UPDATE_KEY }}
+        run: |
+          if [ -z "$WALLPAPERS_UPDATE_KEY" ]; then
+            echo "::warning::no WALLPAPERS_UPDATE_KEY secret: the desktop apps won't auto-update to this release"
+          else
+            make release-sign
+          fi
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          files=(dist/wallpapers-*.apk dist/wallpapers-extension-*.zip dist/wallpapers-mac-*.zip dist/wallpapers-mac-*.zip.sha256 dist/wallpapers-windows-*.zip dist/wallpapers-windows-*.zip.sha256)
+          files=(dist/wallpapers-*.apk dist/wallpapers-extension-*.zip dist/wallpapers-mac-*.zip dist/wallpapers-mac-*.zip.sha256 dist/wallpapers-mac-*.zip.sig dist/wallpapers-windows-*.zip dist/wallpapers-windows-*.zip.sha256 dist/wallpapers-windows-*.zip.sig)
           gh release create "$GITHUB_REF_NAME" --generate-notes "${files[@]}"
 
   pages:

@@ -329,9 +329,22 @@ sealed class Install(InstallLayout layout, Action<string> log)
             return false;
         }
         if (answer != go) { log("install: offer closed (asked again next time)"); return false; }
+        return ApplyAndStart(update, fresh: !update && !replace, start);
+    }
 
+    /// --update, the copy the updater downloaded and started (SPEC §4.10): the Update offer's answer, given
+    /// already. True when the caller should exit (always, but for a failure that left nothing running).
+    public bool Update()
+    {
+        log($"install: update to {AppVersion.Parse(App.Version)?.Display} from the updater");
+        return ApplyAndStart(update: true, fresh: false, start: true);
+    }
+
+    /// Apply, then start the installed exe (unless `start` is false), or say why it failed: see ShowOffer.
+    bool ApplyAndStart(bool update, bool fresh, bool start)
+    {
         Cursor.Current = Cursors.WaitCursor;
-        var why = Apply(AppContext.BaseDirectory, fresh: !update && !replace);
+        var why = Apply(AppContext.BaseDirectory, fresh);
         Cursor.Current = Cursors.Default;
         if (why != null)
         {

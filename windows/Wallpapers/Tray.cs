@@ -31,6 +31,11 @@ sealed class Tray : IDisposable
     PerformanceInfo? performance;
     readonly Dictionary<string, ToolStripMenuItem> modeRows = [];
     readonly ToolStripMenuItem batteryAware, performanceStatus, performanceMenu;
+    /// The updater's rows (SPEC §4.10): Install Update (or Download…) at the top while one waits, and Updates ▸.
+    readonly ToolStripMenuItem updateNow, updatesMenu, updateStatus, checkNow, checkAuto, releaseNotes;
+    readonly ToolStripSeparator updateSeparator = new();
+    /// The tray icon, and the same with a dot while an update waits.
+    readonly Icon plainIcon, badgedIcon;
     /// Different mode's per-monitor rows and submenus, and the monitors they were made for.
     readonly List<MonitorItems> perMonitor = [];
     string perMonitorShape = "";
@@ -101,6 +106,20 @@ sealed class Tray : IDisposable
             return Task.CompletedTask;
         });
         about = Item($"About Wallpapers {App.Version.Split('+')[0]}", () => { About(); return Task.CompletedTask; });
+        var updater = app.Updater;
+        updateNow = Item("Install Update", () =>
+        {
+            if (updater.State == Updater.Phase.Ready) return updater.InstallAsync();
+            if (updater.Page != null) Shell.Open(updater.Page);
+            return Task.CompletedTask;
+        });
+        updateNow.Font = new Font(updateNow.Font, FontStyle.Bold);
+        updateStatus = new ToolStripMenuItem("…") { Enabled = false };
+        checkNow = Item("Check Now", () => updater.CheckAsync(manual: true));
+        checkAuto = Item("Check Automatically", () => { updater.SetEnabled(!updater.Enabled); return Task.CompletedTask; });
+        releaseNotes = Item("Release Notes…", () => { if (updater.Page != null) Shell.Open(updater.Page); return Task.CompletedTask; });
+        updatesMenu = new ToolStripMenuItem("Updates");
+        updatesMenu.DropDownItems.AddRange([updateStatus, new ToolStripSeparator(), checkNow, checkAuto, releaseNotes]);
         quit = Item("Quit", () => { app.Quit(); return Task.CompletedTask; });
 
         var troubleshooting = new ToolStripMenuItem("Troubleshooting");
@@ -109,15 +128,18 @@ sealed class Tray : IDisposable
             reload, drawAbove, devTools,
         ]);
         menu.Items.AddRange([
+            updateNow, updateSeparator,
             header, wallpaper, surprise, next, previous, new ToolStripSeparator(),
             pause, follow, clicks, play, new ToolStripSeparator(),
             monitors, performanceMenu, settings, saverMenu, new ToolStripSeparator(),
-            startWithWindows, install, troubleshooting, about, quit,
+            startWithWindows, install, updatesMenu, troubleshooting, about, quit,
         ]);
         menu.Renderer = new RadioRenderer();   // its submenus draw with their owner's renderer
-        menu.Opening += (_, _) => { Sync(); SyncInstall(); SyncSaver(); Run("refresh", RefreshAsync); };
+        menu.Opening += (_, _) => { Sync(); SyncInstall(); SyncSaver(); SyncUpdates(); Run("refresh", RefreshAsync); };
 
-        icon = new NotifyIcon { Icon = LoadIcon(SystemInformation.SmallIconSize), Text = "Wallpapers", ContextMenuStrip = menu, Visible = true };
+        plainIcon = LoadIcon(SystemInformation.SmallIconSize);
+        badgedIcon = Badged(plainIcon);
+        icon = new NotifyIcon { Icon = plainIcon, Text = "Wallpapers", ContextMenuStrip = menu, Visible = true };
         icon.MouseUp += (_, e) => { if (e.Button == MouseButtons.Left) ShowMenu(); };
         // Hovering asks the page again (at most every 3 s), so the tooltip follows picks made
         // elsewhere (the settings window) and Seasonal's rollovers without polling.
@@ -129,11 +151,54 @@ sealed class Tray : IDisposable
         };
 
         app.Desktop.Changed += () => { Sync(); SayProblems(); };
+        updater.Changed += SyncUpdates;
         app.Desktop.PageReady += () => Run("refresh", RefreshAsync);
         Sync();
         SyncInstall();
+        SyncUpdates();
         SayProblems();
     }
+
+    /// The updater's rows and the icon's dot, from its state (SPEC §4.10). Passive: no balloon, no dialog.
+    void SyncUpdates()
+    {
+        if (disposed) return;
+        var updater = app.Updater;
+        var version = updater.Version?.Display;
+        updateNow.Visible = updateSeparator.Visible = updater.Waiting;
+        updateNow.Text = updater.State == Updater.Phase.Ready ? $"Install Update {version} and Restart" : $"Download Wallpapers {version}…";
+        updatesMenu.Visible = app.Paths.Flavor == "run";   // dev and test never update
+        updateStatus.Text = updater.Status();
+        checkNow.Enabled = updater.Supported && updater.State is not (Updater.Phase.Checking or Updater.Phase.Downloading or Updater.Phase.Installing);
+        checkAuto.Enabled = updater.Supported;
+        checkAuto.Checked = updater.Supported && updater.Enabled;
+        releaseNotes.Visible = updater.Page != null;
+        icon.Icon = updater.Waiting ? badgedIcon : plainIcon;
+        icon.Text = updater.Waiting ? $"Wallpapers: {version} {(updater.State == Updater.Phase.Ready ? "is ready to install" : "is out")}" : "Wallpapers";
+    }
+
+    /// The tray icon with a dot in its lower right (white ring, amber fill), like a badge on a phone's app.
+    static Icon Badged(Icon plain)
+    {
+        using var bitmap = plain.ToBitmap();
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var d = Math.Max(6, bitmap.Width / 2);
+            var dot = new RectangleF(bitmap.Width - d - 0.5f, bitmap.Height - d - 0.5f, d, d);
+            using var ring = new SolidBrush(Color.White);
+            using var fill = new SolidBrush(Color.FromArgb(0xff, 0x9f, 0x1c));
+            g.FillEllipse(ring, dot);
+            var inset = Math.Max(1f, d / 6f);
+            dot.Inflate(-inset, -inset);
+            g.FillEllipse(fill, dot);
+        }
+        var handle = bitmap.GetHicon();
+        try { using var made = Icon.FromHandle(handle); return (Icon)made.Clone(); }
+        finally { DestroyIcon(handle); }
+    }
+
+    [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr handle);
 
     /// The install row, from the registry and where we run (read when the menu opens, not on every Sync).
     void SyncInstall()
@@ -254,6 +319,22 @@ sealed class Tray : IDisposable
             saverMenu.DropDownItems.Cast<ToolStripItem>().Select(i => i is ToolStripSeparator
                 ? ("—", true, new List<string>())
                 : (i.Text ?? "", i.Enabled, ((ToolStripMenuItem)i).DropDownItems.Cast<ToolStripItem>().Select(r => r.Text ?? "").ToList())).ToList());
+    }
+
+    /// The self-test reads Updates ▸ as it shows on opening, whether the install row shows, whether the icon is the
+    /// plain one, and compares the badged icon with the plain one: the dot's corner changed, the centre not.
+    internal (List<(string Text, bool Enabled)> Rows, bool TopVisible, bool Plain, (bool Corner, bool Centre) Badge) UpdatesForTest()
+    {
+        SyncUpdates();
+        // Available, not Visible: Visible is false for every row of a menu that isn't open.
+        var rows = updatesMenu.DropDownItems.Cast<ToolStripItem>().Where(i => i.Available)
+            .Select(i => i is ToolStripSeparator ? ("—", true) : (i.Text ?? "", i.Enabled)).ToList();
+        using var a = plainIcon.ToBitmap();
+        using var b = badgedIcon.ToBitmap();
+        int w = a.Width, h = a.Height;
+        var corner = a.GetPixel(w - w / 4, h - h / 4) != b.GetPixel(w - w / 4, h - h / 4);
+        var centre = a.GetPixel(w / 3, h / 3) == b.GetPixel(w / 3, h / 3);
+        return (rows, updateNow.Available, icon.Icon == plainIcon, (corner, centre));
     }
 
     static ToolStripMenuItem WallpaperMenu()
@@ -632,6 +713,8 @@ sealed class Tray : IDisposable
         disposed = true;
         icon.Visible = false;   // or a dead icon lingers in the tray until the mouse passes over it
         icon.Dispose();
+        plainIcon.Dispose();
+        badgedIcon.Dispose();
         menu.Dispose();
         foreach (var b in thumbs.Values.Concat(scaledThumbs.Values)) b.Dispose();
     }

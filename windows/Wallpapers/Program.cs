@@ -2,7 +2,7 @@ using System.Windows.Forms;
 
 namespace Wallpapers;
 
-/// Modes (SPEC §10.25.4): the app [--just-run] · --install · --uninstall [--keep-settings|--delete-settings] · --quit ·
+/// Modes (SPEC §10.25.4): the app [--just-run] · --install · --update (§4.10) · --uninstall [--keep-settings|--delete-settings] · --quit ·
 /// --reload · --settings · --saver-options · --dump-displays · --selftest [--bad-web-root] (and --cover-for-test, the self-test's covering
 /// window: coverage ignores our own process's; --uninstall-stage2 <root>, the %TEMP% copy that removes the install).
 /// The screen saver (§10.25.12): /s, /p <hwnd>, /c (as Wallpapers.scr, no argument is /c); with --selftest, its harness.
@@ -69,6 +69,16 @@ static class Program
         }
 
         ApplicationConfiguration.Initialize();
+        // The updater's download (SPEC §4.10): replace the install without asking (it was asked in the tray), restart it.
+        if (install.Mode == InstallMode.Update)
+        {
+            if (paths.Flavor != "run" || App.LayoutFor(paths.Flavor) is not { } updateLayout) { Log.Info($"update: ignored ({paths.Flavor})"); return 1; }
+            var updater = new Install(updateLayout, Log.Info);
+            // Failed with nothing running (or the new copy wouldn't start): start whatever is installed now, never
+            // this staging copy, which would only offer the same update again.
+            if (!updater.Update()) updater.Start();
+            return 0;
+        }
         // The offer comes before the single-instance check: a newer download offers Update while the
         // installed app runs, and Install or Update quits whichever copy holds the mutex.
         if (paths.Flavor == "run" && App.LayoutFor(paths.Flavor) is { } runLayout)

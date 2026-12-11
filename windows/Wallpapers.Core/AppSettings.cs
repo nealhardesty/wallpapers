@@ -14,6 +14,12 @@ public sealed record AppSettings(bool DrawAboveIcons = false, Rect? SettingsBoun
     /// The screen saver's options (SPEC §10.25.12).
     public SaverSettings Saver { get; init; } = new();
 
+    /// Look for a new release about once a day and download it, ready to install from the tray (SPEC §4.10).
+    public bool CheckForUpdates { get; init; } = true;
+
+    /// When the updater last asked GitHub (UTC), or null.
+    public DateTime? UpdateCheckedAt { get; init; }
+
     static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

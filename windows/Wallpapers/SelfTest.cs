@@ -243,6 +243,7 @@ sealed class SelfTest
         await SaverPreviewAsync();
         await SaverOptionsAsync();
         SaverMenu();
+        UpdatesMenu();
 
         // 10. Cleanup leaves no host windows and none of our keepers.
         desktop.Dispose();
@@ -1284,6 +1285,18 @@ sealed class SelfTest
                 + $"Use {(use.Enabled ? "enabled" : $"disabled: {app.Saver.WhyNot()}")}");
         }
         finally { app.SaveSettings(app.Settings with { Saver = before }); }
+    }
+
+    /// Updates ▸ (SPEC §4.10): the test flavour never checks or touches the network, says so, and keeps the icon
+    /// plain; the badge draws a dot in the corner and leaves the rest of the icon alone.
+    void UpdatesMenu()
+    {
+        var (rows, topVisible, plain, badge) = app.Tray.UpdatesForTest();
+        string[] want = ["Updates are off in the test build", "—", "Check Now", "Check Automatically"];
+        var off = !app.Updater.Supported && app.Updater.State == Updater.Phase.Idle && !topVisible;
+        Check("updates menu", off && rows.Select(r => r.Text).SequenceEqual(want) && !rows[2].Enabled && badge.Corner && badge.Centre && plain,
+            $"{string.Join(" · ", rows.Select(r => r.Enabled ? r.Text : $"({r.Text})"))}; {(off ? "off, no install row" : "NOT off")}; "
+            + $"icon {(plain ? "plain" : "BADGED")}; badge {(badge.Corner ? "dot in the corner" : "NO dot")}, {(badge.Centre ? "centre untouched" : "CENTRE changed")}");
     }
 
     /// --selftest --bad-web-root: the app must say what's wrong, draw nothing, and keep its tray.
