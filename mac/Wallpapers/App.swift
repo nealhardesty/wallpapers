@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var desktop = Desktop(power: power)
     let settings = SettingsWindow()
     let sync = SaverSync()
+    let updater = Updater()
     var menuBar: MenuBar?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -41,9 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         power.start()
         desktop.start()
         if selfTest {
-            Task { exit(await SelfTest(desktop: desktop, settings: settings, sync: sync).run() ? 0 : 1) }
+            Task { exit(await SelfTest(desktop: desktop, settings: settings, sync: sync, updater: updater).run() ? 0 : 1) }
         } else {
-            menuBar = MenuBar(desktop: desktop, settings: settings, sync: sync)
+            menuBar = MenuBar(desktop: desktop, settings: settings, sync: sync, updater: updater)
+            updater.start()
             SaverInstall.updateIfOutdated()
             sync.schedule(after: 3)
         }

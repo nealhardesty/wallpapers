@@ -13,6 +13,10 @@ import Cocoa
 ///   out of it.
 /// - `colour` is the full-colour icon, as the Dock shows it, with a faint
 ///   white edge so the night sky keeps its shape on a dark menu bar.
+///
+/// With `badge` (an update waits, SPEC §4.10) either style wears a dot in its
+/// lower right, set off by a clear ring: the bar's own colour in black and
+/// white, amber in colour.
 enum MenuBarIcon {
     enum Style: String, CaseIterable {
         case monochrome, colour
@@ -27,7 +31,7 @@ enum MenuBarIcon {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
     }
 
-    static func image(_ style: Style) -> NSImage {
+    static func image(_ style: Style, badge: Bool = false) -> NSImage {
         let image = NSImage(size: NSSize(width: size, height: size), flipped: true) { rect in
             guard let cg = NSGraphicsContext.current?.cgContext else { return false }
             cg.saveGState()
@@ -40,6 +44,7 @@ enum MenuBarIcon {
             case .colour: MenuBarIcon.drawColour(cg)
             }
             cg.restoreGState()
+            if badge { MenuBarIcon.drawBadge(cg, in: rect, style) }
             return true
         }
         image.isTemplate = style == .monochrome
@@ -113,6 +118,21 @@ enum MenuBarIcon {
         cg.setFillColor(.black)
         cg.addPath(mask)
         cg.fillPath(using: .evenOdd)
+    }
+
+    /// The dot, in the icon's lower-right corner, outside the pane's clip: a ring
+    /// cleared first, so it reads against the pane in a single tint.
+    static let badgeCentre = CGPoint(x: 104, y: 104)
+    private static func drawBadge(_ cg: CGContext, in rect: CGRect, _ style: Style) {
+        cg.saveGState()
+        cg.translateBy(x: rect.minX, y: rect.minY)
+        cg.scaleBy(x: rect.width / 128, y: rect.height / 128)
+        cg.setBlendMode(.clear)
+        cg.fillEllipse(in: circle(badgeCentre, 32))
+        cg.setBlendMode(.normal)
+        cg.setFillColor(style == .monochrome ? .black : rgb(0xff9f1c))
+        cg.fillEllipse(in: circle(badgeCentre, 22))
+        cg.restoreGState()
     }
 
     private static func rgb(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {

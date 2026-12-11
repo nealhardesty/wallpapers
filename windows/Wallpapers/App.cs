@@ -28,6 +28,8 @@ sealed class App : ApplicationContext
     public Tray Tray { get; }
     /// The screen saver's choices: the tray's Screen Saver menu and the options window (SPEC §10.25.12).
     public SaverControl Saver { get; }
+    /// The update check and the install it hands to --update (SPEC §4.10).
+    public Updater Updater { get; }
     public InstallLayout? Layout { get; }
     /// The installer for this flavor's layout; null for dev.
     public Install? Installer { get; }
@@ -58,7 +60,9 @@ sealed class App : ApplicationContext
         if (Problem != null) Log.Error(Problem);
         else _ = Desktop.StartAsync();
         Saver = new SaverControl(this);
+        Updater = new Updater(this);
         Tray = new Tray(this);
+        _ = Updater.StartAsync();
         SingleInstance.Listen(paths.Flavor, OnCommand);
     }
 
@@ -178,6 +182,7 @@ sealed class App : ApplicationContext
         cleaned = true;
         Log.Info($"cleanup reason={reason}");
         Tray?.Dispose();   // null when cleanup comes during startup
+        Updater?.Dispose();
         try { settingsWindow?.CloseForGood(); }
         catch (Exception e) { Log.Error($"cleanup: settings window: {e.Message}"); }
         try { playWindow?.Close(); }

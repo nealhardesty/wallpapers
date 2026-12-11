@@ -89,8 +89,14 @@ System Settings → Privacy & Security → **Open Anyway**, or
 behind your icons on every display; the menu bar item picks a wallpaper,
 pauses, opens **Settings** and sets open-at-login. For the screen saver: menu
 bar item → **Screen Saver → Install Screen Saver…**, then pick **Wallpapers**
-under System Settings → Wallpaper → Screen Saver → Other. More in SPEC §10.21
-(macOS).
+under System Settings → Wallpaper → Screen Saver → Other. It keeps itself up
+to date: about once a day it looks for a new release and downloads it in the
+background, then the menu bar icon gets a dot and the menu opens with
+**Install Update X and Restart**. Nothing installs until you click that.
+**Updates → Check Automatically** turns the daily check off; **Check Now**
+checks on demand. A copy it can't replace (one run straight from Downloads, or
+from a folder you can't write to) only links to the release. More in SPEC
+§10.21 (macOS) and §4.10 (updates).
 </details>
 
 <details>
@@ -100,7 +106,12 @@ The exe is unsigned by default: SmartScreen asks, so **More info → Run
 anyway** (or right-click the zip → Properties → **Unblock** first).
 **Install** puts it in `%LOCALAPPDATA%\Programs\Wallpapers` (no admin), in the
 Start menu and Settings → Apps, starting with Windows; running a newer
-download offers **Update**. A tray icon (drag it out from behind **^**)
+download offers **Update**. The installed app also updates itself: about once
+a day it downloads a new release in the background, the tray icon gets a dot,
+and the menu opens with **Install Update X and Restart**. Nothing installs
+until you click it; **Updates → Check Automatically** turns the check off.
+Smart App Control can refuse a new unsigned build, in which case the row
+becomes **Download…** (SPEC §4.10). A tray icon (drag it out from behind **^**)
 picks wallpapers, per-monitor or the same on all, performance, **Play in a
 Window…** for wallpapers that want keys, and **Screen Saver → Use Wallpapers
 as the Screen Saver…** (installed copy only). It pauses whenever it can't be
@@ -246,6 +257,7 @@ Run `make` (that's `make help`) to list every target with its description.
 | Debug aids | `ski-filmstrip` (Fresh Tracks motion as frames and plots), `wayfarer-gait` (Wayfarer's animals walking, as frames), `wayfarer-models` (Wayfarer's trees and houses at each level of detail), `jellyfin-media`, `jellyfin-dev` (Docker Jellyfin at :8096, user and password `wallpapers`), `jellyfin-stop`, `jellyfin-mock` (fixture API at :8097) |
 | Android | `android-build`, `android-install`, `android-logcat`, `android-emulator` (`AVD=`), `android-keystore` (once, ever), `android-release` |
 | macOS | `mac-build`, `mac-run`, `mac-dev` (from this checkout's `web/`), `mac-test`, `mac-release`, `mac-install`, `mac-uninstall`, `mac-saver-test`, `mac-saver-live`, `mac-saver-log` |
+| Desktop updates | `update-key` (once, ever: the signing key), `release-sign` (sign `dist/`'s Mac and Windows zips; CI does it on release) |
 | Windows | `win-build`, `win-run` (from WSL), `win-dev`, `win-reload`, `win-unit`, `win-test`, `win-test-zip`, `win-release`, `win-sign`, `win-sign-tools`, `win-install`, `win-uninstall`, `win-saver`, `win-log` (`FLAVOR=`, `FOLLOW=1`) |
 | Setup | `hooks`, `help` |
 
@@ -270,8 +282,10 @@ then point the wallpaper at `localhost:8096`. For a phone,
    green, and tag the merge commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. CI checks everything and publishes a GitHub Release with the APK, the
    extension zip, the universal Mac zip and the Windows zip, each with a
-   `.sha256`. If the Mac build or the Windows self-test fails, the release
-   goes out without it and the run warns.
+   `.sha256`, and the two desktop zips each with a `.sig` for their updaters
+   (signed with the `WALLPAPERS_UPDATE_KEY` secret; without it the release
+   warns and the apps only link to it). If the Mac build or the Windows
+   self-test fails, the release goes out without it and the run warns.
 4. `gh workflow run ci.yml --ref <branch>` tries the Mac build, signed and
    notarized, without publishing (the zip is the run's `wallpapers-mac`
    artifact); every CI run uploads the Windows zip as an artifact.
@@ -282,6 +296,12 @@ then point the wallpaper at `localhost:8096`. For a phone,
    unless all six `WALLPAPERS_SIGN_*` secrets (Azure Trusted Signing) are
    set; `make win-release` ends by saying `signed` or `unsigned`. Never
    commit a value. Details in SPEC §10.25.
+6. The updaters' key is already made (`tools/update-key.pem` is its public
+   half, built into both apps). Replace it only if the secret is lost or
+   leaked: `make update-key`, `gh secret set WALLPAPERS_UPDATE_KEY <
+   ~/.wallpapers-update-key.pem`, commit the new public half. Copies built
+   with the old key then stop auto-updating, and their owners have to install
+   the next release by hand once (SPEC §4.10).
 
 ### Adding a wallpaper
 

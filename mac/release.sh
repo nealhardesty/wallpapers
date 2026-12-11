@@ -35,6 +35,8 @@ for plist in "$APP/Contents/Info.plist" "$APP/Contents/Resources/Wallpapers.save
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$plist")" = "$VERSION" ] || fail "$plist is not version $VERSION"
 done
 [ -f "$APP/Contents/Resources/web/index.html" ] || fail "no web/ in the app"
+# The updater's key (SPEC §4.10): without it every copy of this release would stop updating.
+[ "$(/usr/libexec/PlistBuddy -c 'Print :WPUpdateKey' "$APP/Contents/Info.plist")" = "$(grep -v -- '-----' tools/update-key.pem | tr -d '\n')" ] || fail "the app doesn't carry tools/update-key.pem's key"
 [ -f "$APP/Contents/Resources/Wallpapers.icns" ] || fail "no icon in the app"
 
 codesign --verify --deep --strict "$APP" || fail "the app's signature is not valid"

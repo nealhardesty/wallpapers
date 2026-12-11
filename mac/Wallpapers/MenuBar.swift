@@ -2,7 +2,8 @@ import Cocoa
 import ServiceManagement
 
 /// The app's only always-there UI: a menu bar item to pick a wallpaper, pause,
-/// open settings, and quit.
+/// open settings, update, and quit. While an update waits, the icon wears a dot
+/// and the menu opens with Install Update (SPEC §4.10); nothing pops up.
 @MainActor
 final class MenuBar: NSObject, NSMenuDelegate {
     private struct Entry { let id: String, name: String, icon: String }
@@ -12,18 +13,26 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private let desktop: Desktop
     private let settings: SettingsWindow
     private let sync: SaverSync
+    private let updater: Updater
     private var catalog: [Entry] = []
     private var current = "seasonal"
 
-    init(desktop: Desktop, settings: SettingsWindow, sync: SaverSync) {
+    init(desktop: Desktop, settings: SettingsWindow, sync: SaverSync, updater: Updater) {
         self.desktop = desktop
         self.settings = settings
         self.sync = sync
+        self.updater = updater
         super.init()
-        item.button?.image = MenuBarIcon.image(MenuBarIcon.style)
         menu.delegate = self
         item.menu = menu
+        updater.onChange = { [weak self] in self?.updateIcon(); self?.build() }
+        updateIcon()
         build()
+    }
+
+    private func updateIcon() {
+        item.button?.image = MenuBarIcon.image(MenuBarIcon.style, badge: updater.waiting)
+        item.button?.toolTip = updater.waiting ? "Wallpapers: \(updater.version ?? "") \(updater.phase == .ready ? "is ready to install" : "is out")" : nil
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -49,6 +58,13 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
     private func build() {
         menu.removeAllItems()
+        if updater.waiting {
+            let ready = updater.phase == .ready
+            let row = add(ready ? "Install Update \(updater.version ?? "") and Restart" : "Download Wallpapers \(updater.version ?? "")…", #selector(installUpdate), "")
+            row.attributedTitle = NSAttributedString(string: row.title, attributes: [.font: NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)])
+            row.image = NSImage(systemSymbolName: ready ? "arrow.down.circle.fill" : "arrow.up.right.square", accessibilityDescription: nil)
+            menu.addItem(.separator())
+        }
         let now = catalog.first { $0.id == current }
         let title = menu.addItem(withTitle: now.map { "\($0.icon) \($0.name)" } ?? "Wallpapers", action: nil, keyEquivalent: "")
         title.isEnabled = false
@@ -94,9 +110,35 @@ final class MenuBar: NSObject, NSMenuDelegate {
         add("Use as Lock Screen Picture…", #selector(lockScreen), "")
         let login = add("Open at Login", #selector(toggleLogin), "")
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        let updates = NSMenuItem(title: "Updates", action: nil, keyEquivalent: "")
+        updates.submenu = updatesMenu()
+        menu.addItem(updates)
         menu.addItem(.separator())
         add("Quit Wallpapers", #selector(NSApplication.terminate(_:)), "q").target = NSApp
     }
+
+    // MARK: Updates
+
+    private func updatesMenu() -> NSMenu {
+        let list = NSMenu()
+        list.addItem(withTitle: updater.status(), action: nil, keyEquivalent: "").isEnabled = false
+        list.addItem(.separator())
+        let busy = [.checking, .downloading, .installing].contains(updater.phase)
+        let now = list.addItem(withTitle: "Check Now", action: updater.supported && !busy ? #selector(checkUpdates) : nil, keyEquivalent: "")
+        now.target = self
+        let auto = list.addItem(withTitle: "Check Automatically", action: updater.supported ? #selector(toggleAutoUpdate) : nil, keyEquivalent: "")
+        auto.target = self
+        auto.state = updater.supported && updater.enabled ? .on : .off
+        if updater.page != nil { list.addItem(withTitle: "Release Notes…", action: #selector(releaseNotes), keyEquivalent: "").target = self }
+        return list
+    }
+
+    @objc private func installUpdate() {
+        if updater.phase == .ready { updater.install() } else { releaseNotes() }
+    }
+    @objc private func checkUpdates() { Task { await updater.check(manual: true) } }
+    @objc private func toggleAutoUpdate() { updater.enabled.toggle() }
+    @objc private func releaseNotes() { if let page = updater.page { NSWorkspace.shared.open(page) } }
 
     // MARK: The screen saver
 
@@ -206,7 +248,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     @objc private func pickIcon(_ sender: NSMenuItem) {
         guard let style = (sender.representedObject as? String).flatMap(MenuBarIcon.Style.init(rawValue:)) else { return }
         MenuBarIcon.style = style
-        item.button?.image = MenuBarIcon.image(style)
+        updateIcon()
     }
     @objc private func openSettings() { settings.show() }
 
