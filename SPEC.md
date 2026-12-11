@@ -520,7 +520,10 @@ WP.schema('fishtank', [
   - `{ type: 'action', name, label, primary?, asks? }`: a button. The panel
     posts `action {name, inputs}` to the stage, which calls the manager's
     `onAction(name, inputs)`. `asks: 'localNetwork'` first asks Android 17
-    for its local network permission, from the settings screen.
+    for its local network permission, from the settings screen, and the
+    Mac app checks macOS's Local Network privacy (`window.WallpapersApp`'s
+    `needsLocalNetwork()`/`askLocalNetwork()`, answered with
+    `WP.localNetworkAnswered(granted)`; §10.21).
   - `{ type: 'status', name }`: a line of text from the wallpaper, or a big
     code (`{ text, code }`, Quick Connect's six digits).
   - `{ type: 'input', name, label, input? }`: a field whose value goes with
@@ -3171,6 +3174,7 @@ plan has been corrected to match.
 | Extension | ✓ API and video, **no host permission needed**, no prompt (localhost, and a server Chrome was told is on the LAN) | ✓ (inferred) |
 | GitHub Pages | Blocked until Chrome's **local network** prompt is allowed; then ✓ for `localhost` and for LAN **IP addresses** (Chrome lets an IP-literal http request through as a mixed-content warning, unupgraded). An http *hostname* stays blocked | ✓ after the same prompt (a private address is still local; inferred, not tested) |
 | Android WebView | Blocked three ways, all fixed in the app: mixed content (`MIXED_CONTENT_ALWAYS_ALLOW`, for the API), cleartext (a network security config), and Android 17's runtime **`ACCESS_LOCAL_NETWORK`** permission (without it requests hang, then time out). `<video>` from http stays blocked even then, so the app carries media itself (`MediaProxy`) | ✓ (inferred; the permission still applies to LAN addresses) |
+| Mac app (`wp://app`, WKWebView) | Blocked by macOS's **Local Network** privacy until allowed: WebKit's networking helper connects on the app's behalf, so a refusal surfaces as a plain network error ("No answer"), indistinguishable from a server that's off, and there's no prompt from a fetch. The app never asked, and its record sat at `DenyMulticast` (2026-12). Fixed: Info.plist's `NSLocalNetworkUsageDescription`, and Connect (`asks: 'localNetwork'`) asks the app first (`LocalNetwork.swift`): it opens a TCP connection to the typed server from its own process, which raises macOS's question under Wallpapers' name and reports `localNetworkDenied` for certain; if refused, a dialog opens System Settings → Privacy & Security → Local Network. Only private, link-local, `.local` and single-label hosts are probed (this Mac and the internet aren't gated). CORS, ATS and the custom scheme were ruled out: the same page reaches this Mac's own LAN address fine. The screen saver gets the token through `saver-secrets.json` (0600; §10.21 Mac, the screen saver) | ✓ |
 | iOS (every browser is WebKit) and Safari | Blocked: WebKit has no local-network prompt and blocks any http server but localhost from an https page, IP address or not (owner report, 2026-12). `JellyfinLogic.blockedBecause(…, webkit)` says `'webkit'`; the panel says so and the frame shows the `blocked` idle state ("iOS blocks http servers on this page") instead of retrying as `offline`. The fix is an https address (Tailscale Serve, a reverse proxy) | ✓ |
 
 - **The server:** `Access-Control-Allow-Origin: *` on the API and media by
@@ -3413,11 +3417,24 @@ letterbox. The screen rect always keeps the video's aspect ratio, and
     upright phone's spare room gets hanging baubles and a row of presents.
   - **Snowed In** (`snowed-in`): a den. A flat-panel TV on a low bookcase
     in front of a wide window, snow falling on pines and a lamp post
-    outside; a brick fireplace to one side with a garlanded mantel,
-    stockings, a wreath and a cat on the rug; a tall bookcase and a small
-    lit tree with presents on the other. Upright: the TV on the wall
-    under the window, fire and tree below. Options: the snow (light,
-    heavy, blizzard), the fire lit or not, the cat.
+    outside; to one side a fireplace in a wood-panelled chimney breast
+    (raised panels, a slate slip round the firebox, a stone hearth) with
+    a garlanded mantel, stockings, a wreath and a cat on the rug; a tall
+    bookcase and a small lit tree with presents on the other. Upright:
+    the TV on the wall under the window, fire and tree below. Options:
+    the snow (light, heavy, blizzard), the fire lit or not, the cat.
+    Painted in gouache with Snow Globe's brushwork (`SnowGlobeArt.strokes`,
+    so the frame loads `snow-globe/globe-logic.js` and `globe-art.js`):
+    the room is laid in flat and lit (the fire's pool, moonlight round
+    the window, the tree's glow, contact shadows) at about one pixel per
+    CSS pixel (1500 px at most), then brushed in three widths. Where the
+    form gives no direction the brush runs along the floor, down the
+    panelling and across the plaster in a slow diagonal, never at random,
+    which reads as stipple. The cat is Snow Globe's Harry curled asleep
+    (its parts brushed finer on their own, a tail that wraps the front to
+    the chin), drawn on a layer of its own so the room's light falls on
+    it: firelight from the hearth side, or the dim blue with the fire
+    out. Bulbs, fire, snow and the TV stay crisp.
   - **Christmas Tree** (`christmas-tree`): a floor-to-ceiling tree, and
     the video in an ornament shaped like a little red television hung on
     it. Presents heaped below with a teddy bear, milk and biscuits on a
@@ -10527,9 +10544,16 @@ CI `mac` job.
     are readable; the app's preferences and `localStorage` are not).
     `SaverSync.swift` mirrors every `wp:` key a page writes (a user script
     wraps `Storage`, in every frame), a second after it settles, plus the
-    menu's choices and the catalog. Sign-in tokens (`secrets`) and
-    `wp:hinted` are left out. The saver seeds its own throwaway page storage
-    from it before the page's scripts run.
+    menu's choices and the catalog. `wp:hinted` is left out. Sign-in tokens
+    (`secrets`, Jellyfin's) go to `saver-secrets.json` beside it instead
+    (owner decision, 2026-12), so the saver can play from a server you
+    signed in to: created 0600 (`open(O_CREAT|O_EXCL, 0600)` on a temporary
+    file, then `rename`, so it's never readable by anyone else even for a
+    moment), and deleted when there are none (signed out). The saver seeds
+    its own throwaway page storage from both before the page's scripts run.
+    It reaches the server from Apple's `legacyScreenSaver` host, whose own
+    Local Network permission the app can't ask for; if macOS blocks it
+    there, the frame shows its offline state.
   - **Choices** (menu, Screen Saver): *Same as the Desktop* (default; the
     page follows the mirrored `wp:current`, Seasonal included), *A Different
     One Each Time* (a pool that skips the blank, Jellyfin and Bing, which can't
@@ -10551,8 +10575,8 @@ CI `mac` job.
   - [x] M2.3 `make mac-saver-test` loads the built bundle outside Apple's host
     and checks the loading, chosen and followed wallpapers, Random across two
     displays, the clock, a page that draws, an Options sheet, the watchdog's
-    three steps and stopping. `make mac-test` also covers the mirror (no
-    secrets, the menu's choices) and the installer (install, outdated, replace),
+    three steps and stopping. `make mac-test` also covers the mirror (tokens
+    kept out of it, in a 0600 file of their own, deleted on sign-out; the menu's choices) and the installer (install, outdated, replace),
     in scratch folders. `make mac-saver-live` runs the installed saver in the
     real host and reads its log.
   - **A new saver isn't listed until the wallpaper service rescans.** macOS 26

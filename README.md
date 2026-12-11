@@ -89,7 +89,9 @@ System Settings → Privacy & Security → **Open Anyway**, or
 behind your icons on every display; the menu bar item picks a wallpaper,
 pauses, opens **Settings** and sets open-at-login. For the screen saver: menu
 bar item → **Screen Saver → Install Screen Saver…**, then pick **Wallpapers**
-under System Settings → Wallpaper → Screen Saver → Other. It keeps itself up
+under System Settings → Wallpaper → Screen Saver → Other. It shows what the
+desktop shows, Jellyfin included: the app hands it your sign-in in a file only
+you can read, and deletes that file when you sign out. It keeps itself up
 to date: about once a day it looks for a new release and downloads it in the
 background, then the menu bar icon gets a dot and the menu opens with
 **Install Update X and Restart**. Nothing installs until you click that.
@@ -208,7 +210,9 @@ subtitles for you, and plays in one tab at a time (tap "Playing in another
 tab" to take it back). The sign-in never leaves the device
 (Export skips it). From the hosted https copy, allow Chrome's "local network"
 prompt and use the server's IP address for an http server; on Android allow
-"Nearby devices". On an iPhone or iPad (and in Safari anywhere) the hosted
+"Nearby devices". In the Mac app, allow Wallpapers on the local network when
+macOS asks (or later in System Settings → Privacy & Security → Local
+Network); Connect checks, and offers to open that page if it's off. On an iPhone or iPad (and in Safari anywhere) the hosted
 copy can't reach an http server at all, and there's no prompt to allow it:
 give Jellyfin an https address, for example with
 `tailscale serve --bg 8096`, which serves it at

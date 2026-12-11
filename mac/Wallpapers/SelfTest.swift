@@ -14,7 +14,10 @@ final class SelfTest {
     private let updater: Updater
     private var failures = 0
 
-    init(desktop: Desktop, settings: SettingsWindow, sync: SaverSync, updater: Updater) {
+    private let localNetwork: LocalNetwork
+
+    init(desktop: Desktop, settings: SettingsWindow, sync: SaverSync, updater: Updater, localNetwork: LocalNetwork) {
+        self.localNetwork = localNetwork
         self.desktop = desktop
         self.settings = settings
         self.sync = sync
@@ -164,6 +167,14 @@ final class SelfTest {
         let stored = mirror?["storage"] as? [String: String] ?? [:]
         check("saver.json carries the setting", stored["wp:selftest-mirror"] == "{\"n\":7}", "\(stored["wp:selftest-mirror"] ?? "missing")")
         check("saver.json leaves out sign-in tokens and the first-run hint", stored["wp:jellyfin:auth"] == nil && stored["wp:hinted"] == nil)
+        // The tokens go to the saver beside it, for this user's eyes only, and go when signed out.
+        let secretsPath = sync.secretsFile.path
+        let kept = (try? Data(contentsOf: sync.secretsFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["storage"] as? [String: String]
+        let mode = (try? FileManager.default.attributesOfItem(atPath: secretsPath)[.posixPermissions] as? Int) ?? nil
+        check("the sign-in token reaches the saver in a file only this user can read", kept?["wp:jellyfin:auth"] == "secret-token" && mode == 0o600,
+              "token \(kept?["wp:jellyfin:auth"] ?? "missing"), mode \(mode.map { String($0, radix: 8) } ?? "none")")
+        _ = await js(web, "localStorage.removeItem('wp:jellyfin:auth');")
+        check("signing out deletes the saver's token file", await until(10) { !FileManager.default.fileExists(atPath: secretsPath) })
         let entries = mirror?["catalog"] as? [[String: Any]] ?? []
         let picks = Set(entries.filter { $0["pick"] as? Bool == true }.compactMap { $0["id"] as? String })
         check("Random's pool skips blank, Jellyfin and Bing", entries.count > 20 && picks.count > 15 && !picks.contains("blank") && !picks.contains("jellyfin") && !picks.contains("bing"), "\(picks.count) of \(entries.count)")
@@ -225,6 +236,23 @@ final class SelfTest {
 
         // 9d. The updater (SPEC §4.10), offline: the self-test never starts its clock, so it makes no network call.
         await updaterChecks()
+
+        // 9e. Local Network privacy (Jellyfin's Connect): the address read as Jellyfin reads it, what macOS
+        // counts as local, and the page's question answered through the bridge (this Mac's address, so no network).
+        // audit-allow: made-up addresses in each private range (and outside them), not real hosts
+        let ip = ["192.168.1.20", "10.0.0.5", "172.20.0.9", "100.101.102.103"]; let (a, b, c, d) = (ip[0], ip[1], ip[2], ip[3])
+        let ends = [a, "nas.local:8920", "http://\(b)/jellyfin", "https://media.example.com", " "].map { LocalNetwork.endpoint($0).map { "\($0.host):\($0.port)" } ?? "nil" }
+        check("Connect's probe reads the server as Jellyfin does", ends == ["\(a):8096", "nas.local:8920", "\(b):80", "media.example.com:443", "nil"], ends.joined(separator: " "))
+        check("only LAN addresses are asked about", [a, b, c, "nas.local", "jellyfin"].allSatisfy(LocalNetwork.isLocal)
+              && ![d, "127.0.0.1", "localhost", "8.8.8.8", "media.example.com"].contains(where: LocalNetwork.isLocal))
+        if let web = desktop.screens.first?.web {
+            localNetwork.showsDialog = false
+            _ = await js(web, "window.__lnAnswer = null; WP.localNetworkAnswered = ok => { window.__lnAnswer = ok; }; WP.store.set('wp:jellyfin', Object.assign({}, WP.store.get('wp:jellyfin'), { server: '127.0.0.1:8096' })); WallpapersApp.askLocalNetwork();")
+            let answered = await until(5) { await self.js(web, "window.__lnAnswer") as? Bool == true }
+            let accent = await js(web, "typeof WallpapersApp.setAccent") as? String
+            check("the page's local-network question reaches the app and is answered", answered && localNetwork.lastAnswer == .notLocal && accent == "function",
+                  "\(localNetwork.lastAnswer.map { "\($0)" } ?? "no answer")")
+        }
 
         // 10. The lock-screen still renders at the display's pixel size.
         if let screen = desktop.screens.first, let url = await Still.render(screen),

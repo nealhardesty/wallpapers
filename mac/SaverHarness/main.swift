@@ -85,11 +85,16 @@ Task { @MainActor in
 
     // B. Same as the desktop: the mirrored wp:current seeds the page's storage.
     fixture("same", ["storage": ["wp:current": "\"snow\""], "saver": ["choice": "same"], "catalog": catalog])
+    // With the sign-in the app keeps beside it (saver-secrets.json), so Jellyfin can play.
+    let secrets = scratch.appendingPathComponent("saver-secrets.json")
+    try? JSONSerialization.data(withJSONObject: ["version": 1, "storage": ["wp:jellyfin:auth": "{\"token\":\"t\"}"]]).write(to: secrets)
     let (same, sameWindow) = show()
     _ = await until(15) { (await probe(same))["canvas"] as? Bool == true }
     let sameProbe = await probe(same)
     check("Same as the Desktop follows the mirrored choice", sameProbe["current"] as? String == "snow" && (sameProbe["stage"] as? String ?? "").contains("w=snow"), "\(sameProbe)")
     check("and forces nothing", state(same)["wallpaper"] as? String == "current")
+    check("the sign-in the app kept for it is in the page's storage", sameProbe["signedIn"] as? Bool == true)
+    try? FileManager.default.removeItem(at: secrets)
     sameWindow.close()
 
     // C. Random: two displays get two different wallpapers.

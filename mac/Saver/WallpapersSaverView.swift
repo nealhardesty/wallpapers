@@ -254,7 +254,7 @@ final class WallpapersSaverView: ScreenSaverView, WKNavigationDelegate {
     @objc func debugProbe() {
         web?.evaluateJavaScript("""
             (() => { const frame = [...document.querySelectorAll('iframe.stage')].pop(); const doc = frame && frame.contentDocument;
-                return JSON.stringify({ stage: frame ? frame.src : null, current: WP.store.get('wp:current'), canvas: !!(doc && doc.querySelector('canvas')) }); })()
+                return JSON.stringify({ stage: frame ? frame.src : null, current: WP.store.get('wp:current'), signedIn: !!localStorage.getItem('wp:jellyfin:auth'), canvas: !!(doc && doc.querySelector('canvas')) }); })()
             """) { [weak self] result, _ in self?.probe = (result as? String) ?? "null" }
     }
 
