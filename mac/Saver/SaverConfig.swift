@@ -3,7 +3,8 @@ import Foundation
 /// What the Wallpapers app mirrors for the saver: `saver.json` in the real
 /// home's Application Support. The saver runs in Apple's sandbox, which can
 /// read that folder (spike M0.3) but not the app's preferences or its web
-/// storage, so the app writes the settings out as plain data (SPEC §10.21).
+/// storage, so the app writes the settings out as plain data (SPEC §10.21),
+/// and sign-in tokens to `saver-secrets.json` beside it (0600), merged in here.
 struct SaverConfig {
     struct Entry { let id: String, name: String, pick: Bool }
 
@@ -32,6 +33,10 @@ struct SaverConfig {
         guard let data = try? Data(contentsOf: url),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return config }
         config.storage = (object["storage"] as? [String: String]) ?? [:]
+        let secrets = url.deletingLastPathComponent().appendingPathComponent("saver-secrets.json")
+        if let data = try? Data(contentsOf: secrets), let kept = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["storage"] as? [String: String] {
+            config.storage.merge(kept) { _, secret in secret }
+        }
         config.catalog = (object["catalog"] as? [[String: Any]] ?? []).compactMap {
             guard let id = $0["id"] as? String else { return nil }
             return Entry(id: id, name: $0["name"] as? String ?? id, pick: $0["pick"] as? Bool ?? false)

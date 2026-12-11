@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let settings = SettingsWindow()
     let sync = SaverSync()
     let updater = Updater()
+    let localNetwork = LocalNetwork()
     var menuBar: MenuBar?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -37,12 +38,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         sync.source = { [weak self] in self?.desktop.screens.first?.web ?? self?.settings.web }
         WebFactory.sync = sync
+        WebFactory.localNetwork = localNetwork
 
         installMainMenu()
         power.start()
         desktop.start()
         if selfTest {
-            Task { exit(await SelfTest(desktop: desktop, settings: settings, sync: sync, updater: updater).run() ? 0 : 1) }
+            Task { exit(await SelfTest(desktop: desktop, settings: settings, sync: sync, updater: updater, localNetwork: localNetwork).run() ? 0 : 1) }
         } else {
             menuBar = MenuBar(desktop: desktop, settings: settings, sync: sync, updater: updater)
             updater.start()

@@ -435,6 +435,8 @@ class JellyfinAnimationManager {
         if (blocked === 'mixed') return 'This page is https, and Chrome blocks an http server named like that. Use its IP address, an https address, or the extension.';
         if (location.protocol === 'https:' && this.server.startsWith('http')) return 'No answer. If Chrome asked about devices on your local network, allow it, then Connect again. Otherwise check the address.';
         if (this.host.kind === 'android') return 'No answer. Check the address, and that Wallpapers may use devices on your local network (Android settings → Apps → Wallpapers → Permissions).';
+        // The Mac app serves its pages as wp:// (mac/Wallpapers/AssetScheme.swift).
+        if (location.protocol === 'wp:') return 'No answer. Check the address, and that Wallpapers may use your local network (System Settings → Privacy & Security → Local Network → Wallpapers on).';
         return 'No answer from that address. Is the server on, and the address right?';
     }
 

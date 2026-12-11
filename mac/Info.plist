@@ -15,6 +15,7 @@
 <key>NSHighResolutionCapable</key><true/>
 <key>NSSupportsAutomaticTermination</key><false/>
 <key>NSSupportsSuddenTermination</key><false/>
+<key>NSLocalNetworkUsageDescription</key><string>Wallpapers plays from your Jellyfin server, which is on your local network.</string>
 <key>WPHomepage</key><string>__HOMEPAGE__</string>
 <key>WPUpdateKey</key><string>__UPDATE_KEY__</string>
 </dict></plist>
