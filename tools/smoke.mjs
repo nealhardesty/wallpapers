@@ -6098,9 +6098,11 @@ const STAGE_CHECKS = {
 // Checks that only make sense against fixtures run only locally: Jellyfin's
 // fixture server is plain http, which an https page (the live site) may not
 // reach, and Weather's checks assert a made-up forecast and simulated outages,
-// while the live run sends Open-Meteo's requests to the real service. The live
-// run still boots each of them, with real network.
-const LOCAL_ONLY = new Set(['jellyfin', 'weather']);
+// while the live run sends Open-Meteo's requests to the real service. Flip
+// Clock's likewise assert fixture headlines, an offline run, and no https
+// request at all (the live page is itself https). The live run still boots
+// each of them, with real network.
+const LOCAL_ONLY = new Set(['jellyfin', 'weather', 'flip-clock']);
 
 async function stageChecks(id) {
     const { check, failed } = checker();
