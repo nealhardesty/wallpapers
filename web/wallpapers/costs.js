@@ -15,6 +15,7 @@ WP.costs = {
     'fireworks': 1,
     'first-light': 1,
     'fishtank': 2,
+    'flip-clock': 1,
     'girih': 1,
     'halloween': 2,
     'harmonograph': 1,

@@ -53,7 +53,7 @@ class LiveWallpaper : WallpaperService() {
                 .createVirtualDisplay("wallpapers", width, height, dpi, holder.surface, 0)
             display = virtual
             val view = webView(
-                Bridge(onAccent = ::setAccent),
+                Bridge(onAccent = ::setAccent, onVibrate = { buzz(this@LiveWallpaper, it) }),
                 onLoaded = {
                     loaded = true
                     power?.let { push("WP.power(${it.state()})") }

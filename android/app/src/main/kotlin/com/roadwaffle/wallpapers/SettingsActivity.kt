@@ -30,7 +30,7 @@ class SettingsActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         web = webView(
-            Bridge(onSetWallpaper = ::setAsWallpaper, onLocate = ::locate, localNetwork = ::localNetwork),
+            Bridge(onSetWallpaper = ::setAsWallpaper, onLocate = ::locate, localNetwork = ::localNetwork, onVibrate = { buzz(this, it) }),
             onLoaded = { web.js("WP.power({ hidden: false })") },
             external = { uri -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) } },
         )

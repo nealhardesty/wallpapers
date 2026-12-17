@@ -76,7 +76,7 @@
             const place = WP.readLocation(WP.store.get(WP.LOCATION_KEY));
             now.textContent = place
                 ? `📍 ${place.label ? `${place.label} · ` : ''}${degrees(place)} (${SOURCES[place.source]})`
-                : 'Not set: it shows a generic sky for your time zone.';
+                : entry.locationOptional || 'Not set: it shows a generic sky for your time zone.';
             forget.hidden = !place;
         }
 
@@ -109,9 +109,10 @@
             }
         }
 
-        const element = h('details', { class: 'settings-group location', open: true },
+        // A wallpaper that only uses a place for extras (`locationOptional`) starts it closed.
+        const element = h('details', { class: 'settings-group location', open: !entry.locationOptional },
             h('summary', {}, '📍 Location'),
-            h('p', { class: 'setting-help' }, `${entry.name} needs to know roughly where you are. It’s rounded to about 10 km and kept on this device; a typed name goes once to Open-Meteo’s geocoder.`),
+            h('p', { class: 'setting-help' }, `${entry.name} ${entry.locationOptional ? 'can use' : 'needs to know'} roughly where you are. It’s rounded to about 10 km and kept on this device; a typed name goes once to Open-Meteo’s geocoder.`),
             now,
             h('form', { class: 'location-find', onsubmit: find },
                 input,
