@@ -31,6 +31,8 @@ export async function launch({ width = 1280, height = 800, extension = null } = 
         '--mute-audio', 'about:blank'];
     // Ubuntu 24.04 runners block the sandbox's user namespaces.
     if (process.env.CI) args.unshift('--no-sandbox');
+    // GPU-less runners: newer Chrome no longer falls back to SwiftShader for WebGL on its own.
+    if (process.env.CI) args.unshift('--enable-unsafe-swiftshader');
     if (extension) args.unshift('--remote-debugging-pipe', '--enable-unsafe-extension-debugging');
     const chrome = spawn(findChrome(), args, { stdio: extension ? ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] : 'ignore' });
     const portFile = join(profile, 'DevToolsActivePort');
