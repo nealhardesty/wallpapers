@@ -11,6 +11,9 @@
          which Android 17 guards with a runtime permission. Asked for from the
          settings screen when you connect to a server. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Flip Clock's buzzes on the hour or minute and when a timer ends
+         (SPEC §10.54); off unless chosen in its settings. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.software.live_wallpaper" android:required="true" />
 
     <application

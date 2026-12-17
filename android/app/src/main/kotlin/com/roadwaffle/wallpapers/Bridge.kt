@@ -13,6 +13,7 @@ class Bridge(
     private val onSetWallpaper: (() -> Unit)? = null,
     private val onLocate: (() -> Unit)? = null,
     private val localNetwork: ((ask: Boolean) -> Boolean)? = null,
+    private val onVibrate: ((String) -> Unit)? = null,
 ) {
     private val main = Handler(Looper.getMainLooper())
 
@@ -40,5 +41,10 @@ class Bridge(
     /** Ask for it; the answer comes back as WP.localNetworkAnswered(granted). */
     @JavascriptInterface fun askLocalNetwork() {
         localNetwork?.let { main.post { it(true) } }
+    }
+
+    /** Flip Clock's haptics (SPEC §10.54): a navigator.vibrate pattern, as JSON. */
+    @JavascriptInterface fun vibrate(patternJson: String) {
+        onVibrate?.let { main.post { it(patternJson) } }
     }
 }

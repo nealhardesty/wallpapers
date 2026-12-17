@@ -310,6 +310,25 @@
               { keys: ['u'], label: 'Switch units (°C or °F)', run: weather => weather.switchUnits() },
               { keys: ['r'], label: 'Refresh the forecast now', run: weather => weather.refreshNow() },
           ] },
+        // A desk clock: flip cards and seven other faces, a noise machine, timers, a dimmer, and a cat (SPEC §10.54).
+        // Borrows Weather's data rules and Neko's cat and hats.
+        { id: 'flip-clock', name: 'Flip Clock', icon: '🕰️', accent: '#ffb000', background: '#000000',
+          scripts: ['weather/weather-data.js', 'neko/sprites.js', 'neko/hats.js', 'neko/neko.js',
+              'flip-clock/flip-logic.js', 'flip-clock/flip-art.js', 'flip-clock/flip-sound.js', 'flip-clock/flip-clock.js'],
+          make: host => new FlipClockAnimationManager(host), cost: 'low', interactive: true, media: true,
+          network: ['api.open-meteo.com', 'geocoding-api.open-meteo.com', 'api.wikimedia.org', 'hacker-news.firebaseio.com'], offline: true, needs: ['location'],
+          locationOptional: 'Not set: no weather line, and the dimmer keeps to its schedule.',
+          keys: [
+              { keys: ['s'], label: 'Seconds on or off', run: clock => clock.toggleSeconds() },
+              { keys: ['h'], label: '12 or 24 hours', run: clock => clock.toggle12() },
+              { keys: ['l'], label: 'Next face (Shift: the one before)', run: (clock, { shift }) => clock.nextFace(shift) },
+              { keys: ['t'], label: 'Start or pause a timer (Shift: clear it); stops one that’s ringing', run: (clock, { shift }) => clock.timerKey(shift) },
+              { keys: ['w'], label: 'Start or pause the stopwatch (Shift: clear it)', run: (clock, { shift }) => clock.stopwatchKey(shift) },
+              { keys: ['n'], label: 'Sound on or off (Shift: the next sound)', run: (clock, { shift }) => clock.noiseKey(shift) },
+              { keys: ['d'], label: 'Dim or brighten, until the dimmer’s next change', run: clock => clock.dimKey() },
+              { keys: ['m'], label: 'A cat, right now (again: shoo)', run: clock => clock.catNow() },
+              { keys: ['r'], label: 'Check the weather and headlines now', run: clock => clock.refreshNow() },
+          ] },
         // clockface.js (the clock overlay's zone helpers) loads first: the
         // maths reads WP.clockface when it's called.
         { id: 'world-clock', name: 'World Clock', icon: '🌍', accent: '#ffd479', background: '#06101c',
