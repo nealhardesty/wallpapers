@@ -243,6 +243,7 @@ wallpapers/
 ├── windows/                     # the Windows app and tray (§10.25, C#): Wallpapers, Wallpapers.Core, Wallpapers.Tests
 ├── bench/                       # make bench results (results.json; android.json from a phone)
 ├── .github/workflows/ci.yml     # `make ci`; on master also `make site` → GitHub Pages; daily for bing.json
+├── .github/workflows/deploy.yml # manual only: master → GitHub Pages now, no `make ci` (`make deploy`)
 ├── Dockerfile                   # the site in a container, served by tools/serve.mjs
 ├── Makefile
 ├── README.md                    # setup and use
@@ -1573,6 +1574,12 @@ balloon comes up unasked.
     The deploy runs once more after 30 s if it fails: GitHub's artifact
     list can lag the upload, and `deploy-pages` then says `No artifacts
     named "github-pages"` (every nightly run, 2026-11-21 to 23).
+  - `deploy.yml` deploys master straight away, skipping `make ci` (about
+    50 minutes) and the live smoke: the owner wants a merged fix on the
+    site at their command (2026-12-18). It runs only by hand (Actions →
+    deploy → Run workflow, or `make deploy`) and only from master, and
+    shares the `pages` concurrency group with `ci.yml`, so the two never
+    deploy at once. `ci.yml`'s own gated deploy is unchanged.
   - Pages is set to "GitHub Actions" as its source. GitHub turns off
     scheduled workflows after 60 days without commits; a manual run (or any
     push) turns the daily refresh back on.
