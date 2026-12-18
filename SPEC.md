@@ -182,7 +182,7 @@ Added for Christmas, drawn in code (designs in §10.27–§10.30):
 | `nine-lives-run` | run-logic.js, run-game.js, run-art.js, nine-touch.js, nine-lives-run.js (and Pixel Quest's quest-art.js and quest-touch.js, the tower's tower-logic.js and tower-art.js) | ~5k lines | Interactive (keys, taps and drags, or the on-screen controller take over; it strolls by itself); an endless side-scrolling pixel stroll through thirteen biomes with the classic side-scroller feel (momentum, a skid, a held jump), home to Pixel Quest's lands and round: Quest's heroes (cats by default) with the tower's moves, hats, rare friends, crates of treats, critters to stomp (kickable shells, hoppers, peekers, chargers, throwers, a spider), six power-ups, mouse holes and other ways about, naps at the end of each stretch, nine lives, day and night by the real hour and seasonal dressing by `host.now()`; every chunk proved passable for every hero; keys N, B, H, V, T, P (§10.50) |
 | `first-light` | first-light-data.js (generated), first-light-logic.js, first-light-globe.js, first-light-art.js, first-light.js (and World Clock's world-land.js, world-atlas.js, world-cities.js, world-clock-math.js; core/clockface.js) | ~1.8k lines, plus 92 KB of data | No network; Natural Earth time zones and populated places (public domain), each zone's offset from `Intl`; the New Year's strikes from UTC+14 to UTC−12, the season, the people and the preview (`FirstLightLogic`), unit-tested; an orthographic night-side globe baked per pixel in slices (painted or enamel), lit by the real sun and moon; or a close view from low orbit, its camera following the midnight zone to zone (`FirstLightLogic.follow`, unit-tested), the screen baked finer (smooth coasts, every city speck); follows `host.now()` (New Year's Eve all day, a midnight glow the rest of the year); interactive (tap a city for its countdown, drag to turn); keys N, D, P, L, V, Z (§10.51) |
 | `ice-lanterns` | ice-logic.js, ice-art.js, ice-cast.js, ice-lanterns.js (and Christmas Village's village-logic.js, village-plates.js, village-art.js, village-bake.js; Harvest's harvest-sky.js) | ~2.1k lines | Interactive (tap a lantern to light it or put it out, the ice to send a skater out to it, a skater to spin them); a frozen lake at night painted by §10.41's method: far hills and a spruce shore with cabins, the lake under thin blue snow with black polished fields, cracks, drifts and wind streaks, a swept rink and a lantern-lined trail out to a log cabin on a wooded point; dozens of candles in carved ice (blocks with a window, domes, towers of stacked rings, buckets with icicle crowns), each its own flicker, inner glow, halo, pool of light and streak on the ice; skaters with a push-and-glide gait (couples hand in hand, a sled), lit by the lanterns they pass, mirrored in the ice, masked by nearer lanterns, their blades scratching lines that build up and fade; a lamplighter lights them one by one at dusk; the lake busier toward midnight; at midnight (New Year's Eve; nightly or a demo by choice) a hush, then a wave relighting the lake from the bank out, then the year traced in candles; the camera, layout, round, evening, midnight, numerals, bodies and the no-pink rule (`IceLogic`), unit-tested; follows `host.now()` (§10.52) |
-| `flip-clock` | flip-logic.js, flip-art.js, flip-sound.js, flip-clock.js (and Weather's weather-data.js; Neko's sprites.js, hats.js, neko.js) | ~3.1k lines | Opt-in network: Open-Meteo for the weather line, Wikipedia's featured feed or Hacker News for headlines, both off by default and drawn offline from the last ones saved; the time, dates, dimmer, chimes, timers, headlines' filter and weather line (`FlipLogic`) and 33 baked noise loops (`FlipNoise`) unit-tested; follows `host.now()`; keys S, H, L, T, W, N, D, M, R; taps only once *Tap controls* is on (§10.54) |
+| `flip-clock` | flip-logic.js, flip-art.js, flip-sound.js, flip-clock.js (and Weather's weather-data.js; Neko's sprites.js, hats.js, neko.js) | ~3.6k lines | Opt-in network: Open-Meteo for the weather line, Wikipedia's featured feed or Hacker News for headlines, both off by default and drawn offline from the last ones saved; the time, dates, dimmer, chimes, timers, headlines' filter and weather line (`FlipLogic`) and 33 baked noise loops (`FlipNoise`) unit-tested; follows `host.now()`; keys S, H, L, T, W, N, D, M, R; taps only once *Tap controls* is on (§10.54) |
 
 About 1.7 MB of JavaScript in total. **Not imported:** links, weather, clocks,
 search/omniprompt, custom links, status bar, Docker/nginx, the homepage's
@@ -10265,8 +10265,9 @@ app (VIBRATE permission, `WallpapersApp.vibrate`).
 dates and their extras, sun times, the dimmer's night, burn-in orbit,
 chimes and quiet hours, haptic patterns, timers and pomodoros, headline
 cleaning and the grim filter, the weather line), `flip-art.js` (themes,
-the 5×7 pixel font, cards, seven-segment, VFD, LCD, Nixie, dot-matrix and
-CRT glyphs, pixel weather icons, baked lines), `flip-sound.js` (`FlipNoise`,
+the 5×7 pixel font, cards (a weather icon or the moon on a card too),
+seven-segment digits and fourteen-segment letters, VFD, LCD, Nixie,
+dot-matrix and CRT glyphs, pixel weather icons, baked lines), `flip-sound.js` (`FlipNoise`,
 33 seamless loops baked at 32 kHz: colours of noise, rain, storm, water,
 wind, fans, engines, crickets, campfire, a ticking clock, heartbeat, purr,
 vinyl, binaural beats; `FlipSound`, Web Audio: noise beds with a tone
@@ -10282,8 +10283,35 @@ or a bar. Themes (classic, noir, paper, amber, green, red, ice, cyan,
 nixie, lcd, solari, mustard; *auto* takes the face's own). Portrait stacks
 the cards; landscape lines them up.
 
+**Everything wears the face** (owner, 2026-12-18: "the theme to be the flip
+digits for everything … AM/PM must absolutely always be the flip theme").
+AM and PM are always the face's: on the card faces a little split-flap card
+of their own, hanging left of the hours on the cards' baseline (the small
+seconds hang right; the cards stay centred) that flips at noon and
+midnight; on the glyph faces two of the face's own glyphs at the top left,
+as on a bedside clock. The lines' font defaults to *The clock's own*
+(`lineFont: 'face'`): every line is a row of small flaps, one a character
+in the card font, upper case as a station board's, a weather icon or the
+moon on a flap of its own, parts apart by a gap and a dot flap; on the
+glyph faces the face's glyphs instead (an LCD's glass and a CRT's screen
+behind them too). The segment faces spell letters in fourteen segments,
+as alphanumeric LED and VFD displays did (`FlipArt.SEG14`); the time's
+digits keep seven. Flaps flip in a wave from the left when a line
+changes, and a new one flips in from blank; headlines arrive as the panel
+says: *riffling* forward through the drum (`FLIP_DRUM`, the last 5–11
+letters before each), *typed* one flap after another, *fading* as a
+plain wave of flips (flaps don't fade), or just there. The
+flaps' letters take the lines' brightness, the flaps stay solid. The tap
+strip's buttons are cards on a card face, and New Year's Eve counts its
+last ten seconds down on the clock's own cards, then HAPPY and the year.
+The pixel font and the others stay as choices. Only the data credits in
+the corner stay small plain type, to be read. Cost: a flap is a baked
+card per character, size and colour (up to 900 kept); a small flap flips
+by a veil, not the scratch canvas; a screen of riffling headlines is
+about 5 ms a frame on a 4×-slowed phone, idle as before.
+
 **Lines.** The date above, below, inline or as its own row of cards, in
-the pixel font by default; extras: the moon, ISO week, day of the year, a
+the clock's own flaps by default (or the pixel font, or a typeface); extras: the moon, ISO week, day of the year, a
 countdown to the next solstice, equinox or holiday within 14 days. The
 weather line below (a pixel icon, now, high and low, rain coming, sunrise
 or sunset, notes) from Open-Meteo once a place is set (§10.1, §10.2).
@@ -10328,8 +10356,11 @@ colon or a timer showing (on the timer's own beat). Bench: about 1% busy
 on Low.
 
 **Tests.** `tools/flip-clock.test.mjs` (the logic, every sound bakes
-finite and seamless, the panel lists every sound); smoke checks: a minute
-flips, L through every face, the timer rings, the cat and its hat, the
+finite and seamless, the panel lists every sound, every letter and digit
+in fourteen segments); smoke checks: a minute flips, AM turns to PM on its
+card at noon, the date as flaps, an LED's AM/PM in its glyphs, pixel lines
+make no flaps, the New Year countdown on the cards, the weather icon on a
+flap, L through every face, the timer rings, the cat and its hat, the
 night red and woken, both feeds against fixtures with the grim story
 skipped, offline, and the noise starting on a click.
 

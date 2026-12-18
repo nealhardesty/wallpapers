@@ -4772,6 +4772,7 @@ const STAGE_CHECKS = {
     'flip-clock': [
         ['a minute turns: the cards flip to the new time', async () => {
             await stageWith('flip-clock', { configVersion: 1 }, '&date=2026-12-16T21:47:58');
+            await waitFor(() => counts("!!m.debugState().slots['main:0']"));   // ready can come before the first frame
             const before = await counts('m.debugState().slots');
             if (before['main:0'] !== '9' || before['main:1'] !== '47') record(`at 21:47 the cards read ${JSON.stringify(before)}`);
             await sleep(2600);
@@ -4780,6 +4781,31 @@ const STAGE_CHECKS = {
             if (await evaluate(DRAWN) < 2) record('nothing drawn');
             await shoot('flip-clock-flip');
             if (current.requests.some(url => url.startsWith('https://'))) record('asked the network with weather and news off');
+            return true;
+        }],
+        ['everything wears the face: AM and PM a card that flips at noon, the date as flaps, glyphs on an LED, the New Year on the cards', async () => {
+            const line = (slots, key) => Object.entries(slots).filter(([k]) => k.startsWith(`line:${key}:`)).sort((a, b) => a[0].split(':')[2] - b[0].split(':')[2]).map(([, v]) => v).join('');
+            await stageWith('flip-clock', { configVersion: 1 }, '&date=2026-12-16T11:59:58');
+            await waitFor(() => counts("!!m.debugState().slots.ampm"));
+            let s = await counts('m.debugState().slots');
+            if (s.ampm !== 'AM') record(`before noon AM/PM reads ${s.ampm}`);
+            if (line(s, 'date') !== 'WEDNESDAY, DECEMBER 16') record(`the date's flaps read ${line(s, 'date')}`);
+            await sleep(2600);
+            s = await counts('m.debugState().slots');
+            if (s.ampm !== 'PM') record(`after noon AM/PM reads ${s.ampm}`);
+            await shoot('flip-clock-noon');
+            await stageWith('flip-clock', { configVersion: 1, face: 'segment' }, '&date=2026-12-16T21:47:30');
+            await waitFor(() => counts("!!m.debugState().slots['ampm:0']"));
+            s = await counts('m.debugState().slots');
+            if (s['ampm:0'] !== 'P' || s['ampm:1'] !== 'M' || s.ampm) record(`an LED's AM/PM: ${JSON.stringify(s)}`);
+            await stageWith('flip-clock', { configVersion: 1, lineFont: 'pixel' }, '&date=2026-12-16T21:47:30');
+            await waitFor(() => counts("!!m.debugState().slots['main:0']"));
+            s = await counts('m.debugState().slots');
+            if (Object.keys(s).some(k => k.startsWith('line:')) || s.ampm !== 'PM') record(`pixel lines, yet ${JSON.stringify(s)}`);
+            await stageWith('flip-clock', { configVersion: 1 }, '&date=2026-12-31T23:59:54');
+            await waitFor(() => counts("!!m.debugState().slots['main:0']"));
+            s = await counts('m.debugState().slots');
+            if (!/^[1-6]$/.test(s['main:0']) || s['main:1'] !== undefined) record(`the New Year countdown's cards: ${JSON.stringify(s)}`);
             return true;
         }],
         ['L steps through every face, each drawn; S adds seconds; H 24 hours', async () => {
@@ -4859,6 +4885,8 @@ const STAGE_CHECKS = {
             const s = await counts('m.debugState().lines');
             const text = JSON.stringify(s);
             if (!s.some(l => l.key === 'weather' && typeof l.parts[0] === 'object' && /°$/.test(l.parts[1]))) record(`no weather line: ${text}`);
+            const icon = await counts("m.debugState().slots['line:weather:0']");
+            if (!/^\u0001i:[a-z-]+:[01]$/.test(icon || '')) record(`the weather icon isn't on a flap of its own: ${JSON.stringify(icon)}`);
             if (!text.includes('Astronomers name a comet after a fixture')) record(`no Wikipedia story: ${text}`);
             if (!text.includes('Fixture story 101') || text.includes('Fixture story 102')) record(`Hacker News stories: ${text}`);
             if (text.includes('Explosions')) record('a grim story got through');

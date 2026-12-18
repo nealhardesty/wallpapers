@@ -216,3 +216,21 @@ test('sounds: the panel offers exactly the sounds there are', () => {
     assert.deepEqual(plain(control.options.map(([v]) => v)).sort(), plain(FlipNoise.KINDS).sort());
     for (const kind of FlipNoise.KINDS) assert.ok(FlipNoise.NAMES[kind], kind);
 });
+
+test('fourteen segments: every letter and digit spelled, from real segments, none alike', () => {
+    // flip-art.js draws only when asked; its tables load without a document.
+    const FlipArt = new Function(`${readFileSync(join(WEB, 'wallpapers/flip-clock/flip-art.js'), 'utf8')}; return FlipArt;`)();
+    const seen = new Map();
+    for (const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') {
+        const segs = FlipArt.SEG14[ch];
+        assert.ok(segs, `no segments for ${ch}`);
+        assert.match(segs, /^[a-n]+$/, ch);
+        assert.equal(new Set(segs).size, segs.length, `${ch} lights a segment twice`);
+        // Only S and 5 are alike, as on real displays.
+        const key = [...segs].sort().join('');
+        if (seen.has(key)) assert.equal(seen.get(key) + ch, 'S5', `${ch} looks like ${seen.get(key)}`);
+        seen.set(key, ch);
+    }
+    // The pixel font can spell AM and PM, and every character the tiles riffle through.
+    for (const ch of ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') assert.ok(FlipArt.PIXEL[ch], ch);
+});
