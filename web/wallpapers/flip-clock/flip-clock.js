@@ -1190,7 +1190,6 @@ class FlipClockAnimationManager {
         }
         // Lines.
         for (const l of this.placed.lines) this.drawLine(g, l, now);
-        this.drawCredits(g);
         // The cat.
         if (this.cat) { this.drawCat(g, now); this.animating = this.animating || !this.catResting(); }
         // The tap strip.
@@ -1424,26 +1423,6 @@ class FlipClockAnimationManager {
             else this.drawGlyph(g, s, now);
         }
         g.globalAlpha = 1;
-    }
-
-    // Credits for the data, small in a corner, only while it's shown.
-    drawCredits(g) {
-        const c = this.config, out = [];
-        if (c.weather && this.weather) out.push('Weather: Open-Meteo.com');
-        if (c.news && this.news) {
-            if (c.newsSource !== 'hn') out.push('News: Wikipedia, CC BY-SA');
-            if (c.newsSource !== 'wikipedia') out.push('Hacker News');
-        }
-        if (this.wantsSound() && !this.sound.running && !this.host.params.thumb) out.push('Click, tap or press a key for sound');
-        if (!out.length) return;
-        const text = out.join(' · '), size = Math.max(9, Math.round(Math.min(this.W, this.H) * 0.016));
-        g.font = `${size}px ${FlipArt.fontFor('system')}`;
-        g.textAlign = 'right';
-        g.textBaseline = 'bottom';
-        g.fillStyle = FlipArt.alpha(this.pal.text, 0.3);
-        const o = FlipLogic.orbit(this.lastMinute, this.config.shiftPx);
-        g.fillText(text, this.W - this.host.insets.right - 10 + o.x, this.H - this.host.insets.bottom - 8 + o.y);
-        g.textAlign = 'left';
     }
 
     drawStrip(g) {

@@ -10311,8 +10311,10 @@ plain wave of flips (flaps don't fade), or just there. The
 flaps' letters take the lines' brightness, the flaps stay solid. The tap
 strip's buttons are cards on a card face, and New Year's Eve counts its
 last ten seconds down on the clock's own cards, then HAPPY and the year.
-The pixel font and the others stay as choices. Only the data credits in
-the corner stay small plain type, to be read. Cost: a flap is a baked
+The pixel font and the others stay as choices. Nothing is written in the
+corner: the owner had the data credits and the sound hint taken off the
+clock (2026-12-18); the sources stay credited in THIRD_PARTY.md, and the
+panel's status line still says how sound starts. Cost: a flap is a baked
 card per character, size and colour (up to 900 kept); a small flap flips
 by a veil, not the scratch canvas; a screen of riffling headlines is
 about 5 ms a frame on a 4×-slowed phone, idle as before.
