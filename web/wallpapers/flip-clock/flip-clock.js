@@ -7,6 +7,11 @@
 // The rules (what the cards say, the dimmer, timers, headlines) are
 // flip-logic.js; the art is flip-art.js; the sound is flip-sound.js.
 //
+// Everything wears the clock's face: AM and PM are a little card of their
+// own (or the face's glyphs), and with lines in the clock's own style the
+// date, the weather (its icon too), the timer and the headlines are rows of
+// small flaps that flip, or riffle like a station board, as they change.
+//
 // Cost: nothing moves between flips, so the stage idles to the next
 // second or minute (host.idleUntil). A flip runs at full rate for half a
 // second; the cat, a riffling headline or confetti only while they last.
@@ -17,6 +22,10 @@ const FLIP_FACES = ['flip', 'solari', 'segment', 'vfd', 'lcd', 'nixie', 'dots', 
 const FLIP_FACE_NAMES = { flip: 'Flip cards', solari: 'Station board', segment: 'LED', vfd: 'VFD', lcd: 'LCD', nixie: 'Nixie tubes', dots: 'Dot matrix', crt: 'CRT terminal' };
 const FLIP_CARD_FACES = ['flip', 'solari'];
 const FLIP_RIFFLE = '0123456789';
+// A station board's drum: a flap riffles forward through these to its letter.
+const FLIP_DRUM = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+// A tile's width, and the gap after it, per unit of its height, on a card face.
+const FLIP_TILE = 0.7, FLIP_TILE_GAP = 0.06;
 const FLIP_MIN = 60000;
 
 class FlipClockAnimationManager {
@@ -345,7 +354,10 @@ class FlipClockAnimationManager {
         const cfg = hide('seconds') ? { ...c, seconds: false } : c;
         let m;
         const t = this.timer;
-        if (this.ringing) m = { kind: 'digits', groups: ['00', '00'], small: [], ampm: '' };
+        // New Year's Eve counts down on the cards themselves, then wishes it.
+        if (this.countdown) m = { kind: 'digits', groups: [String(this.countdown)], small: [], ampm: '' };
+        else if (this.happy) m = { kind: 'words', groups: ['HAPPY', String(this.happy)], small: [], ampm: '' };
+        else if (this.ringing) m = { kind: 'digits', groups: ['00', '00'], small: [], ampm: '' };
         else if (t && c.timerShow === 'cards') {
             const v = FlipLogic.timer.value(t, now);
             m = { kind: 'digits', groups: FlipLogic.clockGroups(v, t.mode === 'stopwatch'), small: [], ampm: '' };
@@ -419,8 +431,8 @@ class FlipClockAnimationManager {
             const main = m.groups.map((t, i) => group('main', i, t));
             const small = m.small.map((t, i) => group('small', i, t, 0.36));
             const stack = c.orientation === 'stack' || (c.orientation === 'auto' && this.W / this.H < 1.05);
-            // A glyph face keeps room for AM or PM at the hours' left, as a bedside clock does.
-            const lead = !card && m.ampm ? 0.42 : 0;
+            // Room for AM or PM at the hours' left: a little card of its own, or a bedside clock's glyphs.
+            const lead = m.ampm ? (card ? 0.36 : 0.42) : 0;
             if (stack) {
                 main.forEach((g, i) => rows.push({ groups: [g], gap: gapBetween, small: i === main.length - 1 ? small : [], lead: i ? 0 : lead, stack: true }));
             } else rows.push({ groups: main, gap: gapBetween, small, colon, lead });
@@ -433,15 +445,14 @@ class FlipClockAnimationManager {
     layout(m, lines) {
         const c = this.config, W = this.W, H = this.H, ins = this.host.insets;
         const rows = this.plan(m);
-        this.ampm = m.ampm;
         const rowScale = r => r.scale || 1;
         const rowWidth = r => {
             const groups = r.groups.reduce((s, g, i) => s + g.items.reduce((a, it) => a + it.w, 0) * g.scale + (g.items.length - 1) * (this.cardFace() ? 0.04 : 0.06) * g.scale + (i ? r.gap * g.scale : 0), 0);
             const small = (r.small || []).reduce((s, g) => s + 0.08 + g.items.reduce((a, it) => a + it.w, 0) * g.scale + (g.items.length - 1) * 0.04 * g.scale, 0);
             return groups + small + (r.lead || 0);
         };
-        // Stacked rows are centred on their cards; the small seconds hang off to the right.
-        const centred = r => r.stack ? rowWidth({ ...r, small: [], lead: 0 }) : rowWidth(r);
+        // Rows are centred on their cards: AM or PM hangs off to the left, the small seconds to the right.
+        const centred = r => rowWidth({ ...r, small: [], lead: 0 });
         const availW = (W - ins.left - ins.right) * c.size, availH = (H - ins.top - ins.bottom) * c.size;
         const lineH = Math.round(Math.max(12, Math.min(36, Math.min(W, H) * (W < H ? 0.045 : 0.032))) * c.lineSize);
         // An LCD's glass and a CRT's screen reach a little past the digits.
@@ -449,7 +460,8 @@ class FlipClockAnimationManager {
         const above = lines.filter(l => l.above), below = lines.filter(l => !l.above);
         const linesH = [...above, ...below].reduce((s, l) => s + lineH * (l.size || 1) * 1.45, 0) + (above.length ? lineH * 0.6 : 0) + (below.length ? lineH * 0.6 : 0);
         const units = rows.reduce((s, r) => s + rowScale(r), 0) + (rows.length - 1) * 0.1 + 2 * pane;
-        const widest = Math.max(...rows.map(r => Math.max(rowWidth(r), centred(r) + 2 * ((rowWidth(r) - centred(r))))), 0.1) + 2 * pane;
+        // Centred, a row needs its cards and twice the wider of what hangs off either side.
+        const widest = Math.max(...rows.map(r => centred(r) + 2 * Math.max(r.lead || 0, rowWidth({ ...r, lead: 0 }) - centred(r))), 0.1) + 2 * pane;
         let h = Math.min((availH - linesH) / units, availW / widest);
         h = Math.max(8, Math.min(h, H * 0.9));
         const blockW = widest * h, blockH = units * h + linesH;
@@ -459,7 +471,7 @@ class FlipClockAnimationManager {
         const d = this.driftNow(), o = FlipLogic.orbit(Math.floor(this.host.now().getTime() / FLIP_MIN), c.shiftPx);
         const ox = Math.round(d.x * slackX * 0.85 + o.x), oy = Math.round(d.y * slackY * 0.85 + o.y);
         let y = top0 + oy;
-        const placed = { lines: [], rows: [], h, lineH, ampm: null };
+        const placed = { lines: [], rows: [], h, lineH };
         for (const l of above) { placed.lines.push({ ...l, y: y + lineH * 0.2, cx: W / 2 + ox }); y += lineH * (l.size || 1) * 1.45; }
         if (above.length) y += lineH * 0.6;
         y += pane * h;
@@ -467,9 +479,9 @@ class FlipClockAnimationManager {
         const keep = new Set();
         rows.forEach((r, ri) => {
             const rh = rowScale(r) * h, rw = rowWidth(r) * h;
-            let x = W / 2 - centred(r) * h / 2 + ox;
+            let x = W / 2 - centred(r) * h / 2 + ox - (r.lead || 0) * h;
             const row = { y, h: rh, x, w: rw, colons: [], date: !!r.date };
-            if (r.lead) { placed.ampm = { x, y, h: rh }; x += r.lead * h; }
+            if (r.lead) { this.placeAmpm(x, y, rh, r.lead * h, m.ampm, keep); x += r.lead * h; }
             r.groups.forEach((g, gi) => {
                 if (gi) {
                     const gap = r.gap * g.scale * h;
@@ -501,28 +513,115 @@ class FlipClockAnimationManager {
             }
             y += rh + (ri < rows.length - 1 ? 0.1 * h : 0);
         });
-        for (const key of [...this.slots.keys()]) if (!keep.has(key)) this.slots.delete(key);
-        this.ampmSlot = this.slots.get('main:0') || this.slots.get('main:0:0') || null;
         block.w = block.right - block.x;
         this.block = block;
         y += pane * h;
         if (below.length) y += lineH * 0.6;
         for (const l of below) { placed.lines.push({ ...l, y, cx: W / 2 + ox }); y += lineH * (l.size || 1) * 1.45; }
         placed.bottom = y;
+        if (c.lineFont === 'face') for (const l of placed.lines) this.placeTiles(l, lineH, keep);
+        for (const key of [...this.slots.keys()]) if (!keep.has(key)) this.slots.delete(key);
         this.placed = placed;
     }
 
-    // A slot (a card or a glyph cell) wants to show `text` in `rect`.
-    slot(key, text, rect, role, single) {
+    // AM or PM in the room left of the hours: a little flip card sitting on
+    // the cards' baseline, or two glyphs at the top, as a bedside clock has.
+    placeAmpm(x, y, rh, room, text, keep) {
+        if (this.cardFace()) {
+            const h = rh * 0.19, w = room - rh * 0.04;
+            this.slot('ampm', text, { x, y: y + rh - h, w, h }, 'ampm', false);
+            keep.add('ampm');
+            return;
+        }
+        const h = rh * 0.2, w = h * FlipArt.ASPECT[this.config.face], gap = h * 0.08;
+        [...text].forEach((ch, i) => {
+            this.slot(`ampm:${i}`, ch, { x: x + i * (w + gap), y: y + rh * 0.04, w, h }, 'ampm', true);
+            keep.add(`ampm:${i}`);
+        });
+    }
+
+    // A line as a row of small flaps (or the face's glyphs), one a character;
+    // its parts apart by a gap, an icon on a flap of its own.
+    placeTiles(l, lineH, keep) {
+        const card = this.cardFace(), aspect = card ? FLIP_TILE : FlipArt.ASPECT[this.config.face];
+        const gap = card ? FLIP_TILE_GAP : 0.05;
+        const tokens = this.tokens(l.parts);
+        const unit = t => t.gap ? aspect * 0.3 : t.icon ? Math.max(1, aspect) : aspect;
+        let h = lineH * (l.size || 1) * 1.25;
+        const total = tokens.reduce((s, t, i) => s + unit(t) + (t.gap || i === tokens.length - 1 || tokens[i + 1].gap ? 0 : gap), 0);
+        if (total * h > this.W * 0.94) h = this.W * 0.94 / total;
+        let x = l.cx - total * h / 2;
+        l.tiles = [];
+        tokens.forEach((t, i) => {
+            const w = unit(t) * h;
+            if (!t.gap) {
+                const key = `line:${l.key}:${i}`;
+                l.tiles.push(this.slot(key, t.text, { x, y: l.y, w, h }, 'line', true, { col: i, reveal: !!l.reveal, dim: !!l.dim, from: ' ' }));
+                keep.add(key);
+            }
+            x += w + (t.gap || tokens[i + 1]?.gap ? 0 : gap * h);
+        });
+    }
+
+    // A line's parts as tiles: a character each, upper case as a station
+    // board's; icons as tokens ('\u0001i:rain:0', '\u0001m:0.42'); between
+    // parts a gap, and a dot on a flap of its own after words.
+    tokens(parts) {
+        const out = [], words = this.config.weatherIcons === 'text';
+        const chars = s => { for (const ch of String(s).normalize('NFC').toUpperCase()) out.push({ text: ch }); };
+        for (const p of parts) {
+            if (out.length && !out[out.length - 1].icon) out.push({ gap: true }, { text: '·' }, { gap: true });
+            else if (out.length) out.push({ gap: true });
+            if (typeof p === 'string') chars(p);
+            else if (p?.icon && words) chars(FlipArt.labelOf(p.icon));
+            else if (p?.icon) out.push({ text: `\u0001i:${p.icon}:${p.night ? 1 : 0}`, icon: true });
+            else if (p && p.moon !== undefined) out.push({ text: `\u0001m:${p.moon.toFixed(2)}`, icon: true });
+        }
+        return out;
+    }
+
+    static iconOf(text) {
+        if (text[0] !== '\u0001') return null;
+        const [kind, a, b] = text.slice(1).split(':');
+        return kind === 'i' ? { icon: a, night: b === '1' } : { moon: Number(a) };
+    }
+
+    // The weather icons' style just now: in the ink at night or as outlines.
+    iconStyle() {
+        const c = this.config, pal = this.pal;
+        const mono = c.weatherIcons === 'mono' || pal?.outline || (this.nightShown > 0.5 && c.dimStyle !== 'plain');
+        return mono && c.weatherIcons === 'pixel' ? 'mono' : c.weatherIcons;
+    }
+
+    // A slot (a card or a glyph cell) wants to show `text` in `rect`. A new
+    // one with meta.from starts from that (a blank flap) and flips in, once
+    // the clock has drawn its first frame.
+    slot(key, text, rect, role, single, meta) {
         let s = this.slots.get(key);
         if (!s) {
-            s = { text, target: text, queue: [], anim: null, role, single };
+            const start = meta?.from !== undefined && this.settled ? meta.from : text;
+            s = { text: start, target: start, queue: [], anim: null, role, single };
             this.slots.set(key, s);
         }
+        if (meta) Object.assign(s, meta);
         s.rect = rect;
         s.role = role;
         s.single = single;
         if (text !== s.target) this.change(s, text);
+        return s;
+    }
+
+    // A flap's way from one character to the next on the drum: forward,
+    // the last few letters before it, as a station board settles.
+    drum(from, to) {
+        const D = FLIP_DRUM, j = D.indexOf(to);
+        if (j < 0) return [to];
+        let i = Math.max(0, D.indexOf(from));
+        const n = (j - i + D.length) % D.length, keep = 5 + Math.floor(Math.random() * 7);
+        i = (i + Math.max(0, n - keep)) % D.length;
+        const out = [];
+        while (i !== j) { i = (i + 1) % D.length; out.push(D[i]); }
+        return out.length ? out : [to];
     }
 
     // A new value: a flip (cards) or a change (glyphs), riffling through the
@@ -531,6 +630,14 @@ class FlipClockAnimationManager {
         s.target = text;
         const c = this.config, motion = !this.host.reducedMotion;
         if (!motion || this.host.params.thumb) { s.text = text; s.queue = []; s.anim = null; return; }
+        if (s.role === 'line') {
+            // A wave from the left; headlines arrive as the panel says.
+            const mode = s.reveal ? c.newsReveal : 'flip';
+            if (mode === 'none') { s.text = text; s.queue = []; s.anim = null; return; }
+            s.queue = mode === 'riffle' ? this.drum(s.text, text) : [text];
+            if (!s.anim) this.next(s, mode === 'type' ? this.typed++ * 30 : s.col * 22);
+            return;
+        }
         let steps = [text];
         const riffle = (c.face === 'solari' && s.single && FLIP_RIFFLE.includes(text) && FLIP_RIFFLE.includes(s.text)) ||
             (c.face === 'nixie' && this.nixieRoll);
@@ -552,11 +659,11 @@ class FlipClockAnimationManager {
         const c = this.config, quick = s.queue.length > 0;
         const base = FLIP_CARD_FACES.includes(c.face) ? 460 : c.face === 'lcd' ? 340 : 180;
         const dur = (quick ? Math.min(base, 90) : base) / c.flipSpeed;
-        const sticky = c.stickyFlap && !quick && FLIP_CARD_FACES.includes(c.face) && Math.random() < 0.012;
+        const sticky = c.stickyFlap && !quick && FLIP_CARD_FACES.includes(c.face) && s.role !== 'line' && Math.random() < 0.012;
         s.anim = { from: s.text, to, start: performance.now() + delay, dur, sticky, bounce: c.bounce && !quick && FLIP_CARD_FACES.includes(c.face) };
         s.text = to;
         if (!quick && FLIP_CARD_FACES.includes(c.face) && s.role === 'main') this.clack(delay / 1000 + dur * 0.0009);
-        if (this.cat?.perched) this.cat.startled = performance.now() + delay + 700;
+        if (this.cat?.perched && s.role !== 'line') this.cat.startled = performance.now() + delay + 700;
     }
 
     driftNow() {
@@ -648,8 +755,8 @@ class FlipClockAnimationManager {
 
     // A headline over two lines at most, on a narrow screen.
     wrap(text, width) {
-        const lh = this.placed?.lineH || 16, font = this.config.lineFont;
-        const charW = font === 'pixel' ? lh * 0.95 * 6 / 9 : font === 'mono' ? lh * 0.95 * 0.78 * 0.6 : lh * 0.95 * 0.78 * 0.52;
+        const lh = this.placed?.lineH || 16, font = this.config.lineFont, card = this.cardFace();
+        const charW = font === 'face' ? lh * 0.95 * 1.25 * (card ? FLIP_TILE + FLIP_TILE_GAP : FlipArt.ASPECT[this.config.face] + 0.05) : font === 'pixel' ? lh * 0.95 * 6 / 9 : font === 'mono' ? lh * 0.95 * 0.78 * 0.6 : lh * 0.95 * 0.78 * 0.52;
         const per = Math.max(12, Math.floor(width / charW));
         if (text.length <= per) return [text];
         const cut = text.lastIndexOf(' ', per);
@@ -666,7 +773,7 @@ class FlipClockAnimationManager {
         const dt = Math.min(0.1, Math.max(0, (ts - this.last) / 1000));
         this.last = ts;
         const date = this.host.now(), now = Date.now(), c = this.config;
-        this.stagger = 0;
+        this.stagger = this.typed = 0;
         // The minute and the second as they turn.
         const minute = Math.floor(date.getTime() / FLIP_MIN), second = Math.floor(date.getTime() / 1000);
         if (minute !== this.lastMinute) {
@@ -705,6 +812,7 @@ class FlipClockAnimationManager {
         this.nixieRoll = false;
         this.pal = FlipArt.palette(c, Math.round(this.nightShown * 12) / 12);
         this.draw(date, ts);
+        this.settled = true;
         this.schedule(date, now);
         this.frameId = requestAnimationFrame(t => this.frame(t));
     }
@@ -1067,16 +1175,11 @@ class FlipClockAnimationManager {
         g.globalAlpha = flash ? 0.25 : paused ? 0.55 + 0.45 * Math.abs(Math.sin(now / 900)) : 1;
         if (ringing || paused) this.slowMs = Math.min(this.slowMs, 80);
         for (const [, s] of this.slots) {
+            if (s.role === 'line') continue;   // drawn with their lines
             if (this.cardFace()) this.drawCard(g, s, now);
             else this.drawGlyph(g, s, now);
         }
         g.globalAlpha = 1;
-        // AM or PM beside a glyph face, as on a bedside clock.
-        const am = this.placed.ampm;
-        if (!this.cardFace() && this.ampm && am) {
-            const px = Math.max(1, Math.round(am.h * 0.03));
-            FlipArt.pixelDraw(g, this.ampm, Math.round(am.x), Math.round(am.y + am.h * 0.06), px, FlipArt.alpha(pal.ink, 0.85));
-        }
         // Seconds as a bar.
         if (c.seconds && c.secondsStyle === 'bar' && !(this.nightShown > 0.5 && c.nightHide.includes('seconds')) && this.block) {
             const b = this.block, y = b.y + b.h + Math.max(3, this.placed.h * 0.05), w = b.w * (sec + 1) / 60;
@@ -1093,9 +1196,7 @@ class FlipClockAnimationManager {
         // The tap strip.
         if (this.strip && Date.now() < this.strip.until) this.drawStrip(g);
         else this.strip = null;
-        // New Year.
-        if (this.countdown) this.drawBig(g, String(this.countdown), 0.45);
-        else if (this.happy) this.drawBig(g, `HAPPY ${this.happy}`, 0.14);
+        // New Year's confetti (the countdown is on the cards).
         for (const p of this.confetti) {
             g.fillStyle = p.c;
             g.fillRect(p.x, p.y, p.s, p.s * (0.4 + 0.6 * Math.abs(Math.sin(p.a))));
@@ -1135,7 +1236,8 @@ class FlipClockAnimationManager {
     bake(key, make) {
         let b = this.bakes.get(key);
         if (!b) {
-            if (this.bakes.size > 400) this.bakes.clear();
+            // Room for the clock and a few sizes of every flap on the drum.
+            if (this.bakes.size > 900) this.bakes.clear();
             b = make();
             this.bakes.set(key, b);
         }
@@ -1144,12 +1246,16 @@ class FlipClockAnimationManager {
 
     cardArt(s, text, w, h) {
         const c = this.config, pal = this.pal, d = this.dpr;
-        const label = s.role === 'main' && this.ampmSlot === s ? this.ampm : '';
-        const key = `c|${text}|${Math.round(w * d)}|${Math.round(h * d)}|${pal.ink}|${pal.card}|${pal.outline}|${label}|${s.role}`;
+        const icon = FlipClockAnimationManager.iconOf(text), icons = icon ? this.iconStyle() : '';
+        // A line's flaps stay solid; its letters take the lines' brightness.
+        const ink = s.role === 'line' ? FlipArt.mix(pal.card, pal.ink, c.lineOpacity * (s.dim ? 0.5 : 1)) : pal.ink;
+        const key = `c|${text}|${Math.round(w * d)}|${Math.round(h * d)}|${ink}|${pal.card}|${pal.outline}|${s.role}|${icons}`;
+        const fit = s.role === 'line' ? 0.84 : s.role === 'ampm' ? 0.56 : s.role === 'date' ? 0.5 : /^[0-9 ]+$/.test(text) ? 0.74 : 0.5;
+        // A character the pixel font hasn't (a headline in another script, an emoji) falls back to the sans.
+        const font = c.font === 'pixel' && !FlipArt.pixelText(text) ? 'sans' : c.font;
         return this.bake(key, () => FlipArt.card({
-            text, font: c.font === 'segment' ? 'sans' : c.font, seg: c.font === 'segment', weight: c.weight, ink: pal.ink, card: pal.card,
-            radius: c.cardRadius, hinge: c.hinge, label, outline: pal.outline, solari: c.face === 'solari',
-            fit: s.role === 'date' ? 0.5 : /^[0-9 ]+$/.test(text) ? 0.74 : 0.5,
+            text: icon ? '' : text, font: font === 'segment' ? 'sans' : font, seg: font === 'segment', weight: c.weight, ink, card: pal.card,
+            radius: c.cardRadius, hinge: c.hinge, outline: pal.outline, solari: c.face === 'solari', fit, icon, icons, cap: s.role === 'line',
         }, w * d, h * d));
     }
 
@@ -1193,6 +1299,14 @@ class FlipClockAnimationManager {
         else if (p <= 1) { s2 = -Math.cos(p * Math.PI); img = to; top = false; }
         else { s2 = 1 - 0.12 * Math.sin((p - 1) / 0.3 * Math.PI); img = to; top = false; }
         const fh = r.h / 2 * Math.max(0.001, s2);
+        if (r.h < 48) {
+            // A small flap (a line's, AM or PM, seconds): shaded by a veil, no scratch canvas for each.
+            const fy = top ? mid - fh : mid;
+            g.drawImage(img, 0, top ? 0 : half, sw, half, r.x, fy, r.w, fh);
+            g.fillStyle = `rgba(0,0,0,${0.55 * (1 - s2)})`;
+            g.fillRect(r.x, fy, r.w, fh);
+            return;
+        }
         const sc = this.scratch;
         sc.width = sw; sc.height = Math.ceil(half);
         const x = sc.getContext('2d');
@@ -1208,7 +1322,13 @@ class FlipClockAnimationManager {
 
     drawGlyph(g, s, now) {
         const r = s.rect, c = this.config, pal = this.pal, d = this.dpr;
-        const art = text => this.bake(`g|${c.face}|${text}|${Math.round(r.w * d)}|${Math.round(r.h * d)}|${pal.ink}|${pal.outline}`, () => FlipArt.glyph(c.face, text, r.w * d, r.h * d, pal));
+        // A line's characters and AM or PM are spelled in fourteen segments on the segment faces.
+        const alpha = s.role === 'line' || s.role === 'ampm';
+        const art = text => {
+            const icon = FlipClockAnimationManager.iconOf(text), icons = icon ? this.iconStyle() : '';
+            return this.bake(`g|${c.face}|${text}|${Math.round(r.w * d)}|${Math.round(r.h * d)}|${pal.ink}|${pal.outline}|${alpha}|${icons}`,
+                () => FlipArt.glyph(c.face, text, r.w * d, r.h * d, pal, { alpha, icon, icons }));
+        };
         const put = (text, alpha = 1, dy = 0) => {
             const b = art(text), pad = b.pad / d, prev = g.globalAlpha;
             g.globalAlpha = prev * alpha;
@@ -1242,6 +1362,7 @@ class FlipClockAnimationManager {
 
     // A line of text, baked; headlines riffle or type in when they change.
     drawLine(g, l, now) {
+        if (l.tiles) { this.drawTiles(g, l, now); return; }
         const c = this.config, pal = this.pal, d = this.dpr;
         const h = Math.round(this.placed.lineH * (l.size || 1));
         let parts = l.parts;
@@ -1261,8 +1382,7 @@ class FlipClockAnimationManager {
             }
             if (c.newsReveal === 'fade' && p < 1) { g.globalAlpha = Math.max(0, p); this.animating = true; }
         }
-        const mono = c.weatherIcons === 'mono' || pal.outline || (this.nightShown > 0.5 && c.dimStyle !== 'plain');
-        const icons = mono && c.weatherIcons === 'pixel' ? 'mono' : c.weatherIcons;
+        const icons = this.iconStyle();
         const key = `l|${JSON.stringify(parts)}|${h}|${pal.text}|${c.lineFont}|${icons}`;
         let b = this.lines.get(key);
         if (!b) {
@@ -1279,6 +1399,30 @@ class FlipClockAnimationManager {
         g.imageSmoothingEnabled = c.lineFont !== 'pixel';
         g.drawImage(b.canvas, Math.round(l.cx - w / 2), Math.round(l.y), Math.round(w), Math.round(hh));
         g.imageSmoothingEnabled = true;
+        g.globalAlpha = 1;
+    }
+
+    // A line of flaps (or glyphs), each flipping on its own; an LCD's glass
+    // or a CRT's screen behind, as behind the time.
+    drawTiles(g, l, now) {
+        const c = this.config, pal = this.pal, card = this.cardFace(), tiles = l.tiles;
+        if (!tiles.length) return;
+        const blink = l.blink && Math.floor(now / 500) % 2;
+        if (l.blink) this.slowMs = Math.min(this.slowMs, 100);
+        // Glyphs dim as the lines do; cards stay solid and dim their letters (cardArt).
+        const alpha = (card ? 1 : (l.dim ? 0.5 : 1) * c.lineOpacity) * (blink ? 0.35 : 1);
+        if (!card && (c.face === 'lcd' || c.face === 'crt')) {
+            const first = tiles[0].rect, last = tiles[tiles.length - 1].rect, p = first.h * 0.18;
+            g.globalAlpha = alpha;
+            g.fillStyle = c.face === 'lcd' && !pal.outline ? pal.card : FlipArt.mix(pal.card, '#000000', 0.2);
+            FlipArt.round(g, first.x - p, first.y - p, last.x + last.w - first.x + 2 * p, first.h + 2 * p, first.h * 0.12);
+            g.fill();
+        }
+        g.globalAlpha = alpha;
+        for (const s of tiles) {
+            if (card) this.drawCard(g, s, now);
+            else this.drawGlyph(g, s, now);
+        }
         g.globalAlpha = 1;
     }
 
@@ -1311,26 +1455,28 @@ class FlipClockAnimationManager {
         const y = this.H - this.host.insets.bottom - h - size;
         g.textAlign = 'center';
         g.textBaseline = 'middle';
+        const c = this.config, pal = this.pal, d = this.dpr, card = this.cardFace();
         chips.forEach((ch, i) => {
             ch.rect = { x, y, w: widths[i], h };
-            g.fillStyle = FlipArt.alpha(this.pal.text, ch.on ? 0.3 : 0.12);
-            FlipArt.round(g, x, y, widths[i], h, h / 2);
-            g.fill();
-            g.fillStyle = this.pal.text;
-            g.fillText(ch.label, x + widths[i] / 2, y + h / 2);
+            if (card) {
+                // On a card face the buttons are cards too; the one that's on is lit.
+                const font = c.font === 'pixel' && !FlipArt.pixelText(ch.label) ? 'sans' : c.font;
+                const art = this.bake(`chip|${ch.label}|${ch.on}|${Math.round(widths[i] * d)}|${Math.round(h * d)}|${pal.ink}|${pal.card}|${pal.outline}`, () => FlipArt.card({
+                    text: ch.label, font: font === 'segment' ? 'sans' : font, seg: font === 'segment', weight: c.weight, ink: pal.ink,
+                    card: ch.on ? FlipArt.mix(pal.card, pal.ink, 0.22) : pal.card, radius: c.cardRadius, hinge: c.hinge, outline: pal.outline, fit: 0.46,
+                }, widths[i] * d, h * d));
+                g.drawImage(art, x, y, widths[i], h);
+            } else {
+                g.fillStyle = FlipArt.alpha(pal.text, ch.on ? 0.3 : 0.12);
+                FlipArt.round(g, x, y, widths[i], h, h / 2);
+                g.fill();
+                g.fillStyle = pal.text;
+                g.fillText(ch.label, x + widths[i] / 2, y + h / 2);
+            }
             x += widths[i] + gap;
         });
         g.textAlign = 'left';
         this.strip.chips = chips;
-    }
-
-    drawBig(g, text, scale) {
-        const px = Math.max(2, Math.floor(Math.min(this.W / ((text.length * 6) + 2), this.H * scale / 7)));
-        const w = (text.length * 6 - 1) * px;
-        g.fillStyle = 'rgba(0,0,0,0.55)';
-        g.fillRect(0, 0, this.W, this.H);
-        FlipArt.pixelDraw(g, text, Math.round((this.W - w) / 2), Math.round((this.H - 7 * px) / 2), px, this.pal.text);
-        this.animating = true;
     }
 
     // ---- Pacing ----------------------------------------------------------------------------------

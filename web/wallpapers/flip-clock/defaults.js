@@ -36,7 +36,7 @@ WP.defaults('flip-clock', {
     dateFormat: 'long',        // long, medium, full, numeric, iso, day
     dateExtras: [],            // moon, week, dayOfYear, countdown
     // Lines of text
-    lineFont: 'pixel',         // pixel, mono, sans, serif, typewriter
+    lineFont: 'face',          // face (small flaps, or the face's glyphs), pixel, mono, sans, serif, typewriter
     lineSize: 1,
     lineOpacity: 0.7,
     // Weather (Open-Meteo, a place from 📍)

@@ -1,7 +1,8 @@
 // Flip Clock's art, all drawn in code and baked into sprites when something
 // changes (never per frame): the cards, the glyph faces (seven segments as an
-// LED, a VFD or an LCD; Nixie tubes; a dot-matrix; a CRT), a 5x7 pixel font,
-// pixel weather icons, a moon, and lines of text with icons in them.
+// LED, a VFD or an LCD, fourteen for their letters; Nixie tubes; a
+// dot-matrix; a CRT), a 5x7 pixel font, pixel weather icons, a moon, and
+// lines of text with icons in them.
 
 const FlipArt = (() => {
     'use strict';
@@ -132,10 +133,12 @@ const FlipArt = (() => {
 
     // ---- Cards ---------------------------------------------------------------------------
 
-    // A whole card, w x h device pixels: its body, the text in the middle, a
-    // label (AM/PM) in the corner, the hinge across the middle.
+    // A whole card, w x h device pixels: its body, the text (or a weather
+    // icon, or the moon) in the middle, the hinge across the middle.
     // o: { text, font, weight, ink, card, radius (fraction of h), hinge,
-    //      label, outline, solari, fit (fraction of h for the text), seg }
+    //      outline, solari, fit (fraction of h for the text), seg,
+    //      icon ({ icon, night } or { moon }), icons (the icon style),
+    //      cap (sit on a capital's baseline, so a comma hangs low as in print) }
     function card(o, w, h) {
         const c = canvas(w, h), g = c.getContext('2d');
         const r = o.radius * h;
@@ -162,7 +165,14 @@ const FlipArt = (() => {
             }
         }
         const text = String(o.text);
-        if (text.trim()) {
+        if (o.icon) {
+            g.save();
+            g.beginPath();
+            round(g, 0, 0, w, h, r);
+            g.clip();
+            iconIn(g, o.icon, w, h, o);
+            g.restore();
+        } else if (text.trim()) {
             g.save();
             g.beginPath();
             round(g, 0, 0, w, h, r);
@@ -178,7 +188,7 @@ const FlipArt = (() => {
                 g.font = `${o.weight} ${size}px ${fontFor(o.font)}`;
                 const width = g.measureText(text).width;
                 if (width > w * 0.86) { size *= w * 0.86 / width; g.font = `${o.weight} ${size}px ${fontFor(o.font)}`; }
-                const m = g.measureText(text);
+                const m = g.measureText(o.cap ? 'H' : text);
                 const asc = m.actualBoundingBoxAscent || size * 0.72, desc = m.actualBoundingBoxDescent || 0;
                 g.textAlign = 'center';
                 g.textBaseline = 'alphabetic';
@@ -193,10 +203,6 @@ const FlipArt = (() => {
                 }
             }
             g.restore();
-        }
-        if (o.label) {
-            const px = Math.max(1, Math.round(h * 0.011));
-            pixelDraw(g, o.label, Math.round(w * 0.06), Math.round(h - h * 0.07 - 7 * px), px, alpha(o.ink, 0.8));
         }
         if (o.hinge) {
             const t = Math.max(1, Math.round(h * 0.01));
@@ -216,12 +222,39 @@ const FlipArt = (() => {
     // ---- Seven segments ---------------------------------------------------------------------
 
     const SEGS = { '0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bcfg', '5': 'acdfg', '6': 'acdefg', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg', '-': 'g', ' ': '' };
+    // Fourteen segments, for letters, as alphanumeric LED and VFD displays
+    // spelled them: a-f the outside, g and h the middle's halves, i and j the
+    // centre's upper and lower stems, k-n the diagonals (k to the top left,
+    // l the top right, m the bottom left, n the bottom right).
+    const SEG14 = {
+        '0': 'abcdeflm', '1': 'bcl', '2': 'abdegh', '3': 'abcdh', '4': 'bcfgh', '5': 'acdfgh', '6': 'acdefgh', '7': 'abc', '8': 'abcdefgh', '9': 'abcdfgh',
+        A: 'abcefgh', B: 'abcdhij', C: 'adef', D: 'abcdij', E: 'adefg', F: 'aefg', G: 'acdefh', H: 'bcefgh', I: 'adij', J: 'bcde',
+        K: 'efgln', L: 'def', M: 'bcefkl', N: 'bcefkn', O: 'abcdef', P: 'abefgh', Q: 'abcdefn', R: 'abefghn', S: 'acdfgh', T: 'aij',
+        U: 'bcdef', V: 'eflm', W: 'bcefmn', X: 'klmn', Y: 'klj', Z: 'adlm',
+        '-': 'gh', '+': 'ghij', '/': 'lm', '\\': 'kn', '*': 'ghijklmn', '°': 'abfgh', '\'': 'i', '"': 'bi', '=': 'dgh', '_': 'd',
+        '<': 'ln', '>': 'km', '(': 'ln', ')': 'km', '[': 'adef', ']': 'abcd', '$': 'acdfghij', '%': 'cflmgh', '&': 'adeklgn', '?': 'abhj', '@': 'abcdehi',
+        ' ': '',
+    };
 
-    function segPath(g, seg, w, h, t) {
+    function segPath(g, seg, w, h, t, wide) {
         const m = t / 2 + w * 0.04, gap = t * 0.12;
-        const L = m, R = w - m, T = m, M = h / 2, B = h - m;
+        const L = m, R = w - m, T = m, M = h / 2, B = h - m, C = w / 2;
         const H = (x0, x1, y) => { g.moveTo(x0, y); g.lineTo(x0 + t / 2, y - t / 2); g.lineTo(x1 - t / 2, y - t / 2); g.lineTo(x1, y); g.lineTo(x1 - t / 2, y + t / 2); g.lineTo(x0 + t / 2, y + t / 2); g.closePath(); };
         const V = (x, y0, y1) => { g.moveTo(x, y0); g.lineTo(x + t / 2, y0 + t / 2); g.lineTo(x + t / 2, y1 - t / 2); g.lineTo(x, y1); g.lineTo(x - t / 2, y1 - t / 2); g.lineTo(x - t / 2, y0 + t / 2); g.closePath(); };
+        // A diagonal: a slim bar between the inside corners of its quarter.
+        const D = (x0, y0, x1, y1) => {
+            const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, s = t * 0.3, inset = t * 0.75;
+            const ax = x0 + ux * inset, ay = y0 + uy * inset, bx = x1 - ux * inset, by = y1 - uy * inset;
+            g.moveTo(ax - uy * s, ay + ux * s); g.lineTo(bx - uy * s, by + ux * s); g.lineTo(bx + uy * s, by - ux * s); g.lineTo(ax + uy * s, ay - ux * s); g.closePath();
+        };
+        if (wide) {
+            const S = {
+                g: () => H(L + gap, C - gap, M), h: () => H(C + gap, R - gap, M),
+                i: () => V(C, T + gap * 3, M - gap), j: () => V(C, M + gap, B - gap * 3),
+                k: () => D(L, T, C, M), l: () => D(R, T, C, M), m: () => D(L, B, C, M), n: () => D(R, B, C, M),
+            }[seg];
+            if (S) return S();
+        }
         ({
             a: () => H(L + gap, R - gap, T), g: () => H(L + gap, R - gap, M), d: () => H(L + gap, R - gap, B),
             f: () => V(L, T + gap, M - gap), b: () => V(R, T + gap, M - gap), e: () => V(L, M + gap, B - gap), c: () => V(R, M + gap, B - gap),
@@ -240,9 +273,13 @@ const FlipArt = (() => {
         }
     }
 
-    // One glyph in a w x h box at the origin. o: { ink, ghost, glow, shadow, skew }
+    // One glyph in a w x h box at the origin: seven segments for the time's
+    // digits, fourteen for letters (and for everything, with o.alpha, so a
+    // line of text keeps one look). o: { ink, ghost, glow, shadow, skew, alpha }
     function segGlyph(g, chr, w, h, o) {
-        const t = w * 0.17, lit = SEGS[chr];
+        const up = String(chr).toUpperCase();
+        const wide = o.alpha ? SEG14[up] !== undefined : SEGS[chr] === undefined && SEG14[up] !== undefined;
+        const t = w * (wide ? 0.13 : 0.17), lit = wide ? SEG14[up] : SEGS[chr];
         if (lit === undefined) {
             const p = pixelText(chr);
             if (p) { const px = Math.max(1, Math.floor(Math.min(w / 5, h / 7))); pixelDraw(g, p, (w - 5 * px) / 2, (h - 7 * px) / 2, px, o.ink); }
@@ -252,11 +289,11 @@ const FlipArt = (() => {
         if (o.skew) g.transform(1, 0, -o.skew, 1, o.skew * h * 0.5, 0);
         const draw = (segs, style) => {
             g.beginPath();
-            for (const s of segs) segPath(g, s, w, h, t);
+            for (const s of segs) segPath(g, s, w, h, t, wide);
             g.fillStyle = style;
             g.fill();
         };
-        if (o.ghost) draw('abcdefg', alpha(o.ink, o.ghost));
+        if (o.ghost) draw(wide ? 'abcdefghijklmn' : 'abcdefg', alpha(o.ink, o.ghost));
         if (o.shadow && lit) {
             g.save();
             g.translate(t * 0.3, t * 0.3);
@@ -276,11 +313,14 @@ const FlipArt = (() => {
     // The cell's width for a height, per face.
     const ASPECT = { segment: 0.6, vfd: 0.6, lcd: 0.6, nixie: 0.58, dots: 0.66, crt: 0.66 };
 
-    function glyph(face, chr, w, h, pal) {
+    // o: { alpha (fourteen segments for every character: lines, AM and PM),
+    //      icon, icons } as card()'s.
+    function glyph(face, chr, w, h, pal, o = {}) {
         const pad = Math.ceil(h * 0.12);   // room for the glow
         const c = canvas(w + 2 * pad, h + 2 * pad), g = c.getContext('2d');
         g.translate(pad, pad);
-        if (face === 'nixie') nixie(g, chr, w, h, pal);
+        if (o.icon) iconIn(g, o.icon, w, h, { ink: pal.ink, icons: o.icons });
+        else if (face === 'nixie') nixie(g, chr, w, h, pal);
         else if (face === 'dots' || face === 'crt') matrix(g, face, chr, w, h, pal);
         else {
             const style = {
@@ -288,7 +328,7 @@ const FlipArt = (() => {
                 vfd: { ghost: 0.08, glow: 1.4, skew: 0 },
                 lcd: { ghost: 0.05, shadow: true, skew: 0.05 },
             }[face];
-            segGlyph(g, chr, w, h, { ...style, ink: pal.ink, glow: pal.outline ? 0 : style.glow });
+            segGlyph(g, chr, w, h, { ...style, ink: pal.ink, glow: pal.outline ? 0 : style.glow, alpha: o.alpha });
         }
         return { canvas: c, pad };
     }
@@ -511,5 +551,23 @@ const FlipArt = (() => {
         g.drawImage(art, Math.round(x), Math.round((h - art.height) / 2));
     }
 
-    return { THEMES, FACE_THEME, NIGHT, palette, mix, alpha, lum, fontFor, PIXEL, pixelText, pixelDraw, round, canvas, card, glyph, ASPECT, iconRows, moonRows, line, SEGS };
+    // An icon centred in a w x h tile (a card, a glyph's cell), filling most
+    // of it: pixel art at the nearest whole scale, or an emoji.
+    function iconIn(g, p, w, h, o) {
+        const s = Math.min(w, h) * 0.82;
+        if (o.icons === 'emoji') {
+            g.save();
+            g.translate(Math.round((w - s) / 2), Math.round((h - s) / 2));
+            drawIcon(g, p, 0, s, o);
+            g.restore();
+            return;
+        }
+        const rows = p.icon ? iconRows(p.icon, p.night) : moonRows(p.moon);
+        const px = Math.max(1, Math.round(s / rows.length));
+        const mono = o.icons === 'mono';
+        const art = paintRows(rows, px, ch => ch === 'n' ? alpha(o.ink, 0.16) : mono || ch === 'm' && p.moon !== undefined ? o.ink : ICON_COLOURS[ch]);
+        g.drawImage(art, Math.round((w - art.width) / 2), Math.round((h - art.height) / 2));
+    }
+
+    return { THEMES, FACE_THEME, NIGHT, palette, mix, alpha, lum, fontFor, PIXEL, pixelText, pixelDraw, round, canvas, card, glyph, ASPECT, iconRows, moonRows, line, labelOf, SEGS, SEG14 };
 })();

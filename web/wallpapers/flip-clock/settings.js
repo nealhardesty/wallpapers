@@ -27,6 +27,11 @@
         ['purr', '🐈 Purring cat'], ['vinyl', '💿 Vinyl crackle'], ['womb', '🫧 Womb'], ['static', '📻 Radio static'],
         ['binaural-delta', '🎧 Binaural delta, 2 Hz'], ['binaural-theta', '🎧 Binaural theta, 6 Hz'], ['binaural-alpha', '🎧 Binaural alpha, 10 Hz'],
     ];
+    const LINE_FONTS = [
+        ['face', '🃏 The clock’s own: little flip cards (or LED, Nixie…)'], ['pixel', '👾 Pixel (5x7, retro)'],
+        ['mono', 'Monospace', 'ui-monospace, Menlo, Consolas, monospace'], ['sans', 'Helvetica', '"Helvetica Neue", Helvetica, Arial, sans-serif'],
+        ['serif', 'Didone', 'Didot, Georgia, serif'], ['typewriter', 'Typewriter', '"American Typewriter", "Courier New", monospace'],
+    ];
     const hours = Array.from({ length: 48 }, (_, i) => i / 2);
     const hourText = h => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`;
     const hourOptions = hours.map(h => [h, hourText(h)]);
@@ -80,8 +85,8 @@
         ], help: 'Shown in your language’s order.' },
         { key: 'dateExtras', label: 'Also', type: 'multi', empty: true, when: c => c.datePlace !== 'cards', options: [['moon', '🌙 The moon'], ['week', 'Week number'], ['dayOfYear', 'Day of the year'], ['countdown', '🎄 Days to the next holiday']] },
 
-        { group: '🔤 Lines of text', collapsed: true, summary: c => `· ${c.lineFont}` },
-        { key: 'lineFont', label: 'Font', type: 'select', options: [['pixel', '👾 Pixel (5x7, retro)'], ['mono', 'Monospace', 'ui-monospace, Menlo, Consolas, monospace'], ['sans', 'Helvetica', '"Helvetica Neue", Helvetica, Arial, sans-serif'], ['serif', 'Didone', 'Didot, Georgia, serif'], ['typewriter', 'Typewriter', '"American Typewriter", "Courier New", monospace']] },
+        { group: '🔤 Lines of text', collapsed: true, summary: c => `· ${c.lineFont === 'face' ? 'flip cards' : c.lineFont}` },
+        { key: 'lineFont', label: 'Font', type: 'select', options: LINE_FONTS, help: 'The date, the weather, the timer and the headlines. In the clock’s own style they flip, letter by letter, as they change.' },
         { key: 'lineSize', label: 'Size', type: 'range', min: 0.5, max: 2, step: 0.05, unit: '×', digits: 2 },
         { key: 'lineOpacity', label: 'Brightness', type: 'range', min: 0.2, max: 1, step: 0.05, unit: '%', scale: 100, digits: 0 },
 
