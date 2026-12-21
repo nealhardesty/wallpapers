@@ -381,7 +381,7 @@
           make: host => new WikiPondAnimationManager(host), cost: 'medium', network: ['stream.wikimedia.org'], offline: true },
         { id: 'fractal-explorer', name: 'Fractal Explorer', icon: '🌀', accent: '#36daca', background: '#060721',
           scripts: ['fractal-explorer/fractal-math.js', 'fractal-explorer/fractal-explorer.js'],
-          make: host => new FractalExplorerAnimationManager(host), motion: 'slow', cost: 'medium' },
+          make: host => new FractalExplorerAnimationManager(host), motion: 'slow', cost: 'high' },
         { id: 'harmonograph', name: 'Harmonograph', icon: '🖋️', accent: '#e0c79a', background: '#1c1511',
           scripts: ['harmonograph/harmonograph-math.js', 'harmonograph/harmonograph.js'],
           make: host => new HarmonographAnimationManager(host), cost: 'low', motion: 'slow',

@@ -1,5 +1,5 @@
 const FRACTAL_PALETTES = {
-    lagoon: ['#060721', '#193992', '#0ddaca', '#fff5c1', '#fc795e', '#59216f'],
+    lagoon: ['#030516', '#091341', '#1355a2', '#06bfce', '#f3ffdd', '#ffb44a', '#eb452e', '#601759', '#150c37'],
     solar: ['#100619', '#741345', '#f34219', '#ffaa23', '#fff7ce', '#b92642'],
     candy: ['#160938', '#722df6', '#ff429d', '#ffd493', '#59fcff', '#2049ab'],
     jade: ['#03181c', '#006455', '#81d58c', '#fff7c4', '#df9a33', '#503421'],
@@ -40,12 +40,18 @@ class FractalExplorerAnimationManager {
     stop() {
         cancelAnimationFrame(this.raf);
         window.removeEventListener('resize', this.resize);
+        this.worker?.terminate();
         this.canvas.remove();
     }
 
     onQuality(quality) {
         // New tiles pick up the budget without disturbing the current dive.
-        this.size = Math.round(1200 * quality.density);
+        this.density = quality.density;
+    }
+
+    get size() {
+        const limit = this.density < 0.5 ? 1152 : this.density < 0.8 ? 2048 : 3584;
+        return Math.min(limit, Math.ceil(this.diagonal * (this.worker ? 1.65 : 1.25) / 8) * 8);
     }
 
     applySettings(config) {
@@ -68,76 +74,92 @@ class FractalExplorerAnimationManager {
             for (let k = 0; k < 3; k++) this.colors[i * 4 + k] = a[k] + (b[k] - a[k]) * (t - j);
             this.colors[i * 4 + 3] = 255;
         }
+        this.worker?.terminate();
+        this.worker = null;
+        this.work = null;
         this.next = null;
-        this.refined = false;
         this.preview = null;
         this.current = this.quickView(this.level);
-        this.work = this.bake(this.level, this.size);
+        // Chrome cannot start a dedicated worker from a file URL. The
+        // same row generator runs in small frame slices in that case.
+        if (location.protocol !== 'file:' && typeof Worker !== 'undefined') {
+            this.worker = new Worker('wallpapers/fractal-explorer/fractal-worker.js');
+            this.worker.onmessage = event => this.finish(event.data);
+            this.worker.onerror = () => {
+                this.worker.terminate();
+                this.worker = null;
+                this.work = FractalMath.render(this.job);
+            };
+        }
+        this.schedule(this.level, true);
     }
 
-    // Cover startup and any missed deadline without stopping the camera.
+    request(level, size) {
+        return { level, size, depth: this.config.depth, id: this.config.fractal, palette: this.colors, bands: this.config.bands };
+    }
+
     quickView(level) {
-        for (const tile of this.bake(level, Math.min(384, this.size / 2))) {
-            if (tile) return tile;
-        }
+        const work = FractalMath.render(this.request(level, Math.min(this.size, 640)));
+        let row;
+        do { row = work.next(); } while (!row.done);
+        return this.tile(row.value);
     }
 
-    *bake(level, size) {
-        const map = FractalMath.maps[this.config.fractal];
-        const step = 0.85 * 2 ** -level / size;
-        const pixels = new ImageData(size, size);
-        const dst = new Uint32Array(pixels.data.buffer);
-        const colors = new Uint32Array(this.colors.buffer);
-        const frequency = 1024 / this.config.bands;
-        for (let y = 0; y < size; y++) {
-            const v = map[2] + (y + 0.5 - size / 2) * step;
-            for (let x = 0; x < size; x++) {
-                const u = map[1] + (x + 0.5 - size / 2) * step;
-                dst[y * size + x] = colors[(FractalMath.escape(map, u, v) * frequency) & 1023];
-            }
-            yield null;
-        }
+    tile(pixels) {
         const tile = document.createElement('canvas');
-        tile.width = tile.height = size;
+        tile.width = tile.height = pixels.width;
         tile.getContext('2d').putImageData(pixels, 0, 0);
-        yield tile;
+        return tile;
+    }
+
+    schedule(level, refine = false) {
+        this.job = this.request(level, this.size);
+        this.refine = refine;
+        if (this.worker) this.worker.postMessage(this.job);
+        else this.work = FractalMath.render(this.job);
+    }
+
+    finish(pixels) {
+        this.work = null;
+        if (this.refine) {
+            this.current = this.tile(pixels);
+            this.schedule(this.nextLevel);
+        } else this.next = this.tile(pixels);
+    }
+
+    get nextLevel() {
+        return this.level + 1;
     }
 
     draw(dt) {
-        const nextLevel = this.level + 1 >= this.config.depth ? 0 : this.level + 1;
-        const deadline = performance.now() + 4;
-        while (!this.next && performance.now() < deadline) {
-            const tile = this.work.next().value;
-            if (!tile) continue;
-            if (this.refined) this.next = tile;
-            else {
-                this.current = tile;
-                this.refined = true;
-                this.work = this.bake(nextLevel, this.size);
-            }
+        const deadline = performance.now() + (this.density < 0.5 ? 12 : 15);
+        while (this.work && performance.now() < deadline) {
+            const row = this.work.next();
+            if (row.done) this.finish(row.value);
         }
         this.angle += dt * this.config.spin * Math.PI / 180;
         this.zoom += dt / this.config.seconds;
-        if (this.zoom > 0.5 && !this.next) this.preview ??= this.quickView(nextLevel);
+        if (this.zoom > 0.75 && !this.next) this.preview ??= this.quickView(this.nextLevel);
         if (this.zoom >= 1) {
             this.zoom--;
-            this.level = nextLevel;
+            this.level = this.nextLevel;
             this.current = this.next || this.preview;
-            this.refined = true;
             this.preview = null;
+            if (this.next) this.schedule(this.nextLevel);
+            else if (this.refine) this.prepare();
+            else this.refine = true; // The pending tile now belongs to the current level.
             this.next = null;
-            this.work = this.bake((this.level + 1) % this.config.depth, this.size);
         }
         const ctx = this.ctx;
         ctx.save();
         ctx.translate(this.canvas.width / 2, this.canvas.height / 2);
         ctx.rotate(this.angle);
-        // Half an octave of overscan keeps even rotated corners covered
-        // throughout the overlap. At the last level the incoming tile is the mouth of a new dive.
-        const side = this.diagonal * 2 ** (this.zoom + 0.5);
+        // A quarter octave of overscan keeps even rotated corners covered
+        // throughout the overlap. Both tiles show the same part of the spiral.
+        const side = this.diagonal * 2 ** (this.zoom + 0.25);
         ctx.drawImage(this.current, -side / 2, -side / 2, side, side);
-        if (this.zoom > 0.5) {
-            const t = 2 * this.zoom - 1;
+        if (this.zoom > 0.75) {
+            const t = 4 * this.zoom - 3;
             ctx.globalAlpha = t * t * (3 - 2 * t);
             ctx.drawImage(this.next || this.preview, -side / 4, -side / 4, side / 2, side / 2);
         }
