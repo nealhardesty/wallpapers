@@ -370,7 +370,7 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🪐 [Orrery](https://nealhardesty.github.io/wallpapers/?w=orrery) | 👆 | The solar system as it is right now |
 | 🌊 [Lighthouse](https://nealhardesty.github.io/wallpapers/?w=lighthouse) | 📡 | A lighthouse keeping a real light's rhythm |
 | 🪷 [Wiki Pond](https://nealhardesty.github.io/wallpapers/?w=wiki-pond) | 📡 | Every Wikipedia edit as a ripple on a pond |
-| 🌀 [Fractal Explorer](https://nealhardesty.github.io/wallpapers/?w=fractal-explorer) | | Endless dives into ten fractals. Pick a fractal and palette or mix three colours, then tune the zoom speed, depth, spin and colour bands. Each dive dissolves into the next. |
+| 🌀 [Fractal Explorer](https://nealhardesty.github.io/wallpapers/?w=fractal-explorer) | | Endless dives into ten fractals. Pick a fractal and palette or mix three colours, then tune the zoom speed, spin, colour bands and spacing between nested copies. The camera keeps moving inward as each rotated copy fills the screen. |
 | 🖋️ [Harmonograph](https://nealhardesty.github.io/wallpapers/?w=harmonograph) | | A pendulum pen inking its figures |
 | 🛋️ [Pixel Room](https://nealhardesty.github.io/wallpapers/?w=pixel-room) | 👆 | A pixel-art room with a cat that keeps real hours |
 | 🪨 [Zen Garden](https://nealhardesty.github.io/wallpapers/?w=zen-garden) | 👆 | Sand and stones to rake |

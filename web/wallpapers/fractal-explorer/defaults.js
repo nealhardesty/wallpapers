@@ -1,7 +1,7 @@
 WP.defaults('fractal-explorer', {
     configVersion: 1,
     fractal: 'mandelbrot',
-    seconds: 6,
+    seconds: 12,
     spin: 2,
     depth: 18,
     palette: 'lagoon',

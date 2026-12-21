@@ -119,7 +119,7 @@ Added in Phase 8, drawn in code (designs in §10.6–10.20):
 
 | id | Files | Size | Notes |
 |---|---|---|---|
-| `fractal-explorer` | fractal-math.js, fractal-explorer.js | Canvas 2D | Ten escape-time maps with fixed boundary targets. Bake the next power-of-two view in timed row batches, blend overlapping scales, then dissolve into the opening view before precision runs out. Density sets texture resolution. |
+| `fractal-explorer` | fractal-math.js, fractal-worker.js, fractal-explorer.js | Canvas 2D | Ten escape-time maps with selected boundary targets. A continuous recursive zoom nests rotated copies at fixed scale intervals, feathering their outer edges in spatial coordinates. The camera level keeps increasing. A worker computes display-sized tiles, with timed row batches for file URLs. Density caps the resolution. |
 | `harmonograph` | harmonograph-math.js, harmonograph.js | ~0.8k lines | Pure segment generator, unit-tested; key N |
 | `pixel-room` | pixel-room-art.js, pixel-room.js | ~1.6k lines | 32-colour palette, sprites in code; interactive; follows `host.now()` |
 | `girih` | girih-geometry.js, girih.js | ~800 lines | Pure strapwork generator, shared with stained-glass; keys N, T |
