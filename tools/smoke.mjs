@@ -479,6 +479,26 @@ async function resizeCheck(id, settings, query, point, paintMs = 30000) {
 }
 
 const STAGE_CHECKS = {
+    'fractal-explorer': [['zoom advances, wraps and accepts a new map and palette', async () => {
+        if (!await stageWith('fractal-explorer', { configVersion: 1, seconds: 2, depth: 6 }, '&tier=low&hud=1&host=android')) return record('no boot');
+        await sleep(1200);
+        const result = await evaluate(`(() => {
+            const m = WP.stage.manager;
+            if (!m.zoom) return 'zoom did not advance';
+            m.level = 5;
+            m.prepare();
+            for (let i = 0; i < 200 && !m.next; i++) m.draw(0);
+            if (!m.next) return 'next tile missing';
+            m.zoom = 0.99;
+            m.draw(0.1);
+            if (m.level !== 0 || m.zoom >= 0.1) return 'failed to wrap';
+            const old = m.current;
+            m.applySettings({ ...m.config, fractal: 'rabbit', palette: 'custom' });
+            return m.current === old ? 'stale tile' : '';
+        })()`);
+        if (result) record(result);
+        return !result;
+    }]],
     // Cherry Blossoms: a tree with blossom and petals in the air on frame
     // one; petals land on the grass (the pile grows) and float on water; a
     // gust comes when called and shakes petals loose; a tap on the bough
