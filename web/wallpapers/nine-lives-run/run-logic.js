@@ -460,131 +460,108 @@ const NineLogic = (() => {
     }
     // Has someone the critter can see come level with it, close?
     const level = (e, hero, dx) => hero && Math.abs(hero.y - e.y) < 12 && Math.abs(hero.x - e.x) < dx;
-    // One step for a critter. opts: { speed, flee (the bell), shots (an array
-    // thrown things go in) }.
-    function stepFoe(e, W, dt, hero, opts = {}) {
-        const d = FOES[e.k];
-        e.t += dt;
-        if (e.dead) {
-            e.deadT += dt;
-            if (e.dead !== 'pounced') { e.vy += 600 * dt; e.y += e.vy * dt; e.x += e.vx * dt; }     // pounced flat, it stays put
-            return;
+    function foeFly(e, d, dt, hero, flee, away, speed) {
+        if (flee) { e.dir = away; e.home += away * speed * dt; }
+        e.x += e.dir * speed * dt;
+        if (e.x > e.home + d.range) e.dir = -1; else if (e.x < e.home - d.range) e.dir = 1;
+        e.y = e.baseY + Math.sin(e.t * 2.2 + (e.s % 7)) * d.amp;
+    }
+    // Straight on, along a wavy line, whatever's in the way
+    function foeWave(e, d, dt, hero, flee, away, speed) {
+        if (flee) e.dir = away;
+        e.x += e.dir * speed * dt;
+        e.y = e.baseY + Math.sin(e.t * 2.6 + (e.s % 7)) * d.amp;
+    }
+    function foeFloat(e, d, dt, hero, flee, away, speed) {
+        if (hero && !flee && Math.abs(hero.x - e.x) < 80) e.dir = Math.sign(hero.x - e.x) || e.dir;
+        if (flee) e.dir = away;
+        e.x += e.dir * speed * dt * 0.6;
+        const ty = hero && !flee && Math.abs(hero.x - e.x) < 80 ? hero.y - 4 : e.baseY;
+        e.y += clamp(ty - e.y, -8 * dt, 8 * dt);
+        e.y += Math.sin(e.t * 2.5) * 0.15;
+    }
+    // Hides under the sand; pops up when someone comes near, then ducks again
+    function foePop(e, d, dt, hero) {
+        e.hop -= dt;
+        if (!e.out && e.hop <= 0 && hero && Math.abs(hero.x - e.x) < 46) { e.out = true; e.hop = 1.6; }
+        else if (e.out && e.hop <= 0) { e.out = false; e.hop = 1.8; }
+    }
+    // Up out of its pot for a while, down for a while; never up while
+    // someone stands right by it (so you can always step past)
+    function foePeek(e, d, dt, hero) {
+        e.hop -= dt;
+        if (e.hop <= 0) {
+            if (e.st === 'down') {
+                if (hero && Math.abs(hero.x - e.x) < 15 && Math.abs(hero.y - e.y) < 24) e.hop = 0.2;
+                else { e.st = 'rise'; e.hop = 0.35; }
+            } else if (e.st === 'rise') { e.st = 'up'; e.hop = 1.5; }
+            else if (e.st === 'up') { e.st = 'sink'; e.hop = 0.35; }
+            else { e.st = 'down'; e.hop = 2.2; }
         }
-        if (e.safe > 0) e.safe -= dt;
-        const flee = opts.flee && hero && Math.abs(hero.x - e.x) < 90;
-        const away = hero ? Math.sign(e.x - hero.x) || 1 : 1;
-        const speed = (d.speed || 0) * (opts.speed || 1) * (flee ? 1.8 : 1);
-        switch (e.m) {
-            case 'fly': {
-                if (flee) { e.dir = away; e.home += away * speed * dt; }
-                e.x += e.dir * speed * dt;
-                if (e.x > e.home + d.range) e.dir = -1; else if (e.x < e.home - d.range) e.dir = 1;
-                e.y = e.baseY + Math.sin(e.t * 2.2 + (e.s % 7)) * d.amp;
-                return;
-            }
-            case 'wave': {
-                // Straight on, along a wavy line, whatever's in the way
-                if (flee) e.dir = away;
-                e.x += e.dir * speed * dt;
-                e.y = e.baseY + Math.sin(e.t * 2.6 + (e.s % 7)) * d.amp;
-                return;
-            }
-            case 'float': {
-                if (hero && !flee && Math.abs(hero.x - e.x) < 80) e.dir = Math.sign(hero.x - e.x) || e.dir;
-                if (flee) e.dir = away;
-                e.x += e.dir * speed * dt * 0.6;
-                const ty = hero && !flee && Math.abs(hero.x - e.x) < 80 ? hero.y - 4 : e.baseY;
-                e.y += clamp(ty - e.y, -8 * dt, 8 * dt);
-                e.y += Math.sin(e.t * 2.5) * 0.15;
-                return;
-            }
-            case 'still': return;
-            case 'pop': {
-                // Hides under the sand; pops up when someone comes near, then ducks again
-                e.hop -= dt;
-                if (!e.out && e.hop <= 0 && hero && Math.abs(hero.x - e.x) < 46) { e.out = true; e.hop = 1.6; }
-                else if (e.out && e.hop <= 0) { e.out = false; e.hop = 1.8; }
-                return;
-            }
-            case 'peek': {
-                // Up out of its pot for a while, down for a while; never up while
-                // someone stands right by it (so you can always step past)
-                e.hop -= dt;
-                if (e.hop <= 0) {
-                    if (e.st === 'down') {
-                        if (hero && Math.abs(hero.x - e.x) < 15 && Math.abs(hero.y - e.y) < 24) e.hop = 0.2;
-                        else { e.st = 'rise'; e.hop = 0.35; }
-                    } else if (e.st === 'rise') { e.st = 'up'; e.hop = 1.5; }
-                    else if (e.st === 'up') { e.st = 'sink'; e.hop = 0.35; }
-                    else { e.st = 'down'; e.hop = 2.2; }
-                }
-                e.pop = e.st === 'rise' ? 1 - e.hop / 0.35 : e.st === 'up' ? 1 : e.st === 'sink' ? e.hop / 0.35 : 0;
-                e.h = Math.round(d.h * e.pop);
-                e.out = e.pop > 0.35;
-                return;
-            }
-            case 'dangle': {
-                // On its thread: drops when someone passes under, waits, climbs back
-                if (e.st === 'hang') {
-                    e.y = e.top + Math.sin(e.t * 2) * 1.5;
-                    e.hop -= dt;
-                    if (e.hop <= 0 && hero && !flee && Math.abs(hero.x - e.x) < 20 && hero.y > e.y) e.st = 'drop';
-                } else if (e.st === 'drop') {
-                    e.y = Math.min(e.baseY - 1, e.y + 150 * dt);
-                    if (e.y >= e.baseY - 1) { e.st = 'wait'; e.stT = 0.8; }
-                } else if (e.st === 'wait') {
-                    if ((e.stT -= dt) <= 0) e.st = 'climb';
-                } else {
-                    e.y -= speed * dt;
-                    if (e.y <= e.top) { e.y = e.top; e.st = 'hang'; e.hop = 1.2; }
-                }
-                return;
-            }
-            case 'throw': {
-                // Faces you and lobs something so it comes down about where you are
-                if (hero) e.dir = Math.sign(hero.x - e.x) || e.dir;
-                e.hop -= dt;
-                if (e.stT > 0) e.stT -= dt;
-                if (e.hop <= 0 && hero && !flee && Math.abs(hero.x - e.x) < 110 && Math.abs(hero.y - e.y) < 56) {
-                    e.hop = 2.4 + (e.s % 5) * 0.25;
-                    const y0 = e.y - e.h + 2, vy = -150, dy = hero.y - 6 - y0;
-                    const t = (-vy + Math.sqrt(vy * vy + 2 * SHOT_G * Math.max(-50, dy))) / SHOT_G;
-                    const vx = clamp((hero.x + (hero.vx || 0) * 0.4 - e.x) / Math.max(0.3, t), -88, 88);
-                    if (opts.shots) opts.shots.push({ k: d.shot, x: e.x + e.dir * 3, y: y0, vx, vy, t: 0 });
-                    e.stT = 0.3;
-                } else if (e.hop <= 0) e.hop = 0.3;
-                return;
-            }
+        e.pop = e.st === 'rise' ? 1 - e.hop / 0.35 : e.st === 'up' ? 1 : e.st === 'sink' ? e.hop / 0.35 : 0;
+        e.h = Math.round(d.h * e.pop);
+        e.out = e.pop > 0.35;
+    }
+    // On its thread: drops when someone passes under, waits, climbs back
+    function foeDangle(e, d, dt, hero, flee, away, speed) {
+        if (e.st === 'hang') {
+            e.y = e.top + Math.sin(e.t * 2) * 1.5;
+            e.hop -= dt;
+            if (e.hop <= 0 && hero && !flee && Math.abs(hero.x - e.x) < 20 && hero.y > e.y) e.st = 'drop';
+        } else if (e.st === 'drop') {
+            e.y = Math.min(e.baseY - 1, e.y + 150 * dt);
+            if (e.y >= e.baseY - 1) { e.st = 'wait'; e.stT = 0.8; }
+        } else if (e.st === 'wait') {
+            if ((e.stT -= dt) <= 0) e.st = 'climb';
+        } else {
+            e.y -= speed * dt;
+            if (e.y <= e.top) { e.y = e.top; e.st = 'hang'; e.hop = 1.2; }
         }
-        // Walkers, hoppers, chargers, shells and rollers fall and land
-        if (flee && !(e.m === 'shell' && e.st !== 'walk')) e.dir = away;
-        if (e.ground) {
-            if (e.m === 'hop') {
-                e.vx = 0;
-                e.hop -= dt;
-                if (e.hop <= 0) { e.ground = false; e.vy = -130; e.vx = e.dir * speed * 1.6; e.hop = 0.8 + ((e.s >>> 3) % 5) * 0.12; }
-            } else if (e.m === 'leap') {
-                // Sits a moment, then springs, at you if you're about
-                e.vx = 0;
-                e.hop -= dt;
-                if (e.hop <= 0) {
-                    if (hero && !flee && Math.abs(hero.x - e.x) < 100) e.dir = Math.sign(hero.x - e.x) || e.dir;
-                    e.ground = false; e.vy = -170; e.vx = e.dir * speed; e.hop = 1.1 + ((e.s >>> 3) % 5) * 0.15;
-                }
-            } else if (e.m === 'shell' && e.st !== 'walk') {
-                e.vx = e.st === 'slide' ? e.dir * SHELL_V : 0;
-                // Left in its shell long enough, it peeks out and walks on
-                if (e.st === 'shell' && (e.stT += dt) > 7) { e.st = 'walk'; e.h = d.h; e.stT = 0; }
-            } else if (e.m === 'charge') {
-                if (e.st === 'walk') {
-                    e.vx = e.dir * speed;
-                    if (hero && !flee && level(e, hero, 40) && Math.sign(hero.x - e.x) === -e.dir) e.dir = -e.dir;     // heard you behind it
-                    if (hero && !flee && level(e, hero, 86) && Math.sign(hero.x - e.x) === e.dir) { e.st = 'wind'; e.stT = 0.45; e.vx = 0; }
-                } else if (e.st === 'wind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'dash'; e.stT = 1.5; } }
-                else if (e.st === 'dash') { e.vx = e.dir * d.dash * (opts.speed || 1); if ((e.stT -= dt) <= 0) { e.st = 'rest'; e.stT = 0.9; } }
-                else { e.vx = 0; if ((e.stT -= dt) <= 0) e.st = 'walk'; }
-            } else e.vx = e.dir * speed;
-        } else e.vy = Math.min(MAX_FALL, e.vy + 600 * dt);
+    }
+    // Faces you and lobs something so it comes down about where you are
+    function foeThrow(e, d, dt, hero, flee, away, speed, opts) {
+        if (hero) e.dir = Math.sign(hero.x - e.x) || e.dir;
+        e.hop -= dt;
+        if (e.stT > 0) e.stT -= dt;
+        if (e.hop <= 0 && hero && !flee && Math.abs(hero.x - e.x) < 110 && Math.abs(hero.y - e.y) < 56) {
+            e.hop = 2.4 + (e.s % 5) * 0.25;
+            const y0 = e.y - e.h + 2, vy = -150, dy = hero.y - 6 - y0;
+            const t = (-vy + Math.sqrt(vy * vy + 2 * SHOT_G * Math.max(-50, dy))) / SHOT_G;
+            const vx = clamp((hero.x + (hero.vx || 0) * 0.4 - e.x) / Math.max(0.3, t), -88, 88);
+            if (opts.shots) opts.shots.push({ k: d.shot, x: e.x + e.dir * 3, y: y0, vx, vy, t: 0 });
+            e.stT = 0.3;
+        } else if (e.hop <= 0) e.hop = 0.3;
+    }
+    // On its feet: where a walker, a hopper, a charger or a shell means to go next
+    function foeSteer(e, d, dt, hero, flee, away, speed, opts) {
+        if (e.m === 'hop') {
+            e.vx = 0;
+            e.hop -= dt;
+            if (e.hop <= 0) { e.ground = false; e.vy = -130; e.vx = e.dir * speed * 1.6; e.hop = 0.8 + ((e.s >>> 3) % 5) * 0.12; }
+        } else if (e.m === 'leap') {
+            // Sits a moment, then springs, at you if you're about
+            e.vx = 0;
+            e.hop -= dt;
+            if (e.hop <= 0) {
+                if (hero && !flee && Math.abs(hero.x - e.x) < 100) e.dir = Math.sign(hero.x - e.x) || e.dir;
+                e.ground = false; e.vy = -170; e.vx = e.dir * speed; e.hop = 1.1 + ((e.s >>> 3) % 5) * 0.15;
+            }
+        } else if (e.m === 'shell' && e.st !== 'walk') {
+            e.vx = e.st === 'slide' ? e.dir * SHELL_V : 0;
+            // Left in its shell long enough, it peeks out and walks on
+            if (e.st === 'shell' && (e.stT += dt) > 7) { e.st = 'walk'; e.h = d.h; e.stT = 0; }
+        } else if (e.m === 'charge') {
+            if (e.st === 'walk') {
+                e.vx = e.dir * speed;
+                if (hero && !flee && level(e, hero, 40) && Math.sign(hero.x - e.x) === -e.dir) e.dir = -e.dir;     // heard you behind it
+                if (hero && !flee && level(e, hero, 86) && Math.sign(hero.x - e.x) === e.dir) { e.st = 'wind'; e.stT = 0.45; e.vx = 0; }
+            } else if (e.st === 'wind') { e.vx = 0; if ((e.stT -= dt) <= 0) { e.st = 'dash'; e.stT = 1.5; } }
+            else if (e.st === 'dash') { e.vx = e.dir * d.dash * (opts.speed || 1); if ((e.stT -= dt) <= 0) { e.st = 'rest'; e.stT = 0.9; } }
+            else { e.vx = 0; if ((e.stT -= dt) <= 0) e.st = 'walk'; }
+        } else e.vx = e.dir * speed;
+    }
+    // Along and down: turning at walls and edges, falling and landing
+    function foeMove(e, W, dt) {
         const nx = e.x + e.vx * dt;
         // Turn at walls; walkers turn at edges too (rollers and kicked shells go over)
         const sliding = e.m === 'shell' && e.st === 'slide';
@@ -605,6 +582,30 @@ const NineLogic = (() => {
         }
         e.y = ny;
         if (e.y > ROWS * TILE + 20) e.dead = 'fell';
+    }
+    // The ones that go about in a way of their own; the rest fall and land
+    const FOE_ACTS = { fly: foeFly, wave: foeWave, float: foeFloat, pop: foePop, peek: foePeek, dangle: foeDangle, throw: foeThrow, still: () => {} };
+    // One step for a critter. opts: { speed, flee (the bell), shots (an array
+    // thrown things go in) }.
+    function stepFoe(e, W, dt, hero, opts = {}) {
+        const d = FOES[e.k];
+        e.t += dt;
+        if (e.dead) {
+            e.deadT += dt;
+            if (e.dead !== 'pounced') { e.vy += 600 * dt; e.y += e.vy * dt; e.x += e.vx * dt; }     // pounced flat, it stays put
+            return;
+        }
+        if (e.safe > 0) e.safe -= dt;
+        const flee = opts.flee && hero && Math.abs(hero.x - e.x) < 90;
+        const away = hero ? Math.sign(e.x - hero.x) || 1 : 1;
+        const speed = (d.speed || 0) * (opts.speed || 1) * (flee ? 1.8 : 1);
+        const act = FOE_ACTS[e.m];
+        if (act) { act(e, d, dt, hero, flee, away, speed, opts); return; }
+        // Walkers, hoppers, chargers, shells and rollers fall and land
+        if (flee && !(e.m === 'shell' && e.st !== 'walk')) e.dir = away;
+        if (e.ground) foeSteer(e, d, dt, hero, flee, away, speed, opts);
+        else e.vy = Math.min(MAX_FALL, e.vy + 600 * dt);
+        foeMove(e, W, dt);
     }
     // Does a foe touch the hero's box? 'pounce' if the hero came down on it;
     // 'kick' if it's a shell lying still (a touch sends it sliding); 'hit'.
