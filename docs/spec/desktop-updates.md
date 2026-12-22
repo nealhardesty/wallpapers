@@ -10,11 +10,11 @@ balloon comes up unasked.
   menu; on by default with a *Check Automatically* toggle; a dot on the menu
   bar or tray icon while an update waits; every zip signed with a project key
   the apps carry, on both platforms (on the Mac on top of the Developer ID
-  check); hand-rolled on the Mac (no Sparkle). This reverses W4's "no online
-  update check" (§10.25.20).
-- **The one network use.** About once a day (an hourly tick asks
-  `UpdateSchedule.Due`: never checked, 24 h gone, or a last check in the
-  future), plus *Check Now*: `GET
+  check); hand-rolled on the Mac (no Sparkle). This replaced an earlier "no
+  online update check" decision for Windows (§10.25.20).
+- **The one network use.** About once a day (an hourly tick asks whether a
+  check is due: never checked, 24 h gone, or a last check in the future),
+  plus *Check Now*: `GET
   https://api.github.com/repos/<owner>/<repo>/releases/latest`, the repo taken
   from `web/manifest.json`'s `homepage_url`, which the build stamps in
   (`WPHomepage` in the Mac Info.plist, `AssemblyMetadata("Homepage")` on
@@ -55,7 +55,8 @@ balloon comes up unasked.
   Update X and Restart** (above a separator), and the icon wears a dot: on the
   Mac a dot in the template image's lower right with a clear ring around it
   (amber in the colour style); on Windows a white-ringed amber dot drawn on
-  the tray icon, with the tooltip saying so. **Updates ▸** holds a status row
+  the tray icon. The Mac's tooltip says so too; Windows' does only until the
+  tray next writes what's showing over it. **Updates ▸** holds a status row
   (*Up to date (0.36.5), checked 2 h ago*, *Downloading 0.37.0…*, *Couldn't
   check: …*), **Check Now**, **Check Automatically** (Mac `checkForUpdates`
   in UserDefaults; Windows `checkForUpdates` in settings.json, last check
