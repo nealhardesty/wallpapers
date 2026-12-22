@@ -213,7 +213,7 @@ const CabinLogic = (() => {
         const R = rng(seed * 2654435761 + 7), cab = cam.cabin, W = cam.W;
         const half = z => W / 2 * z / cam.fpx + 4;
         const ops = openings(cab);
-        const corner = cabinPoint(cab, 0, 0, 0), backR = cabinPoint(cab, cab.L, cab.D, 0);
+        const corner = cabinPoint(cab, 0, 0, 0);
         const firs = [];
         // The woods: behind the cabin and out to the right, thick toward the
         // back; thin scattered spruce on the lake's far shore and up the
@@ -291,7 +291,7 @@ const CabinLogic = (() => {
             const t = i / 30, x = mix(steps.x, steps.x - 7 - R() * 0.2, t) + Math.sin(t * 3.1) * 1.4, z = mix(steps.z, 5, Math.pow(t, 0.85));
             path.push({ x, z, w: mix(0.7, 1.1, t) });
         }
-        return { seed, firs, birches, tree, treeBulbs, eaves, porch, moon, drifts, path, ops, corner, backR };
+        return { seed, firs, birches, tree, treeBulbs, eaves, porch, moon, drifts, path, ops, corner };
     }
 
     // ---- Decorations -----------------------------------------------------------------------------

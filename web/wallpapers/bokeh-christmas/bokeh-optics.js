@@ -196,7 +196,7 @@
             this.round = this.o.shape === 'round';
             this.sprites = new Map();
             this.queue = new Map();
-            this.stats = { baked: 0, standIns: 0 };
+            this.stats = { baked: 0 };
         }
 
         key(colour, b, sideOf, level, dir) { return `${colour}|${b}|${sideOf < 0 ? 'f' : 'b'}|${level}|${dir}`; }
@@ -220,7 +220,6 @@
             if (now) { s = this.bake(colour, b, sideOf, level, dir); this.sprites.set(k, s); return { s, rot }; }
             if (!this.queue.has(k)) this.queue.set(k, [colour, b, sideOf, level, dir]);
             // A stand-in: the nearest baked size of this look, else of no cut.
-            this.stats.standIns++;
             for (const lv of level ? [level, 0] : [0]) {
                 const i = BUCKETS.indexOf(b);
                 for (let step = 1; step < BUCKETS.length; step++) {

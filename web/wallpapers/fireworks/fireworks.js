@@ -169,7 +169,6 @@ class FireworksAnimationManager {
         this.U = Math.min(w, h * 1.1);
         this.lake = Math.round(Math.max(60, h * (w > h ? 0.2 : 0.17)));
         this.horizon = h - this.host.insets.bottom - this.lake;
-        this.lakeBottom = h;
         this.bg = this.paintScene();
         this.refl = document.createElement('canvas');
         this.refl.width = Math.max(1, Math.round(W / 2));

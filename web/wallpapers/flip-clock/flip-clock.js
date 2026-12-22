@@ -38,7 +38,6 @@ class FlipClockAnimationManager {
         this.slots = new Map();         // key → { text, target, queue, anim, rect, role }
         this.bakes = new Map();         // baked cards and glyphs
         this.lines = new Map();         // baked lines of text
-        this.layoutKey = '';
         this.nightShown = 0;
         this.wakeUntil = 0;
         this.lastInput = Date.now();
@@ -61,7 +60,6 @@ class FlipClockAnimationManager {
         this.wipe = null;
         this.drifted = { x: 0, y: 0, from: null, start: 0, slot: -1 };
         this.lastMinute = -1;
-        this.lastSecond = -1;
         this.hapticLog = [];
         this.sound = new FlipSound();
         this.noiseOnAt = Date.now();
@@ -153,7 +151,6 @@ class FlipClockAnimationManager {
         if (config.news && (!old.news || config.newsSource !== old.newsSource)) this.retryAt.news = 0;
         this.bakes.clear();
         this.lines.clear();
-        this.layoutKey = '';
         this.say();
         this.host.idleUntil(0);
     }
@@ -172,7 +169,6 @@ class FlipClockAnimationManager {
         this.dpr = this.canvas.width / this.W;
         this.bakes.clear();
         this.lines.clear();
-        this.layoutKey = '';
         this.host.idleUntil(0);
     }
 
@@ -410,7 +406,7 @@ class FlipClockAnimationManager {
                 const chars = [...text];
                 chars.forEach((ch, ci) => items.push({ key: `${role}:${gi}:${ci}`, text: ch, w: card ? 0.66 : aspect, single: true }));
             }
-            return { items, scale, role, gi };
+            return { items, scale, role };
         };
         const rows = [];
         const colon = m.kind !== 'words' && this.colon() !== 'off';
@@ -775,12 +771,11 @@ class FlipClockAnimationManager {
         const date = this.host.now(), now = Date.now(), c = this.config;
         this.stagger = this.typed = 0;
         // The minute and the second as they turn.
-        const minute = Math.floor(date.getTime() / FLIP_MIN), second = Math.floor(date.getTime() / 1000);
+        const minute = Math.floor(date.getTime() / FLIP_MIN);
         if (minute !== this.lastMinute) {
             if (this.lastMinute >= 0) this.minuteTurned(date);
             this.lastMinute = minute;
         }
-        this.lastSecond = second;
         // The dimmer eases toward where it should be.
         const target = this.nightTarget();
         const k = this.host.reducedMotion ? 1 : 1 - Math.exp(-dt / 0.6);

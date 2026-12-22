@@ -1776,7 +1776,6 @@ class AdventCalendarAnimationManager {
         }
         const ctx = door.cache.getContext('2d');
         this.paintTreat(ctx, door, w, h, this.time - door.openedAt);
-        door.cacheTime = this.time;
     }
 
     // Paint a treat into a w x h pixel context. Shared by the doors and the

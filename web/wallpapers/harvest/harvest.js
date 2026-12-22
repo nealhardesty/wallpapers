@@ -48,7 +48,6 @@ class HarvestAnimationManager {
         this.sun = { alt: 30, x: 0.5 };
         this.moon = { alt: -30, x: 0.5, age: 10, phase: 0.3, illum: 0.5, light: 0 };
         this.holiday = null;
-        this.stashed = 0;
         this.shooting = null;
         this.shootIn = 20;
         this.millAngle = 0;

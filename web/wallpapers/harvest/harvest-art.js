@@ -50,7 +50,7 @@ const HarvestArt = {
             const t = Math.min(1, Math.max(0, (y - roadTop) / (Hu - roadTop)));
             return { x: vx + Math.sin(t * 2.4 + 0.6) * W * 0.06 * t, w: W * 0.012 + (W * (portrait ? 0.2 : 0.11)) * Math.pow(t, 1.35) };
         };
-        const L = { W, H, Hu, hz, u, portrait, road, roadTop, vx };
+        const L = { W, H, Hu, hz, u, road, roadTop, vx };
         // The village: a church, cottages either side of the road, a barn, a mill.
         const slots = [];
         const span = portrait ? [W * 0.03, W * 0.97] : [W * 0.2, W * 0.8];
@@ -600,8 +600,6 @@ const HarvestArt = {
             g.fillStyle = 'rgba(60,40,10,0.35)';
             g.fillRect(bx - 5 * u, by - 3 * u, 10 * u, 0.7);
         }
-        // A weathervane's rooster, small and black; the manager turns the wind into it.
-        out.vane = { x, y: top - ht * 0.38 };
         return out;
     },
 
@@ -971,7 +969,7 @@ const HarvestArt = {
         }
         // Little gaps showing sky-coloured light through the leaves are left to the manager's wash.
         g.globalAlpha = 1;
-        return { c, ax: bx, ay: by, w: w + pad * 2, h: height + pad * 2, canopy, trunk: tw };
+        return { c, ax: bx, ay: by, w: w + pad * 2, h: height + pad * 2, canopy };
     },
 
     apple(size, dpr, colour) {
@@ -1314,7 +1312,7 @@ const HarvestArt = {
         { w: 540, h: 190, domes: 4 },
         { w: 320, h: 130, domes: 2 },
         { w: 780, h: 74, stratus: true },
-        { w: 600, h: 54, cirrus: true },
+        { w: 600, h: 54 },
     ],
 
     // Clouds made of hundreds of soft blobs rather than a few circles, so the
