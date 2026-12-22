@@ -16,7 +16,7 @@ const IceArt = (() => {
     const CANDLE = [1, 0.74, 0.4];
     const ICE_BLACK = [0.07, 0.10, 0.15], ICE_DEEP = [0.12, 0.16, 0.23], ICE_FEATHER = [0.42, 0.49, 0.62], DUSTED = [0.66, 0.72, 0.84], PATH = [0.76, 0.8, 0.9], ICE_DUST = [0.3, 0.36, 0.46], SNOW_LAKE = [0.86, 0.9, 0.97], SNOW_BLUE = [0.78, 0.84, 0.95];
     const FROST = [0.56, 0.68, 0.8], FROST_SIDE = [0.44, 0.56, 0.7], FROST_EDGE = [0.86, 0.93, 1], CLEAR = [0.34, 0.44, 0.56], HOLLOW = [0.7, 0.6, 0.46];
-    const SPRUCE = [0.09, 0.15, 0.15], SPRUCE_FAR = [0.16, 0.22, 0.26], LOG = [0.30, 0.21, 0.15], LOG2 = [0.36, 0.25, 0.17];
+    const SPRUCE_FAR = [0.16, 0.22, 0.26], LOG = [0.30, 0.21, 0.15], LOG2 = [0.36, 0.25, 0.17];
 
     const farFoot = (cam, z) => cam.hor + cam.f / z;
     // A ring of points in metres (x, d), round a centre, put on the screen.
@@ -373,5 +373,5 @@ const IceArt = (() => {
         P.spots.groups = groups;
     }
 
-    return { compose, CANDLE, bankY };
+    return { compose };
 })();

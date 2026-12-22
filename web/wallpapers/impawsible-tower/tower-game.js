@@ -79,7 +79,7 @@ const TowerGame = (() => {
             this.particles = [];
             this.floaters = [];
             this.bubbles = [];
-            this.manual = { active: false, idle: 0, dir: 0, up: false, down: false, jump: false, takeovers: 0, resumes: 0 };
+            this.manual = { active: false, idle: 0, dir: 0, up: false, down: false, jump: false, resumes: 0 };
             this.stats = { stages: 0, clears: 0, bonks: 0, treats: 0, friends: 0, games: 0, villains: [], nearMisses: 0, distractions: 0, swats: 0 };
             this.newGame();
         }
@@ -152,7 +152,7 @@ const TowerGame = (() => {
             this.trail = [];
             for (let i = 0; i < TRAIL; i++) this.trail.push({ x: this.hero.x - Math.min(i, 200) * 0.0, y: this.hero.y, face: 1, climb: false, air: false });
             const g = L.segs[L.goal.seg];
-            this.villain = { x: L.goal.x, y: T.segY(g, L.goal.x), face: -L.goal.side, mode: 'perch', t: 0, throwT: 1.5, frame: 0, flee: null };
+            this.villain = { x: L.goal.x, y: T.segY(g, L.goal.x), face: -L.goal.side, mode: 'perch', t: 0, frame: 0, flee: null };
             this.timers = { villain: 1.2, room: 3 + this.r() * 3, toy: 18 + this.r() * 14, taunt: 5 + this.r() * 4 };
             this.power = { laser: 0, catnip: 0, dot: null };
             this.ai = { route: null, k: 0, target: null, replan: 0, wait: 0, act: null, calm: 8 + this.r() * 10, blind: new Set(), seen: new Set(), lastSeg: -1, hold: 0, stuck: 0, lastX: 0, held: 0, bold: 0 };
@@ -172,7 +172,6 @@ const TowerGame = (() => {
         // A key or a gesture: the player has the reins at once
         input(change) {
             const m = this.manual;
-            if (!m.active) m.takeovers++;
             m.active = true;
             m.idle = 0;
             Object.assign(m, change);
@@ -233,7 +232,7 @@ const TowerGame = (() => {
                 this.say('hero', T.pick(this.r, QUIPS.stun), 1.2);
                 this.burst(h.x, h.y - 10, 'star', 5);
             } else if (h.landed && h.landed.fall > 10) this.burst(h.x, h.y, 'dust', 3);
-            if (h.landed && h.landed.bounce) { this.burst(h.x, h.y, 'spark', 4); this.ai.bounced = true; this.boing = 0.3; }
+            if (h.landed && h.landed.bounce) { this.burst(h.x, h.y, 'spark', 4); this.ai.bounced = true; }
             // Puddles
             if (h.state === 'ground' && h.slipT <= 0 && h.invuln <= 0) {
                 for (const p of this.level.puddles) if (p.seg === h.seg && Math.abs(h.x - p.x) < p.w / 2 && (this.puddleT -= dt) <= 0) {
@@ -397,7 +396,7 @@ const TowerGame = (() => {
 
         // ---- Hazards -------------------------------------------------------------------
         spawn(dt) {
-            const d = this.diff, V = T.VILLAINS[this.villainKey], L = this.level, rate = d.spawn * this.hazardRate;
+            const d = this.diff, V = T.VILLAINS[this.villainKey], rate = d.spawn * this.hazardRate;
             if ((this.timers.villain -= dt * rate) <= 0 && this.villain.mode === 'perch') {
                 this.timers.villain = V.every * (0.7 + this.r() * 0.6);
                 const kind = weighted(this.r, V.spawn);
@@ -567,7 +566,6 @@ const TowerGame = (() => {
             if (this.r() < chance) {
                 this.stats.distractions++;
                 h.distracted = this.manual.active ? 0.9 : 1.6 + this.r() * 1.4;
-                h.batT = 0;
                 this.say('hero', T.pick(this.r, QUIPS.bat), 1.2);
                 z.dir = -z.dir; z.life = Math.min(z.life, h.distracted + 1);
             }
@@ -844,10 +842,7 @@ const TowerGame = (() => {
     TowerGame.DIFFICULTY = DIFFICULTY;
     TowerGame.LIVES = LIVES;
     TowerGame.MANUAL_IDLE = MANUAL_IDLE;
-    TowerGame.QUIPS = QUIPS;
     TowerGame.FRIENDS = FRIENDS;
     TowerGame.CAP = CAP;
     return TowerGame;
 })();
-
-if (typeof module !== 'undefined') module.exports = TowerGame;

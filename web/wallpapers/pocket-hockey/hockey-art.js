@@ -333,5 +333,5 @@ const HockeyArt = (() => {
         return { base, up };
     }
 
-    return { INK, sheet, measure, write, wrap, stamp, head, mascot, thing, hat, kit, player, machine, shadow, glow, layout, arena, noise };
+    return { INK, sheet, measure, write, wrap, head, mascot, thing, hat, kit, player, machine, shadow, glow, layout, arena, noise };
 })();

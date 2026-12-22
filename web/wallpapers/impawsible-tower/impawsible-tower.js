@@ -787,5 +787,3 @@ class ImpawsibleTowerAnimationManager {
         return { phase: G.phase, room: G.room, stage: G.stageNo, villain: G.villainKey, hero: G.heroKey, friends: G.friends.length, treats: G.stats.treats, clears: G.stats.clears, manual: G.manual.active, paused: this.paused, touch: !!this.touch, bowl: G.bowl, lives: G.lives, heroX: G.hero.x, heroY: G.hero.y, W: this.W, H: this.playH, s: this.s, floors: G.level.F, towers: G.level.towers.length };
     }
 }
-
-if (typeof module !== 'undefined') module.exports = ImpawsibleTowerAnimationManager;

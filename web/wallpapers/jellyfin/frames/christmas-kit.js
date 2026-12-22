@@ -713,5 +713,5 @@ const JellyfinXmas = (() => {
         ctx.drawImage(cards.get(id).canvas, s.x, s.y, s.w, s.h);
     }
 
-    return { STEP, seeded, hash, clamp01, bake, glow, palette, strand, wire, bulbs, shine, garland, bow, holly, wreath, bauble, keys, drawKeys, present, star, stocking, tree, log, fire, flicker, flurry, snowfall, sash, outside, weather, dimmer, idle };
+    return { STEP, seeded, clamp01, bake, glow, palette, strand, wire, bulbs, shine, garland, bow, holly, wreath, bauble, keys, drawKeys, present, star, stocking, tree, log, fire, flicker, flurry, sash, outside, weather, dimmer, idle };
 })();

@@ -130,7 +130,6 @@ const NineArt = (() => {
         butterfly: [{ pal: { y: '#fcd800', o: '#f88818', k: '#2c2838' }, rows: ['yy.yy', 'yokoy', '.yky.'] }, { pal: { y: '#fcd800', o: '#f88818', k: '#2c2838' }, rows: ['.....', 'yykyy', '.oko.'] }],
         butterfly2: [{ pal: { y: '#78c8fc', o: '#3c78d8', k: '#2c2838' }, rows: ['yy.yy', 'yokoy', '.yky.'] }, { pal: { y: '#78c8fc', o: '#3c78d8', k: '#2c2838' }, rows: ['.....', 'yykyy', '.oko.'] }],
         duck: [{ pal: { g: '#289848', w: '#fcfcfc', b: '#a87848', B: '#7c5028', y: '#fcb818', k: '#140c1c' }, rows: ['..gg.....', '.gkg.....', 'yygg.....', '..bbbbbb.', '..bwwwbbb', '...BBBBB.'] }],
-        duckling: [{ pal: { y: '#fce048', Y: '#e8b818', o: '#f88818', k: '#140c1c' }, rows: ['.yy...', 'yky...', 'oyyyy.', '.yYYyy', '..yyy.'] }],
         fish: [{ pal: { o: '#f88818', O: '#c85808', w: '#fcfcfc', k: '#140c1c' }, rows: ['..ooo..o', '.owkooOo', 'ooooooo.', '.OOOO..o'] }],
         // The mail carrier: a satchel of letters and a wave
         carrier: [{ pal: { c: '#3c5ca8', C: '#283c78', s: '#f0c098', h: '#5c3418', b: '#a87040', k: '#140c1c', w: '#fcfcfc', l: '#e8e0c8' }, rows: [
@@ -164,7 +163,6 @@ const NineArt = (() => {
         p_magnet: [{ pal: { r: '#e83030', R: '#a81818', w: '#e8e8f0', k: '#140c1c' }, rows: ['rr..rr', 'rr..rr', 'rr..rr', 'rR..Rr', 'rrrrrr', '.rRRr.', 'ww..ww'] }],
         p_bell: [{ pal: { y: '#fcd800', Y: '#c8a000', w: '#fcf8a8', r: '#e83030', k: '#5c4000' }, rows: ['..rr..', '.yyyy.', 'ywyyyy', 'ywyyyY', 'yyyyYY', 'YYkkYY', '..kk..'] }],
         // Little bits
-        zz: [{ pal: { w: '#fcfcfc' }, rows: ['www', '.w.', 'www'] }],
         note: [{ pal: { y: '#fcd800' }, rows: ['.yy', '.y.', '.y.', 'yy.'] }],
         heart: [{ pal: { r: '#e83030', w: '#fca8a8' }, rows: ['r.r', 'rwr', '.r.'] }],
         flower_r: [{ pal: { p: '#e83030', y: '#fcd800', g: '#38a838' }, rows: ['.p.', 'pyp', '.p.', '.g.', 'gg.'] }],
@@ -211,7 +209,6 @@ const NineArt = (() => {
             });
         }
         sprFlip(name, frame = 0) { return this.get(`runf:${name}:${frame}`, () => QA.flipCanvas(this.spr(name, frame))); }
-        nframes(name) { return (S[name] || [0]).length; }
         // A critter: Quest's monster, or one of ours; frames facing left and right
         foe(kind) {
             return this.get('foe:' + kind, () => {
@@ -443,7 +440,7 @@ const NineArt = (() => {
             if (opts.wreath) { f('#187818', dx + 1, y - dh + 1, 4, 4); f('#38a838', dx + 2, y - dh + 1, 2, 1); f('#e83030', dx + 2, y - dh + 4, 2, 1); }
         }
         const smoke = opts.chimney ? { x: Math.round(x + w * 0.7 + 2), y: Math.round(y - h - roofH * 0.8 - 1) } : null;
-        return { wins, smoke, roof: { x: x - 3, y: y - h, w: w + 6, apex: { x: x + w / 2, y: y - h - roofH } } };        return { wins, roof: { x: x - 3, y: y - h, w: w + 6, apex: { x: x + w / 2, y: y - h - roofH } } };
+        return { wins, smoke, roof: { x: x - 3, y: y - h, w: w + 6, apex: { x: x + w / 2, y: y - h - roofH } } };
     }
 
     // ---- The parallax strips: three per biome --------------------------------------------------
@@ -610,7 +607,7 @@ const NineArt = (() => {
             // The sea to the horizon, islands on it, sails
             far.f('#3cb0f0', 0, far.base - 30, LW, H); far.f('#78d0fc', 0, far.base - 30, LW, 1);
             for (let i = 0; i < 40; i++) far.f('#a8e8fc', r() * LW, far.base - 28 + r() * 26, 3 + r() * 4, 1);
-            for (let i = 0; i < 3; i++) { const x = (i + r()) * LW / 3, w = 30 + r() * 30; hills(far.f, w, far.base - 30, 6, [[1, 4, 0]], 0, '#58a868', null, r); }
+            for (let i = 0; i < 3; i++) { r(); const w = 30 + r() * 30; hills(far.f, w, far.base - 30, 6, [[1, 4, 0]], 0, '#58a868', null, r); }
             for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; for (let k = 0; k < 9; k++) far.f('#fcfcfc', x, far.base - 40 + k, k * 0.7, 1); far.f('#a87040', x - 4, far.base - 31, 10, 2); }
             mid.f('#28a0e8', 0, mid.base - 18, LW, H); for (let i = 0; i < 50; i++) mid.f('#a8e8fc', r() * LW, mid.base - 17 + r() * 16, 2 + r() * 4, 1);
             for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; blob(mid.f, x, mid.base - 18, 30, 6, '#fce8b0'); palm(mid.f, x - 6, mid.base - 20, 24, '#38a838', '#187818', '#a87040', '#7c5028'); palm(mid.f, x + 10, mid.base - 20, 18, '#38a838', '#187818', '#a87040', '#7c5028'); }
@@ -675,7 +672,7 @@ const NineArt = (() => {
         const f = painter(g);
         const X = c => (c - ch.x0) * TILE;
         const tile = (c, r) => W.tile(c, r);
-        const xmas = season === 'christmas', oct = season === 'halloween', snowy = xmas || season === 'winter';
+        const xmas = season === 'christmas', snowy = xmas || season === 'winter';
         for (let c = ch.x0; c < ch.x0 + w; c++) {
             const b = styleOf(ch, c), L = LOOK[b], x = X(c);
             let surf = -1;
@@ -737,7 +734,6 @@ const NineArt = (() => {
         if (kind === 'roof') {
             // Slates in staggered rows, a ridge along the top
             f(L.dirt, x, y, 8, 8);
-            const off = (r % 2) * 4;
             // scalloped slates: rounded bottoms, a light top edge, staggered rows
             for (let row = 0; row < 2; row++) for (let i = -4; i < 8; i += 4) {
                 const sx = x + i + ((r * 2 + row) % 2) * 2, sy = y + row * 4;
@@ -1022,7 +1018,5 @@ const NineArt = (() => {
         }
     }
 
-    return { LW, LOOK, S, FOE_PAL, Bank, skyColours, skyStrip, cloudSprite, soilTile, paintForeground, paintLayers, paintChunk, styleOf, painter, blob, balloonBig, canvas };
+    return { LW, LOOK, S, Bank, skyStrip, cloudSprite, soilTile, paintForeground, paintLayers, paintChunk, styleOf, blob, balloonBig, canvas };
 })();
-
-if (typeof module !== 'undefined') module.exports = NineArt;

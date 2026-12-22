@@ -500,5 +500,5 @@ const LastBulbArt = (() => {
         return { lit: { ...s, c: make(false) }, shade: { ...s, c: make(true) } };
     }
 
-    return { WALLS, albedo, lit, strandPath, wire, hooks, bulb, put, centre, centreOf, plug, tag, CENTRE, rgb, mix, css };
+    return { albedo, lit, strandPath, wire, hooks, bulb, put, centre, centreOf, plug, tag, rgb, mix, css };
 })();

@@ -35,7 +35,6 @@ class MurmurationAnimationManager {
         this.last = 0;
         this.listeners = [];
         this.pointerType = 'mouse';
-        this.paths = null;
     }
 
     // ---- Lifecycle -----------------------------------------------------------
@@ -178,7 +177,7 @@ class MurmurationAnimationManager {
     }
 
     buildLayers() {
-        const W = this.width, H = this.height, Y = this.horizon, dpr = this.dpr;
+        const W = this.width, H = this.height, dpr = this.dpr;
         const palette = MURMURATION_SKIES[this.config.skyPalette] || MURMURATION_SKIES.amber;
         this.palette = palette;
         // Repeatable art: the same marsh every time for this screen.
@@ -385,7 +384,7 @@ class MurmurationAnimationManager {
     }
 
     draw() {
-        const ctx = this.ctx, ev = this.evening, dpr = this.dpr, W = this.width, H = this.height;
+        const ctx = this.ctx, ev = this.evening, dpr = this.dpr;
         const dark = ev.darkness();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1;

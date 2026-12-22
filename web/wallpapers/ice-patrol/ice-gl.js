@@ -455,7 +455,6 @@ class IceRenderer {
         // Drawn on the CPU (a VM, a remote desktop, headless Chrome): every pixel is dear.
         const info = gl.getExtension('WEBGL_debug_renderer_info');
         this.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '');
-        this.programs = {};
         this.sky = this.program('sky', ICE_SHADERS.skyVS, ICE_SHADERS.skyFS);
         this.snow = this.program('snow', ICE_SHADERS.snowVS, ICE_SHADERS.snowFS);
         this.craft = this.program('craft', ICE_SHADERS.craftVS, ICE_SHADERS.craftFS);

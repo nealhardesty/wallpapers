@@ -677,7 +677,7 @@
         tube(ctx, s, { lines: 0.14, vignette: 0.55, glare: 0.08 });
     }
 
-    let vhs = { track: null, pausedAt: null, playUntil: 0, wasPlaying: false, idle: null };
+    let vhs = { track: null, playUntil: 0, wasPlaying: false, idle: null };
 
     // A wobble on the video while the tracking finds itself.
     function wobble(video) {

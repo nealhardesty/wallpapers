@@ -234,7 +234,7 @@ const JellyfinLogic = (() => {
     // Reconnecting: 5 s, doubling, up to 5 minutes.
     const backoff = failures => Math.min(300000, 5000 * 2 ** Math.max(0, failures - 1));
 
-    return { normalizeServer, blockedBecause, webkit, authHeader, mediaUrl, LANGUAGES, pickSubtitle, subtitleChoices, cueText, next, previous,
+    return { normalizeServer, blockedBecause, webkit, authHeader, mediaUrl, pickSubtitle, subtitleChoices, cueText, next, previous,
         maxHeight, posterWanted, segmentFor, span, remember, deviceProfile, streamPath, titleOf, backoff };
 })();
 

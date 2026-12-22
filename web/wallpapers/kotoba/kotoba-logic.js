@@ -377,7 +377,7 @@ const KotobaLogic = (() => {
     const latinFont = config => (LATIN_FONTS[config.latinFont] || LATIN_FONTS.rounded)[1];
 
     return {
-        romaji, word, tokens, display, toHiragana, toKatakana, isKana, SETS, kanaCards, LEVELS, DECKS, levelsWanted, parse, parseKanji,
-        buildDecks, faces, holds, reading, isVerb, shuffle, scheduler, JP_FONTS, LATIN_FONTS, cleanFontName, jpFont, latinFont,
+        romaji, word, tokens, display, isKana, SETS, kanaCards, LEVELS, DECKS, levelsWanted, parse,
+        buildDecks, faces, holds, reading, shuffle, scheduler, JP_FONTS, LATIN_FONTS, cleanFontName, jpFont, latinFont,
     };
 })();

@@ -627,7 +627,6 @@ class LoneTreeAnimationManager {
         if (this.lightUp && this.clock - this.lightUp.at > 24 + 2) this.lightUp = null;
         const level = this.level();
         this.composite(level);
-        this.foreFlakes = this.wants('glints');
         if (this.flakes.length || this.flakeWant()) this.stepFlakes(dt);
         this.stepAnimals(dt);
         this.draw(dt, level);

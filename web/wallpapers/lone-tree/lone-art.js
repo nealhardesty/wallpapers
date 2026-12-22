@@ -14,7 +14,7 @@
 // the blur its depth needs at the focus, so a rack costs a few blits.
 
 const LoneArt = (() => {
-    const { TAU, clamp, mix, smooth, rng } = LoneLogic;
+    const { TAU, clamp, mix, rng } = LoneLogic;
 
     const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); return c; };
     const css = (c, a = 1) => `rgba(${clamp(c[0], 0, 255) | 0},${clamp(c[1], 0, 255) | 0},${clamp(c[2], 0, 255) | 0},${+a.toFixed(4)})`;
@@ -293,7 +293,7 @@ const LoneArt = (() => {
     // ---- The picture ---------------------------------------------------------------------------
     // Paint every layer's underpainting for a camera and layout. o: { look,
     // ps, moon (bool), phase (0..1), festive ('eve' | 'day' | null) }.
-    // Returns { layers: { far, mid, near, fore }, crestY }.
+    // Returns { layers: { far, mid, near, fore }, crestTop }.
     function underpaint(cam, lay, o) {
         const look = LOOKS[o.look] || LOOKS.night, ps = o.ps, W = cam.W, H = cam.H, T = cam.tree;
         const depths = LoneLogic.layerDepths(cam);
@@ -339,7 +339,7 @@ const LoneArt = (() => {
         const fore = makeLayer('fore', depths.fore, { x0: -mo, y0: 0, x1: W + mo, y1: H }, ps, { x0: -mo, y0: 0, x1: W + mo, y1: H });
         paintFore(fore, cam, lay, look, moonSide);
 
-        return { layers: { far, mid, near, fore }, crestY, crestTop };
+        return { layers: { far, mid, near, fore }, crestTop };
     }
 
     function paintSky(L, cam, lay, look, o, crestTop) {
@@ -732,7 +732,7 @@ const LoneArt = (() => {
         }
         // Paint: needles nearly black-green, the stem bark, snow cool and lit from above.
         const gA = L.gA;
-        const needle = lerp(look.green, [2, 4, 6], 0.5), snowC = lerp(look.shadow, look.snow, 0.5);
+        const needle = lerp(look.green, [2, 4, 6], 0.5);
         gA.fillStyle = css(needle); gA.fill(shape);
         for (const { b, at } of stems) {
             gA.strokeStyle = css(lerp(look.trunk, [0, 0, 0], 0.3)); gA.lineCap = 'round';
@@ -918,7 +918,7 @@ const LoneArt = (() => {
         return c;
     }
 
-    // (makeLayer, both, firShapes, paintFir, farFir and moonDisc are also
+    // (makeLayer, both, paintFir, farFir and moonDisc are also
     // Aurora Cabin's: its spruces, plates and moon are painted the same way.)
-    return { LOOKS, WARM, canvas, css, lerp, scale, underpaint, brush, WIDTHS, bakeSteps, blurred, glow, starburst, grainTile, hasFilter, makeLayer, both, firShapes, paintFir, farFir, moonDisc };
+    return { LOOKS, canvas, css, lerp, scale, underpaint, brush, WIDTHS, bakeSteps, blurred, glow, starburst, grainTile, makeLayer, both, paintFir, farFir, moonDisc };
 })();

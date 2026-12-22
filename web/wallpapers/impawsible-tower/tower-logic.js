@@ -17,7 +17,6 @@
 const TowerLogic = (() => {
     'use strict';
 
-    const TITLE = 'Im-paw-sible Tower';   // the in-game name; the catalog has the menu's
     const STEP = 1 / 60;
     const G = 600;                 // gravity, px/s²
     const FLOOR_GAP = 42;          // nominal distance between floors
@@ -1401,11 +1400,9 @@ const TowerLogic = (() => {
     }
 
     return {
-        TITLE, STEP, G, FLOOR_GAP, HERO_W, HERO_H, BASE, MOVES, CATS, TREATS, VILLAINS, VILLAIN_ORDER, villainsFor, HAZARDS, ROOMS, HOUSE, RECIPES,
-        mulberry, rnd, pick, clamp, moves, heroPool, treatsFor, friendFor, stagesFor, season,
+        STEP, G, FLOOR_GAP, HERO_W, MOVES, CATS, TREATS, VILLAINS, VILLAIN_ORDER, villainsFor, HAZARDS, ROOMS, HOUSE, RECIPES,
+        mulberry, pick, clamp, moves, heroPool, treatsFor, friendFor, stagesFor, season,
         segY, onSeg, segBelow, layout, stageLevel, weakReach,
         newBody, stepBody, jumpArc, reachAt, newHazard, stepHazard, touches, edgesFor, plan, finishable,
     };
 })();
-
-if (typeof module !== 'undefined') module.exports = TowerLogic;
