@@ -32,7 +32,6 @@ class WayStack {
 const WayActors = (() => {
     const L = WayLogic, M = WayModels, C = M.C, TAU = Math.PI * 2;
     const part = (key, make) => M.model('actor:' + key, make);
-    const limb = (key, len, r0, r1, slot, col = C.white) => part(key, s => s.paint(col, slot).fx(0).prism(5, 0, -len, 0, r1, 0, r0, { foot: 0.85 }));
 
     // ---- People ------------------------------------------------------------------------------
     // Slots: 1 tunic, 2 legs, 3 cloak or apron, 4 skin, 6 hair, 7 hat.

@@ -421,7 +421,7 @@ class WorldClockMap {
     // The city lights: clusters round every listed city and a thin sprinkle
     // over the rest of the land, as specks, in tenths of the screen.
     scatter() {
-        const look = this.look, mw = this.mw;
+        const look = this.look;
         const rand = WorldClockArt.random(1234);
         const gauss = () => (rand() + rand() + rand() - 1.5) * 1.15;
         const density = this.app.density, dot = Math.max(0.7, this.lw / 1600);
@@ -672,7 +672,7 @@ class WorldClockMap {
     // above and below the map) that doesn't cover a card or a dot, keeping
     // last time's spot when it's still free.
     place(g, dots) {
-        const app = this.app, { W, safe, k } = app, m = 6 * k;
+        const app = this.app, { safe, k } = app, m = 6 * k;
         const lo = { x: safe.left + m, y: safe.top + m }, hi = { x: safe.right - m, y: safe.bottom - m };
         const placed = [...(this.hero ? [this.hero] : [])];
         const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
@@ -895,7 +895,7 @@ class WorldClockMap {
 
     // On a tall screen (a phone), the home's time large in the sky above.
     drawHero(g, date) {
-        const app = this.app, { W, safe, k } = app, look = this.look;
+        const app = this.app, { W, safe } = app, look = this.look;
         const band = this.top - safe.top;
         const home = app.infos.find(i => i.home);
         if (!home || band < app.H * 0.2) return null;

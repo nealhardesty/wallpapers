@@ -520,7 +520,7 @@ class SkiRunAnimationManager {
 
     // ---- Drawing -------------------------------------------------------------------------------
     draw() {
-        const c = this.config, W = this.world, C = W.course, cam = this.cam, scene = this.scene, air = this.air, lead = W.riders[0];
+        const c = this.config, W = this.world, cam = this.cam, scene = this.scene, air = this.air, lead = W.riders[0];
         const sky = SkiLogic.bodies(this.day), light = SkiLogic.light(sky.sunEl, air.overcast), night = 1 - light.day;
         const aspect = this.width / this.height, still = this.host.reducedMotion;
         let tanY = cam.tan / c.zoom;

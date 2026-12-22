@@ -346,7 +346,7 @@ class TorchCast {
 
     draw(ctx) {
         const { m, cam, T } = this, l = m.light, dark = l.dark, t = m.time, track = T.track;
-        const pools = [], figs = [], flames = [], at = this.at ||= {};
+        const pools = [], figs = [], at = this.at ||= {};
         // A pool of light at (px, py), r pixels; k flattens it (1 on the face, which stands up to us; a third on the meadow).
         const pool = (x, y, r, k, a, key = 'torch', c = TorchCast.TORCH) => pools.push({ x, y, r, k, a, key, c });
         // The procession.
@@ -428,7 +428,7 @@ class TorchCast {
 
     drawFlame(ctx, f) {
         const dark = this.m.light.dark, spr = this.flameSprite(), s = f.s;
-        let x = f.x, y = f.y, a = 1;
+        let x = f.x, y = f.y, a;
         if (f.kind === 'skier') { const k = f.k, up = k.fall > 0 ? 0.9 : 1.95; x += (f.fx ?? 0.45 * s); y -= up * s; a = k.lit; }
         else { y -= 1.4 * s; a = f.a; }
         const r = Math.max(2.2 * this.cam.u, 0.9 * s) * f.flick * (0.6 + 0.6 * dark), h = r * 1.1;

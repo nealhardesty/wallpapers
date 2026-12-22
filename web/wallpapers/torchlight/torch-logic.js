@@ -534,7 +534,7 @@ const TorchLogic = (() => {
             return out;
         }
         const curve = shape === 'heart' ? t => { const a = t * TAU; return [16 * Math.sin(a) ** 3 / 17, (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 17]; }
-            : shape === 'star' ? t => { const a = t * TAU, k = Math.floor(t * 10), f = t * 10 - k, r0 = k % 2 ? 0.42 : 1, r1 = k % 2 ? 1 : 0.42, a0 = k / 10 * TAU, a1 = (k + 1) / 10 * TAU, x0 = Math.sin(a0) * r0, y0 = Math.cos(a0) * r0, x1 = Math.sin(a1) * r1, y1 = Math.cos(a1) * r1; return [lerp(x0, x1, f), lerp(y0, y1, f)]; }
+            : shape === 'star' ? t => { const k = Math.floor(t * 10), f = t * 10 - k, r0 = k % 2 ? 0.42 : 1, r1 = k % 2 ? 1 : 0.42, a0 = k / 10 * TAU, a1 = (k + 1) / 10 * TAU, x0 = Math.sin(a0) * r0, y0 = Math.cos(a0) * r0, x1 = Math.sin(a1) * r1, y1 = Math.cos(a1) * r1; return [lerp(x0, x1, f), lerp(y0, y1, f)]; }
                 : t => [Math.sin(t * TAU), Math.cos(t * TAU)];
         // Evenly by length round the outline.
         const N = 400, pts = [], len = [0];

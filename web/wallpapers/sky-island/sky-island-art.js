@@ -388,7 +388,7 @@ const SkyIslandArt = (() => {
     // sign for a shop, snow on the roof in winter. The bottom row is the
     // doorstep.
     function house(hs, season, o = {}) {
-        const wall = hs.kind === 'stone' ? '#b0aaa0' : WALLS[hs.wall % WALLS.length], wallD = shade(wall, -0.2), wallL = shade(wall, 0.3);
+        const wall = hs.kind === 'stone' ? '#b0aaa0' : WALLS[hs.wall % WALLS.length], wallD = shade(wall, -0.2);
         const roof = hs.kind === 'barn' ? '#b8402e' : hs.roofStyle === 'thatch' ? '#c9a85a' : ROOFS[hs.roof % ROOFS.length];
         const roofD = shade(roof, -0.3), roofL = shade(roof, 0.18), roofDD = shade(roof, -0.5);
         const w = hs.w, bodyH = hs.h;

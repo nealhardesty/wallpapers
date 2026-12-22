@@ -506,7 +506,6 @@ class WeatherAnimationManager {
                     g.arc(bx + 13 * k, cy + 2 * k + h / 2, 3.6 * k, 0, Math.PI * 2);
                     g.fill();
                     this.text(g, this.banner, bx + 22 * k, cy + 2 * k + h / 2 + size * 0.36, size, { weight: 550, align: 'left' });
-                    cy += 30 * k;
                 }
                 body.paint(g, x, y + head);
             },

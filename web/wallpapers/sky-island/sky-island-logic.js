@@ -267,7 +267,6 @@ const SkyIslandLogic = (() => {
                 fx = side === 'left' ? placed.x + placed.w + rand.int(5, 8) : placed.x - rand.int(5, 8);
             }
         }
-        const dockShore = innerLake - dir * 2;
         const dock = { tier: 2, shoreX: innerLake + dir * 2, y: lake.y - Math.round(lake.ry * 0.15), len: Math.max(8, Math.round(lake.rx * 0.5)), dir };
         dock.tipX = dock.shoreX + dir * dock.len;
         const boat = { x: fallX + dir * lake.rx * 0.3, y: lake.y + Math.round(lake.ry * 0.3), rx: lake.rx * 0.45 };
@@ -412,7 +411,6 @@ const SkyIslandLogic = (() => {
         const list = [];
         const count = Math.max(3, o.count);
         const [, backSt, frontSt, lowSt] = o.streets;
-        const t1 = o.tiers[1], t2 = o.tiers[2];
         let id = 0;
         let shops = rand.shuffle(SHOPS);
         const sizeOf = kind => {
@@ -454,7 +452,7 @@ const SkyIslandLogic = (() => {
             }
         }
         // The chapel: on the back street across from the square, if it fits; else a house nearest the square.
-        let chapel = null;
+        let chapel;
         const chapelW = 26, chapelX = o.square.x - Math.round(chapelW / 2);
         const chapelRect = { x: chapelX - 3, y: backSt.y - 1 - 40, w: chapelW + 6, h: 40 };
         if (!hits(chapelRect, list, 0) && fits(chapelX, chapelW, 18, backSt, 1)) {

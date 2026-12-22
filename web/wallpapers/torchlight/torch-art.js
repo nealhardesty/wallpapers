@@ -12,10 +12,10 @@
 const TorchArt = (() => {
     const { clamp, CLS } = VillageLogic;
     const { MAT, TAU, poly, ell } = VillagePlates;
-    const { fir, lantern, fine, star, SNOW, LAMP, WINDOW } = VillageArt;
+    const { fir, lantern, fine, SNOW, WINDOW } = VillageArt;
     const farFoot = (cam, z) => cam.hor + cam.f / z;
     const lerp = (a, b, t) => a + (b - a) * t;
-    const TIMBER = [0.34, 0.22, 0.15], TIMBER2 = [0.42, 0.28, 0.18], PLASTER = [0.93, 0.90, 0.83], SHINGLE = [0.30, 0.24, 0.24];
+    const TIMBER = [0.34, 0.22, 0.15], TIMBER2 = [0.42, 0.28, 0.18], PLASTER = [0.93, 0.90, 0.83];
 
     // ---- A massif, cell by cell -------------------------------------------------------
     // A mountain is too big and too varied to be filled a shape at a time, so

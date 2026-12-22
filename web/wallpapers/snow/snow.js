@@ -553,7 +553,6 @@ class SnowAnimationManager {
     renderSnowAccumulation() {
         if (!this.ctx || this.snowBankHeights.length === 0) return;
 
-        const config = this.config;
         // Use temporary status bar height if set (for hide mode), otherwise use config
         const bottomInset = this.host.insets.bottom;
         const groundLevel = this.canvas.height - bottomInset;

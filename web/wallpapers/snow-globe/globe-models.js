@@ -10,7 +10,7 @@
 const SnowGlobeModels = (() => {
     const S = SnowGlobeLogic, A = SnowGlobeArt;
     const { TAU, clamp, rng, KINDS, at, facing, world, ellipseOf } = S;
-    const { canvas, css, shade, lerp, blob, poly, mottle } = A;
+    const { canvas, css, shade, lerp, blob, mottle } = A;
     const SNOW = [238, 243, 252], WARMWIN = [255, 198, 114], DARKWIN = [38, 48, 72];
     const norm = v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); };
     const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -1234,7 +1234,7 @@ const SnowGlobeModels = (() => {
                 drawPart(g, v, D, p);
                 v.y = y0;
             } else if (p.stride) {
-                const a = p.a, b = p.b, dx = Math.sin((D.spin * 4 + D.time * 1.6)) * p.stride * 0.03;
+                const b = p.b, dx = Math.sin((D.spin * 4 + D.time * 1.6)) * p.stride * 0.03;
                 p.b = [b[0] + dx, b[1], b[2]];
                 drawPart(g, v, D, p);
                 p.b = b;

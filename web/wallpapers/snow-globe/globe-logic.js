@@ -364,7 +364,6 @@ const SnowGlobeLogic = (() => {
             const rr = o.r * FLOOR_R, x = Math.sin(a) * rr, z = Math.cos(a) * rr;
             const bob = o.hover ? Math.sin((liveT + t) * 1.4 + i * 2.1) * o.hover : 0;
             const y0 = FLOOR + (o.y || 0) + bob;
-            const moves = o.orbit || o.liveOrbit || o.spin || o.liveSpin;
             const face = (o.yaw || 0) + ((o.orbit || o.liveOrbit) && o.r ? a : theta + spn);
             const p = project(x, y0, z);
             out.push({
@@ -641,7 +640,7 @@ const SnowGlobeLogic = (() => {
         return out;
     }
     // Melodies in the public domain + four original music-box compositions, as [midi, beats].
-    const G3 = 55, A3 = 57, B3 = 59, C4 = 60, D4 = 62, Ds4 = 63, E4 = 64, F4 = 65, Fs4 = 66, G4 = 67, Gs4 = 68, A4 = 69, Bb4 = 70, B4 = 71, C5 = 72, D5 = 74, E5 = 76, F5 = 77, G5 = 79, A5 = 81;
+    const G3 = 55, A3 = 57, B3 = 59, C4 = 60, D4 = 62, E4 = 64, F4 = 65, Fs4 = 66, G4 = 67, A4 = 69, B4 = 71, C5 = 72, D5 = 74, E5 = 76, F5 = 77, G5 = 79, A5 = 81;
     const TUNES = {
         silent: { name: 'Silent Night', bpm: 150, notes: [
             [G4, 3], [A4, 1], [G4, 2], [E4, 6], [G4, 3], [A4, 1], [G4, 2], [E4, 6], [D5, 4], [D5, 2], [B4, 6], [C5, 4], [C5, 2], [G4, 6],

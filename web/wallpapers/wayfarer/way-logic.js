@@ -974,10 +974,10 @@ const WayLogic = (() => {
     function journeyStep(j, dt, w, options) {
         const r = w.at(j.z), ease = (v, to, secs) => v + (to - v) * (1 - Math.exp(-dt / secs));
         const inTown = r.near.radius && Math.abs(r.dz) < r.near.radius ? 1 : 0;
-        let want = WALK * options.pace * (inTown ? 0.8 : 1), lookTo = 0, sitTo = 0, dTo = 0;
+        let want = WALK * options.pace * (inTown ? 0.8 : 1), lookTo = 0, sitTo = 0, dTo;
         // Which way the traveller walks, as an angle from the road's line (j.face): by default toward the road's middle a few
         // paces on, or toward the right-hand side of it (options.keep, metres) while somebody passes.
-        let faceTo = Math.atan2((j.mode === 'walk' ? options.keep || 0 : 0) - j.d, 3.5), across = 0, left = 0;
+        let faceTo = Math.atan2((j.mode === 'walk' ? options.keep || 0 : 0) - j.d, 3.5), across, left;
         j.sinceRest += dt;
         j.sinceGaze += dt;
         if (j.mode === 'walk') {
@@ -1608,7 +1608,7 @@ const WayLogic = (() => {
         c.alarm = Math.max(0, c.alarm - dt / 2.5);
         // Where it would like to be, in the road's terms (ahead, to the right), and what it is doing there.
         const st = STATIONS[c.slot % STATIONS.length];
-        let ahead = st[0] + 0.5 * Math.sin(ctx.t / (7 + c.slot) + c.slot * 2), side = st[1] + 0.35 * Math.sin(ctx.t / (9.3 + c.slot) + c.slot), rest = 0, down = 0, role = c.role, fly = 0, high = 0, haste = 1;
+        let ahead = st[0] + 0.5 * Math.sin(ctx.t / (7 + c.slot) + c.slot * 2), side = st[1] + 0.35 * Math.sin(ctx.t / (9.3 + c.slot) + c.slot), rest = 0, down = 0, role = c.role, fly = 0, high, haste = 1;
         if (kind.nocturnal) role = c.leaving || ctx.night > 0.5 ? 'fly' : 'ride';       // an owl sleeps the day away on a shoulder (sent home, it flies there)
         if (kind.close) { ahead = -0.2 + 0.2 * Math.sin(ctx.t / 5); side = 0.75; }                // at the heel
         if (kind.aloof) side += Math.sign(side) * 0.5;

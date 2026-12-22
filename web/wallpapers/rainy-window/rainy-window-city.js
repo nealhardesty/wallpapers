@@ -272,7 +272,7 @@ class RainyCity {
 
     // Low rain clouds, lit from below by the city.
     paintClouds(ctx) {
-        const { w, h, pal } = this, rand = WP.seededRandom(Math.floor(this.rand() * 1e9));
+        const { w, pal } = this, rand = WP.seededRandom(Math.floor(this.rand() * 1e9));
         for (let i = 0; i < 26; i++) {
             const x = rand() * w, y = this.horizon * (0.08 + rand() * 0.6), rx = w * (0.12 + rand() * 0.25), ry = rx * (0.18 + rand() * 0.15);
             const g = ctx.createRadialGradient(x, y, 0, x, y, rx);

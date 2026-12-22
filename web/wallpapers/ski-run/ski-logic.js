@@ -1636,7 +1636,7 @@ const SkiLogic = (() => {
         way -= TAU * Math.round(way / TAU);
         cam.h += cam.cut ? way : way * (1 - Math.exp(-dt / 1.1));
         const sh = Math.sin(cam.h), ch = Math.cos(cam.h);
-        let px, py, pz, tx = r.x, ty = r.y + 1, tz = r.z, tan = 0.6, ease = 0.22;
+        let px, py, pz, tx = r.x, ty = r.y + 1, tz = r.z, tan, ease = 0.22;
         if (shot === 'front') {
             const z = r.z + 9.5, l = line(W, r, z);
             px = C.centre(z) + l.c + (l.lane ? 0 : clamp(r.manual, -3, 3));

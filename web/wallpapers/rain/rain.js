@@ -197,7 +197,6 @@ class RainAnimationManager {
 
         for (let i = this.raindrops.length - 1; i >= 0; i--) {
             const drop = this.raindrops[i];
-            const layer = RAIN_LAYERS[drop.layer];
 
             // Nearer rain is pushed further sideways by the same gust
             drop.vx = windForce * 60 * (0.55 + drop.layer * 0.32);
