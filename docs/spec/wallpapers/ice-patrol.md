@@ -11,8 +11,7 @@ panel layouts: the speeder, its panel and the planet (a low sun, two moons)
 are drawn from nothing but the brief, so the repo's "art drawn in code,
 nothing that isn't ours" rule (§1) holds. The cockpit (below) takes only
 the general shape the owner asked for: two struts over the pilot's head, a
-console with swept wings. Every instrument, label and mark on it is ours. The catalog name is one string if the owner wants
-another.
+console with swept wings. Every instrument, label and mark on it is ours.
 
 **The first wallpaper on WebGL.** Lit, shadowed snow to the horizon is a
 GPU's work: on a 2D canvas it would be `putImageData` every frame, which
@@ -39,7 +38,7 @@ ridgelines on a 2D canvas (below).
   checks they are.
 - **The ground's grid.** Nine square grids centred on the pilot, each twice
   as coarse as the one inside it (3 m between vertices underfoot, 768 m at
-  the rim, 24 to 37 km out by tier), one vertex buffer drawn nine times.
+  the rim, 18 to 37 km out by tier), one vertex buffer drawn nine times.
   Towards its rim each grid's odd vertices slide onto their even neighbours
   and its texture reads blur one mip, so it meets the next grid exactly;
   the coarser grid discards what the finer one covers.
@@ -78,19 +77,18 @@ ridgelines on a 2D canvas (below).
 - **Wingmen** (0 to 3) hold slots off a heading that trails ours, so they
   swing wide in a turn, and each rides its own ground. Engines glow; nav
   lights and a strobe after dark.
-- **The air** (`IceLogic.bob`, 2026-11-15, owner: "tone it down when
+- **The air** (`IceLogic.bob`; owner, 2026-11-15: "tone it down when
   there's no wind ... mute it completely for level flight"). What moves the
   view and the airframe apart from flying: in still air a slow float (a
-  thirtieth of a degree, a breath every nine seconds; it was a twelfth of a
-  degree of jitter), in wind a buffet that grows with the snow and comes in
-  gusts (a quarter of a degree in a blizzard). `turbulence` (0 to 2, 1 by
+  thirtieth of a degree, a breath every nine seconds), in wind a buffet
+  that grows with the snow and comes in gusts. `turbulence` (0 to 2, 1 by
   default) scales all of it, and at 0 the flight is dead level in any
   weather; banking and terrain-following are flight, and stay. A function
   of the time alone, so it is the same at any frame rate; reduced motion
   is 0.
-- **The cockpit** (`IceCockpit`, 2D, over the view; rebuilt 2026-11-15,
-  owner: "two columns ... you don't see a root as it's swept back behind
-  you ... the controls are spread over a trapezoid half, also swept back
+- **The cockpit** (`IceCockpit`, 2D, over the view; owner, 2026-11-15:
+  "two columns ... you don't see a root as it's swept back behind you ...
+  the controls are spread over a trapezoid half, also swept back
   ... buttons, additional gauges and switches that don't necessarily
   contribute (but perhaps sometimes switch)"). A two-seat skimmer's front
   seat, of our own detailing: dark, flat-panelled, angular.
@@ -114,9 +112,9 @@ ridgelines on a 2D canvas (below).
     when what it shows has changed** (`region`: a signature per
     instrument). Lamp halos are one sprite a colour; night's glow on the
     metal is baked into the frame.
-  - **Terrain scan** (`scanCell`; it was a sweeping radar until the owner
-    said "in the technology of this world, we wouldn't need the sweep, just
-    a static scan of the terrain"). The centre screen shows the real ground
+  - **Terrain scan** (`scanCell`; not a sweeping radar: "in the technology
+    of this world, we wouldn't need the sweep, just a static scan of the
+    terrain", said the owner). The centre screen shows the real ground
     all round the craft at once: relief lit from the north-west, elevation
     bands and a contour every fiftieth of the range, and whatever stands
     above our own height in a warning ink (amber, then red). The map is an
@@ -153,9 +151,7 @@ ridgelines on a 2D canvas (below).
   appear where the screen is wide enough; spare wing is vented plate. An
   upright phone gets the centre console alone, its speed in the scan's
   corner.
-  - The old cockpit (padded coaming, roof bow, round sweeping radar) is
-    gone, not kept as a style: it shared no drawing code with this one.
-- **By hand** (2026-11-15; `IceLogic.pilotStep`, `PILOT`). `W A S D` or the
+- **By hand** (`IceLogic.pilotStep`, `PILOT`). `W A S D` or the
   arrows turn (0.42 rad/s, banking to 0.85 rad), climb and dive; `Q`/`E`
   are the throttle (×0.45 to ×2.2, to 220 m/s at most: the dial's end); a
   drag is a stick centred where it began (setting `touch`). The hand
@@ -173,8 +169,8 @@ ridgelines on a 2D canvas (below).
     through the catalog (`nudge`): it counts for 0.6 s, longer than a
     keyboard's repeat delay, so a held key stays held either way.
   - `Ctrl` and `Shift` are not used: Ctrl+W closes the tab.
-- **Keys:** flying as above; `X` weather (it was `W` in 0.18.0), `T`
-  time of day, `V` view, `R` radar range.
+- **Keys:** flying as above; `X` weather, `T` time of day, `V`
+  view, `R` radar range.
 
 **Cost, and a second governor.** The main thread steers (a few dozen
 height lookups a frame), rescans a few rows of the terrain map (about
@@ -196,22 +192,22 @@ when they arrive late for 2.5 s it gives up its shadows, then pixels
   frame on a 2D canvas, each a slice of the real `height`, under the same
   cockpit. Flat, but alive, and what the smoke test times.
 
-**Tests.** Unit (`tools/tests/ice-patrol.test.mjs`): the fields tile and repeat
-from a seed; the bytes decode to the floats; terrain is continuous with
-both plains and mountains; the flight covers the same ground at 10, 30, 60
-and 120 fps and never comes within 4 m of the snow at any speed, height or
-frame rate; by hand, the stick turns, climbs and is given back at five
+**Tests.** Unit (`tools/tests/ice-patrol.test.mjs`): the fields tile and
+repeat from a seed; the bytes decode to the floats; terrain is continuous
+with both plains and mountains; the flight covers the same ground at 10, 30,
+60 and 120 fps and never comes within 4 m of the snow at any speed, height
+or frame rate; by hand, the stick turns, climbs and is given back at five
 seconds, and fifteen minutes of diving flat out at whatever is there never
-comes within 4 m either; the sun, the moons and the light by the hour; weather comes
-and goes; the air's bob (nothing at 0, still air far below wind, linear in
-the setting, the same at any frame rate); the scan's relief and contours;
-the switches (repeatable from a seed, thrown now and then, held when calm,
-wired to the craft); the schema's options match the code's.
+comes within 4 m either; the sun, the moons and the light by the hour;
+weather comes and goes; the air's bob (nothing at 0, still air far below
+wind, linear in the setting, the same at any frame rate); the scan's relief
+and contours; the switches (repeatable from a seed, thrown now and then,
+held when calm, wired to the craft); the schema's options match the code's.
 Smoke: in the air on frame one with wingmen, lights, the scan's map whole
-and centred on the craft, and live gauges; the 2D fallback at the same speed on Low as High, and flown there by
-held keys and a forwarded press until let go; night
-lights the lamps and the stars; a blizzard closes in and buffets the view,
-and not at all with Turbulence at 0, taken live; the keys step and
+and centred on the craft, and live gauges; the 2D fallback at the same speed
+on Low as High, and flown there by held keys and a forwarded press until let
+go; night lights the lamps and the stars; a blizzard closes in and buffets
+the view, and not at all with Turbulence at 0, taken live; the keys step and
 save; a phone's panel fits above the gesture bar.
 
 **Not built:** terrain as a height-field ray march (dearer per pixel,
