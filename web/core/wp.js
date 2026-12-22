@@ -249,5 +249,4 @@
         },
     };
 
-    if (typeof module !== 'undefined') module.exports = WP;
 })(globalThis.WP = globalThis.WP || {});

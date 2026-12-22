@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-const source = readFileSync(new URL('../web/wallpapers/fractal-explorer/fractal-math.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../../web/wallpapers/fractal-explorer/fractal-math.js', import.meta.url), 'utf8');
 const FractalMath = vm.runInNewContext(source + '; FractalMath');
 const { maps, escape } = FractalMath;
 

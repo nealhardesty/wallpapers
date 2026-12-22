@@ -177,7 +177,5 @@
         return { strokes: out, drawn, due };
     }
 
-    const api = { RATIOS, STEPS, STROKE, figure, point, stepAt, secondsAt, segments, ink, stroke, advance };
-    root.HarmonographMath = api;
-    if (typeof module !== 'undefined') module.exports = api;
+    root.HarmonographMath = { RATIOS, STEPS, STROKE, figure, point, stepAt, secondsAt, segments, ink, stroke, advance };
 })(globalThis);

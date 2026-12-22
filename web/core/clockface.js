@@ -492,5 +492,4 @@
         return out;
     };
 
-    if (typeof module !== 'undefined') module.exports = C;
 })(globalThis.WP = globalThis.WP || {});

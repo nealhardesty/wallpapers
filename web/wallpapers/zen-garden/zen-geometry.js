@@ -133,5 +133,3 @@ const ZenGeometry = (() => {
 
     return { catmullRom, splineSegment, deflect, layoutStones, line, circle, gardenPlan, windAlpha, windInterval };
 })();
-
-if (typeof module !== 'undefined') module.exports = ZenGeometry;

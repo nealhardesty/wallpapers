@@ -14,7 +14,7 @@
 const QuestWorld = (() => {
     'use strict';
 
-    const QA = (typeof QuestArt !== 'undefined') ? QuestArt : require('./quest-art.js');
+    const QA = QuestArt;
 
     const T = {
         FLOOR: 0, DECOR: 1, WALL: 2, OBST: 3, BUSH: 4, WATER: 5, BRIDGE: 6, PATH: 7,

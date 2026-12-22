@@ -10,8 +10,8 @@ import vm from 'node:vm';
 
 const WEB = resolve(import.meta.dirname, '../../web');
 const context = vm.createContext({ performance: { now: () => Date.now() } });
-for (const file of ['bokeh-optics.js', 'bokeh-logic.js']) {
-    const path = `wallpapers/bokeh-christmas/${file}`;
+for (const file of ['shared/bokeh-optics.js', 'bokeh-christmas/bokeh-logic.js']) {
+    const path = `wallpapers/${file}`;
     vm.runInContext(readFileSync(join(WEB, path), 'utf8'), context, { filename: path });
 }
 const O = vm.runInContext('BokehOptics', context);
