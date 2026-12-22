@@ -265,8 +265,7 @@ class AdventCalendarAnimationManager {
                 openedAt: 0,
                 hoverK: 0,
                 jiggleAt: -10,
-                cache: null,
-                cacheTime: -1
+                cache: null
             });
         }
 

@@ -206,7 +206,7 @@ class HalloweenAnimationManager {
         this.windTarget = 0;
         this.lightning = { active: false, t: 0, seq: [], next: 12, bolt: null, level: 0 };
 
-        this.pointer = { x: -1e5, y: -1e5, inside: false, down: false, lastX: 0 };
+        this.pointer = { x: -1e5, y: -1e5, inside: false, down: false };
         this.pan = { x: 0, y: 0, tx: 0, ty: 0 };
         this.listeners = [];
         this._onResize = null;
