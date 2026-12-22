@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
-export const ROOT = resolve(import.meta.dirname, '..');
+const ROOT = resolve(import.meta.dirname, '..');
 const DIR = join(ROOT, 'web/wallpapers/wayfarer'), FILES = ['way-logic.js', 'way-models.js', 'way-detail.js', 'way-actors.js', 'way-people.js', 'way-companions.js'];
 export const way = new Function(`${FILES.map(f => readFileSync(join(DIR, f), 'utf8')).join('\n')}\nreturn { L: WayLogic, M: WayModels, D: WayDetail, A: WayActors, P: WayPeople, K: WayCompanions, Soup: WaySoup, Stack: WayStack };`)();
 

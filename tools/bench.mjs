@@ -15,10 +15,10 @@
 // web/wallpapers/costs.js for the panel's ⚡ badges. Exits 1 on a miss.
 // Not in CI: shared runners are too noisy to hold anyone to a number.
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { launch, sleep } from './chrome.mjs';
+import { launch, quit, sleep } from './chrome.mjs';
 import { createMock, MOCK_ORIGIN, MOCK_USER } from './jellyfin-mock.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -47,7 +47,7 @@ function jellyfinStorage() {
     return { 'wp:jellyfin': { configVersion: 1, server: MOCK_ORIGIN, order: 'inOrder' }, 'wp:jellyfin:auth': { server: MOCK_ORIGIN, token: AccessToken, userId: User.Id, user: User.Name } };
 }
 
-const { chrome, profile, cdp } = await launch();
+const browser = await launch(), { cdp } = browser;
 const contexts = new Map();
 cdp.on('Runtime.executionContextCreated', ({ context }) => {
     if (context.auxData?.isDefault) contexts.set(context.auxData.frameId, context.id);
@@ -149,10 +149,7 @@ try {
     }
     if (!wanted.length || clockOnly) missed += await benchClock();
 } finally {
-    cdp.close();
-    chrome.kill();
-    await sleep(200);
-    rmSync(profile, { recursive: true, force: true });
+    await quit(browser);
 }
 
 if (clockOnly) { process.exitCode = missed ? 1 : 0; console.log(`\n${missed ? `bench ✗ ${missed} over budget` : 'bench ✓ the clock is within budget'}`); process.exit(); }

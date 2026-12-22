@@ -1,15 +1,15 @@
 // Headless Chrome over the DevTools protocol, with Node's built-in WebSocket
-// and no dependencies. Shared by the smoke test and the thumbnail maker.
+// and no dependencies. Shared by every tool here that drives a browser.
 // CHROME_PATH picks the browser.
 
 import { spawn, execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export function findChrome() {
+function findChrome() {
     const candidates = [
         process.env.CHROME_PATH,
         '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
@@ -42,6 +42,14 @@ export async function launch({ width = 1280, height = 800, extension = null } = 
     const page = pages.find(p => p.type === 'page');
     const extensionId = extension ? await loadExtension(chrome, extension) : null;
     return { chrome, profile, extensionId, cdp: await connect(page.webSocketDebuggerUrl) };
+}
+
+// Close what launch() started, and drop its profile.
+export async function quit({ chrome, profile, cdp }) {
+    cdp.close();
+    chrome.kill();
+    await sleep(300);
+    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
 }
 
 // Chrome 137+ ignores --load-extension, and Extensions.loadUnpacked answers

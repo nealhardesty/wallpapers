@@ -4,10 +4,10 @@
 // screen density) need, with transparent corners, and the Windows app's
 // app.ico (16 to 256, PNG-compressed). They're committed: neither the
 // extension, Android nor Windows can use an SVG as its icon.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { launch, sleep } from './chrome.mjs';
+import { launch, quit, sleep } from './chrome.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const ICONS = join(ROOT, 'web', 'icons');
@@ -43,7 +43,7 @@ const OUTPUTS = [
         .map(([density, size]) => ({ size, out: join(RES, `mipmap-${density}`, 'ic_launcher.png') })),
 ];
 
-const { chrome, profile, cdp } = await launch({ width: 600, height: 600 });
+const browser = await launch({ width: 600, height: 600 }), { cdp } = browser;
 try {
     await cdp.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     await cdp.send('Page.navigate', { url: pathToFileURL(join(ICONS, 'icon.svg')).href });
@@ -64,8 +64,5 @@ try {
     for (const size of ICO_SIZES) images.push({ size, png: await render(size) });
     report(ICO, ico(images));
 } finally {
-    cdp.close();
-    chrome.kill();
-    await sleep(200);
-    rmSync(profile, { recursive: true, force: true });
+    await quit(browser);
 }

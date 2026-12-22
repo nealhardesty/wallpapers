@@ -7,7 +7,7 @@
 //
 //   node tools/jellyfin-mock.mjs        http://localhost:8097  (PORT= to change)
 //
-// Sign in as fixture / fixture-pass, or with Quick Connect: the code is
+// Sign in as fixture / fixture-pw, or with Quick Connect: the code is
 // approved on the second poll, as if someone tapped Approve on a phone.
 // It answers like Jellyfin 12.3 (spike 9.0), CORS and all.
 
@@ -58,7 +58,7 @@ function vtt(item, index) {
 export function createMock() {
     const clip = readFileSync(join(FIXTURES, 'clip.webm'));
     const backdrop = readFileSync(join(FIXTURES, 'backdrop.jpg'));
-    const state = { tokens: new Map(), quick: new Map(), log: [], reported: [], polls: 0 };
+    const state = { tokens: new Map(), quick: new Map(), log: [] };
     let next = 1;
 
     const json = (body, status = 200) => ({ status, type: 'application/json; charset=utf-8', body: Buffer.from(JSON.stringify(body)) });
@@ -94,7 +94,6 @@ export function createMock() {
         if (path === '/QuickConnect/Connect') {
             const secret = query.get('secret');
             if (!state.quick.has(secret)) return empty(404);
-            state.polls++;
             state.quick.set(secret, state.quick.get(secret) + 1);
             return json({ Authenticated: state.quick.get(secret) >= 2, Secret: secret, Code: QUICK_CODE });
         }
@@ -122,7 +121,7 @@ export function createMock() {
         if (!authed) return empty(401);
         if (path === '/Users/Me') return json({ Id: MOCK_USER.id, Name: MOCK_USER.name });   // audit-allow: Jellyfin API path
         if (path === '/Sessions/Logout' && method === 'POST') { state.tokens.delete(tokenOf(headers, query)); return empty(); }
-        if (path.startsWith('/Sessions/Playing')) { state.reported.push(path); return empty(); }
+        if (path.startsWith('/Sessions/Playing')) return empty();
         if (path === '/UserViews') return json({ Items: VIEWS, TotalRecordCount: VIEWS.length });
         if (path === `/Playlists/${PLAYLIST.Id}/Items`) return json({ Items: ITEMS.map(dto), TotalRecordCount: ITEMS.length });
         if (path === '/Items') {
@@ -145,7 +144,7 @@ export function createMock() {
         }
         return empty(404);
     }
-    return { handle, state, approve: secret => state.quick.set(secret, 2) };
+    return { handle, state };
 }
 
 // On its own: a real server, for working on the wallpaper by hand.

@@ -25,11 +25,11 @@
 // The page runs in thumb mode (?thumb=1): that is what keeps the wallpaper's
 // GPU watch from shrinking the picture mid-run. Writes dist/ski-filmstrip-<scene>-<view>.png.
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launch, sleep } from './chrome.mjs';
+import { launch, quit, sleep } from './chrome.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = pathToFileURL(join(ROOT, 'web')).href;
@@ -351,7 +351,7 @@ function film(o) {
 
 // ---- Here ---------------------------------------------------------------------------------------
 mkdirSync(tmpdir(), { recursive: true });
-const { chrome, profile, cdp } = await launch({ width: options.cellW * 2, height: options.cellH * 2 });
+const browser = await launch({ width: options.cellW * 2, height: options.cellH * 2 }), { cdp } = browser;
 let failed = null;
 try {
     const errors = [];
@@ -397,9 +397,6 @@ try {
 } catch (e) {
     failed = e;
 } finally {
-    cdp.close();
-    chrome.kill();
-    await sleep(300);
-    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+    await quit(browser);
 }
 if (failed) fail(failed.message);

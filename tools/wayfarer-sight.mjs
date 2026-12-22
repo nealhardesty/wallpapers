@@ -1,12 +1,12 @@
 // How often is a wild animal plainly in the picture? Walks each country with the follow camera and, every few
 // seconds, counts the animals on screen, unoccluded and at least 12 px tall at 1080p (WayLogic.wildSeen).
-//   node tools/wayfarer-sight.mjs [country,…] [--km 3] [--seeds 7,11,23] [--json]
+//   node tools/wayfarer-sight.mjs [country,…] [--km 3] [--seeds 7,11,23]
+//   node tools/wayfarer-sight.mjs --water [country,…]      the same for open water
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
-const DIR = resolve(import.meta.dirname, '../web/wallpapers/wayfarer');
-const src = ['way-logic.js'].map(f => readFileSync(join(DIR, f), 'utf8')).join('\n');
-export const L = new Function(`${src}\nreturn WayLogic;`)();
+const src = readFileSync(resolve(import.meta.dirname, '../web/wallpapers/wayfarer/way-logic.js'), 'utf8');
+const L = new Function(`${src}\nreturn WayLogic;`)();
 
 // One walk: for each level, how many samples (n), in how many somebody was in the picture (seen) and how many in
 // all (sum); and the same for the samples out on the open road, away from towns (open, openSeen).

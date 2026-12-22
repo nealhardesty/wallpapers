@@ -17,7 +17,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const MAX_BYTES = 1024 * 1024;
+const MAX_BYTES = 1024 * 1024;
 
 // URLs in web/ must point at one of these hosts. Everything else ships
 // offline. Keys are path prefixes; '' applies everywhere in web/.
@@ -130,7 +130,7 @@ export function auditBuffer(path, buf, options = {}) {
     return findings;
 }
 
-export function loadDenylist(file) {
+function loadDenylist(file) {
     if (!file || !existsSync(file)) return [];
     return readFileSync(file, 'utf8').split(/\r?\n/).map(t => t.trim()).filter(t => t.length >= 3 && !t.startsWith('#'));
 }

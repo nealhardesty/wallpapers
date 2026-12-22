@@ -12,10 +12,10 @@
 // Targets (the eighth pass, SPEC §10.38): High 800k, Medium 220k, Low 100k; a place over its tier's is marked OVER.
 // (It reports; it does not fail: some of these spots were a little over on Medium and Low before the eighth pass.)
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { launch, sleep } from './chrome.mjs';
+import { launch, quit, sleep } from './chrome.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..'), WEB = pathToFileURL(join(ROOT, 'web')).href;
 const TARGET = { high: 800000, medium: 220000, low: 100000 };
@@ -31,7 +31,7 @@ const args = Object.fromEntries(process.argv.slice(2).map(a => { const m = /^--(
 const tiers = (args.tiers ?? 'high,medium,low').split(','), cameras = (args.cameras ?? 'follow,orbit').split(','), places = (args.places ?? Object.keys(PLACES).join(',')).split(',');
 for (const p of places) if (!PLACES[p]) { console.error(`wayfarer-budget: no place "${p}" (${Object.keys(PLACES).join(', ')})`); process.exit(1); }
 
-const { chrome, profile, cdp } = await launch({ width: 1280, height: 720 });
+const browser = await launch({ width: 1280, height: 720 }), { cdp } = browser;
 const rows = [];
 let over = 0;
 try {
@@ -65,10 +65,7 @@ try {
     }
     process.stdout.write('\n');
 } finally {
-    cdp.close();
-    chrome.kill();
-    await sleep(300);
-    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
+    await quit(browser);
 }
 console.log(`| | ${places.join(' | ')} |\n|---|${places.map(() => '---').join('|')}|`);
 for (const r of rows) console.log(`| ${r.tier} ${r.camera} (target ${TARGET[r.tier] / 1000}k) | ${places.map(p => `${(r[p] / 1000).toFixed(0)}k${r[p] > TARGET[r.tier] ? ' OVER' : ''}`).join(' | ')} |`);
