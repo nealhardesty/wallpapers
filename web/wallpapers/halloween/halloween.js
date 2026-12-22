@@ -215,10 +215,6 @@ class HalloweenAnimationManager {
         this.config = WP.settings.load();
     }
 
-    defaultConfig() {
-        return WP.settings.defaults();
-    }
-
     saveConfig(config) {
         if (config) Object.assign(this.config, config);
         WP.settings.save(this.config);
@@ -4330,10 +4326,4 @@ class HalloweenAnimationManager {
         this.activeSeed = seed;
         this.start();
     }
-}
-
-// The homepage instantiates this itself; the standalone page uses the same
-// class, so only expose it when a module system is actually present.
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = HalloweenAnimationManager;
 }

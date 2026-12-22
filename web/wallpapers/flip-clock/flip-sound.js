@@ -522,11 +522,6 @@ class FlipSound {
         this.log.push(['noise', kind]);
     }
 
-    silence() {
-        this.noise(0, null, 0);
-        this.noise(1, null, 0);
-    }
-
     pause() { this.paused = true; this.ctx?.suspend().catch(() => {}); }
     resume() { this.paused = false; if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); }
 

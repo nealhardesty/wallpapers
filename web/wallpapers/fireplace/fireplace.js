@@ -2242,17 +2242,4 @@ class FireplaceAnimationManager {
 
         ctx.restore();
     }
-
-    // --------------------------------------------------------- config dialog
-
-    defaults() {
-        return WP.settings.defaults();
-    }
-
-    destroy() {
-        this.stop();
-        if (this.canvas && this.canvas.parentNode) {
-            this.canvas.parentNode.removeChild(this.canvas);
-        }
-    }
 }

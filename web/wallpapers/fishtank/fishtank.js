@@ -157,10 +157,6 @@ class FishTankAnimationManager {
         this.setupPopulations();
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     // -----------------------------------------------------------------------
     // Water themes. `fog` is what distant fish and plants are mixed toward,
     // which is the single biggest contributor to the sense of depth.
@@ -2912,22 +2908,5 @@ class FishTankAnimationManager {
         ctx.lineWidth = Math.max(0.6, s.size * 0.09);
         ctx.stroke();
         ctx.restore();
-    }
-
-    // -----------------------------------------------------------------------
-    // Configuration UI
-    // -----------------------------------------------------------------------
-
-    defaults() {
-        return WP.settings.defaults();
-    }
-
-    destroy() {
-        this.stop();
-        if (this._onResize) window.removeEventListener('resize', this._onResize);
-        if (this.canvas && this.canvas.parentNode) {
-            this.canvas.parentNode.removeChild(this.canvas);
-        }
-        this.canvas = null;
     }
 }

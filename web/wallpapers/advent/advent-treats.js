@@ -4219,11 +4219,6 @@ Object.assign(ADVENT_TREATS, {
         }
     },
 
-    witchBrew: {
-        caption: () => 'Witch\'s cat stirs the pot',
-        draw(ctx, S) { ADVENT_TREATS.cauldron.draw(ctx, S); }
-    },
-
     owlMoon: {
         caption: () => 'Who-whoo!',
         draw(ctx, S) {

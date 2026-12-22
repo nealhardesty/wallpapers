@@ -136,13 +136,6 @@ class AdventCalendarAnimationManager {
         console.log('Advent calendar stopped');
     }
 
-    destroy() {
-        this.stop();
-        if (this._onResize) window.removeEventListener('resize', this._onResize);
-        if (this.canvas && this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
-        this.canvas = null;
-    }
-
     // -----------------------------------------------------------------------
     // Dates
     // -----------------------------------------------------------------------
@@ -2337,12 +2330,5 @@ class AdventCalendarAnimationManager {
         sp.card.style.transform = `translate(${sp.dx}px, ${sp.dy}px) scale(${sp.scale})`;
         sp.card.style.opacity = '0';
         setTimeout(() => sp.overlay.remove(), 420);
-    }
-    // -----------------------------------------------------------------------
-    // Settings dialog
-    // -----------------------------------------------------------------------
-
-    defaults() {
-        return WP.settings.defaults();
     }
 }

@@ -37,7 +37,6 @@ class CatOrnamentAnimationManager {
     // Something to do in a few of the scene's seconds (paused with it).
     later(seconds, fn) { this.timers.push({ at: this.time + seconds, fn }); }
 
-    get L() { return this.layout; }
     density() { return this.host.quality?.density ?? 1; }
     wants(name) { return this.host.quality?.effects?.includes(name) ?? true; }
 
