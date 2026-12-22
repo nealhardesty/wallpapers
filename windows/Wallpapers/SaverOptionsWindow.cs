@@ -30,8 +30,8 @@ sealed class SaverOptionsWindow : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         TopMost = true;   // over whatever Windows' dialog is doing, until it's up (OnShown)
 
-        foreach (var m in SaverChoices.StartAfterMinutes) startAfter.Items.Add(new Choice<int>(Minutes(m), m));
-        foreach (var m in SaverChoices.ChangeMinutes) changeEvery.Items.Add(new Choice<int>(Minutes(m), m));
+        foreach (var m in SaverChoices.StartAfterMinutes) startAfter.Items.Add(new Choice<int>(SaverControl.Minutes(m), m));
+        foreach (var m in SaverChoices.ChangeMinutes) changeEvery.Items.Add(new Choice<int>(SaverControl.Minutes(m), m));
         var em = Font.Height;
         startAfter.Width = changeEvery.Width = TextRenderer.MeasureText("30 minutes", Font).Width + 2 * em;
         wallpaper.Width = 9 * em;
@@ -170,8 +170,6 @@ sealed class SaverOptionsWindow : Form
 
     static void Pick(ComboBox combo, int? value) =>
         combo.SelectedIndex = combo.Items.Cast<Choice<int>>().ToList().FindIndex(c => c.Value == value);
-
-    static string Minutes(int n) => n == 1 ? "1 minute" : $"{n} minutes";
 
     static ComboBox Combo() => new() { DropDownStyle = ComboBoxStyle.DropDownList, Anchor = AnchorStyles.Left };
     static RadioButton Radio(string text) => new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left };

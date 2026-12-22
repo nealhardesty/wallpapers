@@ -347,12 +347,11 @@ sealed class Desktop : IDisposable
         return covered;
     }
 
-    async Task<bool> TearDown()
+    async Task TearDown()
     {
         foreach (var s in surfaces) { s.Dispose(); layer.DestroyHost(s.Host); }
         surfaces.Clear();
         await Task.Yield();
-        return true;
     }
 
     /// Explorer started again: our hosts died with it. Find the new layer, give every surface a new
@@ -457,8 +456,6 @@ sealed class Desktop : IDisposable
         if (JsonSerializer.Deserialize<string?>(raw) is not { } id) return;
         foreach (var s in surfaces.Where(s => s != first)) await s.EvalAsync(ShowScript(id));
     }
-
-    public async Task<string?> EvalFirstAsync(string js) => surfaces.Count == 0 ? null : await surfaces[0].EvalAsync(js);
 
     public void ReloadAll()
     {

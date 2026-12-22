@@ -125,7 +125,7 @@ sealed class Pointer : IDisposable
     {
         if (tracker.Pressed == null) return;
         N.GetCursorPos(out var p);
-        Release(tracker.Up(p.X, p.Y, clock.ElapsedMilliseconds), clicks, "ended");
+        Release(tracker.Up(p.X, p.Y), clicks, "ended");
     }
 
     Surface? SurfaceFor(string key) => surfaces().FirstOrDefault(s => s.Plan.Key == key);
@@ -240,7 +240,7 @@ sealed class Pointer : IDisposable
                     timed.put_ConnectionTimeout(UiaTimeoutMs);
                     timed.put_TransactionTimeout(UiaTimeoutMs);
                 }
-                else Log.Info($"pointer: UI Automation has no timeouts (no IUIAutomation2); a hung lookup can stall presses until it ends");
+                else Log.Info("pointer: UI Automation has no timeouts (no IUIAutomation2); a hung lookup can stall presses until it ends");
                 return automation = (N.IUIAutomation)made;
             }
             catch (Exception e) when (e is COMException or InvalidCastException or TypeLoadException)
@@ -282,7 +282,7 @@ sealed class Pointer : IDisposable
     {
         if (disposed || !Active || !Clicks) return;
         // A missed up (it went to an elevated window): the pressed page gets its release first.
-        if (tracker.Pressed != null) Release(tracker.Up(job.X, job.Y, job.T), job.Click - 1, "missed");
+        if (tracker.Pressed != null) Release(tracker.Up(job.X, job.Y), job.Click - 1, "missed");
         var verdict = kind.ToString().ToLowerInvariant();
         var uia = uiaMs > 0 ? $" uia {uiaMs:0} ms" : "";
         // Its verdict came too late (UI Automation stalled): dropped, so its up finds nothing pressed,
@@ -307,7 +307,7 @@ sealed class Pointer : IDisposable
     void OnUp(Job job)
     {
         if (disposed) return;
-        Release(tracker.Up(job.X, job.Y, job.T), job.Click, null);
+        Release(tracker.Up(job.X, job.Y), job.Click, null);
     }
 
     void Release(Release? r, int click, string? why)
