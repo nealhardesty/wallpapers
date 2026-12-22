@@ -16,7 +16,7 @@ DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 DOTNET_FOUND := $(shell command -v $(DOTNET) 2>/dev/null)
 export DOTNET
 
-.PHONY: help first-light-data kotoba-data wayfarer-sight wayfarer-gait wayfarer-models wayfarer-budget hooks open serve serve-https cert bing-json thumbnails ski-filmstrip world-land icons screenshots extension site android-build android-install android-logcat android-emulator android-release android-keystore android-bench jellyfin-media jellyfin-fixtures jellyfin-dev jellyfin-stop jellyfin-mock mac-build mac-run mac-dev mac-test mac-install mac-uninstall mac-release mac-saver-test mac-saver-live mac-saver-log win-build win-release win-sign win-sign-tools win-unit win-ci win-run win-dev win-reload win-test win-test-zip win-install win-uninstall win-saver win-log update-key release-sign docker-build docker-run lint audit audit-staged audit-history test smoke smoke-clock smoke-player smoke-live deploy bench bench-clock ci clean
+.PHONY: help first-light-data kotoba-data wayfarer-sight wayfarer-gait wayfarer-models wayfarer-budget hooks open serve serve-http serve-https cert bing-json thumbnails ski-filmstrip world-land world-atlas icons screenshots extension site android-build android-install android-logcat android-emulator android-release android-keystore android-bench jellyfin-media jellyfin-fixtures jellyfin-dev jellyfin-stop jellyfin-mock mac-build mac-run mac-dev mac-test mac-install mac-uninstall mac-release mac-saver-test mac-saver-live mac-saver-log win-build win-release win-sign win-sign-tools win-unit win-ci win-run win-dev win-reload win-test win-test-zip win-install win-uninstall win-saver win-log update-key release-sign docker-build docker-run lint audit audit-staged audit-history test smoke smoke-clock smoke-player smoke-live deploy bench bench-clock ci clean
 
 help: ## List every target
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -34,8 +34,7 @@ serve-http: ## Serve web/ at http://localhost:8000 (PORT=, HOST=0.0.0.0 for the 
 serve-https: ## Serve web/ over https at https://localhost:8443, making a self-signed cert if needed
 	@PORT=$(or $(HTTPS_PORT),8443) HOST=0.0.0.0 node tools/serve.mjs --https
 
-serve: serve-https
-
+serve: serve-https ## The same as serve-https
 
 cert: ## Make a fresh self-signed dev certificate in .cert/ (localhost + LAN addresses)
 	@node tools/serve.mjs --cert-only
@@ -248,7 +247,12 @@ docker-build: ## Build the container image (wallpapers:latest)
 docker-run: ## Run the container at http://localhost:8000 (PORT= to change)
 	docker run --rm -it --read-only -p $(PORT):8000 --name wallpapers wallpapers
 
-lint: ## Syntax-check every script and JSON file
+# ESLint, the only npm package here, and only for development: nothing in web/ uses it.
+node_modules: package-lock.json
+	npm ci --no-fund --no-audit --silent
+	@touch node_modules
+
+lint: node_modules ## Check every script for syntax and unused code (ESLint), and parse every JSON file
 	@node tools/lint.mjs
 
 audit: ## Scan the working tree for anything private
