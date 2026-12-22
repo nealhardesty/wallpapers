@@ -102,7 +102,7 @@ class WorldClockBoard {
             columns.forEach((c, ci) => { for (let i = 0; i < c.len; i++) row.push({ x: colX[ci] + i * (tw + gap), y: firstRow + r * (th + rg) }); });
             cells.push(row);
         }
-        this.plan = { columns, tw, th, gap, cg, rg, pad, x0, y0, width, height, cells, colX, rows: infos.length, narrow };
+        this.plan = { columns, tw, th, rg, pad, x0, y0, width, height, cells, colX, rows: infos.length, narrow };
         this.plan.key = this.key(infos, narrow);
         this.tiles.clear();
         this.drawBoard();

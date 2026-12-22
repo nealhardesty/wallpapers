@@ -52,7 +52,6 @@ const SmallXmasLogic = (() => {
     // ---- Blinking ----------------------------------------------------------------------------
 
     const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-    const PATTERNS = ['twinkle', 'chase', 'alternate', 'together', 'steady'];
     // Is bulb i (of n) on at time t, in this pattern?
     function lit(pattern, i, n, t) {
         switch (pattern) {
@@ -118,5 +117,5 @@ const SmallXmasLogic = (() => {
     // Christmas morning on: more presents under the tree.
     const christmasDay = d => d.getMonth() === 11 && d.getDate() === 25;
 
-    return { NIGHT, RAMPS, LIGHTS, palette, shade, lum, PATTERNS, lit, hash, oval, along, hops, hop, newSpot, sleighNight, christmasDay };
+    return { NIGHT, RAMPS, LIGHTS, palette, shade, lum, lit, hash, oval, along, hops, hop, newSpot, sleighNight, christmasDay };
 })();

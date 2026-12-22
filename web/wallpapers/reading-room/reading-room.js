@@ -221,7 +221,7 @@ class ReadingRoomAnimationManager {
         if (key !== this.lightKey) { this.lightKey = key; this.dirty = 'all'; }
         // The shafts: where they fall moves with the sun, slowly; they are worked out again when it has moved a little.
         const s = ReadingLogic.sunDir(date), m = ReadingLogic.moonDir(date, this.moon.age);
-        this.sunV = s; this.moonV = m;
+        this.sunV = s;
         const night = this.light.dark > 0.6, use = !night ? s : m, bk = [Math.round(use.x * 500), Math.round(use.y * 500), Math.round(use.z * 500), night ? 'm' : 's', Math.round(this.moon.light * 20)].join();
         if (bk !== this.beamKey && this.scene) { this.beamKey = bk; this.buildBeams(night ? m : s, night); }
     }

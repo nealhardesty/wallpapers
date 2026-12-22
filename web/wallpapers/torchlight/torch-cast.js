@@ -23,7 +23,7 @@ class TorchCast {
         this.proc = null; this.planted = []; this.figure = null;
         this.day = []; this.sparks = []; this.shells = []; this.hearts = []; this.flash = [0, 0, 0, 0];
         this.lit = [1, 1, 1];
-        this.since = Infinity; this.ranToday = null; this.lastMinute = -1;
+        this.since = Infinity; this.ranToday = null;
         this.sprites = {};
         this.lightCanvas = VillagePlates.canvas(8, 8); this.lc = this.lightCanvas.getContext('2d');
         this.mixCanvas = VillagePlates.canvas(8, 8); this.mc = this.mixCanvas.getContext('2d');
@@ -51,7 +51,7 @@ class TorchCast {
         this.cats = [];
         const k = 1.7 * (cfg.catSize || 1);
         const coats = TorchCast.COATS;
-        if (cfg.windowCat !== false && S.parlour) this.cats.push({ kind: 'window', coat: coats[0], state: 'sit', t: this.rr(3, 9), look: 0, tail: 0 });
+        if (cfg.windowCat !== false && S.parlour) this.cats.push({ kind: 'window', coat: coats[0], state: 'sit', t: this.rr(3, 9), look: 0 });
         // Cats about the inn: each has a place, sits, washes, dozes, and now and then goes to another.
         const places = this.places = [];
         if (S.inn) places.push({ name: 'door', x: L.door.x - 1.2, z: L.door.z }, { name: 'bench', x: S.inn.x - S.inn.hw * 0.55, z: L.door.z + cam.dz(0.2) });
@@ -74,7 +74,7 @@ class TorchCast {
             const p = this.start({ grand: true, year: cal.year });
             if (p) { this.wakeDown(p, p.figureAt / this.T.track.length); if (cal.toMidnight < TorchLogic.GRAND_AT - 300) { p.hold = { t: Math.max(20, cal.toMidnight + 150) }; p.speed = 0; for (const k of p.sk) k.v = 0; this.spellNow(p); for (const k of p.sk) k.fig = k.figAt ? 1 : 0; } }
         } else if (dark > 0.55 && m.descentsAllowed()) {
-            const p = this.start({ quiet: true });
+            const p = this.start();
             if (p) {
                 // Well under way: some still at the top, the head of it well down the mountain.
                 const face = this.T.track.pts[Math.max(1, this.T.track.faceEnd)].m, at = face * this.rr(0.72, 0.97);

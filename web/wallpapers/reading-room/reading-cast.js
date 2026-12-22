@@ -427,7 +427,7 @@ class ReadingCast {
         const m = this.m, l = m.light, z = this.cam.z(Math.max(1, a.z));
         this.T.lightAt(l, a.x, z, (a.y || 0) + up, a.L);
         // In a patch of sun: golden.
-        if (m.beams && !m.beamNight && (a.y || 0) < 0.2 && ReadingLogic.sunAt(m.beams, a.x, a.z) === 0) { const c = m.beamColour(); if (c) for (let j = 0; j < 3; j++) a.L[j] = Math.min(1.7, a.L[j] + c[j] * 0.55); a.sunny = true; } else a.sunny = false;
+        if (m.beams && !m.beamNight && (a.y || 0) < 0.2 && ReadingLogic.sunAt(m.beams, a.x, a.z) === 0) { const c = m.beamColour(); if (c) for (let j = 0; j < 3; j++) a.L[j] = Math.min(1.7, a.L[j] + c[j] * 0.55); }
         a.air = (1 - Math.exp(-(z - 1) / 26)) * 0.9;
         a.haze = l.haze0;
         a.tints = null;

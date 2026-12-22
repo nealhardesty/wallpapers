@@ -45,10 +45,6 @@ class RainAnimationManager {
         return this.canvas.height - barHeight;
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     async init() {
         this.createCanvas();
         this.windSystem = new RainWindSystem(this.config);
@@ -499,13 +495,6 @@ class RainAnimationManager {
         this.drawLightning();
 
         this.animationId = requestAnimationFrame((time) => this.animate(time));
-    }
-
-    destroy() {
-        this.stop();
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-        }
     }
 }
 

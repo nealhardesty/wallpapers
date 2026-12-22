@@ -113,10 +113,8 @@ class Snowflake {
         this.x = x;
         this.y = y;
         this.image = image;
-        this.layer = layer;
         this.baseSpeed = speed + (Math.random() * variation * 2 - variation);
         this.speedY = this.baseSpeed;
-        this.speedX = 0;
         this.windSpeedX = 0;
         this.scale = 0.5 + Math.random() * 0.5; // Random scale between 0.5 and 1.0
         this.rotation = Math.random() * Math.PI * 2;
@@ -171,7 +169,6 @@ class Snowflake {
 class WindSystem {
     constructor(config, layerIndex = 0, totalLayers = 5) {
         this.config = config;
-        this.layerIndex = layerIndex;
         this.isActive = false;
         this.direction = 1; // 1 for right, -1 for left
         this.intensity = 0;
@@ -321,25 +318,6 @@ class LayeredWindSystem {
             return ownEffect + linkedEffect;
         }
         return 0;
-    }
-
-    // Debug method to see wind effects across all layers
-    getDebugInfo() {
-        const info = [];
-        for (let i = 0; i < this.layerCount; i++) {
-            const ownEffect = this.windSystems[i].getWindEffect();
-            const linkedEffect = this.linkedEffects[i];
-            const totalEffect = ownEffect + linkedEffect;
-
-            info.push({
-                layer: i,
-                ownEffect: ownEffect.toFixed(2),
-                linkedEffect: linkedEffect.toFixed(2),
-                totalEffect: totalEffect.toFixed(2),
-                isActive: this.windSystems[i].isActive
-            });
-        }
-        return info;
     }
 }
 
@@ -780,14 +758,6 @@ class SnowAnimationManager {
         }
     }
 
-    toggle() {
-        if (this.isEnabled) {
-            this.stop();
-        } else {
-            this.start();
-        }
-    }
-
     applySettings(next) {
         this.applyConfig(next);
     }
@@ -802,17 +772,5 @@ class SnowAnimationManager {
         this.layerCount = this.config.layerCount || 5;
         this.windSystem = new LayeredWindSystem(this.config, this.layerCount);
         if (this.isEnabled) this.start();
-    }
-
-    destroy() {
-        this.stop();
-        
-        if (this.canvas && this.canvas.parentNode) {
-            this.canvas.parentNode.removeChild(this.canvas);
-        }
-        
-        this.canvas = null;
-        this.ctx = null;
-        this.isInitialized = false;
     }
 }

@@ -57,11 +57,6 @@ class StarfieldAnimationManager {
         return WP.settings.load();
     }
 
-    saveConfig(config) {
-        WP.settings.save(config);
-        this.config = { ...config };
-    }
-
     start() {
         if (this.isRunning) return;
 

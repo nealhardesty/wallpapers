@@ -463,7 +463,6 @@ class WeatherAnimationManager {
         g.drawImage(WeatherScenes.shade(), W - ins.right - 12 - cw * 1.15, foot - 18, cw * 1.3, 26);
         g.globalAlpha = 1;
         this.text(g, credit, W - ins.right - 12, foot, 11, { weight: 600, colour: 'rgba(244,248,255,0.85)', align: 'right' });
-        this.layout.foot = foot;
         // Only these parts of the layer are copied each frame.
         const clip = r => { const x = Math.max(0, Math.floor(r.x)), y = Math.max(0, Math.floor(r.y)); return { x, y, w: Math.min(W, Math.ceil(r.x + r.w)) - x, h: Math.min(H, Math.ceil(r.y + r.h)) - y }; };
         const box = this.layout.box;

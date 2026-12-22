@@ -324,9 +324,7 @@ const WayLogic = (() => {
 
         const w = {
             seed, towns, leg, at, roadX, ground, water, surface, bridge, pave, place, lateral, heading, season, biome, cold, share, air, biomes: allowed.map(i => BIOMES[i]),
-            moatQ: (x, z) => { const r = at(z); return r.near.grand ? moatQ(beyondWall((x - r.x) * r.cos, r.dz)) : -1e9; },
             lakeQ: (x, z) => { const r = at(z); return lakeQ(r.near, (x - r.x) * r.cos, r.dz, x, z); },
-            streamQ: (x, z) => { const r = at(z); return r.gate ? streamQ(r.gate, (x - r.x) * r.cos, z) : -1e9; },
             hash: (i, j, k) => hash(i, j, s(k)),
         };
         w.layout = layouts(w);
@@ -436,7 +434,7 @@ const WayLogic = (() => {
                     // Outside the gate: the last of the country, come to market. Shacks, a stall or two, carts waiting, plots behind fences.
                     for (let k = 0; k < 6; k++) {
                         const side = k % 2 ? 1 : -1, z = gz + o * (30 + k * 10.5 + 4 * rnd(g * 9 + k, 60)), d = side * (9.5 + 5 * rnd(g * 9 + k, 61));
-                        put(k === 3 ? 'barn' : 'hut', z, d, { w: 5.2 + 2.6 * rnd(g * 9 + k, 62), dp: 4.6 + 1.2 * rnd(g * 9 + k, 63), floors: 1, roof: 0, v: rnd(g * 9 + k, 64), barn: k === 3, deep: true, crooked: true, outskirts: true }, (rnd(g * 9 + k, 65) - 0.5) * 0.5);
+                        put(k === 3 ? 'barn' : 'hut', z, d, { w: 5.2 + 2.6 * rnd(g * 9 + k, 62), dp: 4.6 + 1.2 * rnd(g * 9 + k, 63), floors: 1, roof: 0, v: rnd(g * 9 + k, 64), barn: k === 3, deep: true, crooked: true }, (rnd(g * 9 + k, 65) - 0.5) * 0.5);
                         if (k % 3 === 0) put('fence', z + o * 5, side * 5.2, { len: 4 }, Math.PI / 2);
                     }
                     put('stall', gz + o * 26, 5.6, { v: rnd(g, 66) }, Math.PI);
@@ -1507,16 +1505,16 @@ const WayLogic = (() => {
         pal('donkey', '🫏 A donkey with panniers', 'farm', 'led', 4.5, 1.0, 'graze'),
         pal('goat', '🐐 A goat with a bell', 'farm', 'lag', 5, 0.6, 'graze'),
         pal('pig', '🐖 A pig', 'farm', 'lag', 4, 0.6, 'lie'),
-        pal('lamb', '🐑 A lamb', 'farm', 'heel', 5, 0.45, 'lie', { nerve: -1, gambol: true }),
-        pal('goose', '🪿 A goose', 'farm', 'heel', 3.5, 0.45, 'tuck', { bird: true, grounded: true }),
-        pal('hen', '🐔 A hen', 'farm', 'ride', 3, 0.3, 'tuck', { bird: true, grounded: true, nerve: -1 }),
-        pal('duck', '🦆 A duck and her ducklings', 'farm', 'heel', 3, 0.5, 'tuck', { bird: true, grounded: true, brood: 3 }),
+        pal('lamb', '🐑 A lamb', 'farm', 'heel', 5, 0.45, 'lie', { nerve: -1 }),
+        pal('goose', '🪿 A goose', 'farm', 'heel', 3.5, 0.45, 'tuck', { bird: true }),
+        pal('hen', '🐔 A hen', 'farm', 'ride', 3, 0.3, 'tuck', { bird: true, nerve: -1 }),
+        pal('duck', '🦆 A duck and her ducklings', 'farm', 'heel', 3, 0.5, 'tuck', { bird: true }),
         pal('fox', '🦊 A fox', 'wild', 'scout', 6.5, 0.4, 'curl'),
         pal('badger', '🦡 A badger', 'wild', 'heel', 4, 0.5, 'lie'),
         pal('otter', '🦦 An otter', 'wild', 'scout', 5.5, 0.45, 'lie'),
         pal('hedgehog', '🦔 A hedgehog', 'wild', 'ride', 2.5, 0.25, 'curl'),
         pal('hare', '🐇 A snow hare', 'wild', 'scout', 7, 0.35, 'sit', { nerve: -1 }),
-        pal('fawn', '🦌 A spotted fawn', 'wild', 'heel', 7, 0.5, 'lie', { nerve: -1, gambol: true }),
+        pal('fawn', '🦌 A spotted fawn', 'wild', 'heel', 7, 0.5, 'lie', { nerve: -1 }),
         pal('cub', '🐻 A bear cub', 'wild', 'lag', 5, 0.6, 'sit'),
         pal('squirrel', '🐿️ A red squirrel', 'wild', 'ride', 5, 0.25, 'sit'),
         pal('tortoise', '🐢 A moss-backed tortoise', 'wild', 'plod', 3.4, 0.6, 'tuck'),

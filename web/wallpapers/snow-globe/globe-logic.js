@@ -135,7 +135,6 @@ const SnowGlobeLogic = (() => {
         catsnowman: { w: 0.15, h: 0.23 },
         lamp: { w: 0.05, h: 0.28 },
         fishlamp: { w: 0.09, h: 0.28 },
-        fence: { w: 0.24, h: 0.07 },
         bench: { w: 0.16, h: 0.08 },
         skaters: { w: 0.14, h: 0.17 },
         presents: { w: 0.2, h: 0.1 },

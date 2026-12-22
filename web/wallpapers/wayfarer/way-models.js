@@ -879,7 +879,7 @@ const WayModels = (() => {
         if (item.k === 'tower') tower(s, item);
         else if (item.k === 'gate') gate(s, item);
         else if (item.k === 'chapel') {
-            const h = house(s, { w: 7, dp: 11, floors: 1, roof: 2, v, endOn: true, stone: true, doorX: 0 });
+            const h = house(s, { w: 7, dp: 11, floors: 1, roof: 2, v, endOn: true, stone: true });
             out.glow = h.glow;
             (tower(s.at(move(0, 0, -7.6)), { h: 12, r: 2.1, roof: 2, v }), s.at(null));
         } else if (item.k === 'keep') {
@@ -891,7 +891,7 @@ const WayModels = (() => {
             for (const x of [-2.6, 2.6]) s.paint(bright(v), 0).fx(0, 0, 22).quad([x - 0.9, 14, 7.6], [x + 0.9, 14, 7.6], [x + 0.9, 27, 7.6], [x - 0.9, 27, 7.6], [0, 0, 1], [0.8, 0.8, 1, 1]);
             s.fx(0);
         } else if (item.k === 'spire') {
-            const h = house(s, { w: 10, dp: 20, floors: 2, roof: 2, v, endOn: true, stone: true, doorX: 0 });
+            const h = house(s, { w: 10, dp: 20, floors: 2, roof: 2, v, endOn: true, stone: true });
             out.glow = h.glow;
             s.paint(C.stone, 0).fx(0).box(0, 10, -12.5, 3.2, 11.5, 3.2, 0.6);
             s.paint(C.white, 5).prism(4, 0, 21.5, -12.5, 4.4, 47, 0, { turn: 0.785, flat: true, foot: 0.75 });

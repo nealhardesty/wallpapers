@@ -395,7 +395,7 @@ const SnowGlobeModels = (() => {
     // ---- Build any model kind -----------------------------------------------------------------
     function build(kind, variant, Kt, art) {
         const K = KINDS[kind], R = Kt.R, parts = [], glows = [], caps = [];
-        const out = { parts, glows, caps, smoke: null, post: null };
+        const out = { parts, glows, caps, smoke: null };
         const ball = (col, key) => Kt.ball(col, key);
         const ell = (c, r, col, o) => { const p = P.ell(c, r, col, o); p.img = ball(col); parts.push(p); return p; };
         const limb = (a, b, w, col, o = {}) => { const p = P.limb(a, b, w, col, o); p.css = rgb(col); if (o.hi !== false) p.hi = rgb(lerp(col, [255, 240, 220], 0.35), 0.9); parts.push(p); return p; };
