@@ -18,7 +18,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
             return window.makeKeyAndOrderFront(nil)
         }
         let size = NSSize(width: 560, height: 780)
-        let web = WebFactory.make(frame: CGRect(origin: .zero, size: size), quiet: true, delegate: delegate)
+        let web = WebFactory.make(frame: CGRect(origin: .zero, size: size), delegate: delegate)
         web.load(URLRequest(url: WebFactory.url(["host": "mac", "panel": "open"])))
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)

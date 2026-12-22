@@ -8,7 +8,7 @@ public class GestureTests
     static GestureTracker Tracker() => new(DoubleClickRule.WindowsDefault);
 
     static bool Click(GestureTracker g, PointerTarget t, int x, int y, long at) =>
-        g.Down(t, HitKind.Bare, x, y, at) is not null && g.Up(x, y, at + 50)!.DoubleClick;
+        g.Down(t, HitKind.Bare, x, y, at) is not null && g.Up(x, y)!.DoubleClick;
 
     [Fact]
     public void A_press_on_bare_desktop_is_forwarded_through_its_release()
@@ -24,7 +24,7 @@ public class GestureTests
         Assert.Equal(55, move.At.CssX);
         Assert.Equal(60, move.At.CssY);
 
-        var up = g.Up(110, 120, 300)!;
+        var up = g.Up(110, 120)!;
         Assert.Equal(55, up.At.CssX);
         Assert.Equal(60, up.At.CssY);
         Assert.False(up.DoubleClick);
@@ -37,7 +37,7 @@ public class GestureTests
         var g = Tracker();
         Assert.Null(g.Down(T1, HitKind.Icon, 100, 100, 0));
         Assert.Null(g.Move(110, 120));
-        Assert.Null(g.Up(110, 120, 300));
+        Assert.Null(g.Up(110, 120));
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class GestureTests
     public void An_up_without_a_press_is_nothing()
     {
         var g = Tracker();
-        Assert.Null(g.Up(100, 100, 0));
+        Assert.Null(g.Up(100, 100));
         Assert.Null(g.Move(100, 100));
     }
 
@@ -57,7 +57,7 @@ public class GestureTests
     {
         var g = Tracker();
         g.Down(T1, HitKind.Bare, 100, 100, 0);
-        var up = g.Up(3000, 100, 200)!;
+        var up = g.Up(3000, 100)!;
         Assert.Equal("m-1", up.Key);
         Assert.Equal(1500, up.At.CssX);
         Assert.Equal(50, up.At.CssY);

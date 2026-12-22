@@ -1,9 +1,7 @@
 using System.Diagnostics;
-using System.Drawing;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 
 namespace Wallpapers;

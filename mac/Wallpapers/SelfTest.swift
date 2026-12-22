@@ -335,10 +335,10 @@ final class SelfTest {
                 try Updater.unpack(zip: zip, key: key.publicKey, version: running, near: target)
             }.value
             try Updater.replace(target, with: app)
-            try Updater.checkSignature(target, team: Updater.team(of: nil))
+            try Updater.checkSignature(target, team: Updater.runningTeam())
             check("an update unpacks, passes the code-signature check and swaps the bundle in place",
                   made && !FileManager.default.fileExists(atPath: marker.path) && FileManager.default.fileExists(atPath: target.appendingPathComponent("Contents/MacOS/Wallpapers").path),
-                  String(format: "team %@, %.1f s", Updater.team(of: nil) ?? "ad-hoc", Date().timeIntervalSince(start)))
+                  String(format: "team %@, %.1f s", Updater.runningTeam() ?? "ad-hoc", Date().timeIntervalSince(start)))
         } catch {
             check("an update unpacks, passes the code-signature check and swaps the bundle in place", false, error.localizedDescription)
         }

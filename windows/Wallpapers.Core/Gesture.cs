@@ -12,10 +12,9 @@ public sealed record DoubleClickRule(int TimeMs, int Width, int Height)
         t2 - t1 <= TimeMs && Math.Abs(x2 - x1) <= Width / 2 && Math.Abs(y2 - y1) <= Height / 2;
 }
 
-public abstract record PointerAction(string Key, PointerHit At);
-public sealed record Press(string Key, PointerHit At) : PointerAction(Key, At);
-public sealed record DragMove(string Key, PointerHit At) : PointerAction(Key, At);
-public sealed record Release(string Key, PointerHit At, bool DoubleClick) : PointerAction(Key, At);
+public sealed record Press(string Key, PointerHit At);
+public sealed record DragMove(string Key, PointerHit At);
+public sealed record Release(string Key, PointerHit At, bool DoubleClick);
 
 /// The press decides: one classified bare is forwarded through its release, to the surface it landed on
 /// (even when the release is elsewhere); anything else forwards nothing and breaks the double-click pair.
@@ -44,7 +43,7 @@ public sealed class GestureTracker(DoubleClickRule rule)
     public DragMove? Move(int x, int y) =>
         target is { } t ? new DragMove(t.Key, PointerMap.Into(t, x, y)) : null;
 
-    public Release? Up(int x, int y, long nowMs)
+    public Release? Up(int x, int y)
     {
         if (target is not { } t) return null;
         target = null;

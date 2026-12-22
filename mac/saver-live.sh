@@ -17,5 +17,5 @@ if [ ! -f "$LOG" ]; then
   echo "FAIL  the saver never started: choose Wallpapers in System Settings > Wallpaper > Screen Saver (under Other)"
   exit 1
 fi
-cat "$LOG" | cut -c1-200
+cut -c1-200 "$LOG"
 grep -q "startAnimation" "$LOG" && echo "PASS  the host started it" || { echo "FAIL  the host never started it"; exit 1; }

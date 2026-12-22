@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using PowerState = Wallpapers.Core.PowerState;   // WinForms has one too
 

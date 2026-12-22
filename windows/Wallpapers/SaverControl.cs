@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Security;
-using System.Windows.Forms;
 
 namespace Wallpapers;
 
@@ -98,7 +97,7 @@ sealed class SaverControl(App app)
         return Show(page) == use;
     }
 
-    static string Minutes(int n) => n == 1 ? "1 minute" : $"{n} minutes";
+    internal static string Minutes(int n) => n == 1 ? "1 minute" : $"{n} minutes";
 
     static void Start(string what, string file, string args)
     {

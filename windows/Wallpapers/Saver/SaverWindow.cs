@@ -1,8 +1,6 @@
 using System.ComponentModel;
-using System.Drawing;
 using System.Globalization;
 using System.Text.Json;
-using System.Windows.Forms;
 
 namespace Wallpapers;
 
