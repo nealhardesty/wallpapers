@@ -2234,7 +2234,7 @@ or hour.
 - **Units:** follow the locale: °F in the US, °C elsewhere, as the old
   homepage did.
 
-**As built:** three views (`view`, key V): day cards (3–10, wrapping into up to three rows on a phone; tap one for its hours, tap outside to go back), a 24-hour ribbon (smooth temperature curve, rain-chance bars, night shading from `is_day`, sunrise and sunset markers, a scene every three hours) and Now (large, with a table of wind, humidity, UV, sunrise and sunset, and a strip of the next days). Fifteen scenes, one per kind, pure functions of time over baked sprites, with night versions. A snowy day's amount is its fresh snow (`snowfall_sum`, cm or in), not its water. The sky is the current hour's `sky()` phase and kind, crossfading over 2.5 s; over it an ambient layer (`ambient`: off, subtle, full) of soft clouds, rain, snow or hail, fog sheets, lightning, stars and the real moon phase. Cards: glass (darker over a bright sky so white text reads), solid or minimal. Always fetched in metric (10 days, so no setting needs a new request) and converted for display, so `U` switches units without the network. Cached in `host.storage` with its place; a cache for another place isn't shown; an old cache's "now" comes from its hourly forecast. Refreshed every `refreshMinutes` while frames run (so never while hidden, and once on return), retried after 5 minutes on a failure, `R` at most once a minute. States: "Sample forecast · set a place in ⚙︎ settings", the sample dimmed with "Getting the forecast…", "updated 3 h ago · offline", "Couldn't reach Open-Meteo · sample forecast"; the panel's status line says the same at more length. "Weather data by Open-Meteo.com" in the bottom corner, always; the header line ("55° · Clear") sits on the same soft shade, in full white over a bright sky. Frames: 20 fps with rain, snow or lightning outside, 12 with only clouds drifting, 10 with only the scenes moving. Bench (phone, 4× throttle, the sample's clear first day): 2.7% Low, 3.9% Medium, 8.6% High (⚡); a cloudy sky is about 16% at High, rain or snow about 29%, so the catalog says `cost: 'medium'`.
+**As built** (`weather-data.js` has the rules; its times are the place's wall clock read as UTC, so compare them with `placeNow()`, not the device's clock): three views (`view`, key V): day cards (3–10, wrapping into up to three rows on a phone; tap one for its hours, tap outside to go back), a 24-hour ribbon (smooth temperature curve, rain-chance bars, night shading from `is_day`, sunrise and sunset markers, a scene every three hours) and Now (large, with a table of wind, humidity, UV, sunrise and sunset, and a strip of the next days). Fifteen scenes, one per kind, pure functions of time over baked sprites, with night versions. A snowy day's amount is its fresh snow (`snowfall_sum`, cm or in), not its water. The sky is the current hour's `sky()` phase and kind, crossfading over 2.5 s; over it an ambient layer (`ambient`: off, subtle, full) of soft clouds, rain, snow or hail, fog sheets, lightning, stars and the real moon phase. Cards: glass (darker over a bright sky so white text reads), solid or minimal. Always fetched in metric (10 days, so no setting needs a new request) and converted for display, so `U` switches units without the network (`auto`: imperial for the US, Liberia and Myanmar). Dawn and dusk are ±40 minutes round sunrise and sunset; with neither (polar day or night), `is_day` decides. Cached in `host.storage` with its place; a cache for another place isn't shown; an old cache's "now" comes from its hourly forecast. Refreshed every `refreshMinutes` while frames run (so never while hidden, and once on return), retried after 5 minutes on a failure, `R` at most once a minute. States: "Sample forecast · set a place in ⚙︎ settings", the sample dimmed with "Getting the forecast…", "updated 3 h ago · offline", "Couldn't reach Open-Meteo · sample forecast"; the panel's status line says the same at more length. "Weather data by Open-Meteo.com" in the bottom corner, always; the header line ("55° · Clear") sits on the same soft shade, in full white over a bright sky. Frames: 20 fps with rain, snow or lightning outside, 12 with only clouds drifting, 10 with only the scenes moving. Bench (phone, 4× throttle, the sample's clear first day): 2.7% Low, 3.9% Medium, 8.6% High (⚡); a cloudy sky is about 16% at High, rain or snow about 29%, so the catalog says `cost: 'medium'`.
 
 ### 10.3 World clock (owner)
 
@@ -3638,7 +3638,9 @@ orbits, the IAU zodiac and the seasons (`OrreryMath`, Task 5,
   all eight fit), `true` (linear; the inner planets disappear into the
   Sun's glare, which is the point), `inner` (r^0.6 out to 3.35 AU, Mercury
   to the belt). Brass adds a hub offset so the gear train has room. The
-  planets' sizes are exaggerated (∝ radius^0.38 × `planetSize`).
+  planets' sizes are exaggerated (∝ radius^0.38 × `planetSize`). Pluto
+  (`showPluto`) is off by default and never at the inner scale; JPL's page has
+  dropped it, so its elements come from an earlier edition.
 - **Camera:** `top` (ecliptic north up, the equinox to the right) or
   `tilted`: perspective from 25° above the plane (50° on a tall screen),
   drifting 1.2°/s with `drift`, dragged by hand (azimuth and elevation,
@@ -11025,7 +11027,7 @@ own second stage, the `%TEMP%` copy that removes the install folder.
 |---|---|
 | App | `%LOCALAPPDATA%\Programs\Wallpapers\` (`Wallpapers.exe`, `Wallpapers.scr`, `web\`) |
 | Web storage (all wallpaper settings) | `%LOCALAPPDATA%\Wallpapers\WebView2\` (one shared user data folder) |
-| App settings (display mode, mouse, saver) | `%LOCALAPPDATA%\Wallpapers\settings.json` |
+| App settings (display mode, mouse, saver) | `%LOCALAPPDATA%\Wallpapers\settings.json` (unreadable → defaults, the bad file kept as `settings.bad.json`) |
 | Log | `%LOCALAPPDATA%\Wallpapers\log.txt` (rolls at 1 MB, keeps one old) |
 
 #### 10.25.5 Behind the icons (`DesktopLayer.cs`)
@@ -11039,7 +11041,8 @@ own second stage, the `%TEMP%` copy that removes the install folder.
 - **Z-order:** raised: directly below `SHELLDLL_DefView`. Classic: inside the
   back `WorkerW`. Checked on every display change and on a 5 s timer;
   repaired only when wrong.
-- **Explorer restarts:** listen for the registered `TaskbarCreated` message.
+- **Explorer restarts:** listen for the registered `TaskbarCreated` message
+  (on a hidden *top-level* window: an `HWND_MESSAGE` one never gets broadcasts).
   Re-detect, re-create the layer (send `0x052C` again: the new `Progman` has
   none), and re-attach. **Spike W0.1 found that a host HWND dies with
   Explorer** (it's a child of Explorer's `Progman`), so it is *recreated*, not
@@ -11057,7 +11060,8 @@ own second stage, the `%TEMP%` copy that removes the install folder.
 - **Quit and crash:** destroy the hosts, then make Explorer repaint its own
   picture by re-applying the current wallpaper path
   (`SPI_GETDESKWALLPAPER` → `SPI_SETDESKWALLPAPER` with the same path, no
-  `SPIF_UPDATEINIFILE`), so no stale frame is left. The same cleanup runs from
+  `SPIF_UPDATEINIFILE`), so no stale frame is left. A solid colour or a
+  slideshow gives an empty path: skipped, never set. The same cleanup runs from
   the unhandled-exception handler and on `WM_ENDSESSION`.
 - **Not split** (a runtime safety net for a *future* Windows build that
   breaks the layer after we ship; at W0 this case means the project stops,
@@ -11076,7 +11080,8 @@ A tray choice, `Monitors ▸`, stored in `settings.json`:
 | *Span across all (later)* | *one, covering every monitor* | *`?display=span`* | |
 
 - **Display keys** must survive reboots and port changes, so not
-  `\\.\DISPLAY1`: use the monitor device path from `QueryDisplayConfig` +
+  `\\.\DISPLAY1` (Remote Desktop gives a new number every session): use the
+  monitor device path from `QueryDisplayConfig` +
   `DisplayConfigGetDeviceInfo` (falls back to the GDI name), hashed to a
   short stable id (`m-3fa9c2`). Friendly names come from the same call
   ("DELL U2720Q"), for the menu. *(Built in W2: key = `m-` + the first six
@@ -11106,7 +11111,8 @@ A tray choice, `Monitors ▸`, stored in `settings.json`:
   `Diff_rdp_resize_is_a_move` tests that fallback, which a real RDP session
   no longer takes.
 - **DPI:** the process is PerMonitorV2. Each per-monitor surface uses its
-  monitor's scale (WebView2 `RasterizationScale`), so CSS px match Windows'
+  monitor's scale (WebView2 `RasterizationScale`, set by us:
+  `ShouldDetectMonitorScaleChanges` is off), so CSS px match Windows'
   scaling on each screen.
 - **Taskbar → `host.insets`:** per surface, `monitor rect − work area` on
   each side (handles a taskbar on any edge and Windows 11's taskbar on
@@ -11192,7 +11198,8 @@ page, as the Mac does with its global monitor.
   there isn't a `ListItem` (an icon). Ask UI Automation **only** when
   `WindowFromPoint` already says desktop, on a worker thread (W0.4: on the
   desktop median 10 ms, p95 37 ms; over app windows it's slower, p95 79 ms,
-  max 178 ms, and not needed). The press decides: a gesture that starts on
+  max 178 ms, and not needed; a UI Automation client on a UI thread can
+  deadlock on our own windows). The press decides: a gesture that starts on
   an icon is never forwarded, even if it ends on bare desktop (an icon drag);
   one that starts bare is forwarded through its release. Down, up and click,
   so `host.gestures` sees taps and drags; W3 also synthesizes `dblclick`
@@ -11354,7 +11361,7 @@ covered visual surface costs ~10× an exposed one, ~55% of a core against
 | Screen saver running | the saver tells the app over the pipe; `SPI_GETSCREENSAVERRUNNING` as backup | desktop: `hidden` |
 | Tray Pause | menu | all: `hidden` (paused) |
 | On battery | `GUID_ACDC_POWER_SOURCE`, `GUID_BATTERY_PERCENTAGE_REMAINING` | `battery {charging, level}` → ceiling Medium, Low under 20% (existing policy) |
-| Energy Saver on | `GUID_ENERGY_SAVER_STATUS` (Win 11), else `GUID_POWER_SAVING_STATUS` | `saver` → Low, 15 fps |
+| Energy Saver on | `GUID_ENERGY_SAVER_STATUS` (24H2 on; its value, `550E8400-…`, looks like a textbook example but is Microsoft's), else `GUID_POWER_SAVING_STATUS` | `saver` → Low, 15 fps |
 | Remote Desktop | `GetSystemMetrics(SM_REMOTESESSION)` + session change | `remote` → Low, no extra fps cap (§10.25.7) |
 | Animation effects off | Chromium maps it to `prefers-reduced-motion` already | existing reduced-motion profile |
 
@@ -11362,6 +11369,8 @@ This matches the owner's rule: battery and Energy Saver *lower* quality and
 never pause. Only invisibility pauses.
 
 *As built in W2 (`Core/Power.cs`, `Power.cs`):*
+- `battery` is left out when Windows reports none: a `null` would override the
+  page's own `navigator.getBattery()`. A *dimmed* display still draws.
 - Lock and disconnect are re-polled every 2 s as well as notified, so a
   missed message can't leave the wallpaper hidden. Fullscreen app and screen
   saver are polled too.
@@ -11386,7 +11395,8 @@ anyone who wants to force the power-saving GPU in Windows' Graphics settings.
 
 **Sound:** web views are muted (`IsMuted`) on the desktop. *Allow Sound* in
 the tray (off by default) unmutes them; it matters once Jellyfin arrives
-(§10.25.19). A desktop that talks unexpectedly is a failure.
+(§10.25.19). A desktop that talks unexpectedly is a failure. *(**Allow Sound
+isn't built**, and no phase has it: desktop and saver pages are always muted.)*
 
 #### 10.25.10 The tray (`Tray.cs`)
 
@@ -11405,7 +11415,7 @@ Surprise Me · Next · Previous            (all surfaces, in Same mode)
 Pause / Resume
 Wallpaper Follows the Mouse           ✓
 Clicks on the Desktop Play            ✓
-Allow Sound
+Allow Sound                              (not built, §10.25.9)
 Play in a Window…                        (current wallpaper; per monitor in Different)
 ───
 Monitors                              ▸  ● Same on All · ○ Different per Monitor   (Span added later)
@@ -11423,8 +11433,12 @@ Quit
 
 - The catalog and current choice come from a page, as on the Mac
   (`ExecuteScriptAsync` on the first surface: `WP.catalog`, `WP.store`).
-- Menu rows show the wallpaper's `thumb.webp` as a small image (Windows 11
-  decodes WebP through WIC) next to its name; falls back to the emoji.
+- Menu rows show the wallpaper's `thumb.webp` as a small image (the page draws
+  it to a canvas and hands over PNGs, so the app decodes no WebP) next to its
+  name; falls back to the emoji.
+- Surprise Me never picks the current wallpaper, Seasonal, Blank or Jellyfin.
+- Left click calls `NotifyIcon`'s private `ShowContextMenu` by reflection: it
+  also makes the menu close on a click elsewhere.
 - Performance writes `wp:performance` through the page (`WP.store`), so the
   panel, the tray and every surface agree.
 
@@ -11434,7 +11448,8 @@ The panel, exactly as Android and Mac do it: a normal window with
 `index.html?host=windows&panel=open` (`&display=<key>` in Different mode;
 the title says which monitor). Same user data folder, so changes reach the
 desktop through `storage` events, which Chromium fires across all pages of
-a profile. Remembers its size and position. Closing hides it. It shows in the
+a profile. Remembers its size and position. Closing hides it and sends the page
+to `about:blank`, so it costs nothing hidden. It shows in the
 taskbar only while open. The first-run hint (`wp:hinted`) is pre-set on
 desktop surfaces, like the Mac, because "press , for settings" is wrong on a
 desktop that ignores keys.
@@ -11518,12 +11533,15 @@ desktop surfaces go `hidden`.
   `Desktop.FixOverlay`; re-run on every watchdog tick). The cursor is hidden;
   the first window is activated; losing activation (`WM_ACTIVATEAPP` 0) ends
   the saver ("deactivate"), as does `WM_CLOSE`. `SC_SCREENSAVE` is swallowed.
-  Quality ceiling is High.
+  Quality ceiling is High. A second `/s` exits at once (a mutex). Its pages hide
+  on lock, display off, sleep and disconnect only: the app's full rule would
+  count this very saver.
 - **Different mode** loads each window on `?w=blank` and, once the page answers,
   calls `WP.player.show(pick)` so the first frame is black and then crossfades
   to the pick. Picks come from `SaverPicker` (never Blank, Jellyfin or Bing; no
   monitor shows another's current wallpaper, and a rotation always changes
-  something). After a reload or recreate the window's kept pick is shown again.
+  something). `show` without `persist` never saves, so the desktop's choice is
+  untouched. After a reload or recreate the window's kept pick is shown again.
 - **The desktop's saver flag is a lease.** The saver sends `saver-on` over the
   pipe at once and every **4 s**; the app treats the saver as running for
   **10 s** after the last ping (`SaverLease`, on the monotonic clock
@@ -11531,7 +11549,8 @@ desktop surfaces go `hidden`.
   `saver-off` is queued behind any ping on its way. A saver that dies leaves the
   desktop hidden for at most 10 s.
 - **Watchdog timings.** Every 4 s (1 s, 3 retry ticks in the test flavour) the
-  page's rAF counter is read with a 2 s timeout; no advance is a stall. Steps:
+  page's rAF counter is read with a 2 s timeout; no advance is a stall. (The
+  top-level page's, not the stage's: a still wallpaper idles its stage.) Steps:
   Reload, Recreate (new Surface), Fallback (clock on black), then a retry every
   15 ticks (about a minute) that puts a new Surface under the clock and removes
   the clock once frames advance. A dead renderer (`Surface.Lost`) takes the same
@@ -11585,7 +11604,8 @@ desktop surfaces go `hidden`.
   by its hash, from cloud reputation, with no *Run anyway*: during the spikes
   it blocked 2 of about 20 local builds of `Spike.dll` outright (Code
   Integrity events 3033/3077, SAC's policy `{0283ac0f-…}`); a blocked hash
-  stays blocked, and changing one log string gave a new hash that passed.
+  stays blocked, and changing one log string gave a new hash that passed
+  (`build.sh`'s stamp now makes every build a new hash).
   Local builds aren't exempt (no Mark of the Web needed). So an unsigned
   release may simply not run on SAC machines, and day-to-day builds can be
   refused at random. See Open questions. In W1 a refused exe run through WSL
@@ -11735,7 +11755,8 @@ desktop surfaces go `hidden`.
 **Toolchain.** .NET 10 SDK (current LTS). It cross-compiles Windows desktop
 apps on Linux (`EnableWindowsTargeting=true`), so the whole build runs in
 WSL and on Ubuntu CI. Running it needs Windows; WSL launches Windows exes
-directly.
+directly (`cmd.exe` and `powershell.exe` by full path: they weren't on WSL's
+`PATH`).
 
 **Make targets (new, each with a `##` description; README Development
 section):**
@@ -11824,7 +11845,8 @@ is never touched. Details that matter:
    deactivation ignored; `--saver-change-ms`, `--saver-stall`, `--saver-fault window|webview2`: the first
    window's start or the WebView2 environment throws an exception no handler filters for, and the other
    window still draws, or every window shows the clock), so it never takes
-   the screen, and it selects the saver **only in a scratch key**
+   the screen. No check synthesizes global input (owner's rule): keys, clicks and
+   moves are `PostMessage`d to the saver process it started. It selects the saver **only in a scratch key**
    (`Software\Wallpapers-test\…`, deleted at the start and the end; it refuses to
    run if the key would be the real `Control Panel\Desktop`). The tray menu check
    only reads the menu. `TimeoutSeconds` is 240.
@@ -11874,7 +11896,8 @@ there to work:
   `Wallpapers.Core` and is unit-tested against recorded layouts: side by
   side, stacked, offset, mixed sizes, mixed DPI, negative origins, a taskbar
   on each edge. Real layouts are captured with `Wallpapers.exe --dump-displays`
-  (JSON: monitors, work areas, scales, keys) and added as fixtures.
+  (JSON: monitors, work areas, scales, keys) and added as fixtures, **with made-up
+  paths and names**: real device paths carry hardware ids, and this repo is public.
 - `WP_FAKE_DISPLAYS=<file.json>` makes the app lay its surfaces out as
   if that layout were real, each in an ordinary window (not behind the
   icons), so Different mode, the tray's per-monitor submenus,
@@ -12411,7 +12434,8 @@ Task Manager; RDP in and out; the saver from Windows' dialog; uninstall.
   changes made elsewhere until one of its controls is used.
 
 **Owner decisions taken 2026-11-04 (W4):**
-- Ship unsigned first; set up Azure Trusted Signing before telling anyone else
+- Ship unsigned first; set up Azure Trusted Signing (an Azure account, an
+  identity validation, about USD 10 a month) before telling anyone else
   about the app (Smart App Control and SmartScreen both pass once signed;
   `winget` becomes possible). Until then the README says SmartScreen asks
   *Run anyway* and a Smart App Control PC may refuse the hash.
