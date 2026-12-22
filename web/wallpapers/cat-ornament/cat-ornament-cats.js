@@ -357,18 +357,9 @@ const CatArt = (() => {
 
     // ---- The head --------------------------------------------------------------------
 
-    // Face-on, radius R, centred on the origin. face: open (0 shut … 1),
-    // look [x, y] (−1…1), lids ('scheme', 'judge', 'happy', 'sleep'),
-    // mouth ('w', 'smile', 'grin', 'smirk', 'open', 'frown', 'yawn'),
-    // ears (0 up … 1 flat; − forward), pupil (0 slit … 1 round), glow (eyeshine, 0–1).
-    function head(g, rig, f, s) {
-        const coat = rig.coat, cat = rig.cat, R = 15;
-        const flat = !!coat.flat;
-        const ears = f.ears || 0;
-        const only = !!s.eyesOnly;     // the eyes (and a grin) alone, over the dark
-        g.lineJoin = 'round';
-        // Ears first, behind the head.
-        for (const side of only ? [] : [-1, 1]) {
+    function drawEars(g, { coat }, f, R) {
+        const flat = !!coat.flat, ears = f.ears || 0;
+        for (const side of [-1, 1]) {
             g.save();
             g.translate(side * R * 0.55, -R * 0.55);
             g.rotate(side * (0.18 + ears * 0.9) + (f.earTwitch && side === 1 ? f.earTwitch : 0));
@@ -382,13 +373,15 @@ const CatArt = (() => {
             if (coat.tufts) { g.strokeStyle = coat.base; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -h); g.lineTo(side * 1.5, -h - 5); g.stroke(); }
             g.restore();
         }
-        // The head: a wide round face with cheek fluff, and a ruff for the long-haired.
+    }
+    // The head: a wide round face with cheek fluff, and a ruff for the long-haired.
+    function drawFace(g, rig, R) {
+        const coat = rig.coat;
         const face = new Path2D();
         face.ellipse(0, 0, R * 1.1, R * 0.95, 0, 0, TAU);
         face.ellipse(-R * 0.6, R * 0.38, R * 0.55, R * 0.48, 0, 0, TAU);
         face.ellipse(R * 0.6, R * 0.38, R * 0.55, R * 0.48, 0, 0, TAU);
-        if (only) { /* nothing of the face but its eyes */ }
-        else if (coat.ruff) {
+        if (coat.ruff) {
             g.save();
             g.lineCap = 'round'; g.setLineDash([0.1, 3]);
             g.strokeStyle = coat.outline; g.lineWidth = 6.4; g.stroke(face);
@@ -397,84 +390,95 @@ const CatArt = (() => {
         } else {
             g.lineWidth = 2.4; g.strokeStyle = coat.outline; g.stroke(face);
         }
-        if (!only) { g.fillStyle = coat.base; g.fill(face); }
+        g.fillStyle = coat.base; g.fill(face);
         // Head markings.
         g.save();
         g.clip(face);
-        if (!only && coat.splitFace) { g.fillStyle = coat.splitFace; g.beginPath(); g.moveTo(1, -R * 1.2); g.lineTo(R * 1.4, -R * 1.2); g.lineTo(R * 1.4, R * 1.2); g.lineTo(-1, R * 1.2); g.quadraticCurveTo(3, 0, 1, -R * 1.2); g.fill(); }
-        if (!only && coat.headPatch) { g.fillStyle = coat.patches[0]; g.beginPath(); g.ellipse(rig.cow * R * 0.45, -R * 0.25, R * 0.5, R * 0.42, rig.cow * 0.4, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-rig.cow * R * 0.55, -R * 0.95, R * 0.45, R * 0.3, 0, 0, TAU); g.fill(); }
-        if (!only && coat.forehead) {
+        if (coat.splitFace) { g.fillStyle = coat.splitFace; g.beginPath(); g.moveTo(1, -R * 1.2); g.lineTo(R * 1.4, -R * 1.2); g.lineTo(R * 1.4, R * 1.2); g.lineTo(-1, R * 1.2); g.quadraticCurveTo(3, 0, 1, -R * 1.2); g.fill(); }
+        if (coat.headPatch) { g.fillStyle = coat.patches[0]; g.beginPath(); g.ellipse(rig.cow * R * 0.45, -R * 0.25, R * 0.5, R * 0.42, rig.cow * 0.4, 0, TAU); g.fill(); g.beginPath(); g.ellipse(-rig.cow * R * 0.55, -R * 0.95, R * 0.45, R * 0.3, 0, 0, TAU); g.fill(); }
+        if (coat.forehead) {
             g.strokeStyle = coat.stripe; g.lineWidth = 1.6; g.lineCap = 'round';
             for (const x of [-4, 0, 4]) { g.beginPath(); g.moveTo(x, -R * 0.92); g.lineTo(x * 0.8, -R * 0.42); g.stroke(); }
             for (const side of [-1, 1]) { g.beginPath(); g.moveTo(side * R * 1.05, R * 0.05); g.lineTo(side * R * 0.7, R * 0.12); g.stroke(); g.beginPath(); g.moveTo(side * R * 1.0, R * 0.32); g.lineTo(side * R * 0.68, R * 0.32); g.stroke(); }
         }
-        if (!only && coat.blaze) { g.fillStyle = coat.white; g.beginPath(); g.moveTo(-2, -R * 0.2); g.lineTo(2, -R * 0.2); g.lineTo(R * 0.5, R * 1.1); g.lineTo(-R * 0.5, R * 1.1); g.fill(); }
-        if (!only && coat.muzzle) {
+        if (coat.blaze) { g.fillStyle = coat.white; g.beginPath(); g.moveTo(-2, -R * 0.2); g.lineTo(2, -R * 0.2); g.lineTo(R * 0.5, R * 1.1); g.lineTo(-R * 0.5, R * 1.1); g.fill(); }
+        if (coat.muzzle) {
             g.fillStyle = coat.muzzle;
             g.beginPath(); g.ellipse(-R * 0.2, R * 0.47, R * 0.3, R * 0.25, 0, 0, TAU); g.ellipse(R * 0.2, R * 0.47, R * 0.3, R * 0.25, 0, 0, TAU); g.ellipse(0, R * 0.7, R * 0.28, R * 0.22, 0, 0, TAU); g.fill();
         }
-        if (coat.sheen && !only) { g.fillStyle = coat.sheen; g.beginPath(); g.ellipse(-R * 0.3, -R * 0.55, R * 0.6, R * 0.25, -0.3, 0, TAU); g.fill(); }
+        if (coat.sheen) { g.fillStyle = coat.sheen; g.beginPath(); g.ellipse(-R * 0.3, -R * 0.55, R * 0.6, R * 0.25, -0.3, 0, TAU); g.fill(); }
         g.restore();
+    }
+    function drawEye(g, { coat, cat }, f, side, cx, cy, ew, open) {
+        const look = f.look || [0, 0], lids = f.lids;
+        if (open < 0.16 || lids === 'happy') {
+            // Shut: content (a gentle curve) or happy (^).
+            g.strokeStyle = coat.outline === '#08070a' || coat.outline === '#08080b' || coat.outline === '#0a0807' ? '#050405' : coat.outline;
+            g.lineWidth = 1.7; g.lineCap = 'round';
+            g.beginPath();
+            if (lids === 'happy') { g.moveTo(cx - ew, cy + 1.5); g.quadraticCurveTo(cx, cy - ew * 1.1, cx + ew, cy + 1.5); }
+            else { g.moveTo(cx - ew, cy); g.quadraticCurveTo(cx, cy + ew * 0.75, cx + ew, cy); }
+            g.stroke();
+            return;
+        }
+        const eh = ew * 0.95 * open * (f.wide ? 1.15 : 1);
+        const eye = new Path2D();
+        eye.moveTo(cx - ew, cy);
+        eye.bezierCurveTo(cx - ew * 0.5, cy - eh * 1.25, cx + ew * 0.5, cy - eh * 1.25, cx + ew, cy - side * 0.6);
+        eye.bezierCurveTo(cx + ew * 0.5, cy + eh * 1.15, cx - ew * 0.5, cy + eh * 1.15, cx - ew, cy);
+        eye.closePath();
+        g.fillStyle = '#0c0a08'; g.save(); g.lineWidth = 1.8; g.strokeStyle = '#0c0a08'; g.stroke(eye); g.restore();
+        g.fillStyle = cat.eyes; g.fill(eye);
+        g.save(); g.clip(eye);
+        // Iris shading, the pupil, a catchlight.
+        g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(cx, cy - eh * 0.7, ew * 1.2, eh * 0.6, 0, 0, TAU); g.fill();
+        const pr = f.pupil ?? 0.4, px = cx + look[0] * ew * 0.35, py = cy + look[1] * eh * 0.3;
+        g.fillStyle = '#0a0806';
+        g.beginPath(); g.ellipse(px, py, ew * (0.16 + pr * 0.52), eh * (0.85 + pr * 0.1), 0, 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(px - ew * 0.25, py - eh * 0.4, Math.max(0.8, ew * 0.18), 0, TAU); g.fill();
+        // Lids: Ras's scheme slants in, the Persian's hang heavy.
+        if (lids === 'scheme' || lids === 'judge' || lids === 'sleepy') {
+            g.fillStyle = coat.base;
+            g.beginPath();
+            if (lids === 'scheme') { g.moveTo(cx - ew * 1.4, cy - eh * 1.6); g.lineTo(cx + ew * 1.4, cy - eh * 1.6); g.lineTo(cx - side * ew * 1.3, cy - eh * (side > 0 ? 0.05 : 0.05)); g.lineTo(cx + side * ew * 1.3, cy - eh * 0.6); }
+            else { const d = lids === 'judge' ? 0.15 : 0.35; g.rect(cx - ew * 1.4, cy - eh * 1.6, ew * 2.8, eh * (1.6 - d)); }
+            g.closePath(); g.fill();
+        }
+        g.restore();
+        // The lid line.
+        if (lids === 'scheme' || lids === 'judge' || lids === 'sleepy') {
+            g.strokeStyle = '#0c0a08'; g.lineWidth = 1.5; g.lineCap = 'round';
+            g.beginPath();
+            if (lids === 'scheme') { g.moveTo(cx - side * ew * 1.15, cy - eh * 0.05); g.lineTo(cx + side * ew * 1.05, cy - eh * 0.6); }
+            else { const d = lids === 'judge' ? 0.15 : 0.35; g.moveTo(cx - ew * 1.05, cy - eh * d); g.lineTo(cx + ew * 1.05, cy - eh * d); }
+            g.stroke();
+        }
+        // Eyeshine in the dark.
+        if (f.glow > 0.02) {
+            g.save();
+            g.globalAlpha = f.glow * 0.3;
+            g.globalCompositeOperation = 'lighter';
+            g.fillStyle = cat.eyes;
+            g.save(); g.clip(eye); g.fillRect(cx - ew * 1.2, cy - eh * 1.4, ew * 2.4, eh * 2.8); g.restore();
+            g.globalAlpha = f.glow * 0.12;
+            g.beginPath(); g.ellipse(cx, cy, ew * 1.35, eh * 1.25 + 1, 0, 0, TAU); g.fill();
+            g.restore();
+        }
+    }
+    // Face-on, radius R, centred on the origin. face: open (0 shut … 1),
+    // look [x, y] (−1…1), lids ('scheme', 'judge', 'happy', 'sleep'),
+    // mouth ('w', 'smile', 'grin', 'smirk', 'open', 'frown', 'yawn'),
+    // ears (0 up … 1 flat; − forward), pupil (0 slit … 1 round), glow (eyeshine, 0–1).
+    function head(g, rig, f, s) {
+        const coat = rig.coat, R = 15, flat = !!coat.flat;
+        const only = !!s.eyesOnly;     // the eyes (and a grin) alone, over the dark
+        g.lineJoin = 'round';
+        if (!only) { drawEars(g, rig, f, R); drawFace(g, rig, R); }
         // Eyes.
         const ey = flat ? -R * 0.02 : -R * 0.08, ex = R * 0.43, ew = R * (flat ? 0.34 : 0.32);
         const open = Math.max(0, Math.min(1, (f.open ?? 1) * (1 - (f.blink || 0))));
-        const look = f.look || [0, 0];
-        const lids = f.lids;
         for (const side of [-1, 1]) {
-            const cx = side * ex, cy = ey;
-            if (open < 0.16 || lids === 'happy') {
-                // Shut: content (a gentle curve) or happy (^).
-                g.strokeStyle = coat.outline === '#08070a' || coat.outline === '#08080b' || coat.outline === '#0a0807' ? '#050405' : coat.outline;
-                g.lineWidth = 1.7; g.lineCap = 'round';
-                g.beginPath();
-                if (lids === 'happy') { g.moveTo(cx - ew, cy + 1.5); g.quadraticCurveTo(cx, cy - ew * 1.1, cx + ew, cy + 1.5); }
-                else { g.moveTo(cx - ew, cy); g.quadraticCurveTo(cx, cy + ew * 0.75, cx + ew, cy); }
-                g.stroke();
-                continue;
-            }
-            const eh = ew * 0.95 * open * (f.wide ? 1.15 : 1);
-            const eye = new Path2D();
-            eye.moveTo(cx - ew, cy);
-            eye.bezierCurveTo(cx - ew * 0.5, cy - eh * 1.25, cx + ew * 0.5, cy - eh * 1.25, cx + ew, cy - side * 0.6);
-            eye.bezierCurveTo(cx + ew * 0.5, cy + eh * 1.15, cx - ew * 0.5, cy + eh * 1.15, cx - ew, cy);
-            eye.closePath();
-            g.fillStyle = '#0c0a08'; g.save(); g.lineWidth = 1.8; g.strokeStyle = '#0c0a08'; g.stroke(eye); g.restore();
-            g.fillStyle = cat.eyes; g.fill(eye);
-            g.save(); g.clip(eye);
-            // Iris shading, the pupil, a catchlight.
-            g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(cx, cy - eh * 0.7, ew * 1.2, eh * 0.6, 0, 0, TAU); g.fill();
-            const pr = f.pupil ?? 0.4, px = cx + look[0] * ew * 0.35, py = cy + look[1] * eh * 0.3;
-            g.fillStyle = '#0a0806';
-            g.beginPath(); g.ellipse(px, py, ew * (0.16 + pr * 0.52), eh * (0.85 + pr * 0.1), 0, 0, TAU); g.fill();
-            g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(px - ew * 0.25, py - eh * 0.4, Math.max(0.8, ew * 0.18), 0, TAU); g.fill();
-            // Lids: Ras's scheme slants in, the Persian's hang heavy.
-            if (lids === 'scheme' || lids === 'judge' || lids === 'sleepy') {
-                g.fillStyle = coat.base;
-                g.beginPath();
-                if (lids === 'scheme') { g.moveTo(cx - ew * 1.4, cy - eh * 1.6); g.lineTo(cx + ew * 1.4, cy - eh * 1.6); g.lineTo(cx - side * ew * 1.3, cy - eh * (side > 0 ? 0.05 : 0.05)); g.lineTo(cx + side * ew * 1.3, cy - eh * 0.6); }
-                else { const d = lids === 'judge' ? 0.15 : 0.35; g.rect(cx - ew * 1.4, cy - eh * 1.6, ew * 2.8, eh * (1.6 - d)); }
-                g.closePath(); g.fill();
-            }
-            g.restore();
-            // The lid line.
-            if (lids === 'scheme' || lids === 'judge' || lids === 'sleepy') {
-                g.strokeStyle = '#0c0a08'; g.lineWidth = 1.5; g.lineCap = 'round';
-                g.beginPath();
-                if (lids === 'scheme') { g.moveTo(cx - side * ew * 1.15, cy - eh * 0.05); g.lineTo(cx + side * ew * 1.05, cy - eh * 0.6); }
-                else { const d = lids === 'judge' ? 0.15 : 0.35; g.moveTo(cx - ew * 1.05, cy - eh * d); g.lineTo(cx + ew * 1.05, cy - eh * d); }
-                g.stroke();
-            }
-            // Eyeshine in the dark.
-            if (f.glow > 0.02) {
-                g.save();
-                g.globalAlpha = f.glow * 0.3;
-                g.globalCompositeOperation = 'lighter';
-                g.fillStyle = cat.eyes;
-                g.save(); g.clip(eye); g.fillRect(cx - ew * 1.2, cy - eh * 1.4, ew * 2.4, eh * 2.8); g.restore();
-                g.globalAlpha = f.glow * 0.12;
-                g.beginPath(); g.ellipse(cx, cy, ew * 1.35, eh * 1.25 + 1, 0, 0, TAU); g.fill();
-                g.restore();
-            }
+            drawEye(g, rig, f, side, side * ex, ey, ew, open);
         }
         // Nose and mouth.
         const ny = flat ? R * 0.18 : R * 0.3;
