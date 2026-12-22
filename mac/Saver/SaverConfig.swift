@@ -6,7 +6,7 @@ import Foundation
 /// storage, so the app writes the settings out as plain data (SPEC §10.21),
 /// and sign-in tokens to `saver-secrets.json` beside it (0600), merged in here.
 struct SaverConfig {
-    struct Entry { let id: String, name: String, pick: Bool }
+    struct Entry { let id: String, pick: Bool }
 
     enum Choice: Equatable {
         case same            // follow the desktop's choice, Seasonal included
@@ -39,7 +39,7 @@ struct SaverConfig {
         }
         config.catalog = (object["catalog"] as? [[String: Any]] ?? []).compactMap {
             guard let id = $0["id"] as? String else { return nil }
-            return Entry(id: id, name: $0["name"] as? String ?? id, pick: $0["pick"] as? Bool ?? false)
+            return Entry(id: id, pick: $0["pick"] as? Bool ?? false)
         }
         let saver = object["saver"] as? [String: Any] ?? [:]
         switch saver["choice"] as? String ?? "same" {
