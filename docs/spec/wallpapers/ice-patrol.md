@@ -17,7 +17,8 @@ console with swept wings. Every instrument, label and mark on it is ours.
 GPU's work: on a 2D canvas it would be `putImageData` every frame, which
 §4.8 forbids, or a few hundred flat polygons, which isn't realism. WebGL 1
 shaders (they run unchanged on a WebGL 2 context), no extensions, no
-libraries. Where there is no WebGL at all the same flight is drawn as
+libraries (what the WebGL wallpapers share is `shared/gl-renderer.js` and
+`shared/snowfield.js`). Where there is no WebGL at all the same flight is drawn as
 ridgelines on a 2D canvas (below).
 
 - **The world (`IceLogic`, pure, unit-tested).** Two tileable 512² noise
