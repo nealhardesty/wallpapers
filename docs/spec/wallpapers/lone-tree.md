@@ -10,9 +10,10 @@ cloud. A single line of footprints comes in over the slope, leads up to the
 tree and stops there. Someone decorated it; you never see who.
 
 It is photographed: the lens is focused on the tree, on the foreground, or
-breathes between them, and a tap focuses where it lands. It borrows Bokeh
-Christmas's lens (`BokehOptics`, §10.47.1) and Christmas Village's way of
-painting (§10.41): painted and lit, never flat fills.
+breathes between them, and a tap focuses where it lands. It uses Bokeh
+Christmas's lens (`BokehOptics` in `shared/bokeh-optics.js`, §10.47.1) and
+Christmas Village's way of painting (§10.41): painted and lit, never flat
+fills.
 
 #### 10.48.1 The world (`lone-logic.js`)
 
@@ -76,9 +77,8 @@ Four depth layers, each painted once per layout:
     blue underneath, with clumps hanging from the edge.
 
   Then comes moonlight from one side and the tree's light from the other.
-  A supervisor's review found the first build's firs flat dark cut-outs
-  with white stripes and hard scalloped tiers, the look the owner rejected
-  as 8-bit.
+  (Flat dark cut-outs with white stripes and hard scalloped tiers are the
+  look the owner rejected as 8-bit.)
 - **Shadows on the snow:** each fir's from the moon (thrown toward us,
   away from the moon), and those of the firs near the tree from its light
   (thrown straight away from it). They are drawn at a seventh of the size
@@ -97,8 +97,7 @@ Four depth layers, each painted once per layout:
   classic a warm white, vintage a deeper amber, ice a cold blue. It is
   multiplied over black and cut back to the plate's own alpha; multiplying
   a soft edge over nothing would brighten it to the tint, a halo round
-  every blurred shape (found on the first build: the boughs blurred into
-  orange smears).
+  every blurred shape (the boughs blurred into orange smears).
 - **Blur steps, baked.** Each layer is blurred once (and again when its
   brushwork finishes, or the aperture changes) at four steps (three on
   Low): 0, 12%, 38% and 100% of the most blur any focus from the boughs to
@@ -131,8 +130,8 @@ Four depth layers, each painted once per layout:
 - **Boughs out of focus are a veil, not a stain.** In front of the lens the
   lens looks past their needles, so as the bough defocuses its layer thins,
   down to 40% at the most blur. With the bough mostly out of frame, at the
-  tree's focus it is nearly invisible but for its lit snow and rim. A
-  review found the first build's blurred boughs read as dirt on the glass.
+  tree's focus it is nearly invisible but for its lit snow and rim. (At full
+  strength blurred boughs read as dirt on the glass.)
 - **The bulbs** are `BokehOptics` discs sized by their real circle of
   confusion over a core, with a glow sprite that fades out as they go out
   of focus, and the star's six-point flare.
@@ -149,8 +148,7 @@ Four depth layers, each painted once per layout:
     takes the lights' colour and glows; its warm part never falls below
     14% however big the disc. So the big discs are the warm ones by the
     tree.
-  - A review found the first build's many big, flat grey discs read as soap
-    bubbles.
+  - Many big, flat grey discs read as soap bubbles.
   - Wind pushes it in gusts; Android's pages pan it by its depth.
 - **Glints** (effect `glints`, Medium and up): points of snow in the pool
   flashing in turn, at the slope's blur.
@@ -188,10 +186,9 @@ Four depth layers, each painted once per layout:
     hour 15:30 to 17:15 (and 07:00 to 08:45), night otherwise. A new hour's
     look is painted in the background and faded in over 6 s.
   - Or pinned: always the blue hour, always night, or always a snowy day.
-- **Daytime.** I chose the grey snowy afternoon (option one): low contrast,
-  falling snow, a heavy haze, and the tree glowing softly (its light on the
-  snow at 30%, its bulbs at 55%). Owners who want night always can choose
-  *Always night*.
+- **Daytime** is a grey snowy afternoon: low contrast, falling snow, a heavy
+  haze, and the tree glowing softly (its light on the snow at 30%, its bulbs
+  at 55%).
 - **The lights come on at dusk.** The first time it is seen in the evening's
   blue hour each day (kept as `wp:lone-tree:lit`), the bulbs come on one by
   one from the foot of each garland to the top over 24 s, the star last.
@@ -211,19 +208,19 @@ Four depth layers, each painted once per layout:
 #### 10.48.6 Animals (`lone-animals.js`)
 
 The owner: "would be great but ONLY if we can make them seamless (and they
-would need to be realistic, this will require thought)". Two were built and
-kept, and a bear joined them later; squirrels were not.
+would need to be realistic, this will require thought)". A deer, a fox and a
+bear met the bar; squirrels did not.
 
 - **A deer and a fox.** Each is a skeleton in metres seen from the side, at
   the scene's scale: about 55 px tall on a laptop for the deer, 25 px for
   the fox.
   - The deer: a long head tapering to a dark nose, an eye, large pointed
-    ears out and up in a V with a pale inside (the first build's two
-    ellipses made a heart, a mouse's ears), and a thick neck that runs into
-    the chest and withers. The coat is darker along the back, pale on the
-    belly, with a throat patch and a pale band at the muzzle. It has a white
-    rump, and a tail that flicks up as a white flag now and then (more when
-    alert). Its knees and hocks show as joints above thin cannons.
+    ears out and up in a V with a pale inside (two ellipses make a mouse's
+    ears), and a thick neck that runs into the chest and withers. The coat
+    is darker along the back, pale on the belly, with a throat patch and a
+    pale band at the muzzle. It has a white rump, and a tail that flicks up
+    as a white flag now and then (more when alert). Its knees and hocks show
+    as joints above thin cannons.
   - The fox: black-backed ears, a white cheek and lower jaw, a paler
     muzzle, a white chest, black stockings, a darker back, and a full brush
     darkening toward its white tip.
@@ -244,7 +241,7 @@ kept, and a bear joined them later; squirrels were not.
 - **Behaviour.** A careful walk, then a stop with the stride dying away.
   Then alert: head high, ears turning to sounds. Then down to browse (the
   deer) or to sniff (the fox), nose working in the snow, head up again, and
-  on. After two or three stops it walks out.
+  on. After two or three stops (one or two for the fox) it walks out.
 - **Seamless.**
   - Each is made beyond one edge of the picture and is gone only beyond the
     other.
@@ -256,11 +253,10 @@ kept, and a bear joined them later; squirrels were not.
   - It is drawn at its own depth's blur.
   - One at a time, never two on the slope together (no pairing was
     designed); never in a thumbnail or under reduced motion.
-- **How often** (*Animals*, owner request 2026-12-03: "can we quadruple the
-  max frequency of the animals?"; `LoneAnimals.nextVisit`):
+- **How often** (*Animals*; `LoneAnimals.nextVisit`):
   - *Often*, the default: the first after 15 to 37.5 s, then one every 50 s
     to 2 minutes after the last has gone. Four times *Rarely*.
-  - *Rarely*: the old rate, the first after 1 to 2.5 minutes, then one every
+  - *Rarely*: the first after 1 to 2.5 minutes, then one every
     3.3 to 8 minutes.
   - *Off*: none.
   - Which (`pickKind`): a bear one visit in five; else a deer (62%) or a fox.
@@ -297,7 +293,6 @@ kept, and a bear joined them later; squirrels were not.
   - *Behaviour.*
     - Stops to sniff the air, nose up and working in quick bouts.
     - Snuffles the snow, nose down and moving along it.
-    - Two or three stops, then out.
     - On 40% of visits it keeps a stop for the tree. Within 1.2 m of it, it
       stops and rises on its hind legs to look at the lights for 2.6 to 4.4 s:
       the body turns up 1.2 rad about the hips, which rise as the hind legs
@@ -331,9 +326,9 @@ kept, and a bear joined them later; squirrels were not.
     Christmas Eve, touch.
   - *Animals* was an on/off toggle until 2026-12-03. The settings have no
     migrations (§4.1: a new `configVersion` drops every saved override), so
-    `configVersion` stays 1. A saved `animals: true` (never saved, as it was
-    the default) or `false` is read by `LoneAnimals.mode` as *Often* or
-    *Off*, and saved back as the new value on start.
+    `configVersion` stays 1. A saved `animals: true` or `false` is read by
+    `LoneAnimals.mode` as *Often* or *Off*, and saved back as the new value
+    on start.
 - **Keys:** R the focus (F is fullscreen), A the bokeh shape, L the lights,
   P the twinkle, N another hillside, U light it up again.
 - **Cost** (§4.8):
@@ -345,54 +340,31 @@ kept, and a bear joined them later; squirrels were not.
   - With no snow, steady lights and no visitor, it sends no frames.
   - Bench at 4× throttle on a phone: 7.6% busy on Low, 16.3% on Medium,
     22.3% on High.
-  - A visitor costs about what the deer always did. Benched on 2026-12-03
-    with a bear walking mid-view: 13.7% on Low, 23.9% on Medium, 36.9% on
-    High. With a deer: 13.7%, 22.5% and 36.6%. With none, in the same run:
-    10.4%, 16.7% and 26.1%. With *Often* one is on the slope about 40% of the time.
-- **Unit tests** (`tools/tests/lone-tree.test.mjs`, 23):
-  - colour: no pink anywhere, and the pool's colour;
-  - the camera on five screens (in frame, above the inset, its focal
-    length), and the projection's inverses;
-  - the lens: sharp at the focus, the boughs and the tree blurred in turn,
-    aperture 0 sharp; blur steps covering every focus, and the step mix;
-  - the log rack at any frame rate, and breathing;
-  - the forest: deterministic, the clearing, neighbours, the footprints'
-    line (in from the side, alternating, an even stride, stopping at the
-    tree), the bulbs on the cone with the star last;
-  - light: falloff, the light-up, patterns in range, the filament;
-  - the hours, the evening's dusk, Christmas, the moon's phase (an
-    almanac's new and full moons), and a brush stroke's run;
-  - IK keeps bone lengths and bends the right way; no sliding feet at 10,
-    30 and 120 fps; four beats and diagonal pairs; a whole visit at 10 and
-    60 fps (in from out of view, never a jump, stops, head up and down to
-    the snow, out the far side out of view, prints all the way), for all
-    three;
-  - often four times rare, at both ends of each range, rare the old rate,
-    off never, and a bear about one visit in five and the rarest;
-  - the old on/off carried over, and the defaults and panel agreeing on the
-    choice;
-  - the bear's amble (four beats, lateral pairs, smaller than the deer) and
-    its soles (flat in mid-stance, heel up first late in it);
-  - the bear's four planted feet holding still under 4 mm through a stop, a
-    stand by the tree and the walk on, at 10, 30 and 120 fps;
-  - the bear standing (head up, forepaws off the snow, flat soles, bones
-    their lengths) and coming down.
-- **Smoke** (`tools/smoke/checks/lone-tree.mjs`):
-  - a lit painting on frame one, and the brushwork finishes;
-  - the pool warmer and brighter than the snow in shadow;
-  - a tap on the bank racks the focus there and blurs the tree, and a tap on
-    the tree brings it back;
-  - R racks to the foreground (the tree's discs big) and is saved;
-    aperture 0 is all sharp;
-  - at dusk the light-up runs part way and keeps going, is remembered, and
-    the next visit that day finds the lights on;
-  - Christmas Eve, and not with it switched off;
-  - a saved `animals: false` comes through as *Off*, and is saved so;
-  - a deer, a fox and a bear are each made out of view, first seen across an
-    edge, leave prints of their own and leave the far side. The bear,
-    brought to the tree, stands and comes down. None come with animals off;
-  - density thins the snow gradually;
-  - still and steady on Low it sends no frames, and twinkling it does.
+  - With a bear walking mid-view (2026-12-03): 13.7% on Low, 23.9% on
+    Medium, 36.9% on High, against 10.4%, 16.7% and 26.1% with none in the
+    same run (a deer costs the same). With *Often* one is on the slope about
+    40% of the time.
+- **Unit tests** (`tools/tests/lone-tree.test.mjs`, 23): no pink anywhere; the
+  camera on five screens and the projection's inverses; the lens, its blur
+  steps covering every focus, the log rack at any frame rate, breathing; the
+  forest (deterministic, the clearing, the footprints' line stopping at the
+  tree, the bulbs with the star last); light, patterns, the filament; the
+  hours, dusk, Christmas, the moon's phase against an almanac; a brush
+  stroke's run. For all three animals: IK keeps bone lengths and bends the
+  right way, no sliding feet at 10, 30 and 120 fps, the order of the feet, a
+  whole visit at 10 and 60 fps (in from out of view, never a jump, out the
+  far side, prints all the way). How often and which; the old on/off carried
+  over; the bear's soles, and its planted feet holding still under 4 mm
+  through a stop, a stand and the walk on.
+- **Smoke** (`tools/smoke/checks/lone-tree.mjs`): a lit painting on frame one,
+  and the brushwork finishes; the pool warmer and brighter than the snow in
+  shadow; taps rack the focus to the bank and back to the tree; R is saved;
+  aperture 0 is all sharp; at dusk the light-up runs, is remembered, and the
+  next visit that day finds the lights on; Christmas Eve, and not with it
+  switched off; a saved `animals: false` comes through as *Off*; each animal
+  is made out of view, first seen across an edge, and leaves the far side,
+  the bear standing at the tree; density thins the snow gradually; still and
+  steady on Low it sends no frames.
 
 **Not done:** the falling snow doesn't settle; the boughs don't move in
 the wind; the slope is one depth for its blur (a fir at 60 m blurs as one at

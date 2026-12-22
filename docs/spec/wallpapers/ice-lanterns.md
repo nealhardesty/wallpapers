@@ -44,16 +44,16 @@ the ice, 5.2 m on a phone held upright).
 `IceLogic.layout` puts them down: along the bank (where the wave starts; as
 many as the bank's width allows), set down by hand rather than by rule:
 uneven gaps, some up the bank and some out on the ice's lip, big and small,
-now and then a small one beside a big one; pairs along the trail, a ring round the
-rink, two at the cabin's landing, and the rest in clusters about the open
-ice, spaced by distance and kept off the numerals' box. Whatever has no
-room comes out on the open ice. Four kinds (`kinds`): a block with a window
-cut, a dome frozen in a balloon, a tower of stacked rings, a bucket's
+now and then a small one beside a big one; pairs along the trail, a ring
+round the rink, two at the cabin's landing, and the rest in clusters about
+the open ice, spaced by distance and kept off the numerals' box. Whatever
+has no room comes out on the open ice. Four kinds (`kinds`): a block with a
+window cut, a dome frozen in a balloon, a tower of stacked rings, a bucket's
 cylinder with an icicle crown; each painted in frost, with its own light
 group, so its pool on the snow is baked once and comes and goes for free.
-Each frame adds, per lantern, the glow from within (its own silhouette,
-cut once), a halo in the frosty air, a small living flame and, with
-reflections on, a streak on the ice.
+Each frame adds, per lantern, the glow from within (its own silhouette, cut
+once), a halo in the frosty air, a small living flame and, with reflections
+on, a streak on the ice.
 
 - **The evening:** dark by day. A little after the real sunset the
   **lamplighter** (`lamplighter`) walks out from the bank with a taper
@@ -66,33 +66,34 @@ reflections on, a streak on the ice.
 
 #### 10.52.3 The skaters (`ice-cast.js`)
 
-Bodies from `IceLogic.pose`: joints in metres, two-bone IK, the push leg
-out to the side and the glide leg bent, the arm opposite the push swinging
+Bodies from `IceLogic.pose`: joints in metres, two-bone IK, the push leg out
+to the side and the glide leg bent, the arm opposite the push swinging
 forward and across; a walk with heels planted for the lamplighter and the
-sled's puller. A foot past a straight leg's reach sinks the hips instead
-of stretching the shin. Coats taper from shoulders to waist to a flared
-hem, lighter at the shoulders; limbs have a soft edge so they sit in the
-paint. Up close they are built in strokes: dabs a shade lighter and darker
-across the coat, folds falling from the waist to the hem with light on
-their ridges, a crease at the waist, light along the shoulders, a lit ridge
-down each limb, and the moon down the flank away from the lanterns (all
-tied to the joints, so nothing shimmers). Each is lit by the light plate where they stand and warmed on the
-side the nearest lantern is on; mirrored in the ice (`reflections`);
-drawn far to near with the lanterns and the bank's trees, a nearer
-lantern's silhouette masking whoever is behind it. Modes: round the rink,
-along the trail keeping right, wandering, or out to a tapped spot;
-couples hand in hand (`couples`); now and then a sled (`sled`). Their
-blades cut lines (`scratches`) into a canvas lit by the light plate, faded
-slowly so they build over an evening. How many: `skaters` × density ×
+sled's puller. A foot past a straight leg's reach sinks the hips instead of
+stretching the shin. Coats taper from shoulders to waist to a flared hem,
+lighter at the shoulders; limbs have a soft edge so they sit in the paint.
+Up close they are built in strokes: dabs a shade lighter and darker across
+the coat, folds falling from the waist to the hem with light on their
+ridges, a crease at the waist, light along the shoulders, a lit ridge down
+each limb, and the moon down the flank away from the lanterns (all tied to
+the joints, so nothing shimmers). Each is lit by the light plate where they
+stand and warmed on the side the nearest lantern is on; mirrored in the ice
+(`reflections`); drawn far to near with the lanterns and the bank's trees, a
+nearer lantern's silhouette masking whoever is behind it. Modes: round the
+rink, along the trail keeping right, wandering, or out to a tapped spot;
+couples hand in hand (`couples`); now and then a sled (`sled`). Their blades
+cut lines (`scratches`) into a canvas lit by the light plate, faded slowly
+so they build over an evening. How many: `skaters` × density ×
 `IceLogic.crowd` (some by day, the most toward midnight; New Year's Eve
 stays up).
 
 **How they move** (owner, 2026-12-08, of the first build: "a little jumpy
-and unnatural. The transitions of direction are jarring"). The cast only decides where each skater means to go and how fast; the
-move is `IceLogic.glide`, pure and unit-tested, run in steps no longer
-than 1/60 s cut from each frame's time (every frame moves them, so 120 Hz
-doesn't stutter, and 10 fps draws the same arcs). Nothing is ever set,
-only steered toward:
+and unnatural. The transitions of direction are jarring"). The cast only
+decides where each skater means to go and how fast; the move is
+`IceLogic.glide`, pure and unit-tested, run in steps no longer than 1/60 s
+cut from each frame's time (every frame moves them, so 120 Hz doesn't
+stutter, and 10 fps draws the same arcs). Nothing is ever set, only steered
+toward:
 
 - **Heading:** steering asks for a turn rate (0.8 × the heading error, at
   most 1.1 rad/s and inside a 3 m turning circle at speed); the actual
@@ -136,10 +137,10 @@ of the ice and put down where those pixels fall, so it reads upright from
 the bank; they burn for an hour and a half. `midnightWhen`: New Year's Eve
 (default), every night, or a demo every `demoMinutes`. N plays it now.
 
-A wallpaper that comes up within three minutes after midnight still sees
-the whole wave, from boot: Seasonal hands over from Bokeh Christmas's
-countdown on the minute (§4.2: `WP.NEW_YEAR` gives Ice Lanterns midnight to 01:00
-on 1 January, between Bokeh Christmas and First Light).
+A wallpaper that comes up within three minutes after midnight still sees the
+whole wave, from boot: Seasonal hands over from Bokeh Christmas's countdown
+on the minute (§4.2: `WP.NEW_YEAR` gives Ice Lanterns midnight to 01:00 on 1
+January, between Bokeh Christmas and First Light).
 
 #### 10.52.5 No pink
 
@@ -174,13 +175,13 @@ spruce where a lantern's pool meets the moonlit blue.
   turns faster than the top rate or tighter than the circle, never kinks,
   speed never jumps, pushes and glides alternate, no flip between facing left
   and right within 1.5 s; no hue comes out of `unpink` pink.
-- **Smoke** (`tools/smoke/checks/ice-lanterns.mjs`): an evening lit on frame one, skaters out, one
-  bake; the bright warm pixels candlelight with no rose among them;
-  scratches; a tap puts a lantern out and lights it again, a tap on the ice
-  sends someone; nothing saved. By day dark; at dusk the lamplighter lights
-  them one by one. New Year's Eve's hush; just after midnight the wave
-  (lanterns behind the front lit, ahead of it dim), then 2027 in candles and
-  every lantern lit. A phone held upright.
+- **Smoke** (`tools/smoke/checks/ice-lanterns.mjs`): an evening lit on frame
+  one, skaters out, one bake; the bright warm pixels candlelight with no
+  rose among them; scratches; a tap puts a lantern out and lights it again,
+  a tap on the ice sends someone; nothing saved. By day dark; at dusk the
+  lamplighter lights them one by one. New Year's Eve's hush; just after
+  midnight the wave (lanterns behind the front lit, ahead of it dim), then
+  2027 in candles and every lantern lit. A phone held upright.
 
 **Not done:** a new lantern can't be placed by tap (it would need a repaint);
 the skaters don't fall; no sound.

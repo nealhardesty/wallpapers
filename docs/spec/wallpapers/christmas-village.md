@@ -110,20 +110,19 @@ check (§10.41.5).
    - **A patch is painted, not added.** Drawn with `lighter`, overlapping
      strokes sum to white and every pool clips, however far the lamps are
      turned down.
-4. **A light step** (`Painting.step`), when the hour's colour has moved 3
-   in 255 or a group has changed. Light is kept at **half strength**, so
-   that it can pass 1:
-   `light = S × sky/2 + A × key/2 + B × sun/2` (each a fill, a `multiply`
-   and a `lighter`), then each lit group's patch **screened** on at its
-   level × the hour's exposure (screened, so that where several pools
-   meet the snow keeps some colour), then the sky itself (it is its own
-   light: gradient, afterglow, stars, moon, clouds, northern lights,
-   drawn at half strength and multiplied by `skym`), then a vignette.
-   `lit = paint × light` (`multiply`), `+ lit` (`lighter`: the doubling),
-   `+ haze colour × hz` (warmer toward the glow), then the glow sprites,
-   the bulbs and the ice. About a dozen blends, most at half size. A
-   window going on or off redoes only its patch's rectangle; the sky's
-   drift redoes only the sky, every 5 s.
+4. **A light step** (`Painting.step`), when the hour's colour has moved 3 in
+   255 or a group has changed. Light is kept at **half strength**, so that
+   it can pass 1: `light = S × sky/2 + A × key/2 + B × sun/2` (each a fill,
+   a `multiply` and a `lighter`), then each lit group's patch **screened**
+   on at its level × the hour's exposure (screened, so that where several
+   pools meet the snow keeps some colour), then the sky itself (it is its
+   own light: gradient, afterglow, stars, moon, clouds, northern lights,
+   drawn at half strength and multiplied by `skym`), then a vignette. `lit =
+   paint × light` (`multiply`), `+ lit` (`lighter`: the doubling), `+ haze
+   colour × hz` (warmer toward the glow), then the glow sprites, the bulbs
+   and the ice. About a dozen blends, most at half size. A window going on
+   or off redoes only its patch's rectangle; the sky's drift redoes only the
+   sky, every 5 s.
 5. **The ice** (effect `reflections`): the lit sky mirrored about the
    horizon, then each standing thing by the pond mirrored about its own
    foot through its silhouette, the lot run down by scaling to a seventh
@@ -528,26 +527,26 @@ Hard-won, 2026-11-20:
   four thousand. So the train behind the tree is put back once, as one
   piece, not car by car.
 
-Not built: the first village's families sawing a tree down (here they
-carry one home); an owl; a sledding hill, a mill, an inn or a town sign
-on a phone held upright (no room); the bake in a
-worker (a worker cannot be started from `file://`, which is how several
-hosts load the page, and the slices proved enough); a grey noon in heavy
-snow. The other road, painted plates from an illustrator or an image
-model relit in code, was not taken: the public-repo rule (`AGENTS.md`:
-art drawn in code, a clear licence for anything else; §7.3), megabytes of
-images where this is 390 KB of script, and a plate cannot be re-laid for
-a phone, lose its church at a switch, or decorate a little more each day.
+Not built: the first village's families sawing a tree down (here they carry
+one home); an owl; a sledding hill, a mill, an inn or a town sign on a phone
+held upright (no room); the bake in a worker (a worker cannot be started
+from `file://`, which is how several hosts load the page, and the slices
+proved enough); a grey noon in heavy snow. The other road, painted plates
+from an illustrator or an image model relit in code, was not taken: the
+public-repo rule (`AGENTS.md`: art drawn in code, a clear licence for
+anything else; §7.3), megabytes of images where this is 390 KB of script,
+and a plate cannot be re-laid for a phone, lose its church at a switch, or
+decorate a little more each day.
 
 #### 10.41.8 Four looks (`village-looks.js`, owner request, 2026-12-01)
 
-*Drawn As* (with `V` for the next) offers Humbug Lane's four (§10.45):
-**a painting** (the default), **toy bricks**, **a storybook** and **a
-picture-book**. The owner: "do not break the current painting style". Humbug Lane's pens are
-not reused: they draw a flat street shape by shape, and this is a picture
-in perspective lit by arithmetic as the hour turns. What carries over is
-the plates (§10.41.2): every look starts from the same underpainting, and
-only the step that lays the strokes is another.
+*Drawn As* (with `V` for the next) offers Humbug Lane's four (§10.45): **a
+painting** (the default), **toy bricks**, **a storybook** and **a
+picture-book**. The owner: "do not break the current painting style". Humbug
+Lane's pens are not reused: they draw a flat street shape by shape, and this
+is a picture in perspective lit by arithmetic as the hour turns. What
+carries over is the plates (§10.41.2): every look starts from the same
+underpainting, and only the step that lays the strokes is another.
 
 - **The same plates, finished another way.** The bake runs as far as its
   first lit picture (local colour, how each place stands, the light by
@@ -592,12 +591,12 @@ only the step that lays the strokes is another.
 - **The line** (storybook, picture-book) is where one thing meets another,
   on the nearer one's side: full where something stands against what is
   behind it (a step in the row of the feet, or the sky), weaker where a
-  material or a face changes, faint for a change of colour; fading with
-  the air, so the far woods are not a scribble. Two faces that both lie
-  (the hill's facets, a roof's two slopes) and a change of colour within
-  one lying surface (the sled runs) are not lines: drawn, they made
-  grooves of the hill. Only the near windows are
-  drawn round: from the hill a window is a touch of light.
+  material or a face changes, faint for a change of colour; fading with the
+  air, so the far woods are not a scribble. Two faces that both lie (the
+  hill's facets, a roof's two slopes) and a change of colour within one
+  lying surface (the sled runs) are not lines: drawn, they made grooves of
+  the hill. Only the near windows are drawn round: from the hill a window is
+  a touch of light.
 - **The cast takes the look** (`VillageCast.PENS`, `inked`): while
   someone is drawn, every shape filled is drawn round and every line laid
   over a wider one, in the look's ink. The painting has no pen.

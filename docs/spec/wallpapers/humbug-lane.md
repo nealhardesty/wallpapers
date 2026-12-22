@@ -59,9 +59,10 @@ from the pavement.
   where a cat could sit (`perches`: sills, steps, eaves, barrels) and
   what light it throws on the snow (`lights`).
   - **Shops**, 31 sorts, each with its own goods in the window and two or
-    three names, never the same twice running: baker, toys, books, sweets, poulterer (the prize bird
-    hangs in it), chandler, clocks, hatter, grocer, apothecary (coloured
-    bottles that glow), music, post office, tea rooms, pies, and those of §10.45.8.
+    three names, never the same twice running: baker, toys, books, sweets,
+    poulterer (the prize bird hangs in it), chandler, clocks, hatter,
+    grocer, apothecary (coloured bottles that glow), music, post office, tea
+    rooms, pies, and those of §10.45.8.
   - **Taverns**: bow windows of small panes, a painted sign on a bracket,
     barrels at the door, nine names.
   - **Works**: tall, arched windows, a chimney stack, and what is made
@@ -280,10 +281,9 @@ Hard-won, 2026-11-30:
   comes in from wholly outside the picture whichever way it faces; the bell
   swings by the clock, not the frame.
 
-Not built: a chimney sweep; the day, or the
-real clock, or decorations that grow through December (the owner chose a
-fixed dusk); a place in December's Seasonal rotation (§4.2: not asked
-for); sound.
+Not built: a chimney sweep; the day, or the real clock, or decorations that
+grow through December (the owner chose a fixed dusk); a place in December's
+Seasonal rotation (§4.2: not asked for); sound.
 
 **Not verified** on a real phone or GPU, or in a real browser at speed;
 the thumbnail and the screenshots are headless Chrome's. Each look was

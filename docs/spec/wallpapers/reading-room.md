@@ -56,18 +56,19 @@ busts).
 **Where we stand.** The eye 4 m up at the south end, looking level down the
 middle, the horizon at 38.5% of the height (47% on a phone held upright),
 low enough that the vault still shows: one-point perspective, the vault
-converging overhead and the floor below. The camera keeps Christmas Village's depth (`z`, 1 at the bottom of the
-picture, `zm` metres to the unit) so Plates and the bake take it unchanged;
-a point in metres is `cam.p(x, y, D)`. A narrower screen sees wider.
+converging overhead and the floor below. The camera keeps Christmas
+Village's depth (`z`, 1 at the bottom of the picture, `zm` metres to the
+unit) so Plates and the bake take it unchanged; a point in metres is
+`cam.p(x, y, D)`. A narrower screen sees wider.
 
 **The sun is a vector, and the windows are polygons.** `sunDir(date)` is
 HarvestSky's astronomy (latitude 40°, solar noon 12:15) as a direction in
 the hall's axes (x east, y up, z north, so we look north). Glass: 36
 clerestory lights, 9 skylights, the great north window and, behind us, a
-paned south wall of 35 lights (to 25.4 m) that is never seen but whose light comes in
-over our shoulder. For each pane the sun shines through, `beams(s)` sends
-its corners down along the light to the floor (clipped to the hall, the
-floor under the galleries in their shade) and across to the bookcases
+paned south wall of 35 lights (to 25.4 m) that is never seen but whose light
+comes in over our shoulder. For each pane the sun shines through, `beams(s)`
+sends its corners down along the light to the floor (clipped to the hall,
+the floor under the galleries in their shade) and across to the bookcases
 opposite (or the north wall), so the mullions are bars of shadow in every
 patch. In winter the clerestory's light lands high on the far bookcases and
 the south wall's panes swing across the floor from the left (morning) to the
@@ -91,15 +92,14 @@ hooks in `Painting.step`, both optional (Christmas Village passes neither):
 - `fx.after(T, g, l)`, over the lit picture before the bulbs: the shafts in
   the air, each the hull of its pane (or of where its light crosses 2.2 m in
   front of the eye) and of where it lands, brightest at the glass, screened
-  on.
-The sun plate and the shafts are redrawn only when the sun has moved a fifth
-of a degree; dust motes are points inside the shafts' outlines, glinting.
-At night the moon does the same, cold and faint.
+  on. The sun plate and the shafts are redrawn only when the sun has moved a
+  fifth of a degree; dust motes are points inside the shafts' outlines,
+  glinting. At night the moon does the same, cold and faint.
 
 **The cast** (`reading-cast.js`), each lit as the painting is, golden in a
 patch of sun, and put back behind whatever stands nearer:
-- Cats, each with a name (Footnote, Marginalia, Quarto, Ibid, Vellum,
-  Dewey, Colophon, Errata, Folio, Octavo, Codex, Index) and a habit
+- Cats, each with a name (Footnote, Marginalia, Quarto, Ibid, Vellum, Dewey,
+  Colophon, Errata, Folio, Octavo, Codex, Index) and a habit
   (`ReadingLogic.ROLES`): asleep in the sun, getting up and moving to the
   nearest sunny place as the patches move (`sunSpots`: inside a patch, in an
   aisle, never under a table; two cats never share one), by the fire or a
@@ -110,9 +110,9 @@ patch of sun, and put back behind whatever stands nearer:
   the lamp at night; asleep on a case of the spine between its lamps (by a
   lit lamp after dark); walking the second gallery's rail; by the fire; on
   the desk; wanderers. They go by the same routes as people (`route`, as
-  `stepToward`). Coats in three values, tabbies'
-  stripes, eyes shut or open (catching the lamplight at night). Every cat is
-  where it would be on the first frame.
+  `stepToward`). Coats in three values, tabbies' stripes, eyes shut or open
+  (catching the lamplight at night). Every cat is where it would be on the
+  first frame.
 - Readers at the tables: reading, turning pages, writing, dozing (z's, and
   waking with a start); coming in from the door behind us to their seats and
   leaving again; fewer of an evening, and a few night owls after ten; a few
@@ -122,9 +122,9 @@ patch of sun, and put back behind whatever stands nearer:
   gallery's front hides their feet and its rail is drawn again over them.
 - The librarian: behind her desk by day (it hides her below its top); at
   dusk she goes down the middle aisle with a taper on its pole and each
-  table's lamps, and the spine's, come on as she comes level with them (without
-  her they come on by themselves, the far end first); at night, rounds with
-  a lantern whose pool goes with her.
+  table's lamps, and the spine's, come on as she comes level with them
+  (without her they come on by themselves, the far end first); at night,
+  rounds with a lantern whose pool goes with her.
 - An owl on a chandelier who turns her head, hoots the hour and goes round
   under the vault at night; paper planes from the top gallery; books that
   fly home to their shelves by themselves (or, from a tap on a shelf, down

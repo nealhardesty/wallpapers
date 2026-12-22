@@ -1,34 +1,24 @@
 ### 10.31 Sky Island (`sky-island`, owner request, 2026-11-11)
 
-From the brainstorm's "The Last Floating Island" (a tiny island in an
-enormous sky, one cottage, one resident), but the owner wanted **a small
-town full of people**, in pixel art, randomised each load, with other
-small towns floating by, pets everywhere (cats above all), wildlife,
-forests, lakes, small mountains, waterfalls, and holiday and seasonal
-touches. Decisions, from the Q&A: the real clock with overrides; the
-owner's cats by name and temperament plus strays and dogs; a new island
-every load with "keep this one"; every holiday set plus the owner's own
-dates and a way to pin a season or holiday; visitors wave, birds cross, a
-balloon ferries someone over; a light touch; a big island with sky all
-round; local weather; ~20 folk with daily routines; and Seasonal gets it
-as year-round filler.
+A small pixel-art town full of people on a terraced island in an enormous
+sky, seen from above and in front, with other islands floating by. The
+owner's decisions:
 
-**The second iteration (the same day).** The first was side-on, flat, and
-too coarse (3 CSS px a pixel, a house 20 pixels tall in three colours),
-had no underside to speak of and no ground below, and its passing
-islands were scraps. The owner shared a reference picture (a 16-bit
-fantasy village on a terraced floating island, seen from above and in
-front, with a castle tower, a windmill, a red barn, cherry trees, a spring
-that falls into a pond that falls into a lake that cascades off the edge
-into a sea of cloud, banded rock trailing roots and crackling with cyan
-magic, bits of rock in orbit, and other islands in the distance) and
-asked for that, plus the far ground rolling slowly by below and small
-islands that come and orbit ours. Decisions, from the second Q&A: an
-elevated three-quarter view; a finer grid (2 CSS px a pixel) with every
-sprite redrawn bigger, outlined and shaded in four or five tones; three
-fixed tiers with random shapes; the deep banded underside with roots and
-magic; the cloud sea with distant islands; a slow bob; passing islands as
-whole islands; the ground below; the orbiters.
+- in the manner of a 16-bit role-playing game: a castle tower, a windmill, a
+  red barn, a spring that falls into a pond that falls into a lake that
+  cascades off the edge into a sea of cloud, banded rock trailing roots and
+  crackling with cyan magic. (A side-on first version with 3 CSS px pixels
+  was too coarse and flat.)
+- a new island every load, with "keep this one"; three fixed tiers with
+  random shapes;
+- the real clock, with overrides; local weather; about 20 folk with daily
+  routines;
+- the owner's cats by name and temperament, plus strays and dogs;
+- every holiday set, the owner's own dates, and a way to pin a season or
+  holiday;
+- passing islands are whole islands and wave, a balloon ferries someone
+  over, small islands come and orbit ours; the far ground rolls by below;
+- Seasonal has it as year-round filler.
 
 - **Pixels:** the canvas is the picture at its own resolution
   (`pixelSize` × round(min(width, height)/480 − 0.1): 2 on a laptop or a
@@ -216,7 +206,7 @@ whole islands; the ground below; the orbiters.
   (if `balloon`) a hot-air balloon may lift from it with a visitor (or a
   cat), land on our meadow, let them have a look round the square, the
   pier and the lookout for half a minute, and carry them home. **Orbiters**
-  (`orbiters`, every ten minutes or so): a tiny island (100 to 120 px: a
+  (`orbiters`, every 8 to 18 minutes): a tiny island (100 to 120 px: a
   tower, a cottage, a tree or two, a person or two and a cat) rises from
   below and goes round ours two or three times on an ellipse about the
   underside, behind it (drawn before it, hazed) and then in front, its folk
@@ -231,15 +221,12 @@ whole islands; the ground below; the orbiters.
   type in or share; `bob`, `ground` and `orbiters` toggles. Keys: `N`
   new, `P` pin, `V` visitor, `O` orbiter, `B` balloon, `W` weather, `S`
   season, `H` holiday (each cycling, with a toast). `configVersion` 2.
-- **Performance:** §4.8's row. Baking the statics into bands (split at the
-  streets, so whoever walks a street is in front of its houses and behind
-  the next street's) took the first version's Low tier from 50% to 17%;
-  the second's bigger scratch (the underside, the tower's headroom), the
-  cloud sea and the ground cost more per frame, so the roots are baked
-  rather than drawn pixel by pixel, Low runs at 12 fps, and frames are
-  paced on a steady timeline (the next due a frame after the last, never
-  sooner) rather than from the rAF timestamp, which over-ran. Low 21%,
-  Medium 38%.
+- **Performance:** §4.8's row. The statics are baked into bands (split at
+  the streets, so whoever walks a street is in front of its houses and
+  behind the next street's), the roots are baked rather than drawn pixel by
+  pixel, Low runs at 12 fps, and frames are paced on a steady timeline (the
+  next due a frame after the last, never sooner) rather than from the rAF
+  timestamp, which over-ran. Low 21%, Medium 38%.
 - **Tests.** Unit (`tools/tests/sky-island.test.mjs`): the seeded random, the
   seasons, Easter and Thanksgiving, every holiday's run-up and day and the
   owner's dates, the names, 240 layouts' invariants and reproducibility,
@@ -256,4 +243,3 @@ whole islands; the ground below; the orbiters.
   eggs, a party on the owner's date with the folk in the square; Low bakes
   the trees and keeps fewer folk.
 - **Seasonal:** every month's list (§4.2).
-

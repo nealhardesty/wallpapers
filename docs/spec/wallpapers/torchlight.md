@@ -155,18 +155,19 @@ name are invented, and everything is drawn in code.
   many again as *Torches*, 48 at least, close enough together that the last
   has left the hut by then) sets off at 23:44 and eases to a stop when its
   leader reaches the bottom of the year's figure, in the open bowl under the
-  summit (`L.year`), where each skier glides to a place on the strokes of the
-  new year's four digits (`yearFigure`; `assignFigure` matches them by
-  height, across in bands, nobody's place above where they stopped) and holds
-  there until two and a half minutes past midnight, once; then each rejoins
-  the track below their place (`rejoin`) and the line goes on down. It will not wait for an ordinary descent to finish: it
-  takes over. Arriving after it set off, it is already on the mountain, and
-  spelling if it is time. `Y` spells the year at any time.
+  summit (`L.year`), where each skier glides to a place on the strokes of
+  the new year's four digits (`yearFigure`; `assignFigure` matches them by
+  height, across in bands, nobody's place above where they stopped) and
+  holds there until two and a half minutes past midnight, once; then each
+  rejoins the track below their place (`rejoin`) and the line goes on down.
+  It will not wait for an ordinary descent to finish: it takes over.
+  Arriving after it set off, it is already on the mountain, and spelling if
+  it is time. `Y` spells the year at any time.
 - **Fireworks**: at midnight on New Year's Eve for a quarter of an hour,
   with a finale; after every descent too, or now and then, or never (a
-  setting); unless it is never, a tap on the night sky sends one up. Peonies, willows,
-  rings, crackle and palms; each burst lights the snow with a quarter-size
-  blit of the painting in its colour.
+  setting); unless it is never, a tap on the night sky sends one up.
+  Peonies, willows, rings, crackle and palms; each burst lights the snow
+  with a quarter-size blit of the painting in its colour.
 
 #### 10.42.3 The cats, and the rest of the company
 
