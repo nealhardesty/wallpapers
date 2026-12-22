@@ -11,10 +11,14 @@
 //                run in the stage, and may return a toast
 //   interactive  wants pointer and/or keys        motion  'slow' gets a lower fps cap
 //   network      talks to these hosts (SPEC §1), or 'user': the one server the
-//                user types (Jellyfin), never a fixed host      cost    hint for mobile defaults
+//                user types (Jellyfin), never a fixed host
+//   cost         a hint of how heavy it is by design; no code reads it (costs.js is measured)
+//   effects      [name, lowest tier that keeps it], most expensive first (SPEC §4.8)
+//   settingsScripts  data its settings.js is built from, loaded before it
 //   offline      a network wallpaper that still draws its own scene without
 //                the network: it gets a thumbnail, previews and the pixel checks
-//   needs        host capabilities it asks for: 'location' (SPEC §10.1)
+//   needs        host capabilities it asks for: 'location' (SPEC §10.1),
+//                with locationOptional when it also works without one
 //   media        plays a <video>: its stage may autoplay with sound (SPEC §10.21)
 //   secrets      host.storage keys never exported or imported (a sign-in token)
 //   disabled     why it can't be shown yet        pseudo  not a real wallpaper

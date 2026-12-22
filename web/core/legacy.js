@@ -1,4 +1,4 @@
-// Moving settings over from the old homepage (SPEC §7.3). The homepage kept
+// Moving settings over from the old homepage (SPEC Appendix B). The homepage kept
 // each wallpaper's whole config under its own key (fishtankConfig, …) and
 // saved all of it on Apply, homepage defaults included. So an import keeps
 // only what differs from the homepage's own defaults (what someone actually

@@ -10,7 +10,7 @@
 // Shows libraries with internet metadata off (the titles are made up, and
 // shouldn't be looked up), a "Wallpaper Mix" playlist, and one favourite.
 // It listens on localhost only; JELLYFIN_HOST=0.0.0.0 puts it on your
-// network, for a phone (README, "Trying it on a phone").
+// network, for a phone (README, "Jellyfin without a server").
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
