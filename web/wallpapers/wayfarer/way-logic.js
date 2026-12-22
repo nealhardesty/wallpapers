@@ -1269,6 +1269,109 @@ const WayLogic = (() => {
         const t = g.tree, a = g.v * TAU;
         return { x: g.x + Math.sin(a) * t.r, z: g.z + Math.cos(a) * t.r, alt: u * t.h, pitch: Math.PI / 2, yaw: a + Math.PI, len: t.h };
     }
+    // What each act of a wild animal is, one step of it. near: how far off the traveller is; ease and go: wildLife's own.
+    // Up the trunk (or out along the bough), a look about, and down again to forage at the foot of it.
+    function wildClimb(a, dt, w, ctx, near, ease) {
+        const K = a.K, g = a.g, random = ctx.random;
+        const p0 = wildPath(g, a.u);
+        // (Somebody coming while it is down at the foot: up the trunk, quick, and a scold from a safe height.)
+        if (a.state !== 'up' && a.u < 0.35 && near < 9) { a.state = 'up'; a.top = 0.7 + 0.3 * random(); a.bolt = 2.6; }
+        if (a.state === 'idle') { a.moving = ease(a.moving, 0, 0.2); a.rest = ease(a.rest, 1, 0.3); if (a.timer < 0) { a.state = a.u < 0.5 ? 'up' : 'down'; a.top = 0.55 + 0.45 * random(); } }
+        else { a.rest = ease(a.rest, 0, 0.15); const pace = K.pace * (a.bolt || 1); a.u = clamp(a.u + (a.state === 'up' ? 1 : -1) * pace * dt / p0.len, 0, 1); a.gait += pace * dt; a.moving = 1; if (a.state === 'up' ? a.u >= a.top : a.u <= 0) { a.state = 'idle'; a.timer = (a.u > 0 ? 2 + 4 * (a.bolt ? 1 : 0) : 4) + 5 * random(); a.bolt = 0; } }
+        const p = wildPath(g, a.u), up = a.state === 'down' ? -1 : 1, onTrunk = a.u > 0.02;
+        a.x = p.x; a.z = p.z; a.alt = p.alt; a.y = g.y;
+        a.pitch = ease(a.pitch, onTrunk ? p.pitch * up : 0, 0.12);
+        a.yaw = turnTo(a.yaw, onTrunk ? p.yaw + (up < 0 && g.bough ? Math.PI : 0) : p.yaw + Math.PI, dt * 8, 6 * dt);
+    }
+    // Round and about on the water, the young in a line behind.
+    function wildSwim(a, dt, w, ctx) {
+        const K = a.K;
+        a.turn += dt * 0.2 * (a.v < 0.5 ? 1 : -1);
+        const wide = 2.5 + 3 * a.v, x = a.hx + Math.sin(a.turn) * wide, z = a.hz + Math.cos(a.turn * 0.7) * wide * 0.7;
+        const moved = Math.hypot(x - a.x, z - a.z);
+        if (moved > 1e-4) a.yaw = turnTo(a.yaw, Math.atan2(x - a.x, z - a.z), dt * 4, 3 * dt);
+        a.x = x; a.z = z; a.moving = 0.4; a.gait += moved;
+        a.alt = K.rig === 'otter' ? -0.1 - 0.12 * Math.max(0, Math.sin(ctx.t * 0.5 + a.v * 9)) : 0;
+    }
+    // A fish: out of the water in an arc, now and then, and gone again.
+    function wildJump(a, dt, w, ctx) {
+        const random = ctx.random;
+        if (a.leap > 0) { a.leap -= dt; const u = 1 - Math.max(0, a.leap) / 0.9; a.x = a.jx + Math.sin(a.yaw) * u * 1.3; a.z = a.jz + Math.cos(a.yaw) * u * 1.3; a.alt = Math.sin(Math.PI * u) * 0.65 - 0.12; a.pitch = Math.cos(Math.PI * u) * 1.1; a.hidden = a.leap <= 0; if (a.hidden) a.timer = 4 + 9 * random(); }
+        else if (a.timer < 0) { a.leap = 0.9; a.yaw = random() * TAU; a.jx = a.hx + (random() - 0.5) * 4; a.jz = a.hz + (random() - 0.5) * 4; a.hidden = false; }
+        else a.hidden = true;
+    }
+    // A frog on the bank facing the water, throat going; somebody near, and it is in with a hop and gone a while.
+    function wildPlop(a, dt, w, ctx, near, ease) {
+        const random = ctx.random;
+        if (a.wet === undefined) {
+            let best = Infinity;
+            for (let k = 0; k < 8; k++) { const turn = k * TAU / 8, dry = w.ground(a.hx + Math.sin(turn), a.hz + Math.cos(turn)) - w.water(a.hx + Math.sin(turn), a.hz + Math.cos(turn)); if (dry < best) { best = dry; a.wet = turn; } }
+            // (The others of the party sit along the bank, not on top of the first.)
+            const along = a.wet + Math.PI / 2, off = (a.i % 2 ? 1 : -1) * Math.ceil(a.i / 2) * 0.7;
+            a.hx += Math.sin(along) * off; a.hz += Math.cos(along) * off; a.x = a.hx; a.z = a.hz; a.yaw = a.wet + 0.4 * (a.v - 0.5);
+        }
+        if (a.leap > 0) {
+            a.leap -= dt;
+            const u = 1 - Math.max(0, a.leap) / 0.55;
+            a.x = a.hx + Math.sin(a.wet) * u * 1.0; a.z = a.hz + Math.cos(a.wet) * u * 1.0; a.alt = Math.sin(Math.PI * u) * 0.28 - 0.1 * u; a.gait += 1.6 * dt; a.moving = 1; a.rest = 0;
+            if (a.leap <= 0) { a.hidden = true; a.timer = 6 + 9 * random(); }
+        } else if (a.hidden) {
+            if (a.timer < 0 && near > 14) { a.hidden = false; a.x = a.hx; a.z = a.hz; a.alt = 0; a.yaw = a.wet + 0.4 * (random() - 0.5); }
+        } else {
+            a.moving = ease(a.moving, 0, 0.15); a.rest = 1; a.alt = 0;
+            if (near < 8) { a.leap = 0.55 + 0.25 * a.v; a.yaw = a.wet; }
+        }
+        a.y = Math.max(w.ground(a.x, a.z), w.water(a.x, a.z) - 0.02);
+    }
+    // A crab goes sideways along the water's edge, and stops, and goes back.
+    function wildScuttle(a, dt, w, ctx) {
+        const g = a.g;
+        const along = 1.4 * Math.sin(ctx.t * 0.35 + a.v * 40 + a.i * 2) + 0.5 * Math.sin(ctx.t * 0.9 + a.i), z = a.hz + along, x = a.hx + 0.3 * Math.sin(a.i * 3 + a.v * 9);
+        a.moving = Math.min(1, Math.abs(z - a.z) / Math.max(dt, 1e-3) * 2); a.gait += Math.abs(z - a.z);
+        a.x = x; a.z = z; a.yaw = w.heading(a.z) + (g.d > 0 ? 1 : -1) * Math.PI / 2; a.y = Math.max(w.ground(x, z), w.water(x, z) - 0.03);
+    }
+    // A bear in the shallows, head down over the water; now and then a lunge at something.
+    function wildFish(a, dt, w, ctx, near, ease) {
+        const g = a.g;
+        const lunge = (ctx.t * 0.11 + a.v) % 1 < 0.06;
+        a.down = ease(a.down, lunge ? 0.3 : 1, lunge ? 0.1 : 0.6); a.alarm = lunge ? 1 : 0; a.moving = 0; a.rest = 0;
+        a.yaw = turnTo(a.yaw, w.heading(a.z) + (g.d > 0 ? 1 : -1) * Math.PI / 2 + 0.3 * Math.sin(ctx.t * 0.1 + a.v * 9), dt, 0.8 * dt);
+        a.y = Math.max(w.ground(a.x, a.z), w.water(a.x, a.z) - 0.25);
+    }
+    // A kestrel hangs on the wind and moves on; an eagle goes round on a thermal, high up.
+    function wildGlide(a, dt, w, ctx, near, ease) {
+        const g = a.g, act = a.K.act;
+        const soar = act === 'soar', wide = soar ? 38 : 9, hang = !soar && (ctx.t * 0.07 + a.v) % 1 < 0.4;
+        if (!hang) a.turn += dt * (soar ? 0.12 : 0.3);
+        const x = g.x + Math.sin(a.turn) * wide, z = g.z + Math.cos(a.turn) * wide;
+        a.yaw = turnTo(a.yaw, hang ? a.yaw : a.turn + Math.PI / 2, dt * 3, 2 * dt);
+        a.x = x; a.z = z; a.y = g.y; a.alt = ease(a.alt || (soar ? 40 : 13), soar ? 42 + 4 * Math.sin(ctx.t / 17 + a.v * 6) : 13 + Math.sin(ctx.t / 5), 2);
+        a.wing = 1; a.bank = soar ? 0.4 : 0; a.gait += dt * (hang ? 3.2 : soar ? 0.3 : 1.2);
+    }
+    // In a tree: an owl dozes by day and goes round on silent wings by night; a woodpecker works at the trunk.
+    function wildRoost(a, dt, w, ctx, near, ease) {
+        const g = a.g, act = a.K.act;
+        const p = wildPath(g, act === 'peck' ? 0.5 : 0.72), abroad = act === 'perch' && ctx.night > 0.6 && (ctx.t * 0.035 + a.v) % 1 < 0.45;
+        a.fly = ease(a.fly || 0, abroad ? 1 : 0, 0.8);
+        if (a.fly > 0.02) a.turn += dt * 0.5;
+        const wide = 10 * a.fly, cx = p.x - Math.sin(a.perch ?? (a.perch = a.turn)) * wide, cz = p.z - Math.cos(a.perch) * wide;
+        if (a.fly < 0.02) a.perch = a.turn;
+        const x = cx + Math.sin(a.turn) * wide, z = cz + Math.cos(a.turn) * wide;
+        a.yaw = turnTo(a.yaw, a.fly > 0.3 ? a.turn + Math.PI / 2 : act === 'peck' ? Math.atan2(g.x - p.x, g.z - p.z) : p.yaw + 0.6 * Math.sin(ctx.t * 0.3 + a.v * 9), dt * 3, 3 * dt);
+        a.x = x; a.z = z; a.y = g.y; a.alt = p.alt + 1.5 * a.fly + (act === 'peck' && (ctx.t * 0.4 + a.v) % 1 < 0.3 ? 0.012 * Math.sin(ctx.t * 40) : 0);
+        a.wing = a.fly > 0.1 ? 1 : 0; a.rest = 0; a.gait += dt * (a.wing ? 1 : 0); a.bank = 0.3 * a.fly;
+    }
+    // The young keep behind the first of the party, in a line.
+    function wildFollow(a, dt, w, ctx, near, ease, go) {
+        const K = a.K;
+        const lead = ctx.party[0], back = 0.55 + 0.4 * (a.i - 1), tx = lead.x - Math.sin(lead.yaw) * back, tz = lead.z - Math.cos(lead.yaw) * back, left = Math.hypot(tx - a.x, tz - a.z);
+        if (K.where === 'water') { a.x = ease(a.x, tx, 0.5); a.z = ease(a.z, tz, 0.5); a.yaw = turnTo(a.yaw, lead.yaw + 0.3 * Math.sin(ctx.t * 2 + a.i), dt * 4, 4 * dt); a.moving = 0.4; return; }
+        if (left > 0.25) go(tx, tz, Math.min(K.pace + left * 1.5, 9), 5 * dt); else a.moving = ease(a.moving, 0, 0.2);
+        a.down = ease(a.down, left > 0.25 ? 0 : 1, 0.4);
+        a.y = w.surface(a.x, a.z);
+    }
+    // Those who do one thing, each in its own way. (The rest walk about, and flee or fly from whoever comes close.)
+    const WILD_ACTS = { climb: wildClimb, swim: wildSwim, jump: wildJump, plop: wildPlop, scuttle: wildScuttle, fish: wildFish, hover: wildGlide, soar: wildGlide, perch: wildRoost, peck: wildRoost, follow: wildFollow };
     // One step of one wild animal's small life. ctx: { t, night (0 to 1), me: { x, z } (the traveller), random, party
     // (the others of its party) }. Those on the ground walk the way they face, turn no faster than their size allows,
     // and never come nearer the road than their kind keeps (so never onto it).
@@ -1296,106 +1399,8 @@ const WayLogic = (() => {
         a.alert = ease(a.alert, near < (K.shy || 8) + 12 ? 1 : 0, 0.5);
         a.timer -= dt;
         if (K.swarm) return a;
-        if (act === 'climb') {
-            // Up the trunk (or out along the bough), a look about, and down again to forage at the foot of it.
-            const p0 = wildPath(g, a.u);
-            // (Somebody coming while it is down at the foot: up the trunk, quick, and a scold from a safe height.)
-            if (a.state !== 'up' && a.u < 0.35 && near < 9) { a.state = 'up'; a.top = 0.7 + 0.3 * random(); a.bolt = 2.6; }
-            if (a.state === 'idle') { a.moving = ease(a.moving, 0, 0.2); a.rest = ease(a.rest, 1, 0.3); if (a.timer < 0) { a.state = a.u < 0.5 ? 'up' : 'down'; a.top = 0.55 + 0.45 * random(); } }
-            else { a.rest = ease(a.rest, 0, 0.15); const pace = K.pace * (a.bolt || 1); a.u = clamp(a.u + (a.state === 'up' ? 1 : -1) * pace * dt / p0.len, 0, 1); a.gait += pace * dt; a.moving = 1; if (a.state === 'up' ? a.u >= a.top : a.u <= 0) { a.state = 'idle'; a.timer = (a.u > 0 ? 2 + 4 * (a.bolt ? 1 : 0) : 4) + 5 * random(); a.bolt = 0; } }
-            const p = wildPath(g, a.u), up = a.state === 'down' ? -1 : 1, onTrunk = a.u > 0.02;
-            a.x = p.x; a.z = p.z; a.alt = p.alt; a.y = g.y;
-            a.pitch = ease(a.pitch, onTrunk ? p.pitch * up : 0, 0.12);
-            a.yaw = turnTo(a.yaw, onTrunk ? p.yaw + (up < 0 && g.bough ? Math.PI : 0) : p.yaw + Math.PI, dt * 8, 6 * dt);
-            return a;
-        }
-        if (act === 'swim') {
-            // Round and about on the water, the young in a line behind.
-            a.turn += dt * 0.2 * (a.v < 0.5 ? 1 : -1);
-            const wide = 2.5 + 3 * a.v, x = a.hx + Math.sin(a.turn) * wide, z = a.hz + Math.cos(a.turn * 0.7) * wide * 0.7;
-            const moved = Math.hypot(x - a.x, z - a.z);
-            if (moved > 1e-4) a.yaw = turnTo(a.yaw, Math.atan2(x - a.x, z - a.z), dt * 4, 3 * dt);
-            a.x = x; a.z = z; a.moving = 0.4; a.gait += moved;
-            a.alt = K.rig === 'otter' ? -0.1 - 0.12 * Math.max(0, Math.sin(ctx.t * 0.5 + a.v * 9)) : 0;
-            return a;
-        }
-        if (act === 'jump') {
-            // A fish: out of the water in an arc, now and then, and gone again.
-            if (a.leap > 0) { a.leap -= dt; const u = 1 - Math.max(0, a.leap) / 0.9; a.x = a.jx + Math.sin(a.yaw) * u * 1.3; a.z = a.jz + Math.cos(a.yaw) * u * 1.3; a.alt = Math.sin(Math.PI * u) * 0.65 - 0.12; a.pitch = Math.cos(Math.PI * u) * 1.1; a.hidden = a.leap <= 0; if (a.hidden) a.timer = 4 + 9 * random(); }
-            else if (a.timer < 0) { a.leap = 0.9; a.yaw = random() * TAU; a.jx = a.hx + (random() - 0.5) * 4; a.jz = a.hz + (random() - 0.5) * 4; a.hidden = false; }
-            else a.hidden = true;
-            return a;
-        }
-        if (act === 'plop') {
-            // A frog on the bank facing the water, throat going; somebody near, and it is in with a hop and gone a while.
-            if (a.wet === undefined) {
-                let best = Infinity;
-                for (let k = 0; k < 8; k++) { const turn = k * TAU / 8, dry = w.ground(a.hx + Math.sin(turn), a.hz + Math.cos(turn)) - w.water(a.hx + Math.sin(turn), a.hz + Math.cos(turn)); if (dry < best) { best = dry; a.wet = turn; } }
-                // (The others of the party sit along the bank, not on top of the first.)
-                const along = a.wet + Math.PI / 2, off = (a.i % 2 ? 1 : -1) * Math.ceil(a.i / 2) * 0.7;
-                a.hx += Math.sin(along) * off; a.hz += Math.cos(along) * off; a.x = a.hx; a.z = a.hz; a.yaw = a.wet + 0.4 * (a.v - 0.5);
-            }
-            if (a.leap > 0) {
-                a.leap -= dt;
-                const u = 1 - Math.max(0, a.leap) / 0.55;
-                a.x = a.hx + Math.sin(a.wet) * u * 1.0; a.z = a.hz + Math.cos(a.wet) * u * 1.0; a.alt = Math.sin(Math.PI * u) * 0.28 - 0.1 * u; a.gait += 1.6 * dt; a.moving = 1; a.rest = 0;
-                if (a.leap <= 0) { a.hidden = true; a.timer = 6 + 9 * random(); }
-            } else if (a.hidden) {
-                if (a.timer < 0 && near > 14) { a.hidden = false; a.x = a.hx; a.z = a.hz; a.alt = 0; a.yaw = a.wet + 0.4 * (random() - 0.5); }
-            } else {
-                a.moving = ease(a.moving, 0, 0.15); a.rest = 1; a.alt = 0;
-                if (near < 8) { a.leap = 0.55 + 0.25 * a.v; a.yaw = a.wet; }
-            }
-            a.y = Math.max(w.ground(a.x, a.z), w.water(a.x, a.z) - 0.02);
-            return a;
-        }
-        if (act === 'scuttle') {
-            // A crab goes sideways along the water's edge, and stops, and goes back.
-            const along = 1.4 * Math.sin(ctx.t * 0.35 + a.v * 40 + a.i * 2) + 0.5 * Math.sin(ctx.t * 0.9 + a.i), z = a.hz + along, x = a.hx + 0.3 * Math.sin(a.i * 3 + a.v * 9);
-            a.moving = Math.min(1, Math.abs(z - a.z) / Math.max(dt, 1e-3) * 2); a.gait += Math.abs(z - a.z);
-            a.x = x; a.z = z; a.yaw = w.heading(a.z) + (g.d > 0 ? 1 : -1) * Math.PI / 2; a.y = Math.max(w.ground(x, z), w.water(x, z) - 0.03);
-            return a;
-        }
-        if (act === 'fish') {
-            // A bear in the shallows, head down over the water; now and then a lunge at something.
-            const lunge = (ctx.t * 0.11 + a.v) % 1 < 0.06;
-            a.down = ease(a.down, lunge ? 0.3 : 1, lunge ? 0.1 : 0.6); a.alarm = lunge ? 1 : 0; a.moving = 0; a.rest = 0;
-            a.yaw = turnTo(a.yaw, w.heading(a.z) + (g.d > 0 ? 1 : -1) * Math.PI / 2 + 0.3 * Math.sin(ctx.t * 0.1 + a.v * 9), dt, 0.8 * dt);
-            a.y = Math.max(w.ground(a.x, a.z), w.water(a.x, a.z) - 0.25);
-            return a;
-        }
-        if (act === 'hover' || act === 'soar') {
-            // A kestrel hangs on the wind and moves on; an eagle goes round on a thermal, high up.
-            const soar = act === 'soar', wide = soar ? 38 : 9, hang = !soar && (ctx.t * 0.07 + a.v) % 1 < 0.4;
-            if (!hang) a.turn += dt * (soar ? 0.12 : 0.3);
-            const x = g.x + Math.sin(a.turn) * wide, z = g.z + Math.cos(a.turn) * wide;
-            a.yaw = turnTo(a.yaw, hang ? a.yaw : a.turn + Math.PI / 2, dt * 3, 2 * dt);
-            a.x = x; a.z = z; a.y = g.y; a.alt = ease(a.alt || (soar ? 40 : 13), soar ? 42 + 4 * Math.sin(ctx.t / 17 + a.v * 6) : 13 + Math.sin(ctx.t / 5), 2);
-            a.wing = 1; a.bank = soar ? 0.4 : 0; a.gait += dt * (hang ? 3.2 : soar ? 0.3 : 1.2);
-            return a;
-        }
-        if (act === 'perch' || act === 'peck') {
-            // In a tree: an owl dozes by day and goes round on silent wings by night; a woodpecker works at the trunk.
-            const p = wildPath(g, act === 'peck' ? 0.5 : 0.72), abroad = act === 'perch' && ctx.night > 0.6 && (ctx.t * 0.035 + a.v) % 1 < 0.45;
-            a.fly = ease(a.fly || 0, abroad ? 1 : 0, 0.8);
-            if (a.fly > 0.02) a.turn += dt * 0.5;
-            const wide = 10 * a.fly, cx = p.x - Math.sin(a.perch ?? (a.perch = a.turn)) * wide, cz = p.z - Math.cos(a.perch) * wide;
-            if (a.fly < 0.02) a.perch = a.turn;
-            const x = cx + Math.sin(a.turn) * wide, z = cz + Math.cos(a.turn) * wide;
-            a.yaw = turnTo(a.yaw, a.fly > 0.3 ? a.turn + Math.PI / 2 : act === 'peck' ? Math.atan2(g.x - p.x, g.z - p.z) : p.yaw + 0.6 * Math.sin(ctx.t * 0.3 + a.v * 9), dt * 3, 3 * dt);
-            a.x = x; a.z = z; a.y = g.y; a.alt = p.alt + 1.5 * a.fly + (act === 'peck' && (ctx.t * 0.4 + a.v) % 1 < 0.3 ? 0.012 * Math.sin(ctx.t * 40) : 0);
-            a.wing = a.fly > 0.1 ? 1 : 0; a.rest = 0; a.gait += dt * (a.wing ? 1 : 0); a.bank = 0.3 * a.fly;
-            return a;
-        }
-        if (act === 'follow') {
-            // The young keep behind the first of the party, in a line.
-            const lead = ctx.party[0], back = 0.55 + 0.4 * (a.i - 1), tx = lead.x - Math.sin(lead.yaw) * back, tz = lead.z - Math.cos(lead.yaw) * back, left = Math.hypot(tx - a.x, tz - a.z);
-            if (K.where === 'water') { a.x = ease(a.x, tx, 0.5); a.z = ease(a.z, tz, 0.5); a.yaw = turnTo(a.yaw, lead.yaw + 0.3 * Math.sin(ctx.t * 2 + a.i), dt * 4, 4 * dt); a.moving = 0.4; return a; }
-            if (left > 0.25) go(tx, tz, Math.min(K.pace + left * 1.5, 9), 5 * dt); else a.moving = ease(a.moving, 0, 0.2);
-            a.down = ease(a.down, left > 0.25 ? 0 : 1, 0.4);
-            a.y = w.surface(a.x, a.z);
-            return a;
-        }
+        const own = WILD_ACTS[act];
+        if (own) { own(a, dt, w, ctx, near, ease, go); return a; }
         // On the wing for a while (a heron put up from the shallows, a pheasant from the grass), and down again further off.
         if (a.state === 'fly') {
             a.wing = 1; a.rest = 0; a.down = 0; a.moving = 0; a.gait += dt * 1.6;
