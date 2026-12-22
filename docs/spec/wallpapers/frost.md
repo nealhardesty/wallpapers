@@ -34,24 +34,25 @@ soft discs of its lights.
   round clear patch, fogged for a few seconds). Both grow back.
 - **The room** (`frost-art.js`): painted sharp at a quarter size and blurred
   up: warm walls, a lamp, the fire's glow off to one side, a sofa's back,
-  the tree in tiers. The tree (configVersion 2, 2026-11-11): `treeStyle`
-  a fir, a Charlie Brown tree (a bent sapling in lighter brown so it shows
-  through the blur, five drooping branches with a few dabs of needles, a
-  blanket round its foot, one big red disc for its ball and three bulbs,
-  the lot of it) or none; `treeSize` and `treeWidth` scale it;
-  `lightCount` (0–200) sets its bulbs before the screen's size scales them. Its lights wind round it in a spiral, the nearer ones
-  bigger; each a bokeh disc, brighter at its rim, twinkling slowly
-  (`twinkle`), with a star and a few far lamps. Warm, coloured, icy blue or
-  candlelight; the tree left, middle or right; `blur` sizes the discs.
+  the tree in tiers. `treeStyle` is a fir, a Charlie Brown tree (a bent
+  sapling in lighter brown so it shows through the blur, five drooping
+  branches with a few dabs of needles, a blanket round its foot, one big red
+  disc for its ball and three bulbs, the lot of it) or none; `treeSize` and
+  `treeWidth` scale it; `lightCount` (0–200) sets its bulbs before the
+  screen's size scales them. Its lights wind round it in a spiral, the
+  nearer ones bigger; each a bokeh disc, brighter at its rim, twinkling
+  slowly (`twinkle`), with a star and a few far lamps. Warm, coloured, icy
+  blue or candlelight; the tree left, middle or right; `blur` sizes the
+  discs.
 - **The window:** one, two, four or six panes (turned for portrait), the
   frame white, wood, green or red, moonlit, its bevels catching the room's
-  light; snow drifted on the sill and on each glazing bar, glittering.
-  Frame width (0–3×, the outer frame and sill together) and glazing bars
-  (0–3×) scale independently; at 0 the glass runs to the screen's edges
-  and the drifts go with what they sat on. Bevels are clipped to the wood,
-  so they never spill onto the glass.
-  Snow falls outside (`snow`), a few big soft flakes close by, and now and
-  then a flake sticks to the glass as a six-armed crystal and fades.
+  light; snow drifted on the sill and on each glazing bar, glittering. Frame
+  width (0–3×, the outer frame and sill together) and glazing bars (0–3×)
+  scale independently; at 0 the glass runs to the screen's edges and the
+  drifts go with what they sat on. Bevels are clipped to the wood, so they
+  never spill onto the glass. Snow falls outside (`snow`), a few big soft
+  flakes close by, and now and then a flake sticks to the glass as a
+  six-armed crystal and fades.
 - **Cost:** see §4.8. Bench (phone, 4× throttle): 8.3% Low, 16.7% Medium;
   a thaw or a doodle about 17–27% on Medium. Smoke: frost on frame one and
   growing; ten frames a second at most with no snow; D draws and the glass

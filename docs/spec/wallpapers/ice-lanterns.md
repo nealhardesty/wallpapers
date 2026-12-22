@@ -44,56 +44,56 @@ the ice, 5.2 m on a phone held upright).
 `IceLogic.layout` puts them down: along the bank (where the wave starts; as
 many as the bank's width allows), set down by hand rather than by rule:
 uneven gaps, some up the bank and some out on the ice's lip, big and small,
-now and then a small one beside a big one; pairs along the trail, a ring round the
-rink, two at the cabin's landing, and the rest in clusters about the open
-ice, spaced by distance and kept off the numerals' box. Whatever has no
-room comes out on the open ice. Four kinds (`kinds`): a block with a window
-cut, a dome frozen in a balloon, a tower of stacked rings, a bucket's
+now and then a small one beside a big one; pairs along the trail, a ring
+round the rink, two at the cabin's landing, and the rest in clusters about
+the open ice, spaced by distance and kept off the numerals' box. Whatever
+has no room comes out on the open ice. Four kinds (`kinds`): a block with a
+window cut, a dome frozen in a balloon, a tower of stacked rings, a bucket's
 cylinder with an icicle crown; each painted in frost, with its own light
 group, so its pool on the snow is baked once and comes and goes for free.
-Each frame adds, per lantern, the glow from within (its own silhouette,
-cut once), a halo in the frosty air, a small living flame and, with
-reflections on, a streak on the ice.
+Each frame adds, per lantern, the glow from within (its own silhouette, cut
+once), a halo in the frosty air, a small living flame and, with reflections
+on, a streak on the ice.
 
 - **The evening:** dark by day. A little after the real sunset the
   **lamplighter** (`lamplighter`) walks out from the bank with a taper
   (a greedy round, bank first, at walking pace) and stoops to each in
   turn; it comes up with a flare. They burn down one by one between about
-  half past eleven and one (`burn: late`; New Year's Eve, after two), or
-  all night (`dawn`).
+  half past eleven and one (`burn: late`; on New Year's Eve between about
+  twenty-five past one and half past two), or all night (`dawn`).
 - **Taps:** a lantern lights or goes out (a puff of smoke); open ice sends
   a skater out to it; a skater spins. Taps go through `host.gestures`.
 
 #### 10.52.3 The skaters (`ice-cast.js`)
 
-Bodies from `IceLogic.pose`: joints in metres, two-bone IK, the push leg
-out to the side and the glide leg bent, the arm opposite the push swinging
+Bodies from `IceLogic.pose`: joints in metres, two-bone IK, the push leg out
+to the side and the glide leg bent, the arm opposite the push swinging
 forward and across; a walk with heels planted for the lamplighter and the
-sled's puller. A foot past a straight leg's reach sinks the hips instead
-of stretching the shin. Coats taper from shoulders to waist to a flared
-hem, lighter at the shoulders; limbs have a soft edge so they sit in the
-paint. Up close they are built in strokes: dabs a shade lighter and darker
-across the coat, folds falling from the waist to the hem with light on
-their ridges, a crease at the waist, light along the shoulders, a lit ridge
-down each limb, and the moon down the flank away from the lanterns (all
-tied to the joints, so nothing shimmers). Each is lit by the light plate where they stand and warmed on the
-side the nearest lantern is on; mirrored in the ice (`reflections`);
-drawn far to near with the lanterns and the bank's trees, a nearer
-lantern's silhouette masking whoever is behind it. Modes: round the rink,
-along the trail keeping right, wandering, or out to a tapped spot;
-couples hand in hand (`couples`); now and then a sled (`sled`). Their
-blades cut lines (`scratches`) into a canvas lit by the light plate, faded
-slowly so they build over an evening. How many: `skaters` × density ×
+sled's puller. A foot past a straight leg's reach sinks the hips instead of
+stretching the shin. Coats taper from shoulders to waist to a flared hem,
+lighter at the shoulders; limbs have a soft edge so they sit in the paint.
+Up close they are built in strokes: dabs a shade lighter and darker across
+the coat, folds falling from the waist to the hem with light on their
+ridges, a crease at the waist, light along the shoulders, a lit ridge down
+each limb, and the moon down the flank away from the lanterns (all tied to
+the joints, so nothing shimmers). Each is lit by the light plate where they
+stand and warmed on the side the nearest lantern is on; mirrored in the ice
+(`reflections`); drawn far to near with the lanterns and the bank's trees, a
+nearer lantern's silhouette masking whoever is behind it. Modes: round the
+rink, along the trail keeping right, wandering, or out to a tapped spot;
+couples hand in hand (`couples`); now and then a sled (`sled`). Their blades
+cut lines (`scratches`) into a canvas lit by the light plate, faded slowly
+so they build over an evening. How many: `skaters` × density ×
 `IceLogic.crowd` (some by day, the most toward midnight; New Year's Eve
 stays up).
 
-**How they move** (owner, 2026-12-08: "ice skating on Ice Lanterns is a
-little jumpy and unnatural. The transitions of direction are jarring").
-The cast only decides where each skater means to go and how fast; the
-move is `IceLogic.glide`, pure and unit-tested, run in steps no longer
-than 1/60 s cut from each frame's time (every frame moves them, so 120 Hz
-doesn't stutter, and 10 fps draws the same arcs). Nothing is ever set,
-only steered toward:
+**How they move** (owner, 2026-12-08, of the first build: "a little jumpy
+and unnatural. The transitions of direction are jarring"). The cast only
+decides where each skater means to go and how fast; the move is
+`IceLogic.glide`, pure and unit-tested, run in steps no longer than 1/60 s
+cut from each frame's time (every frame moves them, so 120 Hz doesn't
+stutter, and 10 fps draws the same arcs). Nothing is ever set, only steered
+toward:
 
 - **Heading:** steering asks for a turn rate (0.8 × the heading error, at
   most 1.1 rad/s and inside a 3 m turning circle at speed); the actual
@@ -137,10 +137,10 @@ of the ice and put down where those pixels fall, so it reads upright from
 the bank; they burn for an hour and a half. `midnightWhen`: New Year's Eve
 (default), every night, or a demo every `demoMinutes`. N plays it now.
 
-A wallpaper that comes up within three minutes after midnight still sees
-the whole wave, from boot: Seasonal hands over from Bokeh Christmas's
-countdown on the minute (§4.2: `WP.NEW_YEAR` gives Ice Lanterns midnight to 01:00
-on 1 January, between Bokeh Christmas and First Light).
+A wallpaper that comes up within three minutes after midnight still sees the
+whole wave, from boot: Seasonal hands over from Bokeh Christmas's countdown
+on the minute (§4.2: `WP.NEW_YEAR` gives Ice Lanterns midnight to 01:00 on 1
+January, between Bokeh Christmas and First Light).
 
 #### 10.52.5 No pink
 
@@ -150,10 +150,10 @@ Blue light added to amber light goes lilac, so with the sun low
 (`IceLogic.duskK`, full from 7° below the horizon to 12° above, none in the
 night or high day) it turns harder: the blues lean to the cyan side and the
 ambers to the yellow, and what they add up to is grey. Measured on the
-dusk render: no pixel in the violet-to-rose band (it was 1.6%, faint
+dusk render: no pixel in the violet-to-rose band (1.6% without it, faint
 lilac on the snow). The candle colour is amber.
 
-The clothes keep out of it too (2026-12-08): no maroon (in moonlight it
+The clothes keep out of it too: no maroon (in moonlight it
 reads plum), the reds rust and brick, the blue a steel blue that candlelight
 greys rather than turns violet. The evening check's few rose pixels
 (2 to 4 of 65 to 72 candlelit) come from the painting, not the skaters:
@@ -163,32 +163,25 @@ spruce where a lantern's pool meets the moonlit blue.
 - **Keys:** N midnight now, L light (or put out) every lantern, S a skater,
   W a flurry, P paint it again, M what is happening on the lake.
 - **Cost** (§4.8): 8.2% busy on Low, 26.6% on Medium, 41.4% on High at 4×
-  throttle on a phone (2026-12-08, with the new skating; the old, on the
-  same machine that day: 9.0%, 24.4%, 40.4%).
-- **Unit tests** (`tools/tests/ice-lanterns.test.mjs`, 12): the camera's round
-  trips; the layout on eight screens and three counts (all placed, in the
-  picture, off the land, never on top of each other, seeded, the kinds and
-  places); the lamplighter's round (every lantern once, bank first, at
-  walking pace, walk and stoop); the evening (dark by day, lit as passed,
-  burnt down late, later on New Year's Eve, never at dawn; the crowd); the
-  hush, the wave and the numerals' timing, and each lantern's part in it;
-  the calendar; the year in candles on every screen; the bodies' bone
-  lengths, a blade always down, the arm swing, the walk's stride; leaning
-  into a turn (hips toward it, blades where they were, bones whole) and a
-  blend between poses; a simulated minute of skating against the worst
-  steering (a waypoint anywhere every 4 s, random dodges, a hush): the
-  heading never turns faster than the top rate or tighter than the
-  circle, the turn rate never kinks, speed never jumps, glides start feet
-  together and hold the stride, pushes and glides alternate, no flip
-  between facing left and right within 1.5 s, a coast to a stand, a
-  turnaround at least a circle wide; no hue comes out of `unpink` pink.
-- **Smoke** (`tools/smoke/checks/ice-lanterns.mjs`): an evening lit on frame one, skaters out, one
-  bake; the bright warm pixels candlelight with no rose among them;
-  scratches; a tap puts a lantern out and lights it again, a tap on the ice
-  sends someone; nothing saved. By day dark; at dusk the lamplighter lights
-  them one by one. New Year's Eve's hush; just after midnight the wave
-  (lanterns behind the front lit, ahead of it dim), then 2027 in candles and
-  every lantern lit. A phone held upright.
+  throttle on a phone (2026-12-08).
+- **Unit tests** (`tools/tests/ice-lanterns.test.mjs`, 12): the camera; the
+  layout on eight screens and three counts (all placed, in the picture, off
+  the land, never on top of each other); the lamplighter's round (every
+  lantern once, bank first, at walking pace); the evening and the crowd; the
+  hush, the wave and the numerals' timing; the calendar; the year in candles
+  on every screen; the bodies' bone lengths, a blade always down, leaning and
+  blending; a simulated minute of skating against the worst steering (a
+  waypoint anywhere every 4 s, random dodges, a hush): the heading never
+  turns faster than the top rate or tighter than the circle, never kinks,
+  speed never jumps, pushes and glides alternate, no flip between facing left
+  and right within 1.5 s; no hue comes out of `unpink` pink.
+- **Smoke** (`tools/smoke/checks/ice-lanterns.mjs`): an evening lit on frame
+  one, skaters out, one bake; the bright warm pixels candlelight with no
+  rose among them; scratches; a tap puts a lantern out and lights it again,
+  a tap on the ice sends someone; nothing saved. By day dark; at dusk the
+  lamplighter lights them one by one. New Year's Eve's hush; just after
+  midnight the wave (lanterns behind the front lit, ahead of it dim), then
+  2027 in candles and every lantern lit. A phone held upright.
 
 **Not done:** a new lantern can't be placed by tap (it would need a repaint);
 the skaters don't fall; no sound.

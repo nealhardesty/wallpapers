@@ -42,33 +42,33 @@ High, 760 on Medium, 480 on Low), baked pixel by pixel into an `ImageData`:
   already in the new year, labels, the corner and the card.
 
 **The time zones.** `first-light-data.js` is generated from Natural Earth's
-1:10m time zones (`make first-light-data`). Their shapes are right but
-their offsets are a decade old, so each polygon's cells take the IANA zone
-of the nearest anchor city inside it (World Clock's cities plus about 330
-anchors in the generator), and the wallpaper asks `Intl` for that zone's
-offset on the night in question; polygons without an anchor (the open sea,
-Antarctica) keep Natural Earth's fixed offset. Zones that behave alike
-from 2025 to 2032 are merged, except that two World Clock cities' zones
-never merge with each other: whether zones agree depends on the tz data of
-the machine that made the file, and CI's Node 22 split America/Edmonton
-from America/Denver (Alberta's 2027), so a merged pair answered wrongly for
-one of the two cities. 84 names (a zone's letter is base 64 then
-punctuation, up to 90), 38 distinct offsets on 1 January 2027, including +13:45 (the Chathams in their summer), +10:30, +9:30, +8:45,
-+5:45, +5:30, +4:30, +3:30, −3:30 and −9:30. A 1440 × 720 grid of a
-quarter degree, run-length coded, 94 KB with the places. Every World Clock
-city is checked to sit in a zone that keeps its New Year (unit test). For
-the bake, each cell holds its offset in quarter hours and the least and
-greatest among its neighbours, so the midnight line is "a cell that has
-struck next to one that hasn't, within six hours of each other" (the date
-line, 24 hours apart, never draws).
+1:10m time zones (`make first-light-data`). Their shapes are right but their
+offsets are a decade old, so each polygon's cells take the IANA zone of the
+nearest anchor city inside it (World Clock's cities plus about 330 anchors
+in the generator), and the wallpaper asks `Intl` for that zone's offset on
+the night in question; polygons without an anchor (the open sea, Antarctica)
+keep Natural Earth's fixed offset. Zones that behave alike from 2025 to 2032
+are merged, except that two World Clock cities' zones never merge with each
+other: whether zones agree depends on the tz data of the machine that made
+the file (CI's Node 22 split America/Edmonton from America/Denver), and a
+merged pair would answer wrongly for one of the two cities. 84 names (a
+zone's letter is base 64 then punctuation, up to 90), 38 distinct offsets on
+1 January 2027, from +13:45 (the Chathams in their summer) to −9:30 by way
+of every half and quarter hour in use. A 1440 × 720 grid of a quarter
+degree, run-length coded, 94 KB with the places. Every World Clock city is
+checked to sit in a zone that keeps its New Year (unit test). For the bake,
+each cell holds its offset in quarter hours and the least and greatest among
+its neighbours, so the midnight line is "a cell that has struck next to one
+that hasn't, within six hours of each other" (the date line, 24 hours apart,
+never draws).
 
 **Time** (`FirstLightLogic`, pure, unit-tested in
-`tools/tests/first-light.test.mjs`): `newYearIn(zone, year)` is the moment a zone
-reads 00:00 on 1 January (no zone changes its clocks that night; tested);
-`strikes(year)` lists each distinct offset in order, +14 first and −12 last,
-26 hours apart; `season(ms)` keeps the New Year from a day before the first
-strike to half a day after the last (62 hours), else the ordinary year,
-which counts to the next. Everything reads `host.now()`, so
+`tools/tests/first-light.test.mjs`): `newYearIn(zone, year)` is the moment a
+zone reads 00:00 on 1 January (no zone changes its clocks that night;
+tested); `strikes(year)` lists each distinct offset in order, +14 first and
+−12 last, 26 hours apart; `season(ms)` keeps the New Year from a day before
+the first strike to half a day after the last (62 hours), else the ordinary
+year, which counts to the next. Everything reads `host.now()`, so
 `?date=2026-12-31T10:59:50Z` shows Kiritimati striking. **Preview** (D, or
 the setting) plays the New Year sped up on any date, from a minute before
 first light to an hour after the last zone and round again, at an hour every
@@ -147,9 +147,9 @@ Ice Lanterns relighting the lake (§4.2, `WP.NEW_YEAR`; §10.52).
 **Cost.** Between bakes a frame is a handful of `drawImage`s; when nothing
 moves (no flash, no sparks, no drag) it idles to the next second. Bakes are
 sliced (≈ 4 ms a frame) and only follow the turn (half a pixel at the rim).
-Benched at the busiest moment (China's midnight, `&date=2026-12-31T15:59:58Z`):
-3.3% busy on Low, 5.4% on Medium, 10.3% on High at 4× throttle; an ordinary
-day 0.3%, 0.3% and 1.0%.
+Benched at the busiest moment (China's midnight,
+`&date=2026-12-31T15:59:58Z`): 3.3% busy on Low, 5.4% on Medium, 10.3% on
+High at 4× throttle; an ordinary day 0.3%, 0.3% and 1.0%.
 
 **Not done:** no sound; the line runs on the zone grid at a quarter degree,
 so a tiny island zone can look boxy; populations are by offset, not by the

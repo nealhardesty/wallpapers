@@ -31,45 +31,42 @@ Subtle on purpose: almost nothing moves, and when something does it's small.
   (85%), or, lit, may work loose (40%) or just dip. During an outage, a tap
   on it is the twist.
 - **The art** (`last-bulb-art.js`): painted ceramic or clear ribbed glass
-  (the filament and its lead wires showing), a green socket, a brass base,
-  a twisted-pair wire with its shadow, the end plug dangling past the last
+  (the filament and its lead wires showing), a green socket, a brass base, a
+  twisted-pair wire with its shadow, the end plug dangling past the last
   socket, and a kraft-paper tag tied to the last hook that says "jiggle".
-  The wall is old plaster, knotty pine, brick or green striped wallpaper,
-  painted at full light and multiplied by a light map (the room's ambient,
-  `roomLight`, plus a pool of each bulb's colour), so a red bulb reddens
-  cream plaster and barely shows on green paper.
+  The wall is old plaster, knotty pine, brick, green striped wallpaper, or
+  painted white or charcoal, drawn at full light and multiplied by a light
+  map (the room's ambient, `roomLight`, plus a pool of each bulb's colour),
+  so a red bulb reddens cream plaster and barely shows on green paper.
 - **Colours:** vintage (red, green, blue, orange, gold), warm white,
   red-green, blue-white, candy cane, all red, all blue, pastels, or the
   user's own; the last bulb takes its place in the pattern or a colour of
   its own (the one replacement from a different box). Its end, left or right.
-- **The strand, every way (owner request, 2026-11-11: "more options…
-  maybe a strand that wraps around the entire border… configurable is
-  key"; configVersion 2).** The layout is now a path of cup hooks
-  (`LastBulbLogic.layout`: corners, hooks every `hookEvery` bulbs along
-  each run, the corners always; swags between hooks drooping by their
-  horizontal span, so a vertical run hangs straight; a bulb every
-  `spacing` widths along the wire, each with its fraction `u` along the
-  strand for the draft's pulse; the lead-in bulbs off the screen dropped).
-  Routes (`route`, key N): along the picture rail (`rows` 1–5 snakes it
-  back and forth down the wall, dropping down one side then the other, the
-  end always on the chosen side), round the whole border (up one side,
-  along the rail, down the other, back along the bottom above
-  `host.insets.bottom`), or an arch over a doorway (up, across, down, the
-  end part-way down the far side). Hooks off the rail screw into a little
-  plate on the wall. Bulbs (`shape`): C9, a round G40 globe, or a C6 at
-  two thirds (the glass centre per shape, `centreOf`, so the light pools
-  and taps land right); glass painted, clear or frosted (milky, the colour
-  softened); `glow` scales the light's reach; a pine garland (`garland`)
-  is drawn into the wall along every swag (sprigs of needles in two
-  greens, a berry here and there), so the bulbs light it with the wall;
-  two more walls, painted white and charcoal; the tag's text is a setting.
-  **Twinkle bulbs** (`twinklers`, 0–6): the old bimetal blinkers, spread
-  along the strand (`twinklers()`), each on its own slot clock (on a
-  second or three, off a blink), its filament answering as the last
-  bulb's does; each has the wall round it baked lit by everyone but
-  itself, drawn over the lit wall by how dark it is, and a blink redraws
-  only that rect (the corner mechanism, generalised to a list of rects);
-  between blinks the stage idles as before.
+- **The strand** (the owner: "maybe a strand that wraps around the entire
+  border… configurable is key"). The layout is a path of cup hooks
+  (`LastBulbLogic.layout`: corners, hooks every `hookEvery` bulbs along each
+  run, the corners always; swags between hooks drooping by their horizontal
+  span, so a vertical run hangs straight; a bulb every `spacing` widths
+  along the wire, each with its fraction `u` along the strand for the
+  draft's pulse; the lead-in bulbs off the screen dropped). Routes (`route`,
+  key N): along the picture rail (`rows` 1–5 snakes it back and forth down
+  the wall, dropping down one side then the other, the end always on the
+  chosen side), round the whole border (up one side, along the rail, down
+  the other, back along the bottom above `host.insets.bottom`), or an arch
+  over a doorway (up, across, down, the end part-way down the far side).
+  Hooks off the rail screw into a little plate on the wall. Bulbs (`shape`):
+  C9, a round G40 globe, or a C6 at two thirds (the glass centre per shape,
+  `centreOf`, so the light pools and taps land right); glass painted, clear
+  or frosted (milky, the colour softened); `glow` scales the light's reach;
+  a pine garland (`garland`) is drawn into the wall along every swag (sprigs
+  of needles in two greens, a berry here and there), so the bulbs light it
+  with the wall; the tag's text is a setting. **Twinkle bulbs**
+  (`twinklers`, 0–6): the old bimetal blinkers, spread along the strand
+  (`twinklers()`), each on its own slot clock (on a second or three, off a
+  blink), its filament answering as the last bulb's does; each has the wall
+  round it baked lit by everyone but itself, drawn over the lit wall by how
+  dark it is, and a blink redraws only that rect, as the last bulb redraws
+  only its corner; between blinks the stage idles as before.
 - **Cost:** see §4.8. Bench (phone, 4× throttle): 0.4% Low, ~8.5% Medium.
   Smoke: frame one is lit with the last bulb dark; no frames while still;
   L gives exactly two flicks then light, redrawing only the corner; O puts

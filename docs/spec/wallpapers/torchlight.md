@@ -1,18 +1,18 @@
 ### 10.42 Torchlight Descent (`torchlight`, owner request, 2026-11-24; **built 2026-11-24**)
 
-The owner, choosing from a list of ideas: "torchlight descent… be
-creative. be whimsical. make it configurable. make it fun. bonus if there
-are cats involved", in the style of §10.41 ("I love that styling"). The
-idea as pitched: an alpine inn on a pass under starlight, alpenglow on the
-peaks at dusk, and on New Year's Eve a snaking line of skiers with torches
-winding down the mountain, each torch a moving light on the snow it passes.
-That is a real alpine custom; the valley, the inn and its name are
-invented, and everything is drawn in code.
+An alpine inn on a pass under starlight, alpenglow on the peaks at dusk,
+and a snaking line of skiers with torches winding down the mountain, each
+torch a moving light on the snow it passes; on New Year's Eve they spell the
+year. The owner: "be creative. be whimsical. make it configurable. make it
+fun. bonus if there are cats involved", in the style of §10.41 ("I love that
+styling"). The descent is a real alpine custom; the valley, the inn and its
+name are invented, and everything is drawn in code.
 
 #### 10.42.1 The picture (`torch-logic.js`, `torch-art.js`)
 
 - **The camera** (`TorchLogic.camera`): the same shape as §10.41's, so its
-  plates and bake take it unchanged, but lower: the eye 13 m up on a rise
+  plates and bake (`shared/village-plates.js`, `shared/village-bake.js`)
+  take it unchanged, but lower: the eye 13 m up on a rise
   across the valley from the mountain, the horizon at 56% (a setting), so
   the mountain has the top half of the picture and the valley the bottom.
   A phone held upright stands at 17 m with the horizon six points lower.
@@ -127,23 +127,18 @@ invented, and everything is drawn in code.
   wide and 60 deep to read (44 upright). They stand by their torches a while;
   then everyone walks in at the inn's door, and the torches burn down over
   three or four minutes.
-- **What was wrong before** (the owner: "the skiers act all weird, jutting
-  around, and skiing off into the woods, and sometimes skiing in circles and
-  back up the mountain"), each now a unit test:
-  - the line's weave was a sine offset *perpendicular to the track*, larger
-    than the radius of the switchbacks' turns: the offset curve looped (in
-    circles) and, on a traverse, its perpendicular is up and down the
-    picture (back up the mountain); 369 steps of a descent climbed;
-  - skiers by day swung 3 to 6 m perpendicular to a piste painted ±5 m
-    across a traverse (off into the woods), and up to 17 px a step up;
-  - the weave's size and flattening changed at once at the mountain's foot,
-    a sitter jumped 3 m aside as they fell and back as they rose, the line
-    stopped dead for a hold and started at full pace (jutting);
-  - at the bottom they walked straight to places up to 30 m behind the
-    run-out's end (back up the meadow), starting from the track's end, not
-    where they were drawn (a jump);
-  - on New Year's Eve the hold that spells the year fired again every 20 s
-    after it ended, and some glided up the mountain to their digit.
+- **What must not come back** (the first build, to the owner: "the skiers act
+  all weird, jutting around, and skiing off into the woods, and sometimes
+  skiing in circles and back up the mountain"), each a unit test:
+  - an offset *perpendicular to the track*, larger than the radius of the
+    switchbacks' turns, loops in the turns (in circles) and on a traverse
+    points up and down the picture (back up the mountain); by day it swings
+    skiers off the piste;
+  - anything that changes at once, an offset, a fall, a hold, a pace, is a
+    jump on the screen;
+  - at the bottom they set off from where they are drawn, not the track's
+    end, and to places never behind them;
+  - the hold that spells the year fires once.
 - **Every torch lights the snow it passes** (effect `moving-lights`): a
   pool sprite for each, round on the face (which stands up to us) and
   flattened on the meadow, **screened** (not added: §10.41's lesson) into
@@ -160,18 +155,19 @@ invented, and everything is drawn in code.
   many again as *Torches*, 48 at least, close enough together that the last
   has left the hut by then) sets off at 23:44 and eases to a stop when its
   leader reaches the bottom of the year's figure, in the open bowl under the
-  summit (`L.year`), where each skier glides to a place on the strokes of the
-  new year's four digits (`yearFigure`; `assignFigure` matches them by
-  height, across in bands, nobody's place above where they stopped) and holds
-  there until two and a half minutes past midnight, once; then each rejoins
-  the track below their place (`rejoin`) and the line goes on down. It will not wait for an ordinary descent to finish: it
-  takes over. Arriving after it set off, it is already on the mountain, and
-  spelling if it is time. `Y` spells the year at any time.
+  summit (`L.year`), where each skier glides to a place on the strokes of
+  the new year's four digits (`yearFigure`; `assignFigure` matches them by
+  height, across in bands, nobody's place above where they stopped) and
+  holds there until two and a half minutes past midnight, once; then each
+  rejoins the track below their place (`rejoin`) and the line goes on down.
+  It will not wait for an ordinary descent to finish: it takes over.
+  Arriving after it set off, it is already on the mountain, and spelling if
+  it is time. `Y` spells the year at any time.
 - **Fireworks**: at midnight on New Year's Eve for a quarter of an hour,
   with a finale; after every descent too, or now and then, or never (a
-  setting); a tap on the night sky always sends one up. Peonies, willows,
-  rings, crackle and palms; each burst lights the snow with a quarter-size
-  blit of the painting in its colour.
+  setting); unless it is never, a tap on the night sky sends one up.
+  Peonies, willows, rings, crackle and palms; each burst lights the snow
+  with a quarter-size blit of the painting in its colour.
 
 #### 10.42.3 The cats, and the rest of the company
 
@@ -222,44 +218,28 @@ invented, and everything is drawn in code.
   about 460,000 strokes at 1280 × 800, shown as it paints. The massif's
   cells are worked out once per layout (some 150,000 at 1600 × 900, two
   noise lookups and a dozen more per cell), within the first slice.
-- **Unit** (`tools/tests/torchlight.test.mjs`, 12): the camera's round trips and
-  a phone's taller mountain; the layout on eight screens (the inn and the
-  finish in view and above the inset, no chalet on the run or in the inn,
-  every figure in the picture and clear of the inn with no two torches in
-  one place, the inn just nearer than a band, every switch); the track
-  (from the hut, five turns or more down the face, never back up the
-  picture, no jump, metres that grow, ending at the finish; inside its
-  corridor, with room to step aside); the procession (all lit, in order and
-  spaced, each planted on their own place, all in, the same at 10 and 120
-  fps, every tumble got up from and only where it is steep, a hold that
-  eases to a stop and holds); **every skier of a whole descent watched on the
-  screen at every step, as the cast draws them (`place`), on eight screens
-  at 10 and 120 fps (and 30)**: nobody climbs the picture, goes back up the
-  track, moves further in a step than anyone's pace, or leaves the piste's
-  room; the finish (peels in order, every glide toward us, never speeding up,
-  stopping on its place); the runs (from high up, down the picture only, no
-  jumps, on the mountain, ending at the lift or the finish); skiers by day on
-  every run at three paces and two frame rates (never climbing, on the
-  piste, no jumps, turns under 1.2 rad a metre); the year (on the mountain,
-  nobody climbs to a place, back onto the track below); the year's figure
-  for four years; the calendar, the schedule's five modes and the fireworks'
+- **Unit** (`tools/tests/torchlight.test.mjs`, 12): the camera; the layout
+  on eight screens (in view, above the inset, no chalet on the run, every
+  figure clear of the inn with no two torches in one place); the track (never
+  back up the picture, no jump, inside its corridor); the procession (in
+  order and spaced, each planted on their own place, the same at 10 and 120
+  fps, every tumble got up from); **every skier of a whole descent watched at
+  every step, as the cast draws them (`place`), on eight screens at 10, 30
+  and 120 fps**: nobody climbs the picture, goes back up the track, moves
+  further in a step than anyone's pace, or leaves the piste's room; the
+  finish; the runs, and skiers by day on every one; the year's figure for
+  four years; the calendar, the schedule's five modes and the fireworks'
   shells.
-- **Stage** (`tools/smoke/checks/torchlight.mjs`, 5): a picture by frame 12 with torches
-  already on the mountain at dusk, a finished painting, and the snow by the
-  leading torch more than 12% brighter and warmer with the torches' light
-  than without it, with nothing painted again; a whole descent fast-forwarded
-  (gather, down, planted in the heart, in; somebody sat down), a tap on the
-  hut to send it, taps on a cat and the dog, nothing saved; New Year's Eve
-  at 23:59:56 (the grand descent spelling 2027, fireworks after midnight),
-  and noon (skiers, no torches, no lights); a phone held upright above its
-  gesture bar, and everything switched off still painting a valley; and a
-  resize: the old painting covering the window with its foot on the
-  window's foot, a tap on the hut reaching the hut, one new painting once
-  the window settles.
-- **A resize** (2026-11-29) works as Christmas Village's (§10.41, *A
-  resize*): `W`, `H` and `bottom` are the painting on show's, the window's
-  size is `view`, and until the new painting is up the old one and the
-  torches, smoke and snow on it cover the window together (`fit`), the new
-  one starting 250 ms after the last resize.
+- **Stage** (`tools/smoke/checks/torchlight.mjs`, 5): a picture by frame 12
+  with torches already on the mountain at dusk, and the snow by the leading
+  torch more than 12% brighter and warmer with the torches' light than
+  without it, with nothing painted again; a whole descent fast-forwarded, a
+  tap on the hut to send it, taps on a cat and the dog, nothing saved; New
+  Year's Eve at 23:59:56 (the year spelt, fireworks after midnight), and noon
+  (skiers, no torches, no lights); a phone held upright above its gesture
+  bar, and everything switched off still painting a valley; a resize.
+- **A resize** works as Christmas Village's (§10.41.2): the old painting and
+  the torches, smoke and snow on it cover the window together (`fit`) until
+  the new one, started 250 ms after the last resize, is up.
 - **Not verified**: on a real phone; at a real midnight on New Year's Eve
   (it is tested at `?date=`).
