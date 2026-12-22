@@ -3621,7 +3621,7 @@ The solar system as it is right now (from `host.now()`), or in time-lapse,
 computed in code with no network: Standish's Keplerian elements (JPL;
 Table 1 for 1800–2050, Tables 2a/2b outside it), Kepler's equation by
 Newton, the Moon from a short Meeus series, Jupiter's four on circular
-orbits, the IAU zodiac and the seasons (`OrreryMath`, Task 5,
+orbits, the IAU zodiac and the seasons (`OrreryMath`,
 `tools/orrery.test.mjs`).
 
 **As built (November 2026):**
@@ -10816,9 +10816,7 @@ pass pending); W3 built (2026-11-04; by-hand console pass pending); W4 built
 (2026-11-04; by-hand pass pending, checklist in §10.25.16); W5 built
 (2026-11-05; by-hand pass pending, checklist in §10.25.16).** Phase W0
 (spikes) is the gate: if a live web page can't run behind the icons on 25H2,
-the project stops. Brainstormed and reviewed 2026-11-02; the original design
-note is `docs/superpowers/specs/2026-11-02-windows-design.md`, and this
-section supersedes it.
+the project stops. Brainstormed and reviewed 2026-11-02.
 
 #### 10.25.1 Intent
 
@@ -11032,7 +11030,7 @@ own second stage, the `%TEMP%` copy that removes the install folder.
 
 #### 10.25.5 Behind the icons (`DesktopLayer.cs`)
 
-- **Attach:** detect the layout (classic / raised / not split) as in §3.
+- **Attach:** detect the layout (classic / raised / not split) as in §10.25.3.
   Create one **host window** per surface: a borderless child,
   `WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN`, layered (alpha 255) where the
   raised layout needs it, never activatable, positioned in the parent's
@@ -11248,8 +11246,7 @@ page, as the Mac does with its global monitor.
   silent and the cursor moves: fish still follow. Clicks are lost until
   focus moves (clicking the desktop moves it anyway). Accepted.
 
-*As built (W3, 2026-11-04; plan
-`docs/superpowers/plans/2026-11-04-windows-w3-interactivity.md`).*
+*As built (W3, 2026-11-04).*
 - **Where:** `Pointer.cs` (the hidden top-level `WallpapersPointer` window,
   `WM_INPUT`, the classifier worker, delivery), `Core/Pointer.cs` (`HitTest`,
   `PointerMap`, `MoveThrottle`, `CursorSource`), `Core/Gesture.cs`
@@ -11267,8 +11264,7 @@ page, as the Mac does with its global monitor.
 - **Clicks:** left down/up go through **one queue to one MTA worker**
   (`pointer-uia`), so a down and its up reach the page in order or not at all.
   Only when `WindowFromPoint` is a desktop class (`HitTest.IsDesktop`) is UI
-  Automation asked. **It is hand-written COM to UIAutomationCore, not WPF**
-  (controller ruling in Task 4's fix): `CUIAutomation8`
+  Automation asked. **It is hand-written COM to UIAutomationCore, not WPF**: `CUIAutomation8`
   (`e22ad333-b25f-460c-83d0-0581107395c9`) with 500 ms connection and
   transaction timeouts through `IUIAutomation2`, falling back to
   `CUIAutomation` (no timeouts, logged); `ElementFromPoint`, then
@@ -11308,7 +11304,7 @@ page, as the Mac does with its global monitor.
   `ClassifyForTest` on fake hosts took 1.5–19.8 ms (the first call includes
   creating `CUIAutomation8`); the Play window opened three times (title,
   centring, unmuted, renderer count back after close); deliberate-failure
-  runs (Task 7: a broken `Plan.Scale` path failed `pointer (fake monitor 2)`
+  runs (a broken `Plan.Scale` path failed `pointer (fake monitor 2)`
   at the tap, which is why the built-in fake layout is now two 1920×720
   monitors: at 1280×720 the RDP fit factor was exactly 1 and the bug hid).
 - **Not verified:** real mouse input of any kind; an icon verdict from UIA on
@@ -11508,8 +11504,7 @@ on black and retries every minute. A dead renderer
 While the saver runs, it tells the tray app over the named pipe, and the
 desktop surfaces go `hidden`.
 
-*As built (W5, 2026-11-05; plan
-`docs/superpowers/plans/2026-11-05-windows-w5-screen-saver.md`).*
+*As built (W5, 2026-11-05).*
 - **Files.** Core: `SaverArgs` (the argument forms), `SaverSettings` (with
   `SaverShow`, `PreviousSaver`, `SaverChoices`), `SaverPicker`, `SaverInput`
   (the 8 px move rule), `SaverWatchdog` (the steps), `SaverRegistry` (with
@@ -11616,7 +11611,7 @@ desktop surfaces go `hidden`.
   Settings, and exits.
 - No admin rights anywhere. No services, no scheduled tasks, no drivers.
 
-*As built (W4, 2026-11-04; plan `docs/superpowers/plans/2026-11-04-windows-w4-install-release.md`).*
+*As built (W4, 2026-11-04).*
 - **Files.** `Install.cs` (`Install(layout, log)`: `Apply`, the offer, stage 1
   and 2 of uninstall), `ShellLink.cs` (`IShellLinkW` by hand-written COM, on an
   STA thread, so the self-test can call it from anywhere), Core's
@@ -11723,7 +11718,7 @@ desktop surfaces go `hidden`.
 
 #### 10.25.14 Web view details (`WebFactory.cs`)
 
-- One `CoreWebView2Environment` for the app, user data folder as in §4.
+- One `CoreWebView2Environment` for the app, user data folder as in §10.25.4.
   Browser arguments: none needed (W0.2); `--disable-features=
   CalculateNativeWinOcclusion` may be kept as cheap insurance. DevTools and
   `--remote-debugging-port` only with `WP_DEBUG=1`.
@@ -11817,7 +11812,7 @@ is never touched. Details that matter:
   and the page's ceiling (battery, Energy Saver or Remote Desktop can lower
   it); `power` asserts the JSON the page last received.
 
-*The design's list (numbers as in the plan):*
+*The design's list:*
 1. Desktop layer found (layout name logged); host attached below the icons;
    Z-order correct.
 2. Every surface's page reports ready and its frame counter advances (proves
@@ -11940,9 +11935,9 @@ Task Manager; RDP in and out; the saver from Windows' dialog; uninstall.
 - **W1 Desktop core:** project skeleton, `make win-*` targets, install-free
   run, attach, one surface per monitor in Same mode, insets, tray (pick,
   next, pause, settings, quit), settings window, bing.json, Explorer
-  restart, quit cleanup, self-test checks 1–4 and 10. Web changes §7.1–7.2.
+  restart, quit cleanup, self-test checks 1–4 and 10. Web changes §10.25.7 items 1–2.
 
-  *As built (2026-11-03; plan `docs/superpowers/plans/2026-11-03-windows-w1-desktop-core.md`).*
+  *As built (2026-11-03).*
   Windows 11 25H2 over Remote Desktop, one monitor at 200%.
   - **Self-test** (`make win-test`, ~27 s, all pass): layer, animates,
     storage, pause, insets, overlay, bing.json, shell restart (simulated),
@@ -11970,10 +11965,9 @@ Task Manager; RDP in and out; the saver from Windows' dialog; uninstall.
     Performance menu (W2), install and Start with Windows (W4), the saver (W5).
 - **W2 Monitors and power:** Different mode and display keys, hot-plug and
   DPI, coverage pause, every power signal, Performance menu, Identify
-  Monitors. Web §7.3, §7.5. Self-test 5, 7.
+  Monitors. Web §10.25.7 items 3 and 5. Self-test 5, 7.
 
-  *As built (2026-11-04; plan
-  `docs/superpowers/plans/2026-11-04-windows-w2-monitors-power.md`).* Built
+  *As built (2026-11-04).* Built
   and checked over Remote Desktop (one monitor at 200%) and in fake
   two-monitor layouts; the console pass with real hardware is pending.
   - **Built:** display keys from `QueryDisplayConfig` (§10.25.6); Same and
@@ -12099,8 +12093,7 @@ Task Manager; RDP in and out; the saver from Windows' dialog; uninstall.
 - **W3 Interactivity (required):** Raw Input, bare-desktop clicks, delivery,
   the two tray toggles, Play in a Window. Self-test 6.
 
-  *As built (2026-11-04; plan
-  `docs/superpowers/plans/2026-11-04-windows-w3-interactivity.md`).* What was
+  *As built (2026-11-04).* What was
   built and how is in §10.25.8 *As built*. Checked over Remote Desktop (one
   monitor at 200%) and in the fake two-monitor layout; no real mouse was
   used. `make win-unit` 166 tests, `make win-test` all pass (~50 s), `make ci`
@@ -12189,8 +12182,7 @@ Task Manager; RDP in and out; the saver from Windows' dialog; uninstall.
   updates (this section's status, the intro's host list, §10.25.4's layout).
   The first release ships here, without the saver.
 
-  *As built (2026-11-04; plan
-  `docs/superpowers/plans/2026-11-04-windows-w4-install-release.md`).* What was
+  *As built (2026-11-04).* What was
   built and how is in §10.25.13 *As built* (install, update, Start with
   Windows, uninstall, About), §10.25.15 (the `win-*` targets, signing, the CI
   `win` job and its runner) and §10.25.20. `make win-unit` passes 193 tests
@@ -12259,8 +12251,7 @@ Task Manager; RDP in and out; the saver from Windows' dialog; uninstall.
   choices, clock, watchdog, saver ↔ app pipe; uninstall restores Windows'
   saver. Self-test 9. Ships in the next release.
 
-  *As built (2026-11-05; plan
-  `docs/superpowers/plans/2026-11-05-windows-w5-screen-saver.md`).* What was
+  *As built (2026-11-05).* What was
   built and how is in §10.25.12 *As built* (files, dispatch, `/s`, `/p`, `/c`,
   the lease, the watchdog), §10.25.13 *As built* (the `.scr` in install, update
   and uninstall), §10.25.15 (`win-saver`, self-test 9) and §10.25.20.
@@ -12349,7 +12340,7 @@ Task Manager; RDP in and out; the saver from Windows' dialog; uninstall.
 - Menu wording and order details, thumbnail size, icon rendering.
 - Log format, retry timings within the ranges given.
 - ~~Whether the saver shares the user data folder or mirrors~~ (W0.3: shares).
-- File and class names beyond the sketch in §4.
+- File and class names beyond the sketch in §10.25.4.
 
 #### 10.25.19 Ideas for later (not in scope)
 
@@ -12454,8 +12445,7 @@ Task Manager; RDP in and out; the saver from Windows' dialog; uninstall.
 
 W0.1–W0.4 each record here: Windows build, session type (console or Remote
 Desktop), monitors, what was tried, what worked, numbers. The spike code was
-`windows/spikes/` (`make win-spike ARGS=…`; plan:
-`docs/superpowers/plans/2026-11-03-windows-w0-spikes.md`), throwaway, deleted at
+`windows/spikes/` (`make win-spike ARGS=…`), throwaway, deleted at
 W1 and since replaced by `windows/Wallpapers` (it's in git history, like the
 Mac's M0).
 
