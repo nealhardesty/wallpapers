@@ -26,7 +26,7 @@ export const URL_ALLOW = {
     'web/manifest.json': ['api.open-meteo.com', 'www.bing.com', 'celestrak.org', 'geocoding-api.open-meteo.com', 'github.com', 'marine-api.open-meteo.com', 'stream.wikimedia.org', 'api.wikimedia.org', 'hacker-news.firebaseio.com'],   // host_permissions; homepage_url
     'web/core/location.js': ['geocoding-api.open-meteo.com'],
     'web/wallpapers/satellites/': ['celestrak.org', 'geocoding-api.open-meteo.com'],
-    'web/wallpapers/bing/': ['www.bing.com', 'bing.com', 'corsproxy.io', 'api.allorigins.win', 'cors-anywhere.herokuapp.com'],
+    'web/wallpapers/bing/': ['www.bing.com', 'corsproxy.io', 'api.allorigins.win', 'cors-anywhere.herokuapp.com'],
     'web/wallpapers/lighthouse/': ['marine-api.open-meteo.com'],
     'web/wallpapers/wiki-pond/': ['stream.wikimedia.org'],
     'web/wallpapers/weather/': ['api.open-meteo.com', 'geocoding-api.open-meteo.com'],
