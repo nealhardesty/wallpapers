@@ -563,7 +563,7 @@ const HumbugArt = (() => {
         drift(g, s, w);
     }
     function alley(g, s) {
-        const r = L.rng(s.seed || 1), w = s.w;
+        const w = s.w;
         g.rect(0, 0, w, s.h + 5, '#141a2c', { edge: false, a: 0.55 });                     // the dark of it
         g.rect(0, 0, w, s.h, '#5a4038', { mat: 'wall', l: 0.8 }); snowCap(g, 0, s.h, w, 0.16);
         if (s.gate) { g.rect(w * 0.2, 0, w * 0.6, s.h - 0.4, '#3a4a3a', { mat: 'wood' }); for (let i = 1; i < 4; i++) g.line([[w * 0.2 + w * 0.6 * i / 4, 0.1], [w * 0.2 + w * 0.6 * i / 4, s.h - 0.5]], 0.03, '#1c241c', { edge: false }); }
@@ -736,7 +736,7 @@ const HumbugArt = (() => {
     }
     // The front of the picture: a bank of snow, a bollard or a sapling now and then.
     function fore(g, t) {
-        const w = t.w, r = L.rng(t.seed || 1), pts = [[0, -1]];
+        const w = t.w, pts = [[0, -1]];
         for (let i = 0; i <= 12; i++) pts.push([w * i / 12, 0.42 + 0.16 * Math.sin((t.x + w * i / 12) * 0.7) + 0.1 * Math.sin((t.x + w * i / 12) * 1.9)]);
         pts.push([w, -1]);
         g.poly(pts, SNOW, { mat: 'snow', grad: 0.05, edge: false, wob: 0 });

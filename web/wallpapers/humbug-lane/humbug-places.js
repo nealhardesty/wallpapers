@@ -15,7 +15,7 @@
 
 const HumbugPlaces = (() => {
     const L = HumbugLogic, A = HumbugArt, { TAU, clamp, lerp } = L, G = L.GROUND;
-    const { LIT, HOT, AMBER, SNOW, FIR, RED, GOLD, IRON, WOOD, CREAM, HOLLY, GLASS } = A;
+    const { LIT, HOT, AMBER, SNOW, RED, GOLD, IRON, WOOD, CREAM, HOLLY, GLASS } = A;
     const BRASS = '#d8b048', STONE = '#b8b2a4', DARK = '#1c1f24', COPPER = '#5a8a7a', ICE = '#cfe6ff';
 
     // ---- Small things -----------------------------------------------------------------

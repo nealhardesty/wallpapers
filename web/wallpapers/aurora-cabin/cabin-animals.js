@@ -256,7 +256,7 @@ const CabinAnimals = (() => {
     function squirrelFeet(p) {
         const S = SQUIRREL, st = S.stride;
         const F = (() => {
-            const [a, b] = S.fore;
+            const b = S.fore[1];
             if (p < b) return [S.F0 - st * p, 0];
             const u = (p - b) / (1 - b);
             return [mix(S.F0 - st * b, S.F0, smooth(u)), 0.035 * Math.sin(Math.PI * u)];

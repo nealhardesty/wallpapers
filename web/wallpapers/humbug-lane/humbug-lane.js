@@ -339,7 +339,7 @@ class HumbugLaneAnimationManager {
             this.smoke(ctx, layer);
         }
         // The front street: each lot, then its lit windows and their halos.
-        const lots = this.items.lot, l = F.layers.lot, res = this.res;
+        const lots = this.items.lot, l = F.layers.lot;
         if (lots) for (const it of lots.values()) {
             this.put(ctx, 'lot', it);
             const ox = this.sx('lot', it.x), spr = it.lit;
@@ -411,7 +411,7 @@ class HumbugLaneAnimationManager {
         const F = this.F, P = HumbugPens, c = this.config, hour = P.HOURS[c.hour] || P.HOURS.dusk, res = Math.min(this.res, 1.5), W = F.W, H = F.H, L = HumbugLogic;
         const style = P.STYLES[c.style] || P.STYLES.painted, S = style.params;
         const pen = P.open(c.style, c.hour, W * res, H * res, this.penOptions('sky', 77, { ppm: res, ox: 0, oy: H * res }));
-        const g = pen, r = L.rng(this.seed + 3), stops = hour.sky, top = H, low = F.Hu - F.mount.lo * F.ppm;      // the mountains' foot, from the top
+        const g = pen, r = L.rng(this.seed + 3), stops = hour.sky, low = F.Hu - F.mount.lo * F.ppm;      // the mountains' foot, from the top
         const bands = S.inks ? 9 : S.bricks ? 14 : 36;
         for (let i = 0; i < bands; i++) {
             const f = (i + 0.5) / bands, y0 = H - (i + 1) / bands * low - (i === bands - 1 ? H : 0), y1 = H - i / bands * low, s = f * (stops.length - 1), a = Math.floor(s);

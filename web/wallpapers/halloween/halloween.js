@@ -3253,7 +3253,6 @@ class HalloweenAnimationManager {
 
     updateZombies(dt, wind) {
         if (!this.zombies.length) return;
-        const ground = this.usableHeight;
 
         for (const z of this.zombies) {
             z.stateT -= dt;
@@ -3761,7 +3760,6 @@ class HalloweenAnimationManager {
     drawVines() {
         if (!this.scene || !this.scene.vines.length) return;
         const ctx = this.ctx;
-        const t = this.theme;
 
         for (const v of this.scene.vines) {
             const off = this.bandOffset(v.bandIndex);

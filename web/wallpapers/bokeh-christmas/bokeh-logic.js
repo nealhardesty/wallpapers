@@ -142,11 +142,6 @@ const BokehLogic = (() => {
             }
             return resample(fine, step(s)).map(p => [...p, p[2] > base[2] + radius * 0.25 ? 0.3 : 1]);
         };
-        // A ring facing us (a wreath), a little lumpy.
-        const ring = (c, radius, s) => {
-            const n = Math.max(8, Math.round(TAU * radius / step(s)));
-            return Array.from({ length: n }, (_, i) => { const a = (i + (R() - 0.5) * 0.7) / n * TAU, r = radius * (0.75 + 0.45 * R()); return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2] + (R() - 0.5) * radius * 0.4]; });
-        };
         // A rectangle's outline (a window, a door).
         const rect = (c, w, h, s) => {
             const [x, y, z] = c, a = [x - w / 2, y - h / 2, z], b = [x + w / 2, y - h / 2, z], d = [x + w / 2, y + h / 2, z], e = [x - w / 2, y + h / 2, z];

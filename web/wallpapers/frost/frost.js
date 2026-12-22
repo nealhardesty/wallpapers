@@ -435,7 +435,7 @@ class FrostAnimationManager {
     }
 
     draw() {
-        const g = this.ctx, d = this.dpr, L = this.L, t = this.time, R = this.room;
+        const g = this.ctx, d = this.dpr, t = this.time, R = this.room;
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.drawImage(R.base, 0, 0);
         g.setTransform(d, 0, 0, d, 0, 0);

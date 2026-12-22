@@ -68,7 +68,7 @@ const CatRoom = (() => {
     // `day`: 0 evening … 1 day.
     // `baked`: { fire, glow } sprites to paint in for good (on Low, where they don't flicker).
     function background(L, dpr, day, random, baked) {
-        const { W, H, floorY, bottom } = L;
+        const { W, H, floorY } = L;
         const c = canvas(W * dpr, H * dpr), g = c.getContext('2d');
         g.scale(dpr, dpr);
         const mix = (a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * day));

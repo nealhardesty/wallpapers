@@ -11,7 +11,7 @@
 // and drawn a little larger) and a height above that lane (y).
 
 const HumbugCast = (() => {
-    const L = HumbugLogic, { TAU, clamp, lerp, hash } = L, G = L.GROUND;
+    const L = HumbugLogic, { TAU, clamp, lerp } = L, G = L.GROUND;
     const SKIN = ['#e8b890', '#d9a47a', '#f0c8a0', '#a8724a', '#c98a5a', '#8a5a3a'];
     const COATS = ['#2a3350', '#4a2e1e', '#1f4a38', '#5a1f1f', '#3a3a44', '#6a5a3a', '#22335a', '#3f5a48', '#7a4a2a', '#262322'];
     const SCARVES = ['#b3261e', '#1f6a3a', '#c89a1f', '#e9e2d0', '#22438a', '#e0732a'];

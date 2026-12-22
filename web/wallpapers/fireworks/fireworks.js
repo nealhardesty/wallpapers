@@ -551,7 +551,7 @@ class FireworksAnimationManager {
     // ---- Draw ----------------------------------------------------------------------
 
     draw() {
-        const ctx = this.ctx, s = this.s, U = this.U;
+        const ctx = this.ctx, s = this.s;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = 1;

@@ -3553,7 +3553,6 @@ Object.assign(ADVENT_TREATS, {
             const s = 10;
             const cx = 8;
             const hy = advT.headOn(gy, s);
-            const jarY = hy + 8;
             const fall = advClamp((k - 0.5) / 1.6, 0, 1);
             const caught = k > 2.1;
             advA.critter(ctx, S.p.c || 'mouse', cx - 12, hy, s, { t: S.t, arms: 'up', lookY: caught ? 0 : -1, lookX: 1, eyes: caught && k < 4 ? 'happy' : undefined, hat: S.p.hat });

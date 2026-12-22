@@ -248,7 +248,7 @@ const VillageLooks = (() => {
 
     // ---- Storybook and picture-book ---------------------------------------------------
     function* drawn(look, k, D) {
-        const { T, A, G, M, U, R, HOR } = k, W = T.pw, H = T.ph, hw = T.hw, hh = T.hh, { row, t } = D;
+        const { T, A, M, U, R, HOR } = k, W = T.pw, H = T.ph, hw = T.hw, hh = T.hh, { row, t } = D;
         const pc = T.paint.getContext('2d'), book = look === 'storybook';
         const L = yield* edges(k, D);
         yield* roundLight(k, D, Math.max(2, Math.round(3 * U)));

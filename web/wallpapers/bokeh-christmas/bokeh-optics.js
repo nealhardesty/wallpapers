@@ -148,7 +148,7 @@
     const rgb = hex => { const n = parseInt(String(hex).slice(1), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
     const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
     const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${+a.toFixed(4)})`;
-    const WHITE = [255, 255, 255], HOT = [255, 236, 196];   // a filament's white is warm: a red's heart goes amber, never pink
+    const HOT = [255, 236, 196];   // a filament's white is warm: a red's heart goes amber, never pink
     const AMBER = [255, 156, 48], TEAL = [64, 205, 214];
 
     // The rim's fringe for a colour: amber in front of focus, teal behind.

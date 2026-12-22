@@ -93,7 +93,6 @@ const HarvestArt = {
     // lamps are, so the manager can light and smoke them.
     land(L, config, dpr, random) {
         const { c, g } = this.canvas(L.W, L.H, dpr);
-        const { W, H, Hu, hz, u } = L;
         const foliage = this.palette(config);
         L.windows.length = L.chimneys.length = L.lamps.length = L.bunting.length = 0;
 
@@ -160,7 +159,7 @@ const HarvestArt = {
     // Fields in the middle distance: a quilt of wheat, plough, stubble and
     // late green, in bands that follow the land.
     quilt(g, L, random) {
-        const { W, hz, Hu, meadowTop, u } = L;
+        const { W, hz, meadowTop, u } = L;
         const bands = 7, top = hz + 3, bottom = meadowTop + 6;
         const curves = [];
         for (let k = 0; k <= bands; k++) {
@@ -677,7 +676,7 @@ const HarvestArt = {
     },
 
     windmillTower(g, L) {
-        const { mill, u } = L, x = mill.x, base = mill.base, h = mill.h;
+        const { mill } = L, x = mill.x, base = mill.base, h = mill.h;
         // A knoll to stand on.
         g.fillStyle = '#9a8a4a';
         g.beginPath();
