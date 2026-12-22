@@ -1,4 +1,4 @@
-### 10.46 Kotoba (`kotoba`, owner request, 2026-11-30; **built 2026-11-30**)
+### 10.46 Kotoba (`kotoba`, owner request, 2026-11-30)
 
 Japanese flashcards as a wallpaper (言葉, "words"): a card shows its
 question, turns over to its answer, and the next is dealt. The owner is
@@ -87,18 +87,17 @@ it idles anyway.
 **Keys:** N or Space turns the card now or deals the next, B goes back one,
 H holds a card, R cycles romaji. A tap does what N does (`tapToFlip`).
 
-**Tests.** Unit (`tools/tests/kotoba.test.mjs`, 16): the romaji table, particles,
-the charts, every hand-written and generated line well formed, every sign
-drawable, faces for every card of every deck both ways, the three orders,
-font names. Smoke: no frames while a card holds; it turns and the next is
-dealt; N, B and R; a level loads only when switched on; textbook order
-resumes after a reload; the card fits a phone above the gesture bar and a
-tap turns it.
+**Tests.** Unit (`tools/tests/kotoba.test.mjs`, 16): the romaji table,
+particles, the charts, every hand-written and generated line well formed,
+every sign drawable, faces for every card of every deck both ways, the three
+orders, font names. Smoke: no frames while a card holds; it turns and the
+next is dealt; N, B and R; a level loads only when switched on; textbook
+order resumes after a reload; the card fits a phone above the gesture bar
+and a tap turns it.
 
 **Ideas for later:** audio (the browser's own Japanese voice), grading
 (missed cards come back sooner), stroke order, kanji with furigana in the
 sentences, a user's own deck pasted into the panel.
-
 
 #### 10.45.8 Twenty more places, and bookshops (`humbug-places.js`, owner request, 2026-12-01)
 
