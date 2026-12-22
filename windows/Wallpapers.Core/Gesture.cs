@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Wallpapers.Core;
 
-/// The system's double-click time and box (SPEC §10.25.17): the second press within TimeMs, and within
+/// The system's double-click time and box (SPEC §10.25.8): the second press within TimeMs, and within
 /// half the box's width and height of the first.
 public sealed record DoubleClickRule(int TimeMs, int Width, int Height)
 {

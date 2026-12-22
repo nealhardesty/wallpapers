@@ -292,7 +292,7 @@ then point the wallpaper at `localhost:8096`. For a phone,
    extension zip, the universal Mac zip and the Windows zip, the two desktop
    zips each with a `.sha256` and a `.sig` for their updaters
    (signed with the `WALLPAPERS_UPDATE_KEY` secret; without it the release
-   warns and the apps only link to it). If the Mac build or the Windows
+   warns and installed apps don't see it as an update). If the Mac build or the Windows
    self-test fails, the release goes out without it and the run warns.
 4. `gh workflow run ci.yml --ref <branch>` tries the Mac build, signed and
    notarized, without publishing (the zip is the run's `wallpapers-mac`

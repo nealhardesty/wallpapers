@@ -110,7 +110,7 @@ mac-run: mac-build ## Build and start the macOS app: the wallpaper goes behind y
 	@pkill -x Wallpapers 2>/dev/null || true
 	@open dist/mac/Wallpapers.app
 
-mac-dev: mac-build ## Run the macOS app straight from this checkout's web/ (edit, then reload from the menu bar item's Settings)
+mac-dev: mac-build ## Run the macOS app straight from this checkout's web/ (edit, then switch wallpapers or relaunch to see it)
 	@pkill -x Wallpapers 2>/dev/null || true
 	@WP_WEB_ROOT="$(CURDIR)/web" WP_DEBUG=1 dist/mac/Wallpapers.app/Contents/MacOS/Wallpapers
 
@@ -182,7 +182,7 @@ win-dev: ## Run the Windows app straight from this checkout's web/, with its own
 win-reload: ## Reload the running Windows app's pages after a web/ edit (the win-dev one; FLAVOR=run for the normal one)
 	@windows/run.sh reload $(or $(FLAVOR),dev)
 
-win-test: ## Run the Windows app's self-test against a throwaway settings store: layer, pause, coverage, power, the pointer, monitors, performance, Explorer restart, cleanup (about 50 s; shows a wallpaper behind your icons)
+win-test: ## Run the Windows app's self-test against a throwaway settings store: layer, pause, coverage, power, the pointer, monitors, performance, Explorer restart, the saver, install, cleanup (shows a wallpaper behind your icons)
 	@BUILD=1 windows/run.sh test
 
 win-test-zip: ## Self-test the app inside dist/wallpapers-windows-<version>.zip (the zip CI ships; needs Windows: Git Bash or WSL)

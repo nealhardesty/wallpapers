@@ -266,7 +266,7 @@ jobs:
         run: |
           echo "::warning::the Windows self-test ${{ needs.win.result }}; releasing without the Windows app"
       # The desktop apps' updaters install only a zip signed by this key (SPEC §4.10). Without the
-      # secret the zips still ship, and the apps link to the release instead of installing it.
+      # secret the zips still ship, but installed apps ignore the release and say they're up to date.
       - name: Sign the desktop zips for the updaters
         env:
           WALLPAPERS_UPDATE_KEY: ${{ secrets.WALLPAPERS_UPDATE_KEY }}

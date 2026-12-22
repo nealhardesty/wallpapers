@@ -2,7 +2,7 @@ namespace Wallpapers.Core;
 
 public enum HitKind { Bare, Icon, Other }
 
-/// The desktop pointer's verdict on what is under the cursor (SPEC §10.25.17).
+/// The desktop pointer's verdict on what is under the cursor (SPEC §10.25.8).
 public static class HitTest
 {
     public const string HostClass = "WallpapersHost";

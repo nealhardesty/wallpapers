@@ -242,7 +242,7 @@ secret, SPEC §4.10). Leave the generated notes as they are; earlier releases we
   `shasum -a 256` must match its `.sha256`. Then `gh release upload vX.Y.Z
   dist/wallpapers-mac-X.Y.Z.zip dist/wallpapers-mac-X.Y.Z.zip.sha256`, check that the release
   lists both, and remove the worktree. A zip attached by hand has no `.sig` (the key is only in
-  CI's secrets), so installed Mac apps will link to this release instead of installing it: say so
+  CI's secrets), so installed Mac apps ignore this release and say they're up to date: say so
   in the report. If the tests fail it's real breakage: don't upload,
   classify it as in §4 and report it. Not on a Mac: report that it must be attached by hand.
 - **The Windows zip is missing:** by design (the `release` job's comment) the release still

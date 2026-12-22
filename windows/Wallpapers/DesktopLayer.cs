@@ -128,7 +128,7 @@ sealed class DesktopLayer : IDisposable
         return r;
     }
 
-    /// The z-order check and repair (every 5 s and after display changes). True when right, now or after repair.
+    /// The z-order check and repair (every 5 s). True when right, now or after repair.
     public bool CheckAndRepair(IntPtr host)
     {
         if (DrawAboveIcons) { PlaceAboveProgman(host); return true; }

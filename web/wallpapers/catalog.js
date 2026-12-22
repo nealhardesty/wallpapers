@@ -18,7 +18,7 @@
 //   offline      a network wallpaper that still draws its own scene without
 //                the network: it gets a thumbnail, previews and the pixel checks
 //   needs        host capabilities it asks for: 'location' (SPEC §10.1),
-//                with locationOptional when it also works without one
+//                and locationOptional, what the panel says when it does without
 //   media        plays a <video>: its stage may autoplay with sound (SPEC §10.21)
 //   secrets      host.storage keys never exported or imported (a sign-in token)
 //   disabled     why it can't be shown yet        pseudo  not a real wallpaper
