@@ -378,28 +378,14 @@ const SkyIslandArt = (() => {
 
     // ---- Buildings ---------------------------------------------------------------------------------
 
-    // A house from its layout record, seen from above and in front: the
-    // front wall, the roof's front slope with its rows of tiles (or a gable
-    // facing us), a door with a step, windows (returned, for lighting at
-    // night), a chimney (for smoke), window boxes in the warm months, a
-    // sign for a shop, snow on the roof in winter. The bottom row is the
-    // doorstep.
-    function house(hs, season, o = {}) {
-        const wall = hs.kind === 'stone' ? '#b0aaa0' : WALLS[hs.wall % WALLS.length], wallD = shade(wall, -0.2);
-        const roof = hs.kind === 'barn' ? '#b8402e' : hs.roofStyle === 'thatch' ? '#c9a85a' : ROOFS[hs.roof % ROOFS.length];
-        const roofD = shade(roof, -0.3), roofL = shade(roof, 0.18), roofDD = shade(roof, -0.5);
-        const w = hs.w, bodyH = hs.h;
-        const side = hs.roofStyle === 'hip' || hs.roofStyle === 'side' || hs.roofStyle === 'thatch';     // the ridge runs across; we see the front slope
-        const roofH = hs.kind === 'tower' ? Math.round(w * 0.8) : hs.kind === 'chapel' ? Math.round(w * 0.55) : hs.kind === 'barn' ? Math.round(w * 0.42) : side ? Math.round(w * 0.3) : Math.round(w * 0.45);
-        const steeple = hs.kind === 'chapel' ? 14 : 0;
-        const H = bodyH + roofH + steeple + 1, top = roofH + steeple;
-        const c = canvas(w + 2, H + 1), g = c.getContext('2d');
-        g.translate(1, 0);
-        const snow = season === 'winter';
-        const timber = hs.kind === 'cottage' && hs.wall % 2 === 1, stone = hs.kind === 'stone' || hs.kind === 'tower';
-        const barn = hs.kind === 'barn';
-        const bodyWall = barn ? '#c84a36' : wall, bodyWallD = barn ? '#9a3628' : wallD;
-        // Walls, the shaded side on the right (or the left, flipped), a stone footing.
+    // The parts of a house below, each drawn on `d.g`, the wall's left edge at
+    // x 0. `d` is the house being drawn: its layout record `hs`, the season,
+    // its measures (w wide, H high, the wall's top at `top`, the roof's middle
+    // at `cx`), what it is built of, and its colours.
+
+    // Walls, the shaded side on the right (or the left, flipped), a stone footing.
+    function houseWalls({ g, hs, w, H, top, bodyH, wall, stone, barn, bodyWall, bodyWallD }) {
+        const timber = hs.kind === 'cottage' && hs.wall % 2 === 1;
         for (let y = top; y < H; y++) for (let x = 0; x < w; x++) dot(g, x, y, (hs.flip ? x < 3 : x >= w - 3) ? bodyWallD : bodyWall);
         for (let x = 0; x < w; x++) { dot(g, x, H - 1, hs.flip && x < 3 || !hs.flip && x >= w - 3 ? '#6e6a66' : (x % 3 ? '#8c8882' : '#aaa6a0')); }
         if (stone) for (let y = top; y < H - 1; y++) for (let x = 0; x < w; x++) { const bx = Math.floor((x + (Math.floor((y - top) / 3) % 2) * 2) / 4), by = Math.floor((y - top) / 3); if ((x + (by % 2) * 2) % 4 === 0 || (y - top) % 3 === 0) dot(g, x, y, shade(wall, -0.3)); else if (hash(bx, by + hs.id) > 0.7) dot(g, x, y, shade(wall, 0.12)); }
@@ -409,61 +395,66 @@ const SkyIslandArt = (() => {
             for (let x = 0; x < w; x++) { dot(g, x, top, '#7a5234'); if (bodyH > 14) dot(g, x, top + Math.floor(bodyH / 2), '#7a5234'); }
             for (let i = 0; i < 5 && i < bodyH / 2; i++) { dot(g, 1 + i, top + 1 + i, '#7a5234'); dot(g, w - 2 - i, top + 1 + i, '#7a5234'); }
         }
-        // The roof.
-        const cx = (w - 1) / 2;
-        if (hs.kind === 'tower') {
-            // A round tower: a cone, with a dark seam.
-            for (let y = 0; y < roofH; y++) { const hw = (y + 0.5) / roofH * (w / 2 + 1); for (let x = -1; x <= w; x++) if (Math.abs(x - cx) <= hw) dot(g, x, y, x < cx - hw * 0.4 ? roofL : x > cx + hw * 0.3 ? roofD : roof); }
-            if (snow) for (let y = 0; y < roofH * 0.5; y++) { const hw = (y + 0.5) / roofH * (w / 2 + 1); for (let x = -1; x <= w; x++) if (Math.abs(x - cx) <= hw && Math.abs(x - cx) >= hw - 1.5) dot(g, x, y, P.snow); }
-            dot(g, Math.round(cx), 0, roofDD);
-        } else if (side) {
-            // The front slope: rows of tiles (or straw), eaves overhanging the wall, the ridge dark on top.
-            for (let y = 0; y < roofH; y++) {
-                const row = Math.floor((y - steeple) / 3);
-                for (let x = -1; x <= w; x++) {
-                    let col = roof;
-                    if (hs.roofStyle === 'thatch') col = (x + y * 2) % 5 === 0 ? roofD : (x * 3 + y) % 7 === 0 ? roofL : roof;
-                    else { if (y % 3 === 2) col = roofD; else if ((x + row * 2) % 4 === 0) col = roofD; else if (y % 3 === 0 && (x + row * 2) % 4 === 2) col = roofL; }
-                    if (x >= w - 3 && !hs.flip || x < 2 && hs.flip) col = shade(col, -0.2);
-                    dot(g, x, y, col);
-                }
+    }
+    // A round tower's roof: a cone, with a dark seam.
+    function coneRoof({ g, w, cx, roofH, snow, roof, roofD, roofL, roofDD }) {
+        for (let y = 0; y < roofH; y++) { const hw = (y + 0.5) / roofH * (w / 2 + 1); for (let x = -1; x <= w; x++) if (Math.abs(x - cx) <= hw) dot(g, x, y, x < cx - hw * 0.4 ? roofL : x > cx + hw * 0.3 ? roofD : roof); }
+        if (snow) for (let y = 0; y < roofH * 0.5; y++) { const hw = (y + 0.5) / roofH * (w / 2 + 1); for (let x = -1; x <= w; x++) if (Math.abs(x - cx) <= hw && Math.abs(x - cx) >= hw - 1.5) dot(g, x, y, P.snow); }
+        dot(g, Math.round(cx), 0, roofDD);
+    }
+    // The front slope: rows of tiles (or straw), eaves overhanging the wall, the ridge dark on top.
+    function slopeRoof({ g, hs, w, roofH, snow, roof, roofD, roofL, roofDD }) {
+        for (let y = 0; y < roofH; y++) {
+            const row = Math.floor(y / 3);
+            for (let x = -1; x <= w; x++) {
+                let col = roof;
+                if (hs.roofStyle === 'thatch') col = (x + y * 2) % 5 === 0 ? roofD : (x * 3 + y) % 7 === 0 ? roofL : roof;
+                else { if (y % 3 === 2) col = roofD; else if ((x + row * 2) % 4 === 0) col = roofD; else if (y % 3 === 0 && (x + row * 2) % 4 === 2) col = roofL; }
+                if (x >= w - 3 && !hs.flip || x < 2 && hs.flip) col = shade(col, -0.2);
+                dot(g, x, y, col);
             }
-            for (let x = -1; x <= w; x++) { dot(g, x, 0, roofDD); dot(g, x, roofH - 1, roofDD); }
-            if (snow) for (let y = 0; y < 3; y++) for (let x = -1; x <= w; x++) if ((x + y) % 2 || y < 2) dot(g, x, y, y === 2 ? P.snow2 : P.snow);
-        } else {
-            // A gable (the barn's is a gambrel) facing us, the roof's slopes seen edge-on.
-            for (let y = 0; y < roofH; y++) {
-                const t = (y + 0.5) / roofH;
-                const hw = (barn ? (t < 0.5 ? t * 0.6 : 0.3 + (t - 0.5) * 1.4) : t) * (w / 2 + 1);
-                for (let x = -1; x <= w; x++) {
-                    if (Math.abs(x - cx) > hw) continue;
-                    const edge = Math.abs(x - cx) > hw - 1.5;
-                    dot(g, x, steeple + y, edge ? roofDD : x < cx ? ((x + y) % 3 === 0 ? roofL : roof) : roofD);
-                }
-                if (snow) for (let x = -1; x <= w; x++) if (Math.abs(x - cx) <= hw && Math.abs(x - cx) > hw - 2) dot(g, x, steeple + y, P.snow);
+        }
+        for (let x = -1; x <= w; x++) { dot(g, x, 0, roofDD); dot(g, x, roofH - 1, roofDD); }
+        if (snow) for (let y = 0; y < 3; y++) for (let x = -1; x <= w; x++) if ((x + y) % 2 || y < 2) dot(g, x, y, y === 2 ? P.snow2 : P.snow);
+    }
+    // A gable (the barn's is a gambrel) facing us, the roof's slopes seen edge-on.
+    function gableRoof({ g, hs, w, cx, top, roofH, steeple, snow, barn, roof, roofD, roofL, roofDD }) {
+        for (let y = 0; y < roofH; y++) {
+            const t = (y + 0.5) / roofH;
+            const hw = (barn ? (t < 0.5 ? t * 0.6 : 0.3 + (t - 0.5) * 1.4) : t) * (w / 2 + 1);
+            for (let x = -1; x <= w; x++) {
+                if (Math.abs(x - cx) > hw) continue;
+                const edge = Math.abs(x - cx) > hw - 1.5;
+                dot(g, x, steeple + y, edge ? roofDD : x < cx ? ((x + y) % 3 === 0 ? roofL : roof) : roofD);
             }
-            for (let x = -1; x <= w; x++) dot(g, x, top - 1, roofDD);
-            if (barn) { for (let y = steeple + 3; y < top - 3; y++) for (let x = Math.round(cx) - 2; x <= Math.round(cx) + 2; x++) dot(g, x, y, y === steeple + 3 || y === top - 4 ? '#f0e0c0' : '#4a2e1a'); }
-            else if (!hs.kind.includes('chapel') && roofH > 8) { const ay = steeple + Math.round(roofH * 0.55); for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) if (Math.abs(xx) + Math.abs(yy) < 2) dot(g, Math.round(cx) + xx, ay + yy, P.glass2); }
+            if (snow) for (let x = -1; x <= w; x++) if (Math.abs(x - cx) <= hw && Math.abs(x - cx) > hw - 2) dot(g, x, steeple + y, P.snow);
         }
-        if (steeple) {
-            // The chapel's steeple with a bell and a cross.
-            const sx = Math.round(cx);
-            for (let y = 4; y < steeple; y++) { const hw = y < 9 ? 2 : 3; for (let x = sx - hw; x <= sx + hw; x++) dot(g, x, y, y < 9 ? (x === sx ? '#2a2a30' : roofD) : x < sx ? roofL : roof); }
-            dot(g, sx, 7, P.gold); dot(g, sx, 8, '#c0902a');
-            for (let y = 0; y < 4; y++) dot(g, sx, y, P.gold); dot(g, sx - 1, 1, P.gold); dot(g, sx + 1, 1, P.gold);
-            for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) if (Math.abs(xx) + Math.abs(yy) < 2) dot(g, sx + xx, top + 4 + yy, P.glass2);
-            dot(g, sx, top + 4, P.glass);
-        }
-        // The door, with a step and a knob, arched.
-        const windows = [];
+        for (let x = -1; x <= w; x++) dot(g, x, top - 1, roofDD);
+        if (barn) { for (let y = steeple + 3; y < top - 3; y++) for (let x = Math.round(cx) - 2; x <= Math.round(cx) + 2; x++) dot(g, x, y, y === steeple + 3 || y === top - 4 ? '#f0e0c0' : '#4a2e1a'); }
+        else if (!hs.kind.includes('chapel') && roofH > 8) { const ay = steeple + Math.round(roofH * 0.55); for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) if (Math.abs(xx) + Math.abs(yy) < 2) dot(g, Math.round(cx) + xx, ay + yy, P.glass2); }
+    }
+    // The chapel's steeple with a bell and a cross.
+    function chapelSteeple({ g, cx, top, steeple, roof, roofD, roofL }) {
+        const sx = Math.round(cx);
+        for (let y = 4; y < steeple; y++) { const hw = y < 9 ? 2 : 3; for (let x = sx - hw; x <= sx + hw; x++) dot(g, x, y, y < 9 ? (x === sx ? '#2a2a30' : roofD) : x < sx ? roofL : roof); }
+        dot(g, sx, 7, P.gold); dot(g, sx, 8, '#c0902a');
+        for (let y = 0; y < 4; y++) dot(g, sx, y, P.gold); dot(g, sx - 1, 1, P.gold); dot(g, sx + 1, 1, P.gold);
+        for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) if (Math.abs(xx) + Math.abs(yy) < 2) dot(g, sx + xx, top + 4 + yy, P.glass2);
+        dot(g, sx, top + 4, P.glass);
+    }
+    // The door, with a step and a knob, arched.
+    function houseDoor({ g, hs, w, H, bodyH, barn, bodyWall }) {
         const doorW = barn ? 9 : 5, doorH = Math.min(barn ? 11 : 8, bodyH - 3);
         const doorX = hs.door === 0 ? 3 : hs.door === 1 ? Math.floor(w / 2) - Math.floor(doorW / 2) : w - doorW - 3;
         for (let y = H - 1 - doorH; y < H - 1; y++) for (let x = doorX; x < doorX + doorW; x++) dot(g, x, y, (y === H - 1 - doorH && (x === doorX || x === doorX + doorW - 1)) ? bodyWall : x === doorX + doorW - 1 ? '#4a2e1a' : (x - doorX) % 2 ? '#6a4229' : '#7a5234');
         if (!barn) dot(g, doorX + doorW - 2, H - 4, P.gold);
         else { for (let y = H - 1 - doorH; y < H - 1; y++) dot(g, doorX + Math.floor(doorW / 2), y, '#f0e0c0'); for (let i = 0; i < doorH; i++) { dot(g, doorX + Math.floor(i * (doorW / 2) / doorH), H - 2 - i, '#f0e0c0'); dot(g, doorX + doorW - 1 - Math.floor(i * (doorW / 2) / doorH), H - 2 - i, '#f0e0c0'); } }
         for (let x = doorX - 1; x <= doorX + doorW; x++) dot(g, x, H - 1, '#c6c2bc');
-        // Windows: a frame, four panes, a sill; two rows on a tall house.
+        return { doorX, doorW, doorH };
+    }
+    // Windows: a frame, four panes, a sill; two rows on a tall house; clear of the door. Returns them.
+    function houseWindows({ g, hs, season, w, H, top, bodyH, cx, barn }, { doorX, doorW, doorH }) {
+        const windows = [];
         const winRows = bodyH >= 22 ? 2 : 1;
         for (let r = 0; r < winRows; r++) {
             const wy = top + 3 + r * 9;
@@ -479,24 +470,56 @@ const SkyIslandArt = (() => {
             }
         }
         if (hs.kind === 'tower') { const sx = Math.round(cx); for (let y = top + 3; y < top + 7; y++) dot(g, sx, y, '#2a2a30'); }
-        // The chimney, up through the roof on the shaded side.
-        let chimney = null;
-        if (hs.kind !== 'tower' && hs.kind !== 'chapel' && !barn) {
-            const cxm = hs.flip ? 3 : w - 6;
-            const cy = steeple + Math.max(0, Math.round(roofH * 0.3) - 2);
-            for (let y = cy; y < cy + 6; y++) for (let x = cxm; x < cxm + 3; x++) dot(g, x, y, y === cy ? '#5a4a44' : x === cxm + 2 ? '#6a5a54' : '#8a7a74');
-            chimney = { x: cxm + 1, y: cy - 1 };
-        }
-        // A shop sign hanging by the door.
-        if (hs.shop) {
-            const sx = doorX + doorW + 2 < w - 4 ? doorX + doorW + 2 : doorX - 5, sy = H - 2 - doorH;
-            const col = hs.shop === 'bakery' ? '#f0c040' : hs.shop === 'inn' ? '#d9453a' : '#3aa86a';
-            for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) dot(g, sx + x, sy + 1 + y, y === 1 && x > 0 && x < 3 ? shade(col, -0.3) : col);
-            dot(g, sx + 1, sy, '#4a3a2a'); dot(g, sx + 2, sy, '#4a3a2a');
-        }
+        return windows;
+    }
+    // The chimney, up through the roof on the shaded side. Returns where it smokes.
+    function houseChimney({ g, hs, w, steeple, roofH }) {
+        const cxm = hs.flip ? 3 : w - 6;
+        const cy = steeple + Math.max(0, Math.round(roofH * 0.3) - 2);
+        for (let y = cy; y < cy + 6; y++) for (let x = cxm; x < cxm + 3; x++) dot(g, x, y, y === cy ? '#5a4a44' : x === cxm + 2 ? '#6a5a54' : '#8a7a74');
+        return { x: cxm + 1, y: cy - 1 };
+    }
+    // A shop sign hanging by the door.
+    function shopSign({ g, hs, w, H }, { doorX, doorW, doorH }) {
+        const sx = doorX + doorW + 2 < w - 4 ? doorX + doorW + 2 : doorX - 5, sy = H - 2 - doorH;
+        const col = hs.shop === 'bakery' ? '#f0c040' : hs.shop === 'inn' ? '#d9453a' : '#3aa86a';
+        for (let x = 0; x < 4; x++) for (let y = 0; y < 3; y++) dot(g, sx + x, sy + 1 + y, y === 1 && x > 0 && x < 3 ? shade(col, -0.3) : col);
+        dot(g, sx + 1, sy, '#4a3a2a'); dot(g, sx + 2, sy, '#4a3a2a');
+    }
+
+    // A house from its layout record, seen from above and in front: the
+    // front wall, the roof's front slope with its rows of tiles (or a gable
+    // facing us), a door with a step, windows (returned, for lighting at
+    // night), a chimney (for smoke), window boxes in the warm months, a
+    // sign for a shop, snow on the roof in winter. The bottom row is the
+    // doorstep.
+    function house(hs, season) {
+        const barn = hs.kind === 'barn', stone = hs.kind === 'stone' || hs.kind === 'tower';
+        const wall = hs.kind === 'stone' ? '#b0aaa0' : WALLS[hs.wall % WALLS.length];
+        const roof = barn ? '#b8402e' : hs.roofStyle === 'thatch' ? '#c9a85a' : ROOFS[hs.roof % ROOFS.length];
+        const w = hs.w, bodyH = hs.h;
+        const side = hs.roofStyle === 'hip' || hs.roofStyle === 'side' || hs.roofStyle === 'thatch';     // the ridge runs across; we see the front slope
+        const pitch = { tower: 0.8, chapel: 0.55, barn: 0.42 }[hs.kind] ?? (side ? 0.3 : 0.45);
+        const roofH = Math.round(w * pitch), steeple = hs.kind === 'chapel' ? 14 : 0;
+        const top = roofH + steeple, H = top + bodyH + 1;
+        const c = canvas(w + 2, H + 1), g = c.getContext('2d');
+        g.translate(1, 0);
+        const d = {
+            g, hs, season, w, H, top, bodyH, roofH, steeple, cx: (w - 1) / 2, snow: season === 'winter', barn, stone,
+            wall, bodyWall: barn ? '#c84a36' : wall, bodyWallD: barn ? '#9a3628' : shade(wall, -0.2),
+            roof, roofD: shade(roof, -0.3), roofL: shade(roof, 0.18), roofDD: shade(roof, -0.5),
+        };
+        houseWalls(d);
+        if (hs.kind === 'tower') coneRoof(d);
+        else if (side) slopeRoof(d);
+        else gableRoof(d);
+        if (steeple) chapelSteeple(d);
+        const door = houseDoor(d), windows = houseWindows(d, door);
+        const chimney = hs.kind === 'tower' || hs.kind === 'chapel' || barn ? null : houseChimney(d);
+        if (hs.shop) shopSign(d, door);
         g.translate(-1, 0);
-        outline(c, hs.kind === 'tower' || stone ? '#3a363c' : barn ? '#4a1e14' : '#4a3426');
-        return { c, w: w + 2, h: H + 1, ax: Math.floor(w / 2) + 1, windows: windows.map(win => ({ ...win, x: win.x + 1 })), chimney: chimney && { x: chimney.x + 1, y: chimney.y }, door: { x: doorX + 1 + Math.floor(doorW / 2), y: H },
+        outline(c, stone ? '#3a363c' : barn ? '#4a1e14' : '#4a3426');
+        return { c, w: w + 2, h: H + 1, ax: Math.floor(w / 2) + 1, windows: windows.map(win => ({ ...win, x: win.x + 1 })), chimney: chimney && { x: chimney.x + 1, y: chimney.y }, door: { x: door.doorX + 1 + Math.floor(door.doorW / 2), y: H },
             roofTop: steeple + 1, eaves: top - 1, sills: windows.map(win => ({ x: win.x + 3, y: win.y + 5 })), top };
     }
 
