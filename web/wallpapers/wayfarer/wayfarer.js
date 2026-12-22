@@ -829,7 +829,7 @@ class WayfarerAnimationManager {
 
     // Everything that moves, stamped from the camera into one soup; and their lights.
     drawLife(view, me) {
-        const L = WayLogic, A = WayActors, c = this.config, w = this.world, j = this.journey, out = this.moving, st = this.stack, t = this.seconds, lit = this.light.lit;
+        const w = this.world, j = this.journey;
         const rel = (x, y, z) => [x - view.x, y - view.y, z - view.z];
         const feet = (x, z) => w.surface(x, z);
         // Nobody is posed who is far off, or behind the eye (unless near enough to throw a shadow into the picture).
@@ -837,51 +837,69 @@ class WayfarerAnimationManager {
         // (Looking steeply down, what is behind the eye on the map is under it in the picture.)
         const steep = view.pitch < -0.45, back = -4 - Math.max(0, view.y - me.y) * 0.7;
         const inView = (x, z, far = 150) => { const dx = x - view.x, dz = z - view.z, away = Math.hypot(dx, dz); return away < far && (away < 12 || steep || dx * sh + dz * ch > back); };
+        // What each part of it is drawn from: the camera, the traveller, and what the companions' figures add light and smoke to.
+        const eye = { view, me, rel, feet, inView, fx: { glows: this.glows, puffs: this.puffs, lit: this.light.lit } };
 
-        // The traveller (not their own body from behind their own eyes), and the companion.
         const look = this.look(), shift = this.shift, hide = look.stealth ? this.stealth.hidden : 0, changed = !!look.shifts && shift.form !== 'self' && shift.change >= 1;
-        const lantern = lit > 0.35 && !(look.torch && j.sit > 0.5) && hide < 0.5 && !changed;
-        const fx = { glows: this.glows, puffs: this.puffs, lit }, ghosts = this.ghosts;
-        for (const g of ghosts) { g.soup.clear(); g.alpha = g.shimmer = 0; }
-        if (c.camera !== 'first') {
-            const p = rel(me.x, me.y, me.z), calm = this.host.reducedMotion;
-            // At a rest: hands to the fire; at a view the archer sights along an arrow, the rogue tosses a knife.
-            const petting = this.party.some(k => k.petted && k.rest > 0.5 && Math.hypot(k.x - me.x, k.z - me.z) < 0.9);
-            const act = petting ? 'stroke' : j.sit > 0.6 ? (look.daggers ? 'flip' : 'warm') : j.mode === 'gaze' && j.speed < 0.3 ? (look.hand === 'bow' ? 'aim' : look.daggers ? 'flip' : '') : '';
-            // The bow comes up over a second and a half, and is down again before she walks on.
-            const aimDt = Math.max(0, Math.min(0.1, t - (this.aimT ?? t)));
-            this.aimT = t;
-            this.aim = Math.max(0, Math.min(1, (this.aim || 0) + (act === 'aim' && j.timer > 1.6 ? aimDt / 1.7 : -aimDt / 1.2)));
-            // (On Low the four travellers there always were keep their plainer figure; the newer ones have no other.)
-            const draw = (soup, form) => form === 'self'
-                ? ((this.detail === 0 || Math.hypot(p[0], p[2]) > (this.detail > 1 ? 45 : 22)) && !look.build ? A : WayPeople).person(soup, st, p[0], p[1], p[2], look, { yaw: me.heading, stride: j.stride, moving: j.moving, sit: j.sit, t, lantern, lit: true, act, head: j.look * 0.5, aim: this.aim, aimAt: j.look * 0.6, size: look.size, crouch: hide, vault: look.stealth ? L.vault(j, w) : 0 })
-                : WayCompanions.pose(form, soup, st, p[0], p[1], p[2], { yaw: me.heading, gait: j.distance, speed: j.speed, moving: j.moving, rest: j.sit, t, head: j.look * 0.5 }, fx);
-            if (look.shifts && shift.change < 1) {
-                // Between two shapes: one fades as the other comes, in a swirl of leaves and green-gold motes (no swirl for those who asked for calm).
-                const e = L.smooth(0, 1, shift.change), k = Math.sin(Math.PI * shift.change);
-                draw(ghosts[0].soup, shift.from); draw(ghosts[1].soup, shift.to);
-                ghosts[0].alpha = 1 - e; ghosts[1].alpha = e;
-                for (let i = 0; i < 18; i++) {
-                    const a = i * 2.4 + (calm ? 0 : t * 4.5), up = (i / 18 + (calm ? 0 : t * 0.55)) % 1, wide = (0.5 + 0.6 * up) * k;
-                    this.glows.add(p[0] + Math.sin(a) * wide, p[1] + 0.15 + up * 2.0, p[2] + Math.cos(a) * wide, 0.06 + 0.04 * (i % 3), (i % 2 ? 0.5 : 0.95) * k, k, (i % 2 ? 0.45 : 0.22) * k, 1);
-                    if (i % 2 === 0) { st.reset(p[0] + Math.sin(a + 1.2) * wide * 1.15, p[1] + 0.25 + ((up + 0.37) % 1) * 1.8, p[2] + Math.cos(a + 1.2) * wide * 1.15, a * 2, 1).rx(a * 1.3).rz(a); out.stamp(WayCompanions.leaf(), st.top, null, 0, 0, 1); }
-                }
-                this.glows.add(p[0], p[1] + 0.9, p[2], 2.4, 0.2 * k, 0.42 * k, 0.24 * k, 1);
-                this.lamps.push([p[0], p[1] + 1, p[2], 0.6 * k, 1.3 * k, 0.8 * k, 14, 95]);
-            } else if (hide > 0.02) { draw(ghosts[0].soup, 'self'); ghosts[0].alpha = 1; ghosts[0].shimmer = hide; }
-            else draw(out, look.shifts ? shift.form : 'self');
-            // After dark a few fireflies keep company with the druid's antlers.
-            if (look.hat === 'antlers' && !changed && shift.change >= 1 && lit > 0.3) for (let i = 0; i < 4; i++) { const a = t * (0.5 + 0.13 * i) + i * 1.9, blink = Math.max(0, Math.sin(t * (1.1 + 0.3 * i) + i * 2)) ** 2 * lit; this.glows.add(p[0] + Math.sin(a) * (0.45 + 0.1 * i), p[1] + (2.25 + 0.25 * Math.sin(a * 1.7 + i) - 0.45 * j.sit) * (look.size || 1), p[2] + Math.cos(a) * (0.45 + 0.1 * i), 0.06, 0.8 * blink, blink, 0.3 * blink, 1); }
-            // In another shape she carries no lantern: her marks give a little light of their own.
-            if (changed && lit > 0.2) { this.glows.add(p[0], p[1] + 0.8, p[2], 1.6, 0.08 * lit, 0.26 * lit, 0.18 * lit, 1); this.lamps.push([p[0], p[1] + 1.1, p[2], 0.3 * lit, 0.9 * lit, 0.6 * lit, 11, 80]); }
-        }
-        if (lantern || look.hand === 'crystal') {
-            // The light they carry: a glow at the staff's head (or the brand's), and a pool about their feet.
-            const at = A.lightAt(look), hx = me.x + Math.cos(me.heading) * at[0] + Math.sin(me.heading) * at[1], hz = me.z - Math.sin(me.heading) * at[0] + Math.cos(me.heading) * at[1], p = rel(hx, me.y + at[2] - 0.5 * j.sit, hz), k = look.hand === 'crystal' ? [0.45, 0.85, 1.0] : [1.0, 0.62, 0.26], s = look.hand === 'crystal' ? 0.35 + 0.65 * lit : lit;
-            if (c.camera !== 'first') this.glows.add(p[0], p[1], p[2], 1.1, k[0] * 0.5 * s, k[1] * 0.5 * s, k[2] * 0.5 * s, 1);
-            this.lamps.push([p[0], p[1], p[2], k[0] * 1.5 * s, k[1] * 1.5 * s, k[2] * 1.5 * s, 16, 100]);
-        }
-        // The company. Whoever rides is on the pack (the owl, by day, on a shoulder) until the fire is lit.
+        const lantern = this.light.lit > 0.35 && !(look.torch && j.sit > 0.5) && hide < 0.5 && !changed;
+        for (const g of this.ghosts) { g.soup.clear(); g.alpha = g.shimmer = 0; }
+        if (this.config.camera !== 'first') this.drawTraveller(eye, look, hide, changed, lantern);
+        if (lantern || look.hand === 'crystal') this.drawCarriedLight(eye, look);
+        this.drawCompany(eye, look, changed);
+        this.drawWild(eye);
+        // The camp: the fire the traveller sits by (other travellers' fires along the road are among the residents).
+        if (j.camp && j.fire > 0.02) this.drawFire(eye, j.camp.x, j.camp.y, j.camp.z, j.fire);
+        this.drawTraffic(eye);
+        this.drawResidents(eye);
+        this.drawWonders(eye);
+    }
+
+    // The traveller (not their own body from behind their own eyes): as they are, in another shape, between two, or half unseen.
+    drawTraveller(eye, look, hide, changed, lantern) {
+        const L = WayLogic, A = WayActors, w = this.world, j = this.journey, out = this.moving, st = this.stack, t = this.seconds, lit = this.light.lit, shift = this.shift, ghosts = this.ghosts, { me, rel, fx } = eye;
+        const p = rel(me.x, me.y, me.z), calm = this.host.reducedMotion;
+        // At a rest: hands to the fire; at a view the archer sights along an arrow, the rogue tosses a knife.
+        const petting = this.party.some(k => k.petted && k.rest > 0.5 && Math.hypot(k.x - me.x, k.z - me.z) < 0.9);
+        const act = petting ? 'stroke' : j.sit > 0.6 ? (look.daggers ? 'flip' : 'warm') : j.mode === 'gaze' && j.speed < 0.3 ? (look.hand === 'bow' ? 'aim' : look.daggers ? 'flip' : '') : '';
+        // The bow comes up over a second and a half, and is down again before she walks on.
+        const aimDt = Math.max(0, Math.min(0.1, t - (this.aimT ?? t)));
+        this.aimT = t;
+        this.aim = Math.max(0, Math.min(1, (this.aim || 0) + (act === 'aim' && j.timer > 1.6 ? aimDt / 1.7 : -aimDt / 1.2)));
+        // (On Low the four travellers there always were keep their plainer figure; the newer ones have no other.)
+        const draw = (soup, form) => form === 'self'
+            ? ((this.detail === 0 || Math.hypot(p[0], p[2]) > (this.detail > 1 ? 45 : 22)) && !look.build ? A : WayPeople).person(soup, st, p[0], p[1], p[2], look, { yaw: me.heading, stride: j.stride, moving: j.moving, sit: j.sit, t, lantern, lit: true, act, head: j.look * 0.5, aim: this.aim, aimAt: j.look * 0.6, size: look.size, crouch: hide, vault: look.stealth ? L.vault(j, w) : 0 })
+            : WayCompanions.pose(form, soup, st, p[0], p[1], p[2], { yaw: me.heading, gait: j.distance, speed: j.speed, moving: j.moving, rest: j.sit, t, head: j.look * 0.5 }, fx);
+        if (look.shifts && shift.change < 1) {
+            // Between two shapes: one fades as the other comes, in a swirl of leaves and green-gold motes (no swirl for those who asked for calm).
+            const e = L.smooth(0, 1, shift.change), k = Math.sin(Math.PI * shift.change);
+            draw(ghosts[0].soup, shift.from); draw(ghosts[1].soup, shift.to);
+            ghosts[0].alpha = 1 - e; ghosts[1].alpha = e;
+            for (let i = 0; i < 18; i++) {
+                const a = i * 2.4 + (calm ? 0 : t * 4.5), up = (i / 18 + (calm ? 0 : t * 0.55)) % 1, wide = (0.5 + 0.6 * up) * k;
+                this.glows.add(p[0] + Math.sin(a) * wide, p[1] + 0.15 + up * 2.0, p[2] + Math.cos(a) * wide, 0.06 + 0.04 * (i % 3), (i % 2 ? 0.5 : 0.95) * k, k, (i % 2 ? 0.45 : 0.22) * k, 1);
+                if (i % 2 === 0) { st.reset(p[0] + Math.sin(a + 1.2) * wide * 1.15, p[1] + 0.25 + ((up + 0.37) % 1) * 1.8, p[2] + Math.cos(a + 1.2) * wide * 1.15, a * 2, 1).rx(a * 1.3).rz(a); out.stamp(WayCompanions.leaf(), st.top, null, 0, 0, 1); }
+            }
+            this.glows.add(p[0], p[1] + 0.9, p[2], 2.4, 0.2 * k, 0.42 * k, 0.24 * k, 1);
+            this.lamps.push([p[0], p[1] + 1, p[2], 0.6 * k, 1.3 * k, 0.8 * k, 14, 95]);
+        } else if (hide > 0.02) { draw(ghosts[0].soup, 'self'); ghosts[0].alpha = 1; ghosts[0].shimmer = hide; }
+        else draw(out, look.shifts ? shift.form : 'self');
+        // After dark a few fireflies keep company with the druid's antlers.
+        if (look.hat === 'antlers' && !changed && shift.change >= 1 && lit > 0.3) for (let i = 0; i < 4; i++) { const a = t * (0.5 + 0.13 * i) + i * 1.9, blink = Math.max(0, Math.sin(t * (1.1 + 0.3 * i) + i * 2)) ** 2 * lit; this.glows.add(p[0] + Math.sin(a) * (0.45 + 0.1 * i), p[1] + (2.25 + 0.25 * Math.sin(a * 1.7 + i) - 0.45 * j.sit) * (look.size || 1), p[2] + Math.cos(a) * (0.45 + 0.1 * i), 0.06, 0.8 * blink, blink, 0.3 * blink, 1); }
+        // In another shape she carries no lantern: her marks give a little light of their own.
+        if (changed && lit > 0.2) { this.glows.add(p[0], p[1] + 0.8, p[2], 1.6, 0.08 * lit, 0.26 * lit, 0.18 * lit, 1); this.lamps.push([p[0], p[1] + 1.1, p[2], 0.3 * lit, 0.9 * lit, 0.6 * lit, 11, 80]); }
+    }
+
+    // The light they carry: a glow at the staff's head (or the brand's), and a pool about their feet.
+    drawCarriedLight(eye, look) {
+        const j = this.journey, lit = this.light.lit, { me, rel } = eye;
+        const at = WayActors.lightAt(look), hx = me.x + Math.cos(me.heading) * at[0] + Math.sin(me.heading) * at[1], hz = me.z - Math.sin(me.heading) * at[0] + Math.cos(me.heading) * at[1], p = rel(hx, me.y + at[2] - 0.5 * j.sit, hz), k = look.hand === 'crystal' ? [0.45, 0.85, 1.0] : [1.0, 0.62, 0.26], s = look.hand === 'crystal' ? 0.35 + 0.65 * lit : lit;
+        if (this.config.camera !== 'first') this.glows.add(p[0], p[1], p[2], 1.1, k[0] * 0.5 * s, k[1] * 0.5 * s, k[2] * 0.5 * s, 1);
+        this.lamps.push([p[0], p[1], p[2], k[0] * 1.5 * s, k[1] * 1.5 * s, k[2] * 1.5 * s, 16, 100]);
+    }
+
+    // The company. Whoever rides is on the pack (the owl, by day, on a shoulder) until the fire is lit.
+    drawCompany(eye, look, changed) {
+        const L = WayLogic, c = this.config, j = this.journey, out = this.moving, st = this.stack, t = this.seconds, lit = this.light.lit, shift = this.shift, { me, rel, feet, inView, fx } = eye;
         const sinH = Math.sin(me.heading), cosH = Math.cos(me.heading), tall = look.size || 1, mount = changed || (look.shifts && shift.change < 1) ? { bear: [0, -0.3, 1.38], panther: [0, -0.25, 0.98], owlbeast: [0, -0.1, 2.02] }[shift.form === 'self' ? shift.to : shift.form] : null;
         for (const k of this.leavers.length ? [...this.party, ...this.leavers] : this.party) {
             if (k.x === null) continue;
@@ -908,78 +926,88 @@ class WayfarerAnimationManager {
                 for (const side of [-1, 1]) { st.reset(b[0], b[1], b[2], t * 1.3 + k.slot, 1).size(side, 1, 1).rz(0.9 * Math.sin(t * 22)); out.stamp(WayCompanions.butterfly(), st.top, null, 0, 0, 1); }
             }
         }
+    }
 
-        // The wild ones. Near the eye they are the finer animals; further off the plainer ones stand in; the small are
-        // not drawn from far away at all. The nearest so many, by the tier.
-        {
-            // (Past 'plenty' there are more of the small ones about, so more of them may be drawn.)
-            const more = L.WILD_LEVELS[this.config.wildlife] > 2 ? 2 : L.WILD_LEVELS[this.config.wildlife] > 1 ? 1.5 : 1;
-            const fineR = this.detail > 1 ? 13 : this.detail ? 8 : 0, most = Math.round((this.detail > 1 ? 44 : this.detail ? 26 : 14) * more), reach = this.detail > 1 ? 1 : this.detail ? 0.75 : 0.55, night = this.light.night, shown = [];
-            for (const party of this.wildParties) for (const a of party) { if (!a.hidden && inView(a.x, a.z, (a.K.see || 170) * reach)) shown.push([Math.hypot(a.x - view.x, a.z - view.z), a]); }
-            shown.sort((p, q) => p[0] - q[0]);
-            let n = 0;
-            for (const [away, a] of shown) {
-                if (n++ >= most) break;
-                const K = a.K, p = rel(a.x, a.y, a.z);
-                if (K.swarm) {
-                    // Many small things about one place: where each is, is only the time of day.
-                    const out2 = K.hours === 'night' ? L.smooth(0.45, 0.7, night) : 1 - L.smooth(0.4, 0.65, night);
-                    if (out2 < 0.05) { n--; continue; }
-                    for (let i = 0; i < a.count; i++) {
-                        const u = t + a.v * 40 + i * 7.3;
-                        if (K.swarm === 'glow') { const blink = Math.max(0, Math.sin(u * 0.9 + i)) ** 2 * out2; this.glows.add(p[0] + Math.sin(i * 2.4 + u * 0.11) * 3.4, p[1] + 0.25 + 0.3 * Math.sin(u * 0.4 + i), p[2] + Math.cos(i * 1.7 + u * 0.09) * 3.4, 0.07, 0.7 * blink, blink, 0.35 * blink, 1); continue; }
-                        if (K.swarm === 'dragonfly') {
-                            // Darting low over the water's edge: a hang, a dash somewhere else, a hang.
-                            const leg = Math.floor(u * 0.6), f = L.smooth(0, 0.25, u * 0.6 - leg), at = k => [Math.sin(k * 3.7 + i) * 2.6, 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(k * 2.3 + i * 1.7)), Math.cos(k * 2.9 + i * 0.7) * 2.6];
-                            const A0 = at(leg), A1 = at(leg + 1), bx = p[0] + A0[0] + (A1[0] - A0[0]) * f, by = p[1] + A0[1] + (A1[1] - A0[1]) * f + 0.02 * Math.sin(u * 9), bz = p[2] + A0[2] + (A1[2] - A0[2]) * f;
-                            st.reset(bx, by, bz, Math.atan2(A1[0] - A0[0], A1[2] - A0[2]), 2.2 * out2);
-                            out.stamp(WayCompanions.flyerBody('dragonfly'), st.top, null, 0, 0, 1);
-                            for (const side of [-1, 1]) { st.push().size(side, 1, 1).rz(0.35 * Math.sin(u * 60 + side)); out.stamp(WayCompanions.flyer('dragonfly'), st.top, null, 0, 0, 1); st.pop(); }
-                            continue;
-                        }
-                        if (K.swarm === 'butterfly') {
-                            const bx = p[0] + Math.sin(u * 0.5 + i * 2.1) * 2.4, by = p[1] + 0.6 + 0.4 * Math.sin(u * 0.9 + i), bz = p[2] + Math.cos(u * 0.37 + i * 1.3) * 2.4;
-                            for (const side of [-1, 1]) { st.reset(bx, by, bz, u * 1.3 + i, 2.6 * out2).size(side, 1, 1).rz(0.9 * Math.sin(u * 22)); out.stamp(WayCompanions.butterfly(), st.top, null, 0, 0, 1); }
-                            continue;
-                        }
-                        const bat = K.swarm === 'bat', turn = u * (bat ? 0.9 : 1.3) * (i % 2 ? 1 : -1) + i * 2.4, wide = (bat ? 5 : 8) + 2.5 * Math.sin(u * 0.31 + i), bx = p[0] + Math.sin(turn) * wide, by = p[1] + (bat ? 4 : 7) + 1.6 * Math.sin(u * 0.7 + i * 1.9), bz = p[2] + Math.cos(turn) * wide;
-                        st.reset(bx, by, bz, turn + (i % 2 ? 1 : -1) * Math.PI / 2, 2.8 * out2);
-                        out.stamp(WayCompanions.flyerBody(K.swarm), st.top, null, 0, 0, 1);
-                        for (const side of [-1, 1]) { st.push().size(side, 1, 1).rz((bat ? 0.8 : 0.5) * Math.sin(u * (bat ? 26 : 17))); out.stamp(WayCompanions.flyer(K.swarm), st.top, null, 0, 0, 1); st.pop(); }
-                    }
-                    continue;
-                }
-                // (Nobody appears full size at the edge of sight: over the last of the distance they are small and grow.)
-                const grow = L.smooth(1, 0.82, away / ((K.see || 170) * reach));
-                if (a.kind === 'fish') { st.reset(p[0], p[1] + a.alt, p[2], a.yaw, 1).rx(-a.pitch); out.stamp(WayCompanions.fish(), st.top, null, 0, 0, 1); continue; }
-                if (a.kind === 'seal') { st.reset(p[0], p[1], p[2], a.yaw, (0.85 + 0.3 * a.v) * grow).rx(-0.05 - 0.14 * a.alert); out.stamp(WayCompanions.seal(), st.top, null, 0, 0, 1); continue; }
-                if (a.kind === 'crab') { st.reset(p[0], p[1] + 0.012 * Math.abs(Math.sin(a.gait * 30)), p[2], a.yaw, 1.5 * grow); out.stamp(WayCompanions.crab(), st.top, null, 0, 0, 1); continue; }
-                if (away < fineR || !K.far) WayCompanions.pose(K.rig, out, st, p[0], p[1], p[2], { lite: true, size: (K.size || 1) * grow, yaw: a.yaw, gait: a.gait, speed: a.vel, moving: a.moving, rest: a.rest, down: a.down, alarm: a.alarm, alt: a.alt, wing: a.wing, bank: a.bank, pitch: a.pitch, t: t + a.v * 9 }, fx);
-                else if (K.bird) A.bird(out, st, K.far, p[0], p[1] + a.alt + 0.12, p[2], { yaw: a.yaw, fold: a.wing ? 0 : 1, flap: a.wing ? (K.act === 'soar' ? 0.12 : 0.7) * Math.sin(t * (K.act === 'soar' ? 1.5 : 11) + a.v * 9) : 0, roll: -(a.bank || 0) * 0.6, size: grow });
-                else A.beast(out, st, K.far, p[0], p[1], p[2], { yaw: a.yaw, ...this.farGait(K.rig, a.gait), speed: a.vel, moving: a.moving, graze: a.down, t: t + a.v * 9, size: (K.farSize || 1) * grow }, K.farCoat || null);
-                // (The grove's moon-creatures: a faint halo about their own size, not a lamp.)
-                if (K.glow && lit > 0.05) { const k = 0.3 * lit; this.glows.add(p[0], p[1] + K.tall * 0.5 * grow, p[2], K.glowR * grow, K.glow[0] * k, K.glow[1] * k, K.glow[2] * k, 1); }
+    // The wild ones. Near the eye they are the finer animals; further off the plainer ones stand in; the small are
+    // not drawn from far away at all. The nearest so many, by the tier.
+    drawWild(eye) {
+        const L = WayLogic, A = WayActors, out = this.moving, st = this.stack, t = this.seconds, lit = this.light.lit, { view, rel, inView, fx } = eye;
+        // (Past 'plenty' there are more of the small ones about, so more of them may be drawn.)
+        const more = L.WILD_LEVELS[this.config.wildlife] > 2 ? 2 : L.WILD_LEVELS[this.config.wildlife] > 1 ? 1.5 : 1;
+        const fineR = this.detail > 1 ? 13 : this.detail ? 8 : 0, most = Math.round((this.detail > 1 ? 44 : this.detail ? 26 : 14) * more), reach = this.detail > 1 ? 1 : this.detail ? 0.75 : 0.55, night = this.light.night, shown = [];
+        for (const party of this.wildParties) for (const a of party) { if (!a.hidden && inView(a.x, a.z, (a.K.see || 170) * reach)) shown.push([Math.hypot(a.x - view.x, a.z - view.z), a]); }
+        shown.sort((p, q) => p[0] - q[0]);
+        let n = 0;
+        for (const [away, a] of shown) {
+            if (n++ >= most) break;
+            const K = a.K, p = rel(a.x, a.y, a.z);
+            if (K.swarm) {
+                // Many small things about one place: where each is, is only the time of day.
+                const out2 = K.hours === 'night' ? L.smooth(0.45, 0.7, night) : 1 - L.smooth(0.4, 0.65, night);
+                if (out2 < 0.05) { n--; continue; }
+                this.drawSwarm(a, p, out2);
+                continue;
             }
-            this.wildDrawn = Math.min(n, most);
+            // (Nobody appears full size at the edge of sight: over the last of the distance they are small and grow.)
+            const grow = L.smooth(1, 0.82, away / ((K.see || 170) * reach));
+            if (a.kind === 'fish') { st.reset(p[0], p[1] + a.alt, p[2], a.yaw, 1).rx(-a.pitch); out.stamp(WayCompanions.fish(), st.top, null, 0, 0, 1); continue; }
+            if (a.kind === 'seal') { st.reset(p[0], p[1], p[2], a.yaw, (0.85 + 0.3 * a.v) * grow).rx(-0.05 - 0.14 * a.alert); out.stamp(WayCompanions.seal(), st.top, null, 0, 0, 1); continue; }
+            if (a.kind === 'crab') { st.reset(p[0], p[1] + 0.012 * Math.abs(Math.sin(a.gait * 30)), p[2], a.yaw, 1.5 * grow); out.stamp(WayCompanions.crab(), st.top, null, 0, 0, 1); continue; }
+            if (away < fineR || !K.far) WayCompanions.pose(K.rig, out, st, p[0], p[1], p[2], { lite: true, size: (K.size || 1) * grow, yaw: a.yaw, gait: a.gait, speed: a.vel, moving: a.moving, rest: a.rest, down: a.down, alarm: a.alarm, alt: a.alt, wing: a.wing, bank: a.bank, pitch: a.pitch, t: t + a.v * 9 }, fx);
+            else if (K.bird) A.bird(out, st, K.far, p[0], p[1] + a.alt + 0.12, p[2], { yaw: a.yaw, fold: a.wing ? 0 : 1, flap: a.wing ? (K.act === 'soar' ? 0.12 : 0.7) * Math.sin(t * (K.act === 'soar' ? 1.5 : 11) + a.v * 9) : 0, roll: -(a.bank || 0) * 0.6, size: grow });
+            else A.beast(out, st, K.far, p[0], p[1], p[2], { yaw: a.yaw, ...this.farGait(K.rig, a.gait), speed: a.vel, moving: a.moving, graze: a.down, t: t + a.v * 9, size: (K.farSize || 1) * grow }, K.farCoat || null);
+            // (The grove's moon-creatures: a faint halo about their own size, not a lamp.)
+            if (K.glow && lit > 0.05) { const k = 0.3 * lit; this.glows.add(p[0], p[1] + K.tall * 0.5 * grow, p[2], K.glowR * grow, K.glow[0] * k, K.glow[1] * k, K.glow[2] * k, 1); }
         }
+        this.wildDrawn = Math.min(n, most);
+    }
 
-        // The camp: the fire the traveller sits by, and other travellers' fires along the road.
-        const fire = (x, y, z, strength) => {
-            const p = rel(x, y, z), flick = 0.8 + 0.2 * Math.sin(t * 11) * Math.sin(t * 7.3) + 0.1 * Math.sin(t * 23);
-            st.reset(p[0], p[1], p[2], t * 0.6, 1).size(strength, strength * (0.85 + 0.25 * flick), strength);
-            out.stamp(WayModels.fixed('fire'), st.top, null, 0, Math.floor(t * 9) & 255, 1);
-            this.glows.add(p[0], p[1] + 0.5, p[2], 2.2 * strength, 1.0 * flick * strength * 0.55, 0.5 * flick * strength * 0.55, 0.14 * strength * 0.55, 1);
-            this.glows.add(p[0], p[1] + 0.06, p[2], 5.5, 0.5 * flick * strength * (0.3 + 0.7 * lit), 0.24 * flick * strength * (0.3 + 0.7 * lit), 0.07 * strength * (0.3 + 0.7 * lit), 1, 1);
-            this.lamps.push([p[0], p[1] + 0.7, p[2], 2.6 * flick * strength, 1.2 * flick * strength, 0.4 * strength, 26, 90 * strength]);
-            for (let i = 0; i < 5; i++) {              // sparks, and a thread of smoke
-                const age = (t * 0.55 + i / 5) % 1, sx = Math.sin(i * 2.4 + t * 0.7) * 0.25 * age;
-                this.glows.add(p[0] + sx, p[1] + 0.6 + age * 2.2, p[2] + Math.cos(i * 1.9) * 0.2 * age, 0.07, 1.0 * (1 - age) * strength, 0.6 * (1 - age) * strength, 0.2 * (1 - age) * strength, 1);
+    // A swarm about the point p from the camera, as much of it out as `out2` says (0 to 1).
+    drawSwarm(a, p, out2) {
+        const L = WayLogic, K = a.K, out = this.moving, st = this.stack, t = this.seconds;
+        for (let i = 0; i < a.count; i++) {
+            const u = t + a.v * 40 + i * 7.3;
+            if (K.swarm === 'glow') { const blink = Math.max(0, Math.sin(u * 0.9 + i)) ** 2 * out2; this.glows.add(p[0] + Math.sin(i * 2.4 + u * 0.11) * 3.4, p[1] + 0.25 + 0.3 * Math.sin(u * 0.4 + i), p[2] + Math.cos(i * 1.7 + u * 0.09) * 3.4, 0.07, 0.7 * blink, blink, 0.35 * blink, 1); continue; }
+            if (K.swarm === 'dragonfly') {
+                // Darting low over the water's edge: a hang, a dash somewhere else, a hang.
+                const leg = Math.floor(u * 0.6), f = L.smooth(0, 0.25, u * 0.6 - leg), at = k => [Math.sin(k * 3.7 + i) * 2.6, 0.35 + 0.35 * (0.5 + 0.5 * Math.sin(k * 2.3 + i * 1.7)), Math.cos(k * 2.9 + i * 0.7) * 2.6];
+                const A0 = at(leg), A1 = at(leg + 1), bx = p[0] + A0[0] + (A1[0] - A0[0]) * f, by = p[1] + A0[1] + (A1[1] - A0[1]) * f + 0.02 * Math.sin(u * 9), bz = p[2] + A0[2] + (A1[2] - A0[2]) * f;
+                st.reset(bx, by, bz, Math.atan2(A1[0] - A0[0], A1[2] - A0[2]), 2.2 * out2);
+                out.stamp(WayCompanions.flyerBody('dragonfly'), st.top, null, 0, 0, 1);
+                for (const side of [-1, 1]) { st.push().size(side, 1, 1).rz(0.35 * Math.sin(u * 60 + side)); out.stamp(WayCompanions.flyer('dragonfly'), st.top, null, 0, 0, 1); st.pop(); }
+                continue;
             }
-            this.smoke(view, [x, y + 0.9, z], 0.6 * strength);
-        };
-        if (j.camp && j.fire > 0.02) fire(j.camp.x, j.camp.y, j.camp.z, j.fire);
+            if (K.swarm === 'butterfly') {
+                const bx = p[0] + Math.sin(u * 0.5 + i * 2.1) * 2.4, by = p[1] + 0.6 + 0.4 * Math.sin(u * 0.9 + i), bz = p[2] + Math.cos(u * 0.37 + i * 1.3) * 2.4;
+                for (const side of [-1, 1]) { st.reset(bx, by, bz, u * 1.3 + i, 2.6 * out2).size(side, 1, 1).rz(0.9 * Math.sin(u * 22)); out.stamp(WayCompanions.butterfly(), st.top, null, 0, 0, 1); }
+                continue;
+            }
+            const bat = K.swarm === 'bat', turn = u * (bat ? 0.9 : 1.3) * (i % 2 ? 1 : -1) + i * 2.4, wide = (bat ? 5 : 8) + 2.5 * Math.sin(u * 0.31 + i), bx = p[0] + Math.sin(turn) * wide, by = p[1] + (bat ? 4 : 7) + 1.6 * Math.sin(u * 0.7 + i * 1.9), bz = p[2] + Math.cos(turn) * wide;
+            st.reset(bx, by, bz, turn + (i % 2 ? 1 : -1) * Math.PI / 2, 2.8 * out2);
+            out.stamp(WayCompanions.flyerBody(K.swarm), st.top, null, 0, 0, 1);
+            for (const side of [-1, 1]) { st.push().size(side, 1, 1).rz((bat ? 0.8 : 0.5) * Math.sin(u * (bat ? 26 : 17))); out.stamp(WayCompanions.flyer(K.swarm), st.top, null, 0, 0, 1); st.pop(); }
+        }
+    }
 
-        // The road's other travellers.
+    // A camp fire at (x, y, z): the flames, their glow and light, sparks and a thread of smoke.
+    drawFire(eye, x, y, z, strength) {
+        const out = this.moving, st = this.stack, t = this.seconds, lit = this.light.lit, { view, rel } = eye;
+        const p = rel(x, y, z), flick = 0.8 + 0.2 * Math.sin(t * 11) * Math.sin(t * 7.3) + 0.1 * Math.sin(t * 23);
+        st.reset(p[0], p[1], p[2], t * 0.6, 1).size(strength, strength * (0.85 + 0.25 * flick), strength);
+        out.stamp(WayModels.fixed('fire'), st.top, null, 0, Math.floor(t * 9) & 255, 1);
+        this.glows.add(p[0], p[1] + 0.5, p[2], 2.2 * strength, 1.0 * flick * strength * 0.55, 0.5 * flick * strength * 0.55, 0.14 * strength * 0.55, 1);
+        this.glows.add(p[0], p[1] + 0.06, p[2], 5.5, 0.5 * flick * strength * (0.3 + 0.7 * lit), 0.24 * flick * strength * (0.3 + 0.7 * lit), 0.07 * strength * (0.3 + 0.7 * lit), 1, 1);
+        this.lamps.push([p[0], p[1] + 0.7, p[2], 2.6 * flick * strength, 1.2 * flick * strength, 0.4 * strength, 26, 90 * strength]);
+        for (let i = 0; i < 5; i++) {              // sparks, and a thread of smoke
+            const age = (t * 0.55 + i / 5) % 1, sx = Math.sin(i * 2.4 + t * 0.7) * 0.25 * age;
+            this.glows.add(p[0] + sx, p[1] + 0.6 + age * 2.2, p[2] + Math.cos(i * 1.9) * 0.2 * age, 0.07, 1.0 * (1 - age) * strength, 0.6 * (1 - age) * strength, 0.2 * (1 - age) * strength, 1);
+        }
+        this.smoke(view, [x, y + 0.9, z], 0.6 * strength);
+    }
+
+    // The road's other travellers.
+    drawTraffic(eye) {
+        const w = this.world, A = WayActors, j = this.journey, out = this.moving, st = this.stack, t = this.seconds, lit = this.light.lit, { rel, feet, inView } = eye;
         for (const tr of this.traffic) {
             const [x] = w.place(tr.z, tr.d), y = feet(x, tr.z), yaw = w.heading(tr.z) + Math.PI, p = rel(x, y, tr.z);
             if (!inView(x, tr.z, 190)) continue;
@@ -999,74 +1027,136 @@ class WayfarerAnimationManager {
                 } else A.person(out, st, p[0] + fx * 0.1, p[1] + 0.98, p[2] + fz * 0.1, tr.look, { yaw, stride: 0, moving: 0, sit: 1, t, size: tr.look.size, act: Math.abs(tr.z - j.z) < 8 ? 'wave' : '' });
             }
         }
+    }
 
-        // Those who live here. Close to the eye they are the finer figures; further off, and on Low, the plainer.
-        const closeBy = (x, z, near = 10) => this.detail > 0 && Math.hypot(x - view.x, z - view.z) < near * (this.detail > 1 ? 1 : 0.7);
+    // Those who live here. Close to the eye they are the finer figures; further off, and on Low, the plainer.
+    drawResidents(eye) {
+        const A = WayActors, { inView } = eye;
         // The finest figures are dear: the traveller, and the few people nearest the eye (four on High, two on Medium).
-        let fineFolk = this.detail > 1 ? 4 : this.detail ? 1 : 0;
-        const finePerson = (x, z) => fineFolk > 0 && closeBy(x, z, 9) && fineFolk-- > 0;
+        eye.fineFolk = this.detail > 1 ? 4 : this.detail ? 1 : 0;
         const sight = this.detail > 1 ? 160 : this.detail ? 55 : 30;           // how far off somebody is still drawn
         for (const group of this.actors.values()) {
             for (const a of group) {
                 if (!inView(a.x, a.z, a.kind === 'beam' || a.kind === 'sails' ? 400 : sight)) continue;
-                if (a.kind === 'folk') {
-                    const fx = a.x + (a.ox || 0), fz = a.z + (a.oz || 0), p = rel(fx, feet(fx, fz), fz), sitting = a.role === 'sit' || a.role === 'fish';
-                    (finePerson(fx, fz) ? WayPeople : A).person(out, st, p[0], p[1] - (sitting ? 0.02 : 0), p[2], a.look, { yaw: a.yaw + (a.veer || 0), stride: a.stride, moving: a.role === 'stroll' || a.role === 'child' ? 1 : a.stepping || 0, sit: sitting ? 1 : 0, t: t + a.v * 9, size: a.look.size, head: a.head || 0, act: a.wave > 0.3 ? 'wave' : a.role === 'chat' ? 'chat' : a.role === 'hoe' ? 'hoe' : a.role === 'fish' ? 'fish' : '' });
-                } else if (a.kind === 'sails') {
-                    const p = rel(a.x, a.y, a.z);
-                    st.reset(p[0], p[1], p[2], a.yaw, 1).rz(a.turn || 0);
-                    out.stamp(WayModels.fixed('sails'), st.top);
-                } else if (a.kind === 'beam') {
-                    if (lit < 0.2) continue;
-                    const p = rel(a.x, a.y, a.z);
-                    // Two beams sweeping round, as beads of light thinning with distance.
-                    for (const turn of [0, Math.PI]) for (let i = 1; i <= 7; i++) { const reach = i * i * 1.6 + 2, k = lit * 0.34 / i; this.glows.add(p[0] + Math.sin(t * 0.5 + turn) * reach, p[1] - reach * 0.03, p[2] + Math.cos(t * 0.5 + turn) * reach, 1.2 + reach * 0.16, k, 0.9 * k, 0.62 * k, 1); }
-                } else if (a.kind === 'boat') {
-                    const p = rel(a.x, a.y + 0.05 + 0.05 * Math.sin(t * 1.1 + a.v * 9), a.z);
-                    st.reset(p[0], p[1], p[2], a.yaw + 0.1 * Math.sin(t * 0.3 + a.v * 5), 1.25).rz(0.05 * Math.sin(t * 0.9 + a.v * 7));
-                    out.stamp(WayModels.fixed('boat', Math.floor(a.v * 3)), st.top);
-                    if (a.sail) out.stamp(WayModels.fixed('sail'), st.top);
-                } else if (a.kind === 'camp') {
-                    if (this.light.night < 0.4 || (j.camp && j.camp.slot !== undefined && Math.abs(j.camp.z - a.z) < 2)) continue;
-                    fire(a.x, a.y, a.z, 1);
-                    const side = a.d > 0 ? -1 : 1, hd = w.heading(a.z), sx = a.x + Math.cos(hd) * side * 1.5, sz = a.z - Math.sin(hd) * side * 1.5, p = rel(sx, feet(sx, sz), sz);
-                    A.person(out, st, p[0], p[1], p[2], a.look, { yaw: hd + (side > 0 ? -Math.PI / 2 : Math.PI / 2), stride: 0, moving: 0, sit: 1, t: t + 3, act: 'warm', size: a.look.size });
-                    const tp = rel(a.x - Math.cos(hd) * side * 2.6, a.y, a.z + Math.sin(hd) * side * 2.6);
-                    st.reset(tp[0], tp[1], tp[2], hd, 1);
-                    out.stamp(WayModels.fixed('tent'), st.top, [null, null, null, WayModels.BRIGHT[Math.floor(a.v * 5.99)]]);
-                } else if (a.kind === 'wisp') {
-                    // By day a wisp is a mote of light; at night it is a lantern with no one holding it.
-                    const s = 0.12 + 0.88 * lit, p = rel(a.x + Math.sin(t * 0.5 + a.v * 20) * 2.5, a.y + 1.2 + 0.7 * Math.sin(t * 0.8 + a.v * 9), a.z + Math.cos(t * 0.37 + a.v * 30) * 2.5);
-                    this.glows.add(p[0], p[1], p[2], 0.2 + 0.4 * lit, 0.4 * s, 0.9 * s, 0.75 * s, 1);
-                    this.glows.add(p[0], p[1], p[2], 0.08, 0.9 * s, 1 * s, 1 * s, 1);
-                } else if (a.kind === 'gull') {
-                    const turn = t * 0.35 * (a.v < 0.5 ? 1 : -1) + a.v * 20, rad = 14 + 16 * a.v, p = rel(a.x0 + Math.sin(turn) * rad, a.y + 11 + 12 * a.v + 2 * Math.sin(t * 0.3 + a.v * 7), a.z0 + Math.cos(turn) * rad);
-                    if (this.detail > 0 && Math.hypot(p[0], p[2]) < 45) WayCompanions.bird(out, st, 'gull', p[0], p[1], p[2], { yaw: turn + (a.v < 0.5 ? 1 : -1) * Math.PI / 2, wing: 1, gait: t * 0.5 + a.v, bank: (a.v < 0.5 ? 1 : -1) * 0.5, t });
-                    else A.bird(out, st, 'gull', p[0], p[1], p[2], { yaw: turn + (a.v < 0.5 ? 1 : -1) * Math.PI / 2, flap: 0.12 * Math.sin(t * 1.4 + a.v * 9), roll: (a.v < 0.5 ? -1 : 1) * 0.3 });
-                } else if (a.kind === 'mouse' || a.kind === 'rat') {
-                    // Too small to see from far off; drawn plainly near at hand on every tier.
-                    if (a.state === 'hid' || Math.hypot(a.x - view.x, a.z - view.z) > (this.detail ? 20 : 13)) continue;
-                    const p = rel(a.x, feet(a.x, a.z), a.z);
-                    WayCompanions.pose(a.kind, out, st, p[0], p[1], p[2], { lite: !closeBy(a.x, a.z, 5), yaw: a.yaw, gait: a.gait, speed: a.vel, moving: a.moving, rest: a.rest, down: a.graze, t: t + a.v * 9 });
-                } else if (a.kind === 'sparrow') {
-                    if (Math.hypot(a.x - view.x, a.z - view.z) > (this.detail ? 30 : 18)) continue;
-                    const flying = a.state === 'fly', p = rel(a.x, feet(a.x, a.z) + (a.alt || 0), a.z);
-                    if (closeBy(a.x, a.z, 14)) WayCompanions.bird(out, st, 'sparrow', p[0], p[1], p[2], { yaw: a.yaw, wing: flying ? 1 : 0, gait: flying ? t * 3 + a.v : 0, moving: 0, down: !flying && !(a.hop > 0) ? 0.6 * Math.max(0, Math.sin(t * 3.3 + a.v * 30)) : 0, t: t + a.v * 9 });
-                    else A.bird(out, st, 'sparrow', p[0], p[1] + 0.05, p[2], { yaw: a.yaw, fold: flying ? 0 : 1, flap: flying ? 0.8 * Math.sin(t * 18 + a.v * 9) : 0 });
-                } else if (a.kind === 'duck' || a.kind === 'hen' || a.kind === 'crow' || a.kind === 'pigeon') {
-                    const y = a.kind === 'duck' ? a.y - 0.02 : feet(a.x, a.z) + 0.1 + (a.alt || 0), p = rel(a.x, y, a.z), flying = a.state === 'fly';
-                    const fine = { crow: 'raven', hen: 'hen', duck: 'duck' }[a.kind];
-                    if (fine && closeBy(a.x, a.z, 22)) WayCompanions.bird(out, st, fine, p[0], p[1] - (a.kind === 'duck' ? 0.1 : 0.1), p[2], { yaw: a.yaw, wing: flying ? 1 : 0, gait: flying ? t * 2.6 + a.v : a.kind === 'duck' ? 0 : t * 0.2 + a.v, moving: 0, down: !flying && a.kind !== 'duck' ? 0.5 * Math.max(0, Math.sin(t * 2.1 + a.v * 30)) : 0, t: t + a.v * 9, rest: a.kind === 'duck' ? 1 : 0 });
-                    else A.bird(out, st, a.kind, p[0], p[1] + (a.kind === 'hen' ? 0.08 : 0), p[2], { yaw: a.yaw, fold: flying ? 0 : 1, flap: flying ? 0.7 * Math.sin(t * 13 + a.v * 9) : 0, pitch: !flying && a.kind !== 'duck' ? 0.35 * Math.max(0, Math.sin(t * 2.1 + a.v * 30)) : 0 });
-                } else if (A.BEASTS[a.kind]) {
-                    const p = rel(a.x, feet(a.x, a.z) + a.perch, a.z), coat = a.kind === 'cat' ? [[60, 56, 60], [220, 140, 60], [236, 232, 224], [130, 126, 124]][Math.floor(a.v * 3.99)] : a.kind === 'cow' && a.v < 0.4 ? [70, 60, 56] : null;
-                    if (WayCompanions.KINDS[a.kind] && closeBy(a.x, a.z, 24)) WayCompanions.quad(out, st, a.kind, p[0], p[1], p[2], { lite: Math.hypot(p[0], p[2]) > 9, yaw: a.yaw, gait: a.gait, speed: a.vel, moving: a.moving, down: a.kind === 'cat' ? 0 : a.graze * (a.state === 'idle' ? 1 : 0), rest: a.kind === 'cat' && a.state === 'idle' ? 1 : 0, t: t + a.v * 9, size: 0.85 + 0.3 * a.v, head: a.head || 0 });
-                    else A.beast(out, st, a.kind, p[0], p[1], p[2], { yaw: a.yaw, gait: a.gait, stride: this.farGait(a.kind, 0).stride, base: this.farGait(a.kind, 0).base, speed: a.vel, moving: a.moving, graze: a.kind === 'cat' ? 0 : a.graze, t: t + a.v * 9, size: 0.85 + 0.3 * a.v, sit: a.kind === 'cat' && a.state === 'idle' ? 1 : 0, head: a.head || 0 }, coat);
-                }
+                if (a.kind === 'folk') this.drawFolk(a, eye);
+                else if (a.kind === 'sails') this.drawSails(a, eye);
+                else if (a.kind === 'beam') this.drawBeam(a, eye);
+                else if (a.kind === 'boat') this.drawBoat(a, eye);
+                else if (a.kind === 'camp') this.drawCampers(a, eye);
+                else if (a.kind === 'wisp') this.drawWisp(a, eye);
+                else if (a.kind === 'gull') this.drawGull(a, eye);
+                else if (a.kind === 'mouse' || a.kind === 'rat') this.drawMouse(a, eye);
+                else if (a.kind === 'sparrow') this.drawSparrow(a, eye);
+                else if (a.kind === 'duck' || a.kind === 'hen' || a.kind === 'crow' || a.kind === 'pigeon') this.drawFowl(a, eye);
+                else if (A.BEASTS[a.kind]) this.drawBeast(a, eye);
             }
         }
+    }
 
-        // The sky's travellers.
+    // Somebody of the place, at whatever they are at.
+    drawFolk(a, eye) {
+        const A = WayActors, out = this.moving, st = this.stack, t = this.seconds, { rel, feet } = eye;
+        const fx = a.x + (a.ox || 0), fz = a.z + (a.oz || 0), p = rel(fx, feet(fx, fz), fz), sitting = a.role === 'sit' || a.role === 'fish';
+        (this.finePerson(eye, fx, fz) ? WayPeople : A).person(out, st, p[0], p[1] - (sitting ? 0.02 : 0), p[2], a.look, { yaw: a.yaw + (a.veer || 0), stride: a.stride, moving: a.role === 'stroll' || a.role === 'child' ? 1 : a.stepping || 0, sit: sitting ? 1 : 0, t: t + a.v * 9, size: a.look.size, head: a.head || 0, act: a.wave > 0.3 ? 'wave' : a.role === 'chat' ? 'chat' : a.role === 'hoe' ? 'hoe' : a.role === 'fish' ? 'fish' : '' });
+    }
+
+    // A mill's sails.
+    drawSails(a, eye) {
+        const out = this.moving, st = this.stack, { rel } = eye;
+        const p = rel(a.x, a.y, a.z);
+        st.reset(p[0], p[1], p[2], a.yaw, 1).rz(a.turn || 0);
+        out.stamp(WayModels.fixed('sails'), st.top);
+    }
+
+    // A lighthouse's two beams, by night.
+    drawBeam(a, eye) {
+        const t = this.seconds, lit = this.light.lit, { rel } = eye;
+        if (lit < 0.2) return;
+        const p = rel(a.x, a.y, a.z);
+        // Two beams sweeping round, as beads of light thinning with distance.
+        for (const turn of [0, Math.PI]) for (let i = 1; i <= 7; i++) { const reach = i * i * 1.6 + 2, k = lit * 0.34 / i; this.glows.add(p[0] + Math.sin(t * 0.5 + turn) * reach, p[1] - reach * 0.03, p[2] + Math.cos(t * 0.5 + turn) * reach, 1.2 + reach * 0.16, k, 0.9 * k, 0.62 * k, 1); }
+    }
+
+    // A boat riding at its mooring.
+    drawBoat(a, eye) {
+        const out = this.moving, st = this.stack, t = this.seconds, { rel } = eye;
+        const p = rel(a.x, a.y + 0.05 + 0.05 * Math.sin(t * 1.1 + a.v * 9), a.z);
+        st.reset(p[0], p[1], p[2], a.yaw + 0.1 * Math.sin(t * 0.3 + a.v * 5), 1.25).rz(0.05 * Math.sin(t * 0.9 + a.v * 7));
+        out.stamp(WayModels.fixed('boat', Math.floor(a.v * 3)), st.top);
+        if (a.sail) out.stamp(WayModels.fixed('sail'), st.top);
+    }
+
+    // Another traveller's camp, by night: their fire, themselves and their tent.
+    drawCampers(a, eye) {
+        const A = WayActors, w = this.world, j = this.journey, out = this.moving, st = this.stack, t = this.seconds, { rel, feet } = eye;
+        if (this.light.night < 0.4 || (j.camp && j.camp.slot !== undefined && Math.abs(j.camp.z - a.z) < 2)) return;
+        this.drawFire(eye, a.x, a.y, a.z, 1);
+        const side = a.d > 0 ? -1 : 1, hd = w.heading(a.z), sx = a.x + Math.cos(hd) * side * 1.5, sz = a.z - Math.sin(hd) * side * 1.5, p = rel(sx, feet(sx, sz), sz);
+        A.person(out, st, p[0], p[1], p[2], a.look, { yaw: hd + (side > 0 ? -Math.PI / 2 : Math.PI / 2), stride: 0, moving: 0, sit: 1, t: t + 3, act: 'warm', size: a.look.size });
+        const tp = rel(a.x - Math.cos(hd) * side * 2.6, a.y, a.z + Math.sin(hd) * side * 2.6);
+        st.reset(tp[0], tp[1], tp[2], hd, 1);
+        out.stamp(WayModels.fixed('tent'), st.top, [null, null, null, WayModels.BRIGHT[Math.floor(a.v * 5.99)]]);
+    }
+
+    // By day a wisp is a mote of light; at night it is a lantern with no one holding it.
+    drawWisp(a, eye) {
+        const t = this.seconds, lit = this.light.lit, { rel } = eye;
+        const s = 0.12 + 0.88 * lit, p = rel(a.x + Math.sin(t * 0.5 + a.v * 20) * 2.5, a.y + 1.2 + 0.7 * Math.sin(t * 0.8 + a.v * 9), a.z + Math.cos(t * 0.37 + a.v * 30) * 2.5);
+        this.glows.add(p[0], p[1], p[2], 0.2 + 0.4 * lit, 0.4 * s, 0.9 * s, 0.75 * s, 1);
+        this.glows.add(p[0], p[1], p[2], 0.08, 0.9 * s, 1 * s, 1 * s, 1);
+    }
+
+    // A gull, round and round overhead.
+    drawGull(a, eye) {
+        const A = WayActors, out = this.moving, st = this.stack, t = this.seconds, { rel } = eye;
+        const turn = t * 0.35 * (a.v < 0.5 ? 1 : -1) + a.v * 20, rad = 14 + 16 * a.v, p = rel(a.x0 + Math.sin(turn) * rad, a.y + 11 + 12 * a.v + 2 * Math.sin(t * 0.3 + a.v * 7), a.z0 + Math.cos(turn) * rad);
+        if (this.detail > 0 && Math.hypot(p[0], p[2]) < 45) WayCompanions.bird(out, st, 'gull', p[0], p[1], p[2], { yaw: turn + (a.v < 0.5 ? 1 : -1) * Math.PI / 2, wing: 1, gait: t * 0.5 + a.v, bank: (a.v < 0.5 ? 1 : -1) * 0.5, t });
+        else A.bird(out, st, 'gull', p[0], p[1], p[2], { yaw: turn + (a.v < 0.5 ? 1 : -1) * Math.PI / 2, flap: 0.12 * Math.sin(t * 1.4 + a.v * 9), roll: (a.v < 0.5 ? -1 : 1) * 0.3 });
+    }
+
+    // A mouse or a rat.
+    drawMouse(a, eye) {
+        const out = this.moving, st = this.stack, t = this.seconds, { view, rel, feet } = eye;
+        // Too small to see from far off; drawn plainly near at hand on every tier.
+        if (a.state === 'hid' || Math.hypot(a.x - view.x, a.z - view.z) > (this.detail ? 20 : 13)) return;
+        const p = rel(a.x, feet(a.x, a.z), a.z);
+        WayCompanions.pose(a.kind, out, st, p[0], p[1], p[2], { lite: !this.closeBy(eye, a.x, a.z, 5), yaw: a.yaw, gait: a.gait, speed: a.vel, moving: a.moving, rest: a.rest, down: a.graze, t: t + a.v * 9 });
+    }
+
+    // A sparrow in the street, or up out of it.
+    drawSparrow(a, eye) {
+        const A = WayActors, out = this.moving, st = this.stack, t = this.seconds, { view, rel, feet } = eye;
+        if (Math.hypot(a.x - view.x, a.z - view.z) > (this.detail ? 30 : 18)) return;
+        const flying = a.state === 'fly', p = rel(a.x, feet(a.x, a.z) + (a.alt || 0), a.z);
+        if (this.closeBy(eye, a.x, a.z, 14)) WayCompanions.bird(out, st, 'sparrow', p[0], p[1], p[2], { yaw: a.yaw, wing: flying ? 1 : 0, gait: flying ? t * 3 + a.v : 0, moving: 0, down: !flying && !(a.hop > 0) ? 0.6 * Math.max(0, Math.sin(t * 3.3 + a.v * 30)) : 0, t: t + a.v * 9 });
+        else A.bird(out, st, 'sparrow', p[0], p[1] + 0.05, p[2], { yaw: a.yaw, fold: flying ? 0 : 1, flap: flying ? 0.8 * Math.sin(t * 18 + a.v * 9) : 0 });
+    }
+
+    // A duck, a hen, a crow or a pigeon.
+    drawFowl(a, eye) {
+        const A = WayActors, out = this.moving, st = this.stack, t = this.seconds, { rel, feet } = eye;
+        const y = a.kind === 'duck' ? a.y - 0.02 : feet(a.x, a.z) + 0.1 + (a.alt || 0), p = rel(a.x, y, a.z), flying = a.state === 'fly';
+        const fine = { crow: 'raven', hen: 'hen', duck: 'duck' }[a.kind];
+        if (fine && this.closeBy(eye, a.x, a.z, 22)) WayCompanions.bird(out, st, fine, p[0], p[1] - (a.kind === 'duck' ? 0.1 : 0.1), p[2], { yaw: a.yaw, wing: flying ? 1 : 0, gait: flying ? t * 2.6 + a.v : a.kind === 'duck' ? 0 : t * 0.2 + a.v, moving: 0, down: !flying && a.kind !== 'duck' ? 0.5 * Math.max(0, Math.sin(t * 2.1 + a.v * 30)) : 0, t: t + a.v * 9, rest: a.kind === 'duck' ? 1 : 0 });
+        else A.bird(out, st, a.kind, p[0], p[1] + (a.kind === 'hen' ? 0.08 : 0), p[2], { yaw: a.yaw, fold: flying ? 0 : 1, flap: flying ? 0.7 * Math.sin(t * 13 + a.v * 9) : 0, pitch: !flying && a.kind !== 'duck' ? 0.35 * Math.max(0, Math.sin(t * 2.1 + a.v * 30)) : 0 });
+    }
+
+    // A cat, or a beast of the fields.
+    drawBeast(a, eye) {
+        const A = WayActors, out = this.moving, st = this.stack, t = this.seconds, { rel, feet } = eye;
+        const p = rel(a.x, feet(a.x, a.z) + a.perch, a.z), coat = a.kind === 'cat' ? [[60, 56, 60], [220, 140, 60], [236, 232, 224], [130, 126, 124]][Math.floor(a.v * 3.99)] : a.kind === 'cow' && a.v < 0.4 ? [70, 60, 56] : null;
+        if (WayCompanions.KINDS[a.kind] && this.closeBy(eye, a.x, a.z, 24)) WayCompanions.quad(out, st, a.kind, p[0], p[1], p[2], { lite: Math.hypot(p[0], p[2]) > 9, yaw: a.yaw, gait: a.gait, speed: a.vel, moving: a.moving, down: a.kind === 'cat' ? 0 : a.graze * (a.state === 'idle' ? 1 : 0), rest: a.kind === 'cat' && a.state === 'idle' ? 1 : 0, t: t + a.v * 9, size: 0.85 + 0.3 * a.v, head: a.head || 0 });
+        else A.beast(out, st, a.kind, p[0], p[1], p[2], { yaw: a.yaw, gait: a.gait, stride: this.farGait(a.kind, 0).stride, base: this.farGait(a.kind, 0).base, speed: a.vel, moving: a.moving, graze: a.kind === 'cat' ? 0 : a.graze, t: t + a.v * 9, size: 0.85 + 0.3 * a.v, sit: a.kind === 'cat' && a.state === 'idle' ? 1 : 0, head: a.head || 0 }, coat);
+    }
+
+    // Whether (x, z) is so near the eye that the finer figure shows.
+    closeBy(eye, x, z, near = 10) { return this.detail > 0 && Math.hypot(x - eye.view.x, z - eye.view.z) < near * (this.detail > 1 ? 1 : 0.7); }
+    // Whether somebody there gets one of this frame's few finest figures (and if so, it is taken).
+    finePerson(eye, x, z) { return eye.fineFolk > 0 && this.closeBy(eye, x, z, 9) && eye.fineFolk-- > 0; }
+
+    // The sky's travellers.
+    drawWonders(eye) {
+        const A = WayActors, out = this.moving, st = this.stack, t = this.seconds, lit = this.light.lit, { rel } = eye;
         for (const s of this.wonders) {
             const p = rel(s.x, s.y, s.z);
             if (s.kind === 'geese') { for (let i = 0; i < 9; i++) { const row = Math.ceil(i / 2), side = i % 2 ? 1 : -1; A.bird(out, st, 'goose', p[0] + (Math.cos(s.yaw) * side * row * 1.6 - Math.sin(s.yaw) * row * 1.9), p[1] + 0.2 * Math.sin(t + i), p[2] + (-Math.sin(s.yaw) * side * row * 1.6 - Math.cos(s.yaw) * row * 1.9), { yaw: s.yaw, flap: 0.55 * Math.sin(t * 5.5 + i * 0.7) }); } }
