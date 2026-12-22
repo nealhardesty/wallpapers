@@ -208,7 +208,7 @@ class ReadingCast {
     // ---- Each frame -------------------------------------------------------------------
 
     update(dt) {
-        const m = this.m, cfg = this.cfg, R = ReadingLogic.ROOM;
+        const m = this.m, cfg = this.cfg;
         this.populate(dt, false);
         this.jingle = Math.max(0, this.jingle - dt);
         // The clock strikes the hour.
@@ -272,7 +272,7 @@ class ReadingCast {
     }
     // The cat on the gallery rail and her book: a look, a paw, a push; it falls, lies there a while, and floats back up to her.
     shelfCat(c, dt) {
-        const b = c.book, R = ReadingLogic.ROOM;
+        const b = c.book;
         b.t -= dt;
         if (b.state === 'rail') { c.pose = b.t < 3 ? 'paw' : 'sit'; c.state = 'rest'; b.x = c.x; b.y = c.y; b.z = c.z + 0.32 * (c.dir < 0 ? -1 : 1) * 0 - 0.32; b.rot = 0; if (b.t <= 0) { b.state = 'fall'; b.vy = 0; b.vx = -c.side * 0.4; b.spin = this.rr(4, 8) * (this.random() < 0.5 ? -1 : 1); this.note(c, this.pick(['…', '!', 'mrrp'])); } }
         else if (b.state === 'fall') { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.x += b.vx * dt; b.rot += b.spin * dt; c.pose = 'look'; if (b.y <= 0.03) { b.y = 0.03; b.state = 'floor'; b.t = this.rr(14, 30); b.rot = this.rr(-0.4, 0.4); for (let i = 0; i < 8; i++) this.puffs.push({ x: b.x, y: 0.05, z: b.z, vx: this.rr(-0.6, 0.6), vy: this.rr(0.2, 0.7), age: 0, life: this.rr(0.8, 1.6) }); } }
@@ -427,7 +427,7 @@ class ReadingCast {
         const m = this.m, l = m.light, z = this.cam.z(Math.max(1, a.z));
         this.T.lightAt(l, a.x, z, (a.y || 0) + up, a.L);
         // In a patch of sun: golden.
-        if (m.beams && !m.beamNight && (a.y || 0) < 0.2 && ReadingLogic.sunAt(m.beams, a.x, a.z) === 0) { const c = m.beamColour(); if (c) for (let j = 0; j < 3; j++) a.L[j] = Math.min(1.7, a.L[j] + c[j] * 0.55); a.sunny = true; } else a.sunny = false;
+        if (m.beams && !m.beamNight && (a.y || 0) < 0.2 && ReadingLogic.sunAt(m.beams, a.x, a.z) === 0) { const c = m.beamColour(); if (c) for (let j = 0; j < 3; j++) a.L[j] = Math.min(1.7, a.L[j] + c[j] * 0.55); }
         a.air = (1 - Math.exp(-(z - 1) / 26)) * 0.9;
         a.haze = l.haze0;
         a.tints = null;
@@ -466,7 +466,7 @@ class ReadingCast {
     // ---- Drawing ---------------------------------------------------------------------------
 
     draw(ctx) {
-        const m = this.m, cam = this.cam, dt = 1 / 60, list = [];
+        const cam = this.cam, dt = 1 / 60, list = [];
         for (const c of this.cats) list.push(c);
         for (const s of this.students) list.push(s);
         for (const b of this.browsers) list.push(b);

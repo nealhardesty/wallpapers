@@ -566,7 +566,7 @@ class SkyIslandAnimationManager {
     }
 
     draw() {
-        const g = this.ctx, I = this.I, lt = this.light, t = this.time, bw = this.bw, bh = this.bh;
+        const g = this.ctx, I = this.I, lt = this.light, t = this.time, bw = this.bw;
         const far = Math.round(this.scroll * bw * 0.08), near = Math.round(this.scroll * bw * 0.25);
         // The sky, stars, the sun and the moon.
         g.drawImage(this.skyArt, 0, 0);
@@ -620,7 +620,7 @@ class SkyIslandAnimationManager {
     // The ground far below (hazed for the distance, its towns lit at night)
     // and the two layers of the sea of cloud, rolling past.
     drawBelow(which) {
-        const g = this.ctx, lt = this.light, bw = this.bw, W = bw * 2, y = this.seaY - 10;
+        const g = this.ctx, bw = this.bw, W = bw * 2, y = this.seaY - 10;
         const wrap = (c, speed, yy) => { const off = Math.round((this.travel * speed) % W); g.drawImage(c, -off, yy); g.drawImage(c, W - off, yy); };
         if (which === 'back') {
             if (this.groundArt) {

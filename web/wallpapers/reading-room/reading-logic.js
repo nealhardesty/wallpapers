@@ -273,7 +273,7 @@ const ReadingLogic = (() => {
         const lift = smooth(-5, -13, sunAlt) * moonLight;
         out.keyA = out.keyA.map((v, j) => v + [0.07, 0.1, 0.2][j] * lift);
         out.amb = out.amb.map((v, j) => v + [0.015, 0.02, 0.04][j] * lift);
-        out.glow = out.haze1; out.glowIn = out.haze1;
+        out.glow = out.haze1;
         out.alt = sunAlt;
         return out;
     }

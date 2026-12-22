@@ -418,7 +418,7 @@ class WikiPondAnimationManager {
 
     ripple(x, y, props) {
         const r = this.free.pop() || {};
-        Object.assign(r, { x, y, age: 0, inward: false, label: '', ...props });
+        Object.assign(r, { x, y, age: 0, inward: false, ...props });
         this.ripples.push(r);
         // The pool never grows past its cap: the oldest give way.
         const cap = Math.round(60 + 140 * this.host.quality.density);

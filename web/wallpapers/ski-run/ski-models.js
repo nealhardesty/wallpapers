@@ -437,7 +437,7 @@ const SkiModels = (() => {
         // of the way the nose points; -1 riding switch); how far they are down in the snow, and whether on their knees (they stopped on
         // the toe edge, facing up the hill) or sat back behind the heel edge.
         const riding = board && !p.sit, toes = p.sw ? -1 : 1, seat = !ground || !riding ? 0 : fall ? Math.max(sit, lie) : smooth(0.6, 1, stop), kneel = riding && !fall ? smooth(0.2, 0.6, toes * Math.sin(sk)) : 0;
-        let roll = 0, nod = 0, open = 0;
+        let roll = 0, nod = 0, open;
         // Legs: how far the thigh comes forward and the shin goes back, each from upright.
         let th = mix(0.45, 1.05, p.crouch || 0) + 0.4 * (p.tuck || 0), ps = mix(0.36, 0.66, p.crouch || 0) + 0.16 * (p.tuck || 0);
         th = mix(th, 0.2, stop); ps = mix(ps, 0.14, stop);

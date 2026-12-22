@@ -101,7 +101,6 @@ test('layout: swags between hooks, the last bulb on a tail, mirrored', () => {
 test('layout: rows snake down the wall; the border goes round; the arch goes up, across and down; hooks as asked', () => {
     const W = 1280, H = 800;
     const rows = B.layout(W, H, { rows: 3 });
-    const ys = [...new Set(rows.bulbs.map(b => Math.round(b.y / 10)))];
     assert.equal(rows.corners.length, 6, 'three runs, each with a start and an end');
     assert.ok(rows.bulbs.some(b => b.y > H * 0.4), 'bulbs well down the wall');
     assert.ok(rows.lastHook > W / 2 && rows.hookY > rows.railY, 'the end on the right, on the last row');

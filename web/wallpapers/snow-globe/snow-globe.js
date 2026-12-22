@@ -227,7 +227,6 @@ class SnowGlobeAnimationManager {
             glow: A.glow(R * 0.2 * ps, [255, 200, 120]),
             uplight: A.glow(R * 0.85 * ps, meta.uplight || [255, 200, 130], 0.14),
             flameGlow: A.glow(R * 1.2 * ps, [255, 170, 90], 0.1),
-            lampGlow: A.glow(R * 0.12 * ps, [255, 210, 140], 0.2),
             outside: A.flake(2.2, ps),
             puff: A.glow(R * 0.06 * ps, [206, 212, 224], 0.2),
             emberPuff: A.glow(R * 0.065 * ps, [255, 152, 62], 0.28),

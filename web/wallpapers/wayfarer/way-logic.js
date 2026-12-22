@@ -324,9 +324,7 @@ const WayLogic = (() => {
 
         const w = {
             seed, towns, leg, at, roadX, ground, water, surface, bridge, pave, place, lateral, heading, season, biome, cold, share, air, biomes: allowed.map(i => BIOMES[i]),
-            moatQ: (x, z) => { const r = at(z); return r.near.grand ? moatQ(beyondWall((x - r.x) * r.cos, r.dz)) : -1e9; },
             lakeQ: (x, z) => { const r = at(z); return lakeQ(r.near, (x - r.x) * r.cos, r.dz, x, z); },
-            streamQ: (x, z) => { const r = at(z); return r.gate ? streamQ(r.gate, (x - r.x) * r.cos, z) : -1e9; },
             hash: (i, j, k) => hash(i, j, s(k)),
         };
         w.layout = layouts(w);
@@ -436,7 +434,7 @@ const WayLogic = (() => {
                     // Outside the gate: the last of the country, come to market. Shacks, a stall or two, carts waiting, plots behind fences.
                     for (let k = 0; k < 6; k++) {
                         const side = k % 2 ? 1 : -1, z = gz + o * (30 + k * 10.5 + 4 * rnd(g * 9 + k, 60)), d = side * (9.5 + 5 * rnd(g * 9 + k, 61));
-                        put(k === 3 ? 'barn' : 'hut', z, d, { w: 5.2 + 2.6 * rnd(g * 9 + k, 62), dp: 4.6 + 1.2 * rnd(g * 9 + k, 63), floors: 1, roof: 0, v: rnd(g * 9 + k, 64), barn: k === 3, deep: true, crooked: true, outskirts: true }, (rnd(g * 9 + k, 65) - 0.5) * 0.5);
+                        put(k === 3 ? 'barn' : 'hut', z, d, { w: 5.2 + 2.6 * rnd(g * 9 + k, 62), dp: 4.6 + 1.2 * rnd(g * 9 + k, 63), floors: 1, roof: 0, v: rnd(g * 9 + k, 64), barn: k === 3, deep: true, crooked: true }, (rnd(g * 9 + k, 65) - 0.5) * 0.5);
                         if (k % 3 === 0) put('fence', z + o * 5, side * 5.2, { len: 4 }, Math.PI / 2);
                     }
                     put('stall', gz + o * 26, 5.6, { v: rnd(g, 66) }, Math.PI);
@@ -974,10 +972,10 @@ const WayLogic = (() => {
     function journeyStep(j, dt, w, options) {
         const r = w.at(j.z), ease = (v, to, secs) => v + (to - v) * (1 - Math.exp(-dt / secs));
         const inTown = r.near.radius && Math.abs(r.dz) < r.near.radius ? 1 : 0;
-        let want = WALK * options.pace * (inTown ? 0.8 : 1), lookTo = 0, sitTo = 0, dTo = 0;
+        let want = WALK * options.pace * (inTown ? 0.8 : 1), lookTo = 0, sitTo = 0, dTo;
         // Which way the traveller walks, as an angle from the road's line (j.face): by default toward the road's middle a few
         // paces on, or toward the right-hand side of it (options.keep, metres) while somebody passes.
-        let faceTo = Math.atan2((j.mode === 'walk' ? options.keep || 0 : 0) - j.d, 3.5), across = 0, left = 0;
+        let faceTo = Math.atan2((j.mode === 'walk' ? options.keep || 0 : 0) - j.d, 3.5), across, left;
         j.sinceRest += dt;
         j.sinceGaze += dt;
         if (j.mode === 'walk') {
@@ -1507,16 +1505,16 @@ const WayLogic = (() => {
         pal('donkey', '🫏 A donkey with panniers', 'farm', 'led', 4.5, 1.0, 'graze'),
         pal('goat', '🐐 A goat with a bell', 'farm', 'lag', 5, 0.6, 'graze'),
         pal('pig', '🐖 A pig', 'farm', 'lag', 4, 0.6, 'lie'),
-        pal('lamb', '🐑 A lamb', 'farm', 'heel', 5, 0.45, 'lie', { nerve: -1, gambol: true }),
-        pal('goose', '🪿 A goose', 'farm', 'heel', 3.5, 0.45, 'tuck', { bird: true, grounded: true }),
-        pal('hen', '🐔 A hen', 'farm', 'ride', 3, 0.3, 'tuck', { bird: true, grounded: true, nerve: -1 }),
-        pal('duck', '🦆 A duck and her ducklings', 'farm', 'heel', 3, 0.5, 'tuck', { bird: true, grounded: true, brood: 3 }),
+        pal('lamb', '🐑 A lamb', 'farm', 'heel', 5, 0.45, 'lie', { nerve: -1 }),
+        pal('goose', '🪿 A goose', 'farm', 'heel', 3.5, 0.45, 'tuck', { bird: true }),
+        pal('hen', '🐔 A hen', 'farm', 'ride', 3, 0.3, 'tuck', { bird: true, nerve: -1 }),
+        pal('duck', '🦆 A duck and her ducklings', 'farm', 'heel', 3, 0.5, 'tuck', { bird: true }),
         pal('fox', '🦊 A fox', 'wild', 'scout', 6.5, 0.4, 'curl'),
         pal('badger', '🦡 A badger', 'wild', 'heel', 4, 0.5, 'lie'),
         pal('otter', '🦦 An otter', 'wild', 'scout', 5.5, 0.45, 'lie'),
         pal('hedgehog', '🦔 A hedgehog', 'wild', 'ride', 2.5, 0.25, 'curl'),
         pal('hare', '🐇 A snow hare', 'wild', 'scout', 7, 0.35, 'sit', { nerve: -1 }),
-        pal('fawn', '🦌 A spotted fawn', 'wild', 'heel', 7, 0.5, 'lie', { nerve: -1, gambol: true }),
+        pal('fawn', '🦌 A spotted fawn', 'wild', 'heel', 7, 0.5, 'lie', { nerve: -1 }),
         pal('cub', '🐻 A bear cub', 'wild', 'lag', 5, 0.6, 'sit'),
         pal('squirrel', '🐿️ A red squirrel', 'wild', 'ride', 5, 0.25, 'sit'),
         pal('tortoise', '🐢 A moss-backed tortoise', 'wild', 'plod', 3.4, 0.6, 'tuck'),
@@ -1608,7 +1606,7 @@ const WayLogic = (() => {
         c.alarm = Math.max(0, c.alarm - dt / 2.5);
         // Where it would like to be, in the road's terms (ahead, to the right), and what it is doing there.
         const st = STATIONS[c.slot % STATIONS.length];
-        let ahead = st[0] + 0.5 * Math.sin(ctx.t / (7 + c.slot) + c.slot * 2), side = st[1] + 0.35 * Math.sin(ctx.t / (9.3 + c.slot) + c.slot), rest = 0, down = 0, role = c.role, fly = 0, high = 0, haste = 1;
+        let ahead = st[0] + 0.5 * Math.sin(ctx.t / (7 + c.slot) + c.slot * 2), side = st[1] + 0.35 * Math.sin(ctx.t / (9.3 + c.slot) + c.slot), rest = 0, down = 0, role = c.role, fly = 0, high, haste = 1;
         if (kind.nocturnal) role = c.leaving || ctx.night > 0.5 ? 'fly' : 'ride';       // an owl sleeps the day away on a shoulder (sent home, it flies there)
         if (kind.close) { ahead = -0.2 + 0.2 * Math.sin(ctx.t / 5); side = 0.75; }                // at the heel
         if (kind.aloof) side += Math.sign(side) * 0.5;

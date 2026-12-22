@@ -223,7 +223,7 @@ test('riders: twenty minutes on three mountains, never under the snow, off the p
 
 test('jumps land, tricks finish, and a wipeout ends with the rider up and skiing', () => {
     const W = L.world(31, CFG), r = W.riders[0];
-    let airs = 0, longest = 0, since = 0, falls = 0, down = 0, got = false;
+    let airs = 0, longest = 0, since = 0, down = 0;
     for (let i = 0; i < 12 * 3600; i++) {
         L.worldStep(W, 1 / 60, null);
         W.events.length = 0;
@@ -234,7 +234,7 @@ test('jumps land, tricks finish, and a wipeout ends with the rider up and skiing
             }
             since = 0;
         }
-        if (r.fall) { down++; got = true; } else { if (got) falls++; got = false; }
+        if (r.fall) down++;
         if (r.air && r.trick) assert.ok(r.trick.T >= 0.4 && r.trick.T < 4);
     }
     assert.ok(airs > 12, `${airs} airs in 12 minutes`);
@@ -1055,11 +1055,10 @@ test('a hand on the lead: tuck to run, brake to a stop, a longer press for a big
         const kinds = [null, { steer: -1 }, { steer: 1 }, { tuck: 1 }, { brake: 0.4 }, { brake: 1 }, { jump: true }, { steer: 1, tuck: 1 }];
         let now = null, until = 0;
         const W = L.world(seed, { ...CFG, wipeouts: true }), C = W.course;
-        let under = 0, off = 0, minPair = 9, stomps = 0;
+        let under = 0, off = 0, minPair = 9;
         for (let i = 0; i < 5 * 3600; i++) {
             if (i >= until) { now = kinds[Math.floor(roll() * kinds.length)]; until = i + 30 + Math.floor(roll() * 150); }
             L.worldStep(W, 1 / 60, now);
-            stomps += W.events.filter(e => e.type === 'stomp').length;
             W.events.length = 0;
             for (const r of W.riders) {
                 if (r.y < C.height(r.x, r.z) - 0.02) under++;

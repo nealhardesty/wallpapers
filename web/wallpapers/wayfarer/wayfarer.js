@@ -28,7 +28,6 @@ const WAY_WILD = { none: 0, few: 0.6, some: 1, plenty: 1.5, abundant: 2, teeming
 const WAY_CRAFT = ['never', 'sometimes', 'often'];
 // Which countries the road passes through: all of them, a kind of country, or the ones ticked.
 const WAY_COUNTRY = { all: null, woods: ['forest', 'deepwood', 'grove'], open: ['meadow', 'farm', 'moor'], shore: ['lake', 'coast', 'meadow'], high: ['pass', 'moor', 'forest'], choose: null };
-const WAY_FORM_NAMES = { self: 'herself again', bear: 'a bear', owlbeast: 'an owl-beast', panther: 'a great black cat' };
 // What a struggling GPU gives up, in turn: shadows, then resolution, then the outer ring of detail.
 const WAY_GPU = [{ scale: 1, shadows: true }, { scale: 1, shadows: false }, { scale: 0.75, shadows: false }, { scale: 0.55, shadows: false, thin: true }, { scale: 0.4, shadows: false, thin: true }];
 const WAY_FAR = 256;            // metres to a side of the far squares

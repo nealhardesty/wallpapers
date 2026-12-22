@@ -73,9 +73,9 @@ const SkyIslandArt = (() => {
         winter: { round: ['#5a4a3a', '#7a6a5a', '#9a8a7a', '#f4f8fc'], tall: ['#5a4a3a', '#7a6a5a', '#9a8a7a', '#f4f8fc'], birch: ['#8a8078', '#aaa098', '#c9c4bc', '#f4f8fc'], apple: ['#5a4a3a', '#7a6a5a', '#9a8a7a', '#f4f8fc'], cherry: ['#6a4a4a', '#8a6a6a', '#aa8a8a', '#f4f8fc'], pine: ['#2a5a38', '#3a7a4a', '#4e9058', '#f4f8fc'] },
     };
     const WATER = { deep: '#2a6cc0', base: '#3f93dc', light: '#6fc0ec', pale: '#a4e0f4', foam: '#eaf8ff', ice: '#cfe6f6', ice2: '#b8d6ea', ice3: '#e8f4fc' };
-    const ROCK = { light: '#a8a4ae', mid: '#86828e', dark: '#625e6c', deep: '#46424e', soil: '#9a6e46', soil2: '#7a5434', root: '#5a3e2a', root2: '#7a5a3a', terracotta: '#c4683a', rust: '#a85230', ochre: '#c8963e', sand: '#d2b47c', moss: '#6a8a3a', moss2: '#4e6e2a', charcoal: '#4a4650', slate: '#6a6a78' };
+    const ROCK = { light: '#a8a4ae', mid: '#86828e', dark: '#625e6c', deep: '#46424e', soil: '#9a6e46', soil2: '#7a5434', root: '#5a3e2a', root2: '#7a5a3a', terracotta: '#c4683a', rust: '#a85230', ochre: '#c8963e', sand: '#d2b47c', moss: '#6a8a3a', charcoal: '#4a4650', slate: '#6a6a78' };
     const P = { black: '#1a1a20', white: '#f8f8f8', wood: '#8a5a3a', wood2: '#6a4229', wood3: '#a87a4a', stone: '#aaa6a0', stone2: '#8c8882', stone3: '#c6c2bc', gold: '#f0c040', red: '#d9453a',
-        glass: '#9ad8f0', glass2: '#6ab8e0', glassLit: '#ffd77a', lamp: '#ffe9a0', smoke: '#d8d8e0', smokeDim: '#aaaab4', snow: '#f4f8fc', snow2: '#d6e2ee', pink: '#f08ab0', orange: '#f08a2a', cyan: '#5af0ff', cyan2: '#20c0e8', flag: '#3aa86a', flag2: '#f0c040' };
+        glass: '#9ad8f0', glass2: '#6ab8e0', glassLit: '#ffd77a', lamp: '#ffe9a0', smoke: '#d8d8e0', smokeDim: '#aaaab4', snow: '#f4f8fc', snow2: '#d6e2ee', pink: '#f08ab0', orange: '#f08a2a', cyan: '#5af0ff', flag: '#3aa86a', flag2: '#f0c040' };
 
     // ---- People -----------------------------------------------------------------------------------
 
@@ -105,7 +105,6 @@ const SkyIslandArt = (() => {
         witch: ['...K...', '..KKK..', '..KKK..', '.KKKKK.', 'KKKKKKK'],
         santa: ['...W...', '..RRR..', '.RRRRR.', 'WWWWWWW'],
         party: ['...Y...', '..YPY..', '.YPYPY.', 'YPYPYPY'],
-        crown: ['.Y.Y.Y.', '.YYYYY.', '.YYYYY.'],
         chef: ['.WWWWW.', '.WWWWW.', '.WWWWW.'],
     };
     const HAT_MAP = { C: '#3a6fd9', Y: '#e8c04a', R: '#d9453a', K: '#2a1a3a', W: '#f8f8f8', P: '#f08ab0' };
@@ -122,7 +121,6 @@ const SkyIslandArt = (() => {
         umbrella: both(['...RRR...', '.RRRRRRR.', 'RRRRRRRRR', '....W....', '....W....', '....W....', '....W....'], { R: '#d9453a', W: '#4a3a2a' }, 4),
         fiddle: both(['.WW', 'WWW', 'WWW', '.W.'], { W: '#a86a2c' }, 1),
         basket: both(['.W.', 'BBB', 'BBB', 'bbb'], { W: '#6a4a2a', B: '#c9a85a', b: '#a8884a' }, 1),
-        broom: both(['W...', 'W...', 'W...', 'YY..', 'YYY.'], { W: '#6a4a2a', Y: '#c9a85a' }, 0),
         ball: both(['.RW.', 'RWWR', 'RRWR', '.RR.'], { R: '#d9453a', W: '#f8f8f8' }, 1),
         kite: both(['...R...', '..RRR..', '.RRRRR.', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'], { R: '#3aa86a' }, 3),
         skates: both(['GG', 'GG'], { G: '#9ad0e8' }, 0),
@@ -168,7 +166,6 @@ const SkyIslandArt = (() => {
             if (spec.grin && name !== 'sleep') art = grin(art);
             out[name] = both(art, map, 2);
         }
-        out.head = { x: 1, y: 0 };
         return out;
     }
     // Fluff: a lighter pixel wherever the body meets the air, below the ears.
@@ -198,7 +195,7 @@ const SkyIslandArt = (() => {
         });
     }
     const CAT_HATS = { witch: both(['..K..', '.KKK.', 'KKKKK'], { K: '#2a1a3a' }, 1), santa: both(['..W..', '.RRR.', 'WWWWW'], { W: '#f8f8f8', R: '#d9453a' }, 1),
-        party: both(['..Y..', '.YPY.', 'YPYPY'], { Y: '#e8c04a', P: '#f08ab0' }, 1), bunny: both(['W.W', 'W.W', 'WWW'], { W: '#f8f8f8' }, 1), crown: both(['Y.Y.Y', 'YYYYY'], { Y: '#f0c040' }, 1) };
+        party: both(['..Y..', '.YPY.', 'YPYPY'], { Y: '#e8c04a', P: '#f08ab0' }, 1), bunny: both(['W.W', 'W.W', 'WWW'], { W: '#f8f8f8' }, 1) };
 
     // ---- Other animals -------------------------------------------------------------------------------
 
@@ -388,7 +385,7 @@ const SkyIslandArt = (() => {
     // sign for a shop, snow on the roof in winter. The bottom row is the
     // doorstep.
     function house(hs, season, o = {}) {
-        const wall = hs.kind === 'stone' ? '#b0aaa0' : WALLS[hs.wall % WALLS.length], wallD = shade(wall, -0.2), wallL = shade(wall, 0.3);
+        const wall = hs.kind === 'stone' ? '#b0aaa0' : WALLS[hs.wall % WALLS.length], wallD = shade(wall, -0.2);
         const roof = hs.kind === 'barn' ? '#b8402e' : hs.roofStyle === 'thatch' ? '#c9a85a' : ROOFS[hs.roof % ROOFS.length];
         const roofD = shade(roof, -0.3), roofL = shade(roof, 0.18), roofDD = shade(roof, -0.5);
         const w = hs.w, bodyH = hs.h;

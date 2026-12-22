@@ -121,15 +121,15 @@ const SkyIslandLogic = (() => {
 
     // The owner's cats, by name and temperament (the colours are the art's).
     const ROSTER = [
-        { id: 'moofy', name: 'Moofy', base: '#1c1b22', marks: '#2a2830', chest: '#1c1b22', eyes: '#f0d050', pattern: 'solid', big: true, fluffy: true, grin: true, blurb: 'lurks, and grins' },
-        { id: 'butters', name: 'Butters', base: '#e8b86a', marks: '#c89248', chest: '#f4dca8', eyes: '#6ab04a', pattern: 'tabby', big: true, blurb: 'chunky, and loves you' },
-        { id: 'waffles', name: 'Waffles', base: '#f4f1ea', marks: '#20201f', chest: '#f4f1ea', eyes: '#e0a030', pattern: 'splotch', blurb: 'a small cow' },
-        { id: 'ras', name: 'Ras The Destroyer', base: '#161618', marks: '#161618', chest: '#f4f1ea', eyes: '#6ab04a', pattern: 'tuxedo', trouble: true, blurb: 'knocks things off walls' },
-        { id: 'ibbie', name: 'Ibbie', base: '#9a9ca6', marks: '#6e707a', chest: '#c8cad2', eyes: '#6ab04a', pattern: 'tabby', sleepy: true, blurb: 'sleeps on sills' },
-        { id: 'maus', name: 'Maus', base: '#241c18', marks: '#6b3f22', chest: '#241c18', eyes: '#e0a030', pattern: 'tortie', zoomies: true, blurb: 'has the zoomies' },
-        { id: 'turkey', name: 'Turkey', base: '#8c8e94', marks: '#5c5e66', chest: '#b0b2b8', eyes: '#f0d050', pattern: 'tabby', big: true, lounges: true, blurb: 'lounges on the dock' },
-        { id: 'harry', name: 'Harry', base: '#e8893a', marks: '#c86a24', chest: '#f8f0e0', eyes: '#6ab04a', pattern: 'tabby', playful: true, blurb: 'chases everything' },
-        { id: 'persian', name: 'Kitty Toes', base: '#8da0b8', marks: '#7a8ca4', chest: '#8da0b8', eyes: '#d08a3a', pattern: 'solid', fluffy: true, blurb: 'judges, fluffily' },
+        { id: 'moofy', name: 'Moofy', base: '#1c1b22', marks: '#2a2830', chest: '#1c1b22', eyes: '#f0d050', pattern: 'solid', big: true, fluffy: true, grin: true },
+        { id: 'butters', name: 'Butters', base: '#e8b86a', marks: '#c89248', chest: '#f4dca8', eyes: '#6ab04a', pattern: 'tabby', big: true },
+        { id: 'waffles', name: 'Waffles', base: '#f4f1ea', marks: '#20201f', chest: '#f4f1ea', eyes: '#e0a030', pattern: 'splotch' },
+        { id: 'ras', name: 'Ras The Destroyer', base: '#161618', marks: '#161618', chest: '#f4f1ea', eyes: '#6ab04a', pattern: 'tuxedo', trouble: true },
+        { id: 'ibbie', name: 'Ibbie', base: '#9a9ca6', marks: '#6e707a', chest: '#c8cad2', eyes: '#6ab04a', pattern: 'tabby', sleepy: true },
+        { id: 'maus', name: 'Maus', base: '#241c18', marks: '#6b3f22', chest: '#241c18', eyes: '#e0a030', pattern: 'tortie', zoomies: true },
+        { id: 'turkey', name: 'Turkey', base: '#8c8e94', marks: '#5c5e66', chest: '#b0b2b8', eyes: '#f0d050', pattern: 'tabby', big: true, lounges: true },
+        { id: 'harry', name: 'Harry', base: '#e8893a', marks: '#c86a24', chest: '#f8f0e0', eyes: '#6ab04a', pattern: 'tabby', playful: true },
+        { id: 'persian', name: 'Kitty Toes', base: '#8da0b8', marks: '#7a8ca4', chest: '#8da0b8', eyes: '#d08a3a', pattern: 'solid', fluffy: true },
     ];
 
     // ---- The layout ----------------------------------------------------------------------------
@@ -267,7 +267,6 @@ const SkyIslandLogic = (() => {
                 fx = side === 'left' ? placed.x + placed.w + rand.int(5, 8) : placed.x - rand.int(5, 8);
             }
         }
-        const dockShore = innerLake - dir * 2;
         const dock = { tier: 2, shoreX: innerLake + dir * 2, y: lake.y - Math.round(lake.ry * 0.15), len: Math.max(8, Math.round(lake.rx * 0.5)), dir };
         dock.tipX = dock.shoreX + dir * dock.len;
         const boat = { x: fallX + dir * lake.rx * 0.3, y: lake.y + Math.round(lake.ry * 0.3), rx: lake.rx * 0.45 };
@@ -299,7 +298,7 @@ const SkyIslandLogic = (() => {
                 orchard.push({ x, y, kind: rand.chance(0.35) ? 'cherry' : 'apple', size: 1, phase: rand(), sway: 1, tier: 2 });
             }
         }
-        const trees = placeTrees(rand, { w, tiers, blocked, forest: opts.forest ?? 1, orchard, town, square, pond, fallX, side });
+        const trees = placeTrees(rand, { w, tiers, blocked, forest: opts.forest ?? 1, town });
         for (const t of orchard) trees.push(t);
         trees.sort((a, b) => a.y - b.y);
         for (const t of trees) block(t.x - 4, t.y - 2, 8, 3, 0);
@@ -368,7 +367,7 @@ const SkyIslandLogic = (() => {
         // ---- Getting about ----
         const gaps = crossings(houses.list, streets, { stair0X, stair1X, pond });
         return { seed, name, w, depth, underH, portrait, side, dir, tiers, bottom, fallX, spring, pond, lake, falls, bridge, streets, stairs: [{ x: stair0X, tier: 0, top: t0.front[stair0X], bottom: t0.foot[stair0X] }, { x: stair1X, tier: 1, top: t1.front[stair1X], bottom: t1.foot[stair1X] }],
-            crag, tower, windmill, town, square, houses: houses.list, chapel: houses.chapel, stall: houses.stall, barn: houses.barn, lighthouse: houses.lighthouse, fields, orchard, dock, boat, trees, bushes, flowers, lamps, benches, well, props, spots, cave, roots, vines, cracks, crystals, fragments, gaps };
+            crag, tower, windmill, town, square, houses: houses.list, chapel: houses.chapel, stall: houses.stall, barn: houses.barn, lighthouse: houses.lighthouse, fields, dock, boat, trees, bushes, flowers, lamps, benches, well, props, spots, cave, roots, vines, cracks, crystals, fragments, gaps };
     }
 
     // Where one can cross from each street to the next: gaps[i] is the clear
@@ -412,7 +411,6 @@ const SkyIslandLogic = (() => {
         const list = [];
         const count = Math.max(3, o.count);
         const [, backSt, frontSt, lowSt] = o.streets;
-        const t1 = o.tiers[1], t2 = o.tiers[2];
         let id = 0;
         let shops = rand.shuffle(SHOPS);
         const sizeOf = kind => {
@@ -454,7 +452,7 @@ const SkyIslandLogic = (() => {
             }
         }
         // The chapel: on the back street across from the square, if it fits; else a house nearest the square.
-        let chapel = null;
+        let chapel;
         const chapelW = 26, chapelX = o.square.x - Math.round(chapelW / 2);
         const chapelRect = { x: chapelX - 3, y: backSt.y - 1 - 40, w: chapelW + 6, h: 40 };
         if (!hits(chapelRect, list, 0) && fits(chapelX, chapelW, 18, backSt, 1)) {
