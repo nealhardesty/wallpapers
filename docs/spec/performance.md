@@ -1,4 +1,4 @@
-### 4.8 Performance tiers and power budget (built in Phase 6)
+### 4.8 Performance tiers and power budget
 
 Several wallpapers are expensive: fishtank, northern lights, halloween,
 fireplace, and quest with a palette. On a laptop that costs fan noise; on a
@@ -19,7 +19,7 @@ the same knobs:
 | `dpr` cap | 1 | 1.5 | 2 | Stops 3× phone screens tripling the pixel count |
 | `density` | 0.35 | 0.65 | 1.0 | Multiplier on particle and entity counts (snowflakes, fish, bats, leaves, stars) |
 | `effects` | only `low` effects | up to `medium` | all | Named expensive features each wallpaper declares (bloom, depth blur, caustics, grain…) |
-| slow-motion fps | 10 | 15 | 30 | Cap for wallpapers declared `motion: 'slow'` (aurora, mountains, starfield, clouds), which look the same at lower rates |
+| slow-motion fps | 10 | 15 | 30 | Cap for wallpapers declared `motion: 'slow'` (northern lights, mountains, starfield, clouds, weather, orrery and others), which look the same at lower rates |
 
 Low should look **intentionally calm**, not broken: fewer, larger flakes
 beat many blurry ones. Each wallpaper's Low is reviewed by eye, and the
@@ -29,8 +29,8 @@ thumbnails (§4.7) are always shot at High.
 
 A global setting (`wp:performance`) holds the mode and the Battery-aware
 switch, storing only what differs from Auto and on. `?tier=` pins a tier
-for one page load. (Per-wallpaper overrides were planned; they aren't
-built, since the governor's per-wallpaper memory covers the need.)
+for one page load. There is no per-wallpaper override: the
+governor's per-wallpaper memory covers the need.
 
 - **Low / Medium / High** pin the tier.
 - **Auto** (the default) is a governor (`core/perf.js`) that moves along a
@@ -56,15 +56,11 @@ built, since the governor's per-wallpaper memory covers the need.)
   - **Memory:** the settled rung is remembered per wallpaper per device
     (`wp:perf:<id>`), so the next start begins there instead of at the top.
     No janky first second on every new tab.
-  - **Replaces** the hand-rolled auto-quality in fishtank and halloween,
-    and their High / Balanced / Performance settings (removed; their
-    `configVersion` stays, since a removed key is simply dropped on load).
-  - **As built:** `WP.ladder(entry, policy)` makes the rungs, each a full
+  - **Rungs in code:** `WP.ladder(entry, policy)` makes them, each a full
     quality with a label ("High, fewer", "Medium, no bloom", "Low, 10 fps");
-    `WP.Governor` steps along them. `WP.GOVERNOR` holds the thresholds. The
+    `WP.Governor` steps along them; `WP.GOVERNOR` holds the thresholds. The
     memory is the label of the rung it settled on. Unit tests drive it with
-    a fake clock: slow frames step down by 2 s, a calm device climbs back
-    after 20 s, and a failed step up is locked out.
+    a fake clock.
 
 #### Power policy: lowering the ceiling
 
@@ -80,7 +76,7 @@ they are stricter. "Battery-aware" can be switched off in the panel.
 | Charging | same | same | The user's choice stands |
 | Thermal: moderate | — | `PowerManager.getCurrentThermalStatus()` + listener (API 29+; ignored on 26–28) | One tier lower |
 | Thermal: severe and above | — | same | Low and 10 fps. At `critical`, pause and hold the last frame |
-| Reduced motion | `prefers-reduced-motion` | `ANIMATOR_DURATION_SCALE == 0` | Slow-motion profile at the Low fps |
+| Reduced motion | `prefers-reduced-motion` | `ANIMATOR_DURATION_SCALE == 0` | At most Low's 20 fps; what else calms down is the wallpaper's to do (`host.reducedMotion`) |
 | Remote Desktop | — (the Windows app passes `WP.power({ remote })`) | — | Ceiling Low, no fps cap of its own; reason `remote desktop` |
 | Wallpaper picker preview | — | `Engine.isPreview()` | High: it's brief and it's the sales pitch |
 
@@ -98,12 +94,12 @@ The core (`core/perf.js` for the logic, `core/stage.js` and
   told to, times every frame into `host.frames`, and feeds the governor.
 - **DPR cap and render scale.** It replaces the [Replaceable]
   `devicePixelRatio` with `min(real, dpr) × renderScale`, so modules that
-  size their canvas by it draw fewer pixels at the same layout size, and
-  the browser scales them up. (The first version laid the stage out at
-  `renderScale` and scaled the iframe up; that zoomed everything sized in
-  CSS px, 2× on Low, so it was replaced.) Modules that size by
-  `innerWidth` already draw one pixel per CSS px, which on a phone is
-  well under the native resolution. The Android app works the same way.
+  size their canvas by it draw fewer pixels at the same layout size, and the
+  browser scales them up. (Laying the stage out at `renderScale` and scaling
+  the iframe up was tried: it zoomed everything sized in CSS px, 2× on Low.)
+  Modules that size by `innerWidth` already draw one pixel per CSS px, which
+  on a phone is well under the native resolution. The Android app works the
+  same way.
 - **Plans.** `WP.planQuality` turns the mode, the power policy and the
   memory into the starting quality.
 - **Power.** The player gathers the signals and posts the policy to the
@@ -114,7 +110,7 @@ The core (`core/perf.js` for the logic, `core/stage.js` and
 
 What a wallpaper implements (all optional):
 - **`host.quality`**: `{ tier, label, fps, renderScale, dpr, density,
-  effects: [names], motion }`, set before the manager is built. `effects`
+  effects: [names] }`, set before the manager is built. `effects`
   is an array of the effect names that are on.
 - **`onQuality(quality)`**: called on every change. Scale counts by
   `density` and toggle effects, trimming or adding gradually, never with
@@ -124,8 +120,9 @@ What a wallpaper implements (all optional):
   `performance.now()`, the clock it uses, not the rAF timestamp, which can
   trail it by tens of ms. Neko asleep, paused quest and advent between its
   own capped frames use it; Bing uses no frames at all.
-- **`onScroll(x)`**: the Android home-screen position, 0 to 1. Starfield,
-  mountains and parallax-clouds pan their layers by depth.
+- **`onScroll(x)`**: the Android home-screen position, 0 to 1. Nineteen
+  wallpapers with depth layers (starfield, mountains, night-train, orrery…)
+  pan them by it.
 - **Catalog `effects`**, `[name, lowest tier that keeps it]`, most
   expensive first, the order the governor sheds them:
 
@@ -133,7 +130,7 @@ What a wallpaper implements (all optional):
   effects: [['depthBlur', 'medium'], ['caustics', 'medium']],
   ```
 
-#### Techniques catalogue (applied across modules)
+#### Techniques
 
 - **Never** call `getImageData`/`putImageData` per frame.
   - Quest's palettes recolour through a proxy around its low-res context:
@@ -148,7 +145,7 @@ What a wallpaper implements (all optional):
   glow, northern-lights' stars per tint. Depth-of-field blur is a
   half-resolution buffer over the blurred things' bounding box.
 - **Never build a gradient per particle per frame.** Bake it per level or
-  tint: fireplace's 660 coals now draw from 40 glow sprites (7.8 → 1.9 ms).
+  tint: fireplace's 660 coals draw from 40 glow sprites (7.8 → 1.9 ms).
 - **Bloom** runs at 1/4 resolution on High, 1/8 on Medium, off on Low.
 - **Static layers** (backgrounds, hills, branches, the board) are rendered
   once per resize or tier change. Advent goes further: every door at rest
@@ -172,11 +169,16 @@ What a wallpaper implements (all optional):
   cheap (quest is one upscaling copy; advent's day numbers became
   unreadable at 0.5).
 
-#### Per-wallpaper plan, as built
+#### Per wallpaper
 
-Busy % of the main thread on a phone at 4× CPU throttle (`make bench`),
-Low / Medium / High: before → after are in `bench/results.json`'s history
-and the commits.
+What each wallpaper sheds and scales. Quoted busy figures are the main
+thread's share on a phone at 4× CPU throttle (`make bench`), Low / Medium /
+High; the measured ones are all in `bench/results.json`.
+
+**Not in it yet** (2026-12): cat-ornament, last-bulb, frost,
+small-christmas, sky-island, flip-clock, ice-patrol, sumo, pocket-hockey,
+baseball, wayfarer and ski-run. A figure beside one of those comes from a
+run that wasn't recorded, or there is none.
 
 | Wallpaper | Effects (shed in this order) | Density and other tiering |
 |---|---|---|
@@ -212,7 +214,7 @@ and the commits.
 | satellites | — | Stars × density; sky and ground one layer every 30 s; positions once a second, interpolated; idle until the next second when nothing's up; onScroll |
 | weather | — | Sky a quarter-size gradient on its own layer, painted only when it changes; the forecast one cached layer, rebuilt once a minute; clouds, rain, snow × density, pooled; with nothing moving in the sky, only the scenes' squares repaint; ≤ 20 fps through idleUntil, once a minute under reduced motion |
 | world-clock | `cityLights`, `twilight` (medium) | Background, land and graticule per resize and look; the night once a minute (a 1° altitude grid scaled up, or polygons), lights masked into it; a composed base per centre; once a second, idle between; only recentring, flaps and crossfades take more frames; stars and city lights × density |
-| orrery | `glow`, `belt` (medium) | Starfield, paper or study per resize and look; the plane (orbits, zodiac ring, a quiet belt band) cached per camera; sprites per size bucket (planets, gears); live and still it draws once a minute, with the corona and the belt shimmering at ~7 fps in deep space unless motion is reduced or the effects are shed; belt rocks × density, eased; time-lapse and drift at the slow-motion rate |
+| orrery | `glow`, `belt` (medium) | Starfield, paper or study per resize and look; the plane (orbits, zodiac ring, a quiet belt band) cached per camera; sprites per size bucket (planets, gears); live and still it draws once a minute, with the corona and the belt shimmering at ~4 fps in deep space unless motion is reduced or the effects are shed; belt rocks × density, eased; time-lapse and drift at the slow-motion rate |
 | cat-ornament | `firelight` (high) | Room, the fire's and the tree's glow and the standing tree (halos, ornaments, star) one layer; bulbs twinkle over it; a still cat is a cached picture (quantized, at most every 0.15 s); a calm room paced at 15 fps (30 on a fast display) via idleUntil; physics on a 60 Hz step |
 | last-bulb | — | The wall (painted at full light, multiplied by a light map of every bulb's pool) baked lit, dark (the strand out) and, for the corner round the last bulb, lit by it too; bulbs, the tag and the plug are sprites (dark, lit with its bloom, ember); still, it sends no frames at all (idleUntil the next event); a flicker redraws only that corner; a draft swings the bulbs at 30 fps on a 60 Hz step |
 | frost | `glints` (medium) | Three canvases: the room and frost (redrawn ten times a second at most, six on a slow tier), the frame (baked once) and the snow (every frame, only while it's snowing, else idleUntil the next tenth); the room's blur, the bokeh discs and the frost's backlit colour baked per resize; frost accumulates on a mask (new ice only) and is re-tinted through it when it changes; tips capped at 9,000 × density; a render-scale change keeps the frost, rescaled; snow × density |
@@ -232,18 +234,21 @@ and the commits.
 | sumo | — | The hall is one cached canvas (rebuilt on resize, tier and at dusk); a frame draws it, three jointed figures and a few marks. The crowd's rows and the cushions thrown follow density |
 | pocket-hockey | — | The canvas is the picture's own pixels (about 427 × 267 on a laptop, 206 × 458 on an upright phone; a pixel is 3 CSS px at 1280 × 800, in half steps below that), scaled up pixelated. The arena (ice, lines, boards, benches, a crowd of some thousands) is one bake a game; a working copy of it takes the skate marks and the resurfacer's stripes, so a frame is one blit of that, a dozen kept sprites, and lettering set once a line and kept. The round's other games are stepped 4 ms a frame. Hats, paper, spray, camera flashes and skate marks × density. Bench 2026-11-15 on a loaded machine (Snow beside it for scale: 20%, 24%, 60%): Low 14%, Medium 21%, High 44% |
 | baseball | — | The canvas is the picture's own pixels (about 3 CSS px each on a laptop), scaled up pixelated; the park (sky, stands, crowd, turf, fence) is one bake per game, size and light, with the crowd on its feet a second; the scoreboard and all the captions are two more canvases redrawn only when their words change; a frame blits those and draws about thirty men of a dozen rectangles each. The crowd, fireworks, confetti and rain follow density |
-| wayfarer | `shadows`, `mirror` (medium) | *(Upgraded 2026-11-15, §10.38: fine scenery within 18 m of the road in the 3×3 squares about the traveller on High, 9 m on Medium, none on Low; fine houses on High only; the finest figures for the traveller and the nearest four townsfolk on High, one on Medium, none on Low; lite animals beyond 16 m, 6.5 m on Medium, always on Low; townsfolk drawn to 160, 55 and 30 m; measured 427k/206k/71k triangles a frame on an open road and 447k/223k/101k at worst in a grand city's square; the deep forest, added 2026-11-16, 445k/216k/77k in a far orbit in autumn.)* WebGL: the land as squares of triangles built on the main thread as the walk reaches them (in steps of a few things at a time, 3 ms of building a frame at most, so even a city's square never holds a frame up) and drawn in one call each. High: 7×7 near squares of 64 m inside 9×9 coarse 256 m squares, land drawn to 1040 m, shadows from a 2048² picture 110 m across. Medium: 5×5 inside 7×7, to 790 m, a fifth of the trees and a third of the small plants gone, shadows 1024² over 70 m. Low: 5×5 inside 5×5, to 530 m, half the trees and two thirds of the plants gone, the near ground 4 m to a cell instead of 2, a third fewer townsfolk, no shadows, no clouds in the water. Far squares carry houses with their trimmings left off and a third of the trees as four or ten triangles each. Everyone who moves and is in front of the camera is posed on the main thread into one buffer (2,000 to 12,000 triangles) and drawn in one call. The shadow picture holds only what stands on the ground in the squares its box touches, depth in three bytes, compiled out when shed (after fading). Triangles a frame, shadow pass included, at 1280×800 (forest at night / city by day / lake): High 307k / 278k / 204k, Medium 143k / 198k / 115k, Low 103k / 101k / 57k (on a software renderer; before the second pass it was 436k / 444k / 358k, 293k / 299k / 262k and 214k / 198k / 130k). The GPU is watched by the wallpaper itself (late frames give up shadows, then render scale to 0.4, then the outer rings of squares); software renderers start there. No WebGL: 30 slices of ground, the road and the nearest trees and houses as cut-outs, in 2D |
+| wayfarer | `shadows`, `mirror` (medium) | WebGL: the land as squares of triangles built on the main thread as the walk reaches them (in steps of a few things at a time, 3 ms of building a frame at most, so even a city's square never holds a frame up) and drawn in one call each. High: 7×7 near squares of 64 m inside 9×9 coarse 256 m squares, land drawn to 1040 m, shadows from a 2048² picture 110 m across. Medium: 5×5 inside 7×7, to 790 m, a fifth of the trees and a third of the small plants gone, shadows 1024² over 70 m. Low: 5×5 inside 5×5, to 530 m, half the trees and two thirds of the plants gone, the near ground 4 m to a cell instead of 2, a third fewer townsfolk, no shadows, no clouds in the water. Far squares carry houses with their trimmings left off and a third of the trees as four or ten triangles each. Everyone who moves and is in front of the camera is posed on the main thread into one buffer (2,000 to 12,000 triangles) and drawn in one call. The shadow picture holds only what stands on the ground in the squares its box touches, depth in three bytes, compiled out when shed (after fading). Fine scenery stands within 18 m of the road in the 3×3 squares about the traveller on High, 9 m on Medium, none on Low; fine houses on High only; the finest figures are the traveller and the nearest four townsfolk on High, one on Medium, none on Low; animals are the lite ones beyond 16 m, 6.5 m on Medium, always on Low; townsfolk are drawn to 160, 55 and 30 m (§10.38). Triangles a frame, shadow pass included, at 1280×800 (forest at night / city by day / lake): High 307k / 278k / 204k, Medium 143k / 198k / 115k, Low 103k / 101k / 57k (on a software renderer, before that finer scenery and figures; with them, 427k / 206k / 71k on an open road and 447k / 223k / 101k at worst in a grand city's square, and 445k / 216k / 77k in the deep forest from a far orbit in autumn, High / Medium / Low). The GPU is watched by the wallpaper itself (late frames give up shadows, then render scale to 0.4, then the outer rings of squares); software renderers start there. No WebGL: 30 slices of ground, the road and the nearest trees and houses as cut-outs, in 2D |
 | ski-run | `shadows`, `sparkle` (medium) | WebGL with instancing: 61 chunks of ground mesh at four levels of detail, built one or two a frame as the run goes by; trees as instances of 15 models, sorted into batches and culled on the main thread each frame (a few thousand), their detail distances and far thinning × density; riders and the lift stamped into one soup; one shadow map (2048 High, 1024 Medium), compiled out when shed (after fading); spray and flakes × density. The ground's grid thins by tier (113, 69 or 49 columns); far riders are stamped from plainer parts; trees are re-batched every 2 to 4 frames. About 75, 230 and 420 thousand triangles a frame on Low, Medium and High in some 100 draw calls (§10.39). The GPU is watched by the wallpaper itself, as Ice Patrol's. No WebGL: some 550 strips of slope, the trees and the riders a frame in 2D |
 | nine-lives-run | — | Drawn at its own pixels (chunky: 128 tall, 120 across a phone; cozy: about 164 tall, 148 across a phone held upright; classic and roomy smaller) and blown up in one copy; three parallax strips a biome (480 px, repeating) and each terrain chunk painted once, recoloured once per palette; a frame is a stretched sky strip, the strips, two or three chunk canvases and a few dozen sprites; critters, weather and particles scaled by an eased density; gap columns and crate lists worked out once per chunk; fixed 60 Hz steps (up to 20 catch-up), drawn interpolated between them; each new chunk proved one move set a step. 6.9% busy on Low, 6.2% on Medium, 9.6% on High at 4× throttle (§10.50) |
 | first-light | `bloom` (medium) | Textures (albedo, lights and their glow, the zone grid and its neighbours) once; screen tables per size and tilt, worked out inside the bake; the globe, the midnight line and the striking zone baked per pixel into `ImageData` in slices of 4 ms a frame (7 while dragging or previewing), crossfaded, redone only after half a pixel of turn at the rim, a new striking zone or 20 s; the sky, rim, dawn ring and sprites per size; line glow and halo as downscaled copies; sparks pooled and × density × sparkle; idles to the next second when nothing moves. 3.3% busy on Low, 5.4% on Medium, 10.3% on High at China's midnight at 4× throttle. The close view bakes only the screen, at most 1 M / 500 k / 200 k px, with the specks splatted and their glow box-blurred per bake: 4.6%, 9.7%, 15.4%; the preview 8.1%, 13.6%, 26.1% (§10.51) |
-| ice-lanterns | `reflections` (medium) | Christmas Village's plates and bake (§10.41): the lake baked once per layout, each lantern its own light group, so its pool on the snow comes and goes without a repaint. A frame is the blit, the sky's stars, the cast, and per lantern a baked glow sprite (its own silhouette), a halo and a flame sprite; reflections (flame streaks and mirrored skaters) only while the effect is on. Skaters × density × the evening's crowd; nearer lanterns mask the skaters behind them with silhouettes cut once per layout (redrawn only where a skater overlaps); scratches go into one canvas faded every few seconds, lit by the light plate. 8.2% busy on Low, 26.6% on Medium, 41.4% on High at 4× throttle (§10.52) |
+| ice-lanterns | `reflections` (medium) | Christmas Village's plates and bake (§10.41): the lake baked once per layout, each lantern its own light group, so its pool on the snow comes and goes without a repaint. A frame is the blit, the sky's stars, the cast, and per lantern a baked glow sprite (its own silhouette), a halo and a flame sprite; reflections (flame streaks and mirrored skaters) only while the effect is on. Skaters × density × the evening's crowd; nearer lanterns mask the skaters behind them with silhouettes cut once per layout (redrawn only where a skater overlaps); scratches go into one canvas faded every few seconds, lit by the light plate. 7.4% busy on Low, 23.5% on Medium, 40.7% on High at 4× throttle (§10.52) |
+| fractal-explorer | — | At 4× throttle it falls just short of the slow-motion rate on Medium and High (14 and 28 fps). 8.7% busy on Low, 32.3% on Medium, 55.0% on High |
+| jellyfin | `ambilight`, `videoFilter`, `frameMotion` (medium) | The video is a `<video>` element; the frame's art is painted once per resize, and the overlay redraws only when something on it changes (§10.21). The server is asked for 480p, 720p or 1080p by tier. 1.2% busy on Low, 2.0% on Medium and High, against the mock server; decoding isn't counted |
 | flip-clock | — | Cards, glyphs and lines baked per size and look; idle until the next minute (or second, with seconds or a timer showing), so a frame only when something flips; the noise is a baked loop per sound, played by Web Audio, never computed per frame |
 
 #### In the panel
 
 - A global **Performance** row: `Auto · Low · Medium · High`, a "Save
   power on battery" switch, and a live readout from the stage's stats,
-  such as `⚡ Medium, fewer · 30 fps · 4.1 ms · rung 5/12 · on battery`.
+  such as `⚡ Medium, fewer · 30 fps · 4.1 ms · rung 5/12 · on battery` (`idle`
+  when no frames are asked for, `pinned` for a pinned tier).
 - Each tile carries a cost badge (⚡ / ⚡⚡ / ⚡⚡⚡) from
   `web/wallpapers/costs.js`, which `make bench` writes from each
   wallpaper's High busy share (under 10%, under 30%, above). The
@@ -258,7 +263,8 @@ and the commits.
   - Every wallpaper at every pinned tier in the real player, fresh
     settings, seed 7, 6 s each after a 1.5 s settle (`BENCH_SECONDS=`), at
     a phone viewport (412×915, dpr 2.625). `node tools/bench.mjs <ids>`
-    re-measures a few and keeps the rest.
+    re-measures a few and keeps the rest. Jellyfin plays from the mock
+    server, and Satellites runs with CelesTrak blocked.
   - 4× CPU throttling (`Emulation.setCPUThrottlingRate`).
   - Records p50/p95 callback ms (the stage keeps the last 240 frames in
     `host.frames.recent`), effective fps and main-thread busy %
@@ -281,19 +287,18 @@ and the commits.
     its WebView renderer processes from `/proc/<pid>/stat`, and the app's
     drain from `dumpsys batterystats` after a reset, with the battery
     marked unplugged (`dumpsys battery unplug`, reset at the end). 60 s
-    each by default; `ANDROID_BENCH_SECONDS=600` for the SPEC's 10 minutes.
-  - Writes `bench/android.json`, and puts the wallpaper back as it was.
+    each by default; `ANDROID_BENCH_SECONDS=600` for ten minutes.
+  - Writes `bench/android.json`, and puts the wallpaper back as it was. No
+    run on a real phone has been recorded yet.
   - The real answer to "does Low actually save battery?" needs a real
     phone; emulator battery numbers are meaningless.
 
 #### Android specifics
 
-- **Render scale as in a browser.** The plan was to shrink the surface
-  with `SurfaceHolder.setFixedSize` and the virtual display's density with
-  it. Tried in Phase 6: resizing a VirtualDisplay's density doesn't
-  update the WebView's, so the page saw a quarter-size viewport (the same
-  zoom bug the browser had). The page's own pixel-ratio scaling works
-  everywhere, so the app leaves the surface alone.
+- **Render scale as in a browser.** The app leaves the surface alone.
+  Shrinking it with `SurfaceHolder.setFixedSize`, and the virtual
+  display's density with it, was tried: a VirtualDisplay's new density
+  doesn't reach the WebView, so the page saw a quarter-size viewport.
 - **Copy only new frames.** Under strategy 2 (`draw()` copy), the engine
   copies only when JS reports a new frame. With idle frames this means
   zero copies while static.
