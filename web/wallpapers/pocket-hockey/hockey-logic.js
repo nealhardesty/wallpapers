@@ -656,20 +656,10 @@ const HockeyLogic = (() => {
 
     // ---- What each of them is trying to do ------------------------------------------
 
-    function carry(g, c, mates, foes) {
-        const a = att(c.team), gx = a * GOAL_X, open = !goalieOn(g, 1 - c.team);
-        c.hold++;
-        let near = null, dn = 99;
-        for (const f of foes) { if (f.down > 0) continue; const d = hyp(f.x - c.x, f.y - c.y); if (d < dn) { dn = d; near = f; } }
-        const dg = hyp(gx - c.x, c.y), ahead = a * (gx - c.x);
-        if (c.act === 'windup') {
-            // The stick is up: he glides, and then lets it go.
-            c.vx *= 0.97; c.vy *= 0.97;
-            c.dir = Math.atan2(-c.y * 0.6, gx - c.x);
-            if (c.actT <= 0) { c.act = ''; shoot(g, c, 'slapper'); }
-            return;
-        }
-        // Signature moves that answer pressure, at once rather than on a think.
+    // Signature moves: the ones that answer pressure, at once rather than on a think, and the burst up open ice.
+    // near: the nearest of theirs, dn away; ahead: how far to their goal line.
+    function showMove(g, c, foes, near, dn, ahead) {
+        const a = att(c.team);
         if (c.moveCool <= 0 && near && dn < 11.5) {
             if (c.move === 'spin') {
                 const side = (c.x - near.x) * c.vy - (c.y - near.y) * c.vx > 0 ? 1 : -1, turn = side * 0.9, cs = Math.cos(turn), sn = Math.sin(turn), v = Math.max(hyp(c.vx, c.vy), 36) * 1.1, d = hyp(c.vx, c.vy) || 1;
@@ -689,9 +679,13 @@ const HockeyLogic = (() => {
             c.st.mv++;
             event(g, 'move', { by: c.i, kind: 'jet' });
         }
-        // Where to skate with it.
+    }
+
+    // Where to skate with it.
+    function skateWith(c, foes, near, dn, ahead) {
+        const a = att(c.team), gx = a * GOAL_X;
         let tx, ty;
-        if (c.g) { tx = c.x; ty = c.y; } else if (ahead > 46) {
+        if (ahead > 46) {
             if (--c.spotT <= 0) {
                 c.spotT = 22;
                 let best = -99;
@@ -707,24 +701,30 @@ const HockeyLogic = (() => {
             tx = gx - a * 19; ty = (c.y >= 0 ? 1 : -1) * 5;
             if (near && dn < 15) ty += (c.y > near.y ? 1 : -1) * 12;
         }
-        if (!c.g) steer(c, tx, ty, 0.93, 0);
-        if (--c.think > 0) return;
-        c.think = 5 + Math.floor(rnd(g) * 6 + (1 - c.iq) * 7);
+        steer(c, tx, ty, 0.93, 0);
+    }
 
-        if (c.g) return;                                           // a goalie's puck is the goalie's business (tend)
-        // A shot?
-        if (open && a * c.x > (dn < 11 ? -40 : -5) && laneClear(c.x, c.y, gx, 0, foes, 5.5) && rnd(g) < 0.5) return shoot(g, c, dg > 70 ? 'long' : 'wrist');
+    // A shot? True if he took one, or is winding up for it. dg: how far to the net.
+    function tryShot(g, c, foes, dn, dg, ahead) {
+        const a = att(c.team), gx = a * GOAL_X, open = !goalieOn(g, 1 - c.team);
+        if (open && a * c.x > (dn < 11 ? -40 : -5) && laneClear(c.x, c.y, gx, 0, foes, 5.5) && rnd(g) < 0.5) { shoot(g, c, dg > 70 ? 'long' : 'wrist'); return true; }
         const range = c.move === 'slapper' ? 70 : 54;
         if (ahead > 4 && dg < range && !open) {
             const lane = laneClear(c.x, c.y, gx, 0, foes, 3.4), off = Math.abs(c.y) / (dg || 1);
             let q = (1 - dg / range) * (1 - off * 0.8) + (lane ? 0.18 : -0.3) + (dg < 21 ? 0.5 : 0) + (c.hold > 260 ? 0.35 : 0) + (dn < 10.5 ? 0.1 : 0) + (c.move === 'slapper' && dn > 14 && dg > 27 ? 0.25 : 0);
             if (g.period === 3 && g.clock < 240) q += 0.3;
             if (rnd(g) < q * 0.3) {
-                if (c.move === 'slapper' && dn > 14 && dg > 27) { c.act = 'windup'; c.actT = 26 - 3 * c.lvl; return; }
-                return shoot(g, c, c.move === 'sniper' ? 'sniper' : 'wrist');
+                if (c.move === 'slapper' && dn > 14 && dg > 27) { c.act = 'windup'; c.actT = 26 - 3 * c.lvl; return true; }
+                shoot(g, c, c.move === 'sniper' ? 'sniper' : 'wrist');
+                return true;
             }
         }
-        // A pass?
+        return false;
+    }
+
+    // Whom to pass to: the best of his mates, or null if it is better kept.
+    function passTo(g, c, mates, foes, dn) {
+        const a = att(c.team), gx = a * GOAL_X;
         let best = null, value = 1.1 - (dn < 12.5 ? 0.5 : 0) - c.pas * 0.25 - (c.hold > 200 ? 0.4 : 0) - (c.move === 'saucer' ? 0.2 : 0);
         for (const m of mates) {
             if (m === c || m.down > 0 || m.leaving) continue;
@@ -736,7 +736,30 @@ const HockeyLogic = (() => {
             const v = a * (m.x - c.x) / 50 * 0.7 + Math.min(1, room / 18) * 0.5 + slot + across + (slot && m.move === 'onetimer' ? 0.35 : 0) + rnd(g) * 0.25;
             if (v > value) { value = v; best = m; }
         }
-        if (best) return pass(g, c, best);
+        return best;
+    }
+
+    function carry(g, c, mates, foes) {
+        const a = att(c.team), gx = a * GOAL_X;
+        c.hold++;
+        let near = null, dn = 99;
+        for (const f of foes) { if (f.down > 0) continue; const d = hyp(f.x - c.x, f.y - c.y); if (d < dn) { dn = d; near = f; } }
+        const dg = hyp(gx - c.x, c.y), ahead = a * (gx - c.x);
+        if (c.act === 'windup') {
+            // The stick is up: he glides, and then lets it go.
+            c.vx *= 0.97; c.vy *= 0.97;
+            c.dir = Math.atan2(-c.y * 0.6, gx - c.x);
+            if (c.actT <= 0) { c.act = ''; shoot(g, c, 'slapper'); }
+            return;
+        }
+        showMove(g, c, foes, near, dn, ahead);
+        if (!c.g) skateWith(c, foes, near, dn, ahead);
+        if (--c.think > 0) return;
+        c.think = 5 + Math.floor(rnd(g) * 6 + (1 - c.iq) * 7);
+        if (c.g) return;                                           // a goalie's puck is the goalie's business (tend)
+        if (tryShot(g, c, foes, dn, dg, ahead)) return;
+        const mate = passTo(g, c, mates, foes, dn);
+        if (mate) return pass(g, c, mate);
         // Hemmed in at his own end: off the boards and out.
         if (dn < 11 && a * c.x < -38) {
             const angle = Math.atan2((c.y >= 0 ? 1 : -1) * (HW - 2) - c.y, a * 45) + bell(g) * 0.15;
@@ -806,93 +829,106 @@ const HockeyLogic = (() => {
         k.vy += (my / md * v - k.vy) * 0.5;
     }
 
+    // One of ours has it: the others find a place to be. able: those of ours who can skate; them: theirs.
+    function support(g, team, owner, able, them) {
+        const a = att(team), gx = a * GOAL_X, T = g.T[team];
+        const others = able.filter(p => p !== owner);
+        // The one who hangs back as a way out, and those who go looking for open ice.
+        let trailer = others.find(p => p.pos === 'D' && p.i !== T.extra) || null;
+        if (!trailer && others.length > 1) trailer = others.reduce((b, p) => (a * p.x < a * b.x ? p : b));
+        const taken = [];
+        for (const p of others) {
+            const side = owner.y >= 0 ? 1 : -1;
+            if (owner.g) { const s = spot(g, p); steer(p, s[0] * 1.6 + a * 12, s[1] * 1.3 + (p.slot === 0 ? side * -18 : 0), 0.8); continue; }
+            if (p === trailer) { steer(p, clamp(a * (owner.x - a * 30), -GOAL_X + 20, 42) * a, -side * 15, 0.85); continue; }
+            if (a * owner.x < 5) { steer(p, clamp(a * (owner.x + a * 38), -60, GOAL_X - 16) * a, -side * 25 * (taken.length ? -0.3 : 1), 0.95); taken.push([0, 0]); continue; }
+            if (--p.spotT <= 0) {
+                p.spotT = 24;
+                let best = -99;
+                for (const [back, wide] of [[13, 12], [13, -12], [27, 22], [27, -22], [23, 0], [40, 9], [40, -9]]) {
+                    const x = gx - a * back, y = wide;
+                    let room = 20;
+                    for (const f of them) room = Math.min(room, hyp(f.x - x, f.y - y));
+                    let v = room / 20 + (laneClear(owner.x, owner.y, x, y, them, 4.5) ? 0.6 : 0) + (y * owner.y < 0 ? 0.3 : 0) - hyp(p.x - x, p.y - y) / 110 + rnd(g) * 0.2;
+                    for (const [ox2, oy2] of taken) if (hyp(ox2 - x, oy2 - y) < 13) v -= 1;
+                    if (v > best) { best = v; p.sx = x; p.sy = y; }
+                }
+            }
+            taken.push([p.sx, p.sy]);
+            steer(p, p.sx, p.sy, 0.95, 8);
+        }
+    }
+
+    // They have it. One goes at the carrier, one stays between him and the net, the rest take a man.
+    function defend(g, team, c, able, them) {
+        const pk = g.puck, a = att(team), ox = -a * GOAL_X, T = g.T[team];
+        const deep = a * c.x > 34;
+        let presser = null, best = 1e9;
+        for (const p of able) { const d = hyp(c.x + c.vx * 0.2 - p.x, c.y + c.vy * 0.2 - p.y) + (p.pos === 'D' && !deep ? 8 : 0); if (d < best) { best = d; presser = p; } }
+        let safety = able.find(p => p.pos === 'D' && p !== presser && p.i !== T.extra) || null;
+        if (!safety) for (const p of able) if (p !== presser && (!safety || hyp(p.x - ox, p.y) < hyp(safety.x - ox, safety.y))) safety = p;
+        const marked = [];
+        for (const p of able) {
+            const dc = hyp(c.x - p.x, c.y - p.y);
+            if (p === presser) {
+                const mean = (p.move === 'bulldozer' || p.chk > 0.66) && p.hitCool <= 0 && dc < 18 && c.immune <= 0 && !c.g;
+                if (mean) { p.hit = c.i; steer(p, c.x + c.vx * 0.15, c.y + c.vy * 0.15, 1.12, 0); } else steer(p, c.x + c.vx * 0.22 - a * 1.5, c.y + c.vy * 0.22, 1, 0);
+            } else if (p === safety) {
+                const dgc = hyp(c.x - ox, c.y) || 1;
+                if (dgc < 36 && !c.g) steer(p, c.x + c.vx * 0.15, c.y + c.vy * 0.15, 1, 0);
+                else { const out = clamp(dgc * 0.42, 13, 44); steer(p, ox + (c.x - ox) / dgc * out, c.y / dgc * out, 0.9, 10); }
+            } else {
+                // The most dangerous of theirs nobody has yet: stand in his passing lane, goal side.
+                let man = null, danger = 1e9;
+                for (const f of them) { if (f === c || marked.includes(f)) continue; const d = hyp(f.x - ox, f.y); if (d < danger) { danger = d; man = f; } }
+                if (!man || deep) { steer(p, ox + a * 62, p.slot === 1 ? 16 : -16, 0.8, 10); continue; }
+                marked.push(man);
+                const lx = c.x - man.x, ly = c.y - man.y, ld = hyp(lx, ly) || 1, gd = hyp(ox - man.x, man.y) || 1;
+                steer(p, man.x + lx / ld * 5 + (ox - man.x) / gd * 3.5, man.y + ly / ld * 5 - man.y / gd * 3.5, 0.95, 6);
+            }
+            // A stick at the puck.
+            if (p.pokeCool <= 0 && !c.g && hyp(pk.x - p.x, pk.y - p.y) < 7.4) {
+                p.pokeCool = 24;
+                const chance = 0.06 + 0.2 * p.chk + (p.move === 'wall' ? 0.13 + 0.05 * p.lvl : 0) - 0.15 * c.pas - (c.move === 'dangle' ? 0.08 : 0);
+                if (c.immune <= 0 && rnd(g) < chance) {
+                    loosen(g, c, p);
+                    p.st.tk++;
+                    if (p.move === 'wall') p.st.mv++;
+                    event(g, 'steal', { by: p.i, from: c.i, move: p.move === 'wall' });
+                }
+            }
+        }
+    }
+
+    // Nobody's puck. The one who can be there first goes; the next backs him up; the last minds the shop.
+    function chase(g, team, able) {
+        const pk = g.puck, a = att(team), ox = -a * GOAL_X;
+        const order = able.map(p => ({ p, m: pk.to === p.i ? { t: -1, x: pk.x + pk.vx * 0.12, y: pk.y + pk.vy * 0.12 } : meet(p, pk) })).sort((m, n) => m.m.t - n.m.t || m.p.i - n.p.i);
+        order.forEach(({ p, m }, rank) => {
+            if (rank === 0) {
+                if (p.move === 'jet' && p.moveCool <= 0 && m.t > 0.7 && m.t < 2) { Object.assign(p, { burst: 50 + 10 * p.lvl, moveCool: 660 - 40 * p.lvl, act: 'jet', actT: 50 }); p.st.mv++; }
+                return steer(p, m.x, m.y, 1, 0);
+            }
+            const last = rank === order.length - 1 && order.length > 2 || (p.pos === 'D' && rank > 0 && !order.slice(rank + 1).some(o => o.p.pos === 'D'));
+            if (last && order.length > 2) return steer(p, ox + (pk.x - ox) * 0.45, pk.y * 0.4, 0.85, 10);
+            steer(p, clamp(pk.x + a * 22, -GOAL_X + 10, GOAL_X - 10), clamp(pk.y + (p.y > pk.y ? 16 : -16), -HW + 8, HW - 8), 0.9, 8);
+        });
+    }
+
     function plan(g) {
         const pk = g.puck, P = g.P;
         // Turn and turn about, so neither side always thinks first.
         for (let n = 0; n < 2; n++) {
             const team = (n + g.tick) % 2, owner = pk.owner >= 0 ? P[pk.owner] : null;
-            const a = att(team), gx = a * GOAL_X, ox = -gx, T = g.T[team];
             const us = skaters(g, team), them = skaters(g, 1 - team), able = us.filter(p => p.down <= 0 && !p.leaving && p.act !== 'windup');
             for (const p of us) p.hit = -1;
-            const keeper = P[T.goalie];
+            const keeper = P[g.T[team].goalie];
             if (keeper.on) tend(g, keeper, us, them);
-            if (owner && owner.team === team) {
+            if (!owner) chase(g, team, able);
+            else if (owner.team !== team) defend(g, team, owner, able, them);
+            else {
                 if (!owner.g) carry(g, owner, us, them);
-                const others = able.filter(p => p !== owner);
-                // The one who hangs back as a way out, and those who go looking for open ice.
-                let trailer = others.find(p => p.pos === 'D' && p.i !== T.extra) || null;
-                if (!trailer && others.length > 1) trailer = others.reduce((b, p) => (a * p.x < a * b.x ? p : b));
-                const taken = [];
-                for (const p of others) {
-                    const side = owner.y >= 0 ? 1 : -1;
-                    if (owner.g) { const s = spot(g, p); steer(p, s[0] * 1.6 + a * 12, s[1] * 1.3 + (p.slot === 0 ? side * -18 : 0), 0.8); continue; }
-                    if (p === trailer) { steer(p, clamp(a * (owner.x - a * 30), -GOAL_X + 20, 42) * a, -side * 15, 0.85); continue; }
-                    if (a * owner.x < 5) { steer(p, clamp(a * (owner.x + a * 38), -60, GOAL_X - 16) * a, -side * 25 * (taken.length ? -0.3 : 1), 0.95); taken.push([0, 0]); continue; }
-                    if (--p.spotT <= 0) {
-                        p.spotT = 24;
-                        let best = -99;
-                        for (const [back, wide] of [[13, 12], [13, -12], [27, 22], [27, -22], [23, 0], [40, 9], [40, -9]]) {
-                            const x = gx - a * back, y = wide;
-                            let room = 20;
-                            for (const f of them) room = Math.min(room, hyp(f.x - x, f.y - y));
-                            let v = room / 20 + (laneClear(owner.x, owner.y, x, y, them, 4.5) ? 0.6 : 0) + (y * owner.y < 0 ? 0.3 : 0) - hyp(p.x - x, p.y - y) / 110 + rnd(g) * 0.2;
-                            for (const [ox2, oy2] of taken) if (hyp(ox2 - x, oy2 - y) < 13) v -= 1;
-                            if (v > best) { best = v; p.sx = x; p.sy = y; }
-                        }
-                    }
-                    taken.push([p.sx, p.sy]);
-                    steer(p, p.sx, p.sy, 0.95, 8);
-                }
-            } else if (owner) {
-                // They have it. One goes at the carrier, one stays between him and the net, the rest take a man.
-                const c = owner, deep = a * c.x > 34;
-                let presser = null, best = 1e9;
-                for (const p of able) { const d = hyp(c.x + c.vx * 0.2 - p.x, c.y + c.vy * 0.2 - p.y) + (p.pos === 'D' && !deep ? 8 : 0); if (d < best) { best = d; presser = p; } }
-                let safety = able.find(p => p.pos === 'D' && p !== presser && p.i !== T.extra) || null;
-                if (!safety) for (const p of able) if (p !== presser && (!safety || hyp(p.x - ox, p.y) < hyp(safety.x - ox, safety.y))) safety = p;
-                const marked = [];
-                for (const p of able) {
-                    const dc = hyp(c.x - p.x, c.y - p.y);
-                    if (p === presser) {
-                        const mean = (p.move === 'bulldozer' || p.chk > 0.66) && p.hitCool <= 0 && dc < 18 && c.immune <= 0 && !c.g;
-                        if (mean) { p.hit = c.i; steer(p, c.x + c.vx * 0.15, c.y + c.vy * 0.15, 1.12, 0); } else steer(p, c.x + c.vx * 0.22 - a * 1.5, c.y + c.vy * 0.22, 1, 0);
-                    } else if (p === safety) {
-                        const dgc = hyp(c.x - ox, c.y) || 1;
-                        if (dgc < 36 && !c.g) steer(p, c.x + c.vx * 0.15, c.y + c.vy * 0.15, 1, 0);
-                        else { const out = clamp(dgc * 0.42, 13, 44); steer(p, ox + (c.x - ox) / dgc * out, c.y / dgc * out, 0.9, 10); }
-                    } else {
-                        // The most dangerous of theirs nobody has yet: stand in his passing lane, goal side.
-                        let man = null, danger = 1e9;
-                        for (const f of them) { if (f === c || marked.includes(f)) continue; const d = hyp(f.x - ox, f.y); if (d < danger) { danger = d; man = f; } }
-                        if (!man || deep) { steer(p, ox + a * 62, p.slot === 1 ? 16 : -16, 0.8, 10); continue; }
-                        marked.push(man);
-                        const lx = c.x - man.x, ly = c.y - man.y, ld = hyp(lx, ly) || 1, gd = hyp(ox - man.x, man.y) || 1;
-                        steer(p, man.x + lx / ld * 5 + (ox - man.x) / gd * 3.5, man.y + ly / ld * 5 - man.y / gd * 3.5, 0.95, 6);
-                    }
-                    // A stick at the puck.
-                    if (p.pokeCool <= 0 && !c.g && hyp(pk.x - p.x, pk.y - p.y) < 7.4) {
-                        p.pokeCool = 24;
-                        const chance = 0.06 + 0.2 * p.chk + (p.move === 'wall' ? 0.13 + 0.05 * p.lvl : 0) - 0.15 * c.pas - (c.move === 'dangle' ? 0.08 : 0);
-                        if (c.immune <= 0 && rnd(g) < chance) {
-                            loosen(g, c, p);
-                            p.st.tk++;
-                            if (p.move === 'wall') p.st.mv++;
-                            event(g, 'steal', { by: p.i, from: c.i, move: p.move === 'wall' });
-                        }
-                    }
-                }
-            } else {
-                // Nobody's puck. The one who can be there first goes; the next backs him up; the last minds the shop.
-                const order = able.map(p => ({ p, m: pk.to === p.i ? { t: -1, x: pk.x + pk.vx * 0.12, y: pk.y + pk.vy * 0.12 } : meet(p, pk) })).sort((m, n) => m.m.t - n.m.t || m.p.i - n.p.i);
-                order.forEach(({ p, m }, rank) => {
-                    if (rank === 0) {
-                        if (p.move === 'jet' && p.moveCool <= 0 && m.t > 0.7 && m.t < 2) { Object.assign(p, { burst: 50 + 10 * p.lvl, moveCool: 660 - 40 * p.lvl, act: 'jet', actT: 50 }); p.st.mv++; }
-                        return steer(p, m.x, m.y, 1, 0);
-                    }
-                    const last = rank === order.length - 1 && order.length > 2 || (p.pos === 'D' && rank > 0 && !order.slice(rank + 1).some(o => o.p.pos === 'D'));
-                    if (last && order.length > 2) return steer(p, ox + (pk.x - ox) * 0.45, pk.y * 0.4, 0.85, 10);
-                    steer(p, clamp(pk.x + a * 22, -GOAL_X + 10, GOAL_X - 10), clamp(pk.y + (p.y > pk.y ? 16 : -16), -HW + 8, HW - 8), 0.9, 8);
-                });
+                support(g, team, owner, able, them);
             }
             // Anyone heading off for a change.
             for (const p of us) if (p.leaving && p.down <= 0) steer(p, doorX(team), DOOR_Y, 1, 0);
