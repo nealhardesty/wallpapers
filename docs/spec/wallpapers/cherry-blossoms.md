@@ -1,10 +1,6 @@
-### 10.33 Cherry Blossoms, rebuilt (`cherry-blossoms`, owner request, 2026-11-11)
+### 10.33 Cherry Blossoms (`cherry-blossoms`, owner request)
 
-"Cherry blossoms totally doesn't work. Everything just glitches." The old
-one was a sky gradient, eight random squiggles for branches and ovals
-falling in straight lines, with a radial gradient made per petal per
-frame and a colour string built by concatenation (an eight-digit colour
-from the picker made it throw every frame). Rebuilt from nothing:
+A bough of blossom against a real sky, and petals coming off it on the wind.
 
 - **The tree** (`CherryLogic.tree`, from a seed): a bough reaches in from
   a top corner (`tree`: one bough, boughs from both corners, branches
@@ -24,16 +20,15 @@ from the picker made it throw every frame). Rebuilt from nothing:
   eddies, `windAt`), sways, tumbles (`rotationSpeed`) and flutters
   (`flutter`: turns on its long axis, drawn as cos of the turn, never
   edge-on, so it reads as a flake catching the light), nearer ones bigger,
-  faster and drawn last. Three shapes (the notched cherry petal, a round
-  one, a long one) in each colour, baked once (`CherryArt.petals`) at
-  twelve turns and three flutter widths each, so a petal in flight is an
-  axis-aligned blit from the atlas: a rotated drawImage per petal cost ten
-  times as much. On the grass or the path a
-  petal lands and lies flat, drawn once onto a pile layer and forgotten;
-  every 150 the pile is washed with the ground's colour, so the oldest
-  fade into it. On water it floats off with the wind, bobbing, drifting
-  nearer, with a ripple where it landed. `fadeEnabled` fades them out
-  above the ground instead.
+  faster and drawn last. Three shapes (the notched cherry petal, a round one,
+  a long one) in each colour, baked once (`CherryArt.petals`) at twelve turns
+  and three flutter widths each, so a petal in flight is an axis-aligned blit
+  from the atlas: a rotated drawImage per petal cost ten times as much. On
+  the grass or the path a petal lands and lies flat, drawn once onto a pile
+  layer and forgotten; every 150 the pile is washed with the ground's colour,
+  so the oldest fade into it. On water it floats off with the wind, bobbing,
+  drifting nearer, with a ripple where it landed. `fadeEnabled` fades them
+  out above the ground instead.
 - **Wind** (`makeWind`, `stepWind`): a breeze from one side that wanders,
   and gusts on top, `gusts` a minute, each rising, blowing and dying away
   over `gustLength` seconds and sometimes turning the wind round; a gust
@@ -48,20 +43,20 @@ from the picker made it throw every frame). Rebuilt from nothing:
   a path (packed earth with stones and a grassy verge), water (the sky's
   colour deepened, streaks of light), or none (petals fall out of the
   bottom). Above `host.insets.bottom`. W moves it on.
-- **Touch:** tap the bough to shake it (a flurry from the clusters
-  nearest the tap), tap the air for a puff of wind from that side, drag
-  to push the air along (the wind follows the finger).
+- **Touch:** tap the bough to shake it (a flurry from the clusters nearest
+  the tap; `B` does it too), tap the air for a puff of wind from that side,
+  drag to push the air along (the wind follows the finger).
 - **Cost:** see §4.8. Two canvases: the still scene (sky, hills, tree)
   behind, painted per resize and never copied again, and the moving one in
-  front, cleared each frame for the ground strip (with the pile on it),
-  the ripples and one axis-aligned blit per petal; petals × density. A
-  resize keeps the petals in the air. Smoke: a bough
-  and petals on frame one, landing on the grass, a gust when called, a
-  tap's flurry, S and N, afloat on water at night. Unit
-  (`tools/tests/cherry-blossoms.test.mjs`): noise, the tree (the corner, the
-  taper, the generations, blossom on every twig, depth order, the same
-  tree from the same seed, the other styles), the wind (gusts about as
-  often as asked, never nothing between), a petal's fall and landing, the
-  water, the fade, the sky by the hour with no jumps.
-- configVersion 2: `windChance`, `windDuration` and `showBranches` became
-  `gusts`, `gustLength` and `tree` (legacy GONE).
+  front, cleared each frame for the ground strip (with the pile on it), the
+  ripples and one axis-aligned blit per petal; petals × density. A resize
+  keeps the petals in the air. Smoke: a bough and petals on frame one,
+  landing on the grass, a gust when called, a tap's flurry, S and N, afloat
+  on water at night. Unit (`tools/tests/cherry-blossoms.test.mjs`): noise,
+  the tree (the corner, the taper, the generations, blossom on every twig,
+  depth order, the same tree from the same seed, the other styles), the wind
+  (gusts about as often as asked, never nothing between), a petal's fall and
+  landing, the water, the fade, the sky by the hour with no jumps.
+- **configVersion 2:** `windChance`, `windDuration` and `showBranches`
+  became `gusts`, `gustLength` and `tree` (they are in the legacy tests' GONE
+  list).

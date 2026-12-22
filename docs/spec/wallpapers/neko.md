@@ -1,15 +1,15 @@
-### 10.24 Neko: the original cat, a family, yarn and hats (owner request, 2026-10-29)
+### 10.24 Neko: the original cat, a family, yarn and hats (owner request)
 
-The 16×16 cat drawn in phase 4.6 read as a blob. Neko now uses the
-original art, and grew a household:
+The original desktop cat, chasing the pointer or minding its own business,
+alone or as a household. (Flip Clock, §10.54, borrows its sprites and hats.)
 
 - **Sprites.** `neko/sprites.js` (`NekoBitmaps`) holds oneko's 32 `neko`
   frames, 32×32, as base64 XBM pairs [ink, shape]. The art is Juan Gotoh's
   (*neko DA*), made into X11 bitmaps by Masayuki Koba (*xneko*) and reused
   by *oneko*; all three released it to the public domain. It was taken from
   Neco's `Sprites.swift` (CC0), which converted oneko-1.2.sakura.5's
-  `bitmaps/neko/`. Only the neko set came over. The BSD daemon and Sakura
-  bitmaps in that tarball did not. Frame names stay oneko's: `mati2` sit,
+  `bitmaps/neko/`. Only the neko set is here, not that tarball's BSD daemon and
+  Sakura bitmaps. Frame names stay oneko's: `mati2` sit,
   `mati3` yawn, `jare2` wash, `kaki` scratch, `*togi` claw at a wall,
   `awake` startle, eight run directions, and nothing is mirrored. The sleep
   frames carry their own z's.
@@ -68,8 +68,9 @@ original art, and grew a household:
     - Christmas: Dec 10–26, santa hats and antlers in turn
   - Settings: holiday hats only (default), assorted (holiday hats on
     holidays), none, or any one hat. The panel's list of hats lives in
-    `settings.js` (the panel doesn't load `hats.js`). `tools/tests/neko.test.mjs`
-    keeps it, the coats and the anchors in step with the code.
+    `settings.js` (the panel doesn't load `hats.js`).
+    `tools/tests/neko.test.mjs` keeps it, the coats and the anchors in step
+    with the code.
 - **Size.** 32–256 px in 16 px steps (default 64, 2×). The canvas is sized
   by `devicePixelRatio` and the art is snapped to device pixels, so 48 px
   on a 2× screen is exactly 3×. Distances scale with size, and everything

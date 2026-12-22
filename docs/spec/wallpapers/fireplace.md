@@ -1,8 +1,7 @@
-### 10.23 Fireplace: realistic wood (owner request, 2026-10-29)
+### 10.23 Fireplace: realistic wood (owner request)
 
-The flames were good; the logs were cartoon pipes (rounded rectangles with
-stripes and an end cap at each end). `fireplace-wood.js` (`FireplaceWood`,
-geometry unit-tested in `tools/tests/fireplace.test.mjs`) replaces them:
+The logs are drawn as wood, not pipes, by `fireplace-wood.js`
+(`FireplaceWood`, geometry unit-tested in `tools/tests/fireplace.test.mjs`):
 
 - **Shape.** Each log is an outline sampled along its length: taper, bow,
   knots that swell one edge, and branch stubs. One cut in three is split
@@ -36,11 +35,7 @@ geometry unit-tested in `tools/tests/fireplace.test.mjs`) replaces them:
   flame; settings Coal Bed (depth) and Ironwork (grate, andirons, none).
   Below the ground line is hearth stone, hiding the logs' buried undersides.
 
-**More wood, and a fire that behaves (owner request, 2026-11-11: "the
-logs need more options (like broken logs, half logs, sticks etc). The fire
-itself could be more realistic"; research in the session's brief: how
-wood is stacked and burns, buoyant-flame puffing, the blue at the base;
-configVersion 2).**
+**The pile and the fire** (configVersion 2):
 - **Pieces** (`pieces`, a multi-select; `pickWood` filters the palette's
   mix): rounds, splits (halves and quarters), kindling sticks and twigs
   (thin, short, placed by the stack, one knot or none, no stubs), snapped
@@ -49,14 +44,14 @@ configVersion 2).**
   between), and punky wood (a species: rotten through, grey-brown, bleached
   bark, few rings). Logs laid across the stack (`endOn`) show nearly their
   whole end (`faceRx` 0.92 R).
-- **Stacks** (`stack`, key W, since K is the player's; `FireplaceWood.stack`, pure and
-  unit-tested): the heap (the old rows, kindling on top of a big one), a
-  log cabin (long logs, logs laid across them end-on, long logs again), a
-  teepee (leaning from both sides to an apex, twigs inside), top-down (big
-  rounds under, splits, then sticks and twigs on top), a lean-to (splits
-  leaning on one big log), a backlog (one great round at the back with two
-  or three in front) or kindling alone. Every stack is a list of shapes,
-  back to front, for `makeLog`.
+- **Stacks** (`stack`, key W, since K is the player's; `FireplaceWood.stack`,
+  pure and unit-tested): the heap (the old rows, kindling on top of a big
+  one), a log cabin (long logs, logs laid across them end-on, long logs
+  again), a teepee (leaning from both sides to an apex, twigs inside),
+  top-down (big rounds under, splits, then sticks and twigs on top), a
+  lean-to (splits leaning on one big log), a backlog (one great round at the
+  back with two or three in front) or kindling alone. Every stack is a list
+  of shapes, back to front, for `makeLog`.
 - **The flame:** *Tongues* draws each sprite taller than wide, more while
   it is young and hot (a column) and less as it breaks up (0 is the old
   round, gassy fire); *Puffing* modulates every root's strength and the
@@ -68,6 +63,9 @@ configVersion 2).**
   on High) draws strips of the frame above the wood a pixel or two to one
   side, swaying with time and height, so the wall wobbles through the hot
   air.
+- **Company:** a cat or a dog by the hearth (`companion`, off by default,
+  `companionActivity` for how often it stirs) and `decorations` (none, by the
+  season, Christmas, Halloween or a birthday).
 - **The burn** (`burn: 'cycle'`, `burnMinutes`, key L): the fire's level
   (`fireLevel`) falls from 1 to 0.35 over the cycle (emission, flame life
   and every root follow it; the blue grows), then the topmost log burns
@@ -82,8 +80,9 @@ configVersion 2).**
 
 Costs: a 60–70 ms bake per resize on a desktop, about 3.5 MP of layers at
 10 logs; per frame, one blit per log plus about three per zone; the haze
-about forty strip blits of the frame's width on High only. Bench before
-the 2026-11-11 additions 4.7 / 9.0 / 18.7% busy.
+about forty strip blits of the frame's width on High only. Bench 4.7 / 9.0 /
+18.7% busy on Low, Medium and High, measured before the stacks, the haze and
+the burn cycle were added (2026-11-11), and not since.
 
 Hard-won:
 - `destination-in` scales by the fill's alpha. A mask fill that inherits a

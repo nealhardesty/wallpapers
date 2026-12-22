@@ -1,10 +1,9 @@
-### 10.32 Matrix: the film's code (`matrix`, owner request, 2026-11-11)
+### 10.32 Matrix: the film's code (`matrix`, owner request)
 
-"The Matrix needs to look like the real thing from the movie." The old one
-was the generic clone: a font's katakana falling down the screen in a
-fading column. Research (a frame study of the 1999 title sequence, the
-designer's interviews, and Rezmason's widely cited recreation) says the
-film does something else, and this is built on it:
+"The Matrix needs to look like the real thing from the movie", not the usual
+clone (a font's katakana falling down the screen in a fading column). It
+follows a frame study of the 1999 title sequence, the designer's interviews,
+and Rezmason's widely cited recreation:
 
 - **The symbols never fall.** They sit in fixed cells; a wave of light runs
   down each column (`MatrixLogic.stepColumn`), lighting the cell it passes,
@@ -31,10 +30,10 @@ film does something else, and this is built on it:
   tick. *Reloaded / Revolutions*: the sequels' titles, a trail fading from
   bright to dark. *Resurrections (2021)*: the bigger alphabet, a cooler
   green, and cells either dim or blazing (nothing between).
-- **Colour** (`colour`, key H; C is the player's): each look's own phosphor green (hue 140°,
-  112°, 135°), or amber, blue, red, purple, cyan, white, or the rainbow
-  (a hue per column). The trail's lightness ramps to 0.8 and never reaches
-  white; the head is paler and a little yellower, with a bloom.
+- **Colour** (`colour`, key H; C is the player's): each look's own phosphor
+  green (hue 140°, 112°, 135°), or amber, blue, red, purple, cyan, white, or
+  the rainbow (a hue per column). The trail's lightness ramps to 0.8 and
+  never reaches white; the head is paler and a little yellower, with a bloom.
 - **The intro** (`intro`): the code drips in from the top, the middle
   column first, the three-quarter column next, the rest over a few seconds
   and the edges last; off, it has been raining twelve seconds already.
