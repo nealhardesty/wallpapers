@@ -27,7 +27,6 @@
             dpr: tier.dpr,
             density: tier.density,
             effects: (entry.effects || []).filter(([, lowest]) => rank(lowest) <= rank(name)).map(([effect]) => effect),
-            motion: entry.motion || 'normal',
         };
     };
 

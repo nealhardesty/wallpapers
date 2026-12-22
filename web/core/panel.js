@@ -508,9 +508,7 @@
         stats,
         feed,
         key,
-        browse,
         get isOpen() { return !!panel && !panel.hidden; },
         get browsing() { return browsing; },
-        contains: node => !!panel && panel.contains(node),
     };
 })(globalThis.WP);
