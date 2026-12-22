@@ -1,4 +1,3 @@
-using System.Windows.Forms;
 using PowerState = Wallpapers.Core.PowerState;   // WinForms has one too
 
 namespace Wallpapers;

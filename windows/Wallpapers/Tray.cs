@@ -1,9 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Text.Json;
-using System.Windows.Forms;
 
 namespace Wallpapers;
 

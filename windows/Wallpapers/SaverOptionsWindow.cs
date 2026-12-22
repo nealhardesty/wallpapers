@@ -1,6 +1,3 @@
-using System.Drawing;
-using System.Windows.Forms;
-
 namespace Wallpapers;
 
 /// The screen saver's options (SPEC §10.25.12): what Windows' Settings… button (/c) opens, the tray's
