@@ -178,7 +178,7 @@
         // harvest-sky.js gives it the real sun and moon; village-logic.js has the camera, the light, the calendar and the windows' hours.
         { id: 'christmas-village', name: 'Christmas Village', icon: '☃️', accent: '#ffb86a', background: '#1a2148',
           scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js',
-              'christmas-village/village-buildings.js', 'shared/village-bake.js', 'christmas-village/village-looks.js', 'christmas-village/village-cast.js', 'christmas-village/christmas-village.js'],
+              'christmas-village/village-buildings.js', 'shared/village-bake.js', 'shared/painted-scene.js', 'christmas-village/village-looks.js', 'christmas-village/village-cast.js', 'christmas-village/christmas-village.js'],
           make: host => new ChristmasVillageAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['reflections', 'medium'], ['moving-lights', 'medium'], ['aurora', 'medium']],
           keys: [
@@ -195,7 +195,7 @@
           ] },
         // Christmas Village's method on a mountain: its plates and bake, with the real sun and moon (harvest-sky.js) and the windows' hours (village-logic.js).
         { id: 'torchlight', name: 'Torchlight Descent', icon: '🔥', accent: '#ff9a4a', background: '#1b2346',
-          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js', 'shared/painted-scene.js',
               'torchlight/torch-logic.js', 'torchlight/torch-art.js', 'torchlight/torch-cast.js', 'torchlight/torchlight.js'],
           make: host => new TorchlightAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['moving-lights', 'medium']],
@@ -211,7 +211,7 @@
         // Candles in carved ice on a frozen lake, skaters, and midnight relighting it from the shore out (SPEC §10.52):
         // Christmas Village's plates and bake, the real sun and moon (harvest-sky.js), its spruces (village-art.js).
         { id: 'ice-lanterns', name: 'Ice Lanterns on the Lake', icon: '🕯️', accent: '#ffb35c', background: '#0b1226',
-          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js', 'shared/painted-scene.js',
               'ice-lanterns/ice-logic.js', 'ice-lanterns/ice-art.js', 'ice-lanterns/ice-cast.js', 'ice-lanterns/ice-lanterns.js'],
           make: host => new IceLanternsAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['reflections', 'medium']],
@@ -526,7 +526,7 @@
         // A great library, painted as Christmas Village is (its plates, bake and light), with the real sun's shafts
         // across the floor; harvest-sky.js for the sun and moon.
         { id: 'reading-room', name: 'The Reading Room', icon: '📚', accent: '#e8b45a', background: '#2a1c14',
-          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'shared/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'shared/village-bake.js', 'shared/painted-scene.js',
               'reading-room/reading-logic.js', 'reading-room/reading-art.js', 'reading-room/reading-cast.js', 'reading-room/reading-room.js'],
           make: host => new ReadingRoomAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['shafts', 'medium'], ['dust', 'medium']],

@@ -165,6 +165,38 @@ const VillageBake = (() => {
             g.globalAlpha = 1;
         }
 
+        // Which cells of each band's mask have anything in them, so that most restores are skipped.
+        findCells() {
+            this.scratch = canvas(8, 8); this.sc = this.scratch.getContext('2d');
+            this.cells = this.masks.map(mask => {
+                if (!mask) return null;
+                const c = canvas(48, 27).getContext('2d', { willReadFrequently: true });
+                c.drawImage(mask, 0, 0, 48, 27);
+                const d = c.getImageData(0, 0, 48, 27).data, out = new Uint8Array(48 * 27);
+                for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] > 8 ? 1 : 0;
+                return out;
+            });
+        }
+        // Put the lit picture back over whatever is nearer than band k (none
+        // if below zero), in a box (CSS px), at `dpr`: for the cast, once
+        // findCells() has run.
+        restore(ctx, k, x, y, w, h, dpr) {
+            const mask = k >= 0 ? this.masks[k] : null, { W, H } = this.cam;
+            if (!mask) return;
+            x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(W - x, Math.ceil(w)); h = Math.min(H - y, Math.ceil(h));
+            if (w < 2 || h < 2) return;
+            const cells = this.cells[k], c0 = Math.floor(x / W * 48), c1 = Math.min(47, Math.floor((x + w) / W * 48)), r0 = Math.floor(y / H * 27), r1 = Math.min(26, Math.floor((y + h) / H * 27));
+            let any = false;
+            for (let r = r0; r <= r1 && !any; r++) for (let c = c0; c <= c1; c++) if (cells[r * 48 + c]) { any = true; break; }
+            if (!any) return;
+            const ps = this.ps, sw = Math.ceil(w * dpr), sh = Math.ceil(h * dpr), s = this.scratch, g = this.sc;
+            if (s.width < sw || s.height < sh) { s.width = Math.max(s.width, sw); s.height = Math.max(s.height, sh); }
+            g.globalCompositeOperation = 'copy'; g.drawImage(this.lit, x * ps, y * ps, w * ps, h * ps, 0, 0, sw, sh);
+            g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, x * ps / 2, y * ps / 2, w * ps / 2, h * ps / 2, 0, 0, sw, sh);
+            // 'copy' cleared the whole scratch; only the box is drawn back.
+            ctx.drawImage(s, 0, 0, sw, sh, x, y, w, h);
+        }
+
         // The light on someone standing at (x metres, depth z), y metres up:
         // sky, key and whichever lamps are near and lit. For the cast.
         lightAt(l, x, z, y, out) {
