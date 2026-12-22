@@ -41,7 +41,7 @@ export default [
         return true;
     }],
     ['Quick Connect in the panel: sign in, list, pick, play with English subtitles', async () => {
-        const mock = jellyfinServer();
+        jellyfinServer();
         await fresh(`${WEB}/index.html?w=jellyfin&panel=open`, { 'wp:jellyfin': { configVersion: 1, order: 'inOrder' } });
         await waitFor(() => evaluate('WP.player?.stage?.ready'));
         if (!await waitFor(() => evaluate(`!!document.querySelector('#panel [data-key=server] input')`), 4000)) return record('no server field');

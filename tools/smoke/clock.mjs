@@ -7,7 +7,6 @@ const clockBox = () => evaluate(`WP.clockface?.view?.box ?? null`);
 const clockOn = (url, stored = {}) => fresh(`${WEB}/${url}`, { 'wp:hinted': true, 'wp:clock': { configVersion: 1, enabled: true, ...stored } });
 
 export async function clockChecks(check, playerReady) {
-    const visibleRows = () => evaluate(`document.querySelectorAll('#panel .clock-section .setting:not([hidden])').length`);
     const clockStage = (url, stored) => clockOn(url, stored).then(() => playerReady()).then(() => waitFor(() => evaluate(`!!document.querySelector('#clock .clock-face')`), 4000));
 
     await check('clock: off by default: nothing drawn, nothing loaded, nothing stored', async () => {

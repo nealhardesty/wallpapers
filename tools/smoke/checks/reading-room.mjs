@@ -52,7 +52,6 @@ export default [
         if (!book) return record('no cat on the gallery rail');
         const seen = new Set();
         for (let i = 0; i < 80 && !seen.has('rise'); i++) { await sleep(150); const s = await evaluate(`(m => { const b = m.cast.cats.find(c => c.role === 'shelf').book; if (b.state === 'floor') b.t = Math.min(b.t, 0.3); return b.state; })(WP.stage.manager)`); seen.add(s); }
-        const back = await evaluate(`(m => { const c = m.cast.cats.find(c => c.role === 'shelf'); return { state: c.book.state, d: +Math.hypot(c.book.x - c.x, c.book.y - c.y).toFixed(2) }; })(WP.stage.manager)`);
         if (!['fall', 'floor', 'rise'].every(s => seen.has(s))) record(`the book: ${[...seen].join(', ')}`);
         // The clock, tapped.
         // (Its top: in December the tree stands in front of the bottom of it, and takes a tap there.)
@@ -75,13 +74,13 @@ export default [
         if (hall.spine !== 16 || hall.cases < 12 || hall.galleries !== 3 || hall.browsers.length < 3 || !hall.browsers.every(y => [6, 11.5, 17].includes(y)) || !hall.walking || !/lectern/.test(hall.curios)) record(`the hall: ${JSON.stringify(hall)}`);
         // Traffic: a few up and out, a few in, the librarian round; watch them for a while.
         await evaluate(`(m => { const c = m.cast; for (const s of c.students.filter(s => s.state === 'seat').slice(0, 6)) c.leave(s); for (let i = 0; i < 6; i++) c.addStudent(false); c.round(c.librarian, 'round'); })(WP.stage.manager)`);
-        let worst = Infinity, slip = 0, frames = 0, moved = 0;
+        let worst = Infinity, slip = 0, moved = 0;
         for (let i = 0; i < 60; i++) {
             await sleep(120);
             const r = await evaluate(`(m => { const b = m.cast.bodies().filter(a => a.kind !== 'cat'), walk = b.filter(a => a.g && !a.g.rest); let worst = Infinity; for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) worst = Math.min(worst, Math.hypot(b[i].x - b[j].x, b[i].z - b[j].z) - b[i].r - b[j].r);
                     let slip = 0; for (const a of walk) { const f = a.g.feet[1 - a.g.sw], k = a.g.sw + ':' + a.g.p.toFixed(3); if (a._st && a._st.sw === a.g.sw && a.g.p > a._st.p) slip = Math.max(slip, Math.hypot(f.x - a._st.x, f.z - a._st.z)); a._st = { sw: a.g.sw, p: a.g.p, x: f.x, z: f.z }; }
                     return { worst, slip, walking: walk.length }; })(WP.stage.manager)`);
-            worst = Math.min(worst, r.worst); slip = Math.max(slip, r.slip); frames++; moved = Math.max(moved, r.walking);
+            worst = Math.min(worst, r.worst); slip = Math.max(slip, r.slip); moved = Math.max(moved, r.walking);
         }
         if (worst < -1e-6 || slip > 1e-9 || moved < 4) record(`people in the hall: closest ${worst.toFixed(3)} m apart (less than 0 is through each other), a planted foot slid ${slip.toFixed(4)} m, ${moved} walking at once`);
         console.log(`    reading-room: ${hall.spine} cases down the middle, ${hall.browsers.length} readers on the galleries; ${moved} walking at once, the closest ${worst.toFixed(2)} m apart, planted feet slid ${slip} m`);
