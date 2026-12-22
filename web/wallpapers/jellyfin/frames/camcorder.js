@@ -94,7 +94,7 @@
         return lines.length;
     }
 
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded } = JellyfinFrames;
     const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
     // The date and time, thirty years back: the tape you'd find in a drawer.

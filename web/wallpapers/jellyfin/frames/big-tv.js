@@ -27,7 +27,7 @@
     'use strict';
     const { wall, glass, tube, channelAngle } = JellyfinFrames.crt;
     const R = JellyfinFrames.roundRect;
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded } = JellyfinFrames;
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
     // tones: across the grain, light to dark. dark and light: the grain's two
