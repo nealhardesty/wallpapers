@@ -22,9 +22,9 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import vm from 'node:vm';
+import { load as source } from './natural-earth.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const BASE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson';
 const FILES = { zones: 'ne_10m_time_zones.geojson', places: 'ne_10m_populated_places_simple.geojson' };
 const OUT = join(ROOT, 'web/wallpapers/first-light/first-light-data.js');
 const STEP = 0.25;                  // degrees a cell
@@ -150,12 +150,7 @@ const ANCHORS = [
 ];
 
 const folder = process.argv[2];
-const load = async name => {
-    if (folder) return JSON.parse(readFileSync(join(folder, FILES[name]), 'utf8'));
-    const url = `${BASE}/${FILES[name]}`, response = await fetch(url);
-    if (!response.ok) throw new Error(`first-light-data: ${url} answered ${response.status}`);
-    return response.json();
-};
+const load = name => source(FILES[name], folder && join(folder, FILES[name]));
 
 // World Clock's cities are anchors too.
 const context = vm.createContext({});
