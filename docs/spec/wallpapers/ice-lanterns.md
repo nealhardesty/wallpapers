@@ -59,8 +59,8 @@ reflections on, a streak on the ice.
   **lamplighter** (`lamplighter`) walks out from the bank with a taper
   (a greedy round, bank first, at walking pace) and stoops to each in
   turn; it comes up with a flare. They burn down one by one between about
-  half past eleven and one (`burn: late`; New Year's Eve, after two), or
-  all night (`dawn`).
+  half past eleven and one (`burn: late`; on New Year's Eve between about
+  twenty-five past one and half past two), or all night (`dawn`).
 - **Taps:** a lantern lights or goes out (a puff of smoke); open ice sends
   a skater out to it; a skater spins. Taps go through `host.gestures`.
 
@@ -87,9 +87,8 @@ slowly so they build over an evening. How many: `skaters` × density ×
 `IceLogic.crowd` (some by day, the most toward midnight; New Year's Eve
 stays up).
 
-**How they move** (owner, 2026-12-08: "ice skating on Ice Lanterns is a
-little jumpy and unnatural. The transitions of direction are jarring").
-The cast only decides where each skater means to go and how fast; the
+**How they move** (owner, 2026-12-08, of the first build: "a little jumpy
+and unnatural. The transitions of direction are jarring"). The cast only decides where each skater means to go and how fast; the
 move is `IceLogic.glide`, pure and unit-tested, run in steps no longer
 than 1/60 s cut from each frame's time (every frame moves them, so 120 Hz
 doesn't stutter, and 10 fps draws the same arcs). Nothing is ever set,
@@ -150,10 +149,10 @@ Blue light added to amber light goes lilac, so with the sun low
 (`IceLogic.duskK`, full from 7° below the horizon to 12° above, none in the
 night or high day) it turns harder: the blues lean to the cyan side and the
 ambers to the yellow, and what they add up to is grey. Measured on the
-dusk render: no pixel in the violet-to-rose band (it was 1.6%, faint
+dusk render: no pixel in the violet-to-rose band (1.6% without it, faint
 lilac on the snow). The candle colour is amber.
 
-The clothes keep out of it too (2026-12-08): no maroon (in moonlight it
+The clothes keep out of it too: no maroon (in moonlight it
 reads plum), the reds rust and brick, the blue a steel blue that candlelight
 greys rather than turns violet. The evening check's few rose pixels
 (2 to 4 of 65 to 72 candlelit) come from the painting, not the skaters:
@@ -163,25 +162,18 @@ spruce where a lantern's pool meets the moonlit blue.
 - **Keys:** N midnight now, L light (or put out) every lantern, S a skater,
   W a flurry, P paint it again, M what is happening on the lake.
 - **Cost** (§4.8): 8.2% busy on Low, 26.6% on Medium, 41.4% on High at 4×
-  throttle on a phone (2026-12-08, with the new skating; the old, on the
-  same machine that day: 9.0%, 24.4%, 40.4%).
-- **Unit tests** (`tools/tests/ice-lanterns.test.mjs`, 12): the camera's round
-  trips; the layout on eight screens and three counts (all placed, in the
-  picture, off the land, never on top of each other, seeded, the kinds and
-  places); the lamplighter's round (every lantern once, bank first, at
-  walking pace, walk and stoop); the evening (dark by day, lit as passed,
-  burnt down late, later on New Year's Eve, never at dawn; the crowd); the
-  hush, the wave and the numerals' timing, and each lantern's part in it;
-  the calendar; the year in candles on every screen; the bodies' bone
-  lengths, a blade always down, the arm swing, the walk's stride; leaning
-  into a turn (hips toward it, blades where they were, bones whole) and a
-  blend between poses; a simulated minute of skating against the worst
-  steering (a waypoint anywhere every 4 s, random dodges, a hush): the
-  heading never turns faster than the top rate or tighter than the
-  circle, the turn rate never kinks, speed never jumps, glides start feet
-  together and hold the stride, pushes and glides alternate, no flip
-  between facing left and right within 1.5 s, a coast to a stand, a
-  turnaround at least a circle wide; no hue comes out of `unpink` pink.
+  throttle on a phone (2026-12-08).
+- **Unit tests** (`tools/tests/ice-lanterns.test.mjs`, 12): the camera; the
+  layout on eight screens and three counts (all placed, in the picture, off
+  the land, never on top of each other); the lamplighter's round (every
+  lantern once, bank first, at walking pace); the evening and the crowd; the
+  hush, the wave and the numerals' timing; the calendar; the year in candles
+  on every screen; the bodies' bone lengths, a blade always down, leaning and
+  blending; a simulated minute of skating against the worst steering (a
+  waypoint anywhere every 4 s, random dodges, a hush): the heading never
+  turns faster than the top rate or tighter than the circle, never kinks,
+  speed never jumps, pushes and glides alternate, no flip between facing left
+  and right within 1.5 s; no hue comes out of `unpink` pink.
 - **Smoke** (`tools/smoke/checks/ice-lanterns.mjs`): an evening lit on frame one, skaters out, one
   bake; the bright warm pixels candlelight with no rose among them;
   scratches; a tap puts a lantern out and lights it again, a tap on the ice

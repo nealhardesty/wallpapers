@@ -1,13 +1,11 @@
 ### 10.44 The Reading Room (`reading-room`, owner request, 2026-11-24; **built 2026-11-24**)
 
-The owner, picking three of ten ideas: "the reading room. make it grand,
-massive university library style. be creative. be whimsical. make it
-configurable. make it fun. bonus if there are cats involved. go above and
-beyond." It was one of five meant to use Christmas Village's technique ("I
-love that styling"), and it does: the same plates, the same bake, the same
-light arithmetic, with two small hooks added to the bake for light of its
-own. The hall is invented (nowhere real, no institution's name); every
-shape is drawn in code.
+A grand, massive university library, painted by Christmas Village's method
+(§10.41): the same plates, the same bake, the same light arithmetic, with
+two small hooks added to the light step for light of its own. The owner: "be
+creative. be whimsical. make it configurable. make it fun. bonus if there
+are cats involved. go above and beyond." The hall is invented (nowhere real,
+no institution's name); every shape is drawn in code.
 
 **The hall** (`ReadingLogic.ROOM`, metres): 24 m between the bookcases'
 faces, nine bays of 9 m, the north wall at 84 m. Three tiers of bookcases
@@ -56,12 +54,11 @@ the spine and the tables) and the outer (7.9 m, between the tables and the
 busts).
 
 **Where we stand.** The eye 4 m up at the south end, looking level down the
-middle, the horizon at 38.5% of the height (47% on a phone held upright;
-lowered from 43% for the taller hall, so the vault still shows): one-point perspective, the vault converging overhead and the floor
-below. The camera keeps Christmas Village's depth (`z`, 1 at the bottom of the
+middle, the horizon at 38.5% of the height (47% on a phone held upright),
+low enough that the vault still shows: one-point perspective, the vault
+converging overhead and the floor below. The camera keeps Christmas Village's depth (`z`, 1 at the bottom of the
 picture, `zm` metres to the unit) so Plates and the bake take it unchanged;
-a point in metres is `cam.p(x, y, D)`. A narrower screen sees wider; a phone
-held upright puts its horizon at half height.
+a point in metres is `cam.p(x, y, D)`. A narrower screen sees wider.
 
 **The sun is a vector, and the windows are polygons.** `sunDir(date)` is
 HarvestSky's astronomy (latitude 40°, solar noon 12:15) as a direction in
@@ -82,12 +79,11 @@ floor too. Measured: on 10 December the floor patches' mean x is −7.1 m at
 daylight from everywhere, `A` the great window's light from the far end
 (DIR_A comes from there), `B` the clerestory's from up on the left; the
 air's thickness is 26 depth units, not 12 (a room's haze, not a valley's:
-the bake's new `air` option). `ReadingLogic.roomLight` gives the room's own
+the bake's `air` option). `ReadingLogic.roomLight` gives the room's own
 colours by the sun's altitude over Christmas Village's sky (which shows in
 the glass), with moonlight. Lamps, chandeliers, the desk lamp, the fire and
 the tree are groups with patches, so each goes on and off by itself. Two
-hooks in `Painting.step`, both optional (Christmas Village passes neither, and
-its output is unchanged: 326,843 strokes, as before):
+hooks in `Painting.step`, both optional (Christmas Village passes neither):
 - `fx.light(T, c, t, l)`, after the lamps' patches and before the sky: the
   Reading Room adds its sun plate (a half-size grey of every patch,
   soft-edged by scaling down and up, each patch cut by the band mask of
@@ -114,9 +110,7 @@ patch of sun, and put back behind whatever stands nearer:
   the lamp at night; asleep on a case of the spine between its lamps (by a
   lit lamp after dark); walking the second gallery's rail; by the fire; on
   the desk; wanderers. They go by the same routes as people (`route`, as
-  `stepToward`), and a cat's home (`hz`) is no longer overwritten by the
-  haze colour when she is relit (it was, so wanderers went home to z = NaN).
-  Coats in three values, tabbies'
+  `stepToward`). Coats in three values, tabbies'
   stripes, eyes shut or open (catching the lamplight at night). Every cat is
   where it would be on the first frame.
 - Readers at the tables: reading, turning pages, writing, dozing (z's, and
@@ -138,14 +132,12 @@ patch of sun, and put back behind whatever stands nearer:
   it; the fire; the clock's "bong"; weather in the glass (snow, petals,
   swifts or leaves by the season, or rain).
 
-**Walking** (owner, 2026-11-25: "the people walk really weird, it's like
-they are ice skating"; "people walk through each other"). The root causes:
-a walker was a profile figure flipped left or right whose legs swung on a
-clock (a fixed rate whatever the speed), symmetrically about a hip that
-moved on steadily, so the feet slid on the floor; it went at a constant
-speed from a standstill, turned 90° at once at each corner, and was drawn
-side on even walking straight toward or away from us; and nothing kept two
-people apart. Now (`ReadingLogic`, pure and tested):
+**Walking** (`ReadingLogic`, pure and tested; owner, 2026-11-25, of the
+first build: "the people walk really weird, it's like they are ice skating";
+"people walk through each other"). What makes a figure skate: legs swung on
+a clock whatever the speed, about a hip that moves on steadily; a constant
+speed from a standstill; a turn done at once; a profile drawn side on even
+walking straight toward us. So:
 - `route(from, to, radius)`: the shortest way through a visibility graph of
   points in the aisles at every pier and the middle of every bay and round
   the corners of the desk, the catalogue, the fireside chairs and the
@@ -198,40 +190,30 @@ coarsened until only the near books, the tables and the rails take the
 finest passes; the spine's books turn to a mottle of their colours soon,
 seen as edgewise as they are), 6 to 7 s of bake on the build machine, in
 slices. Bench: 20.4% busy on Low, 43.1% on Medium, 54.8% on High (4×
-throttle, a phone's size; before the third tier and the spine, 16.2%, 31.1%
-and 41.4%: the cast costs a frame what it did, 0.55 ms on the build
-machine, and the rise is the bake and the light steps with 32 more lamps).
+throttle, a phone's size, 2026-11-25). The cast costs a frame 0.55 ms on the
+build machine; the rest is the bake and the light steps.
 
-**Tests.** Unit (`tools/tests/reading-room.test.mjs`, 11): the camera against
-Christmas Village's depth; the sun south at noon, east then west, 26.6° and
-73.4° at the solstices; the windows; the beams left in the morning, right in
-the afternoon, every patch inside the hall, the south wall's panes separate,
-shafts in front of the eye; the light indoors; the layout and the tree in
-December; a cat crossing the hall never walks through a table; the sunbeam
-cat in the sun through a winter day (more than 85% of the time), left of the
-hall in the morning and right in the afternoon, by the fire at night; a
-walker's planted foot never moves, the steps add up to the way walked
-(within 3%), turns are gradual and the feet come together on stopping; a
-crowd for five minutes (people in to seats, up and out, across the hall, up
-to 18 at once among the seated) never closer than their two radii, never in
-the furniture, more than 120 arriving, nobody held up for 90 s, and
-people passing each other going opposite ways.
-Smoke: frame one alive; the floor in a patch of sun more than twice as
-bright as with sunbeams off, and nothing painted again; a cat in the sun; a
-tapped table's lamps; at dusk the lamps lit in turn as the librarian goes
-(2, 4, 6, 8, 10 tables), the rail cat's book falls, lands and rises, the
-clock strikes when tapped, the night lamplit; the spine (16 cases), three
-galleries with readers on them, and a busy hall watched for 7 s: nobody
-through anybody, no planted foot sliding; a phone upright; the bare
-hall; a lost painting painted again; a resize (the old painting covering
-the window, a tap reaching the painting where it shows, one new painting
-once the window settles).
+**Tests.** Unit (`tools/tests/reading-room.test.mjs`, 11): the camera
+against Christmas Village's depth; the sun at noon, east then west, 26.6°
+and 73.4° at the solstices; the beams left in the morning, right in the
+afternoon, every patch inside the hall; the light indoors; the layout and
+the tree in December; a cat crossing the hall never walks through a table;
+the sunbeam cat in the sun through a winter day (more than 85% of the time)
+and by the fire at night; a walker's planted foot never moves, and the steps
+add up to the way walked (within 3%); a crowd for five minutes (up to 18 at
+once among the seated) never closer than their two radii, never in the
+furniture, more than 120 arriving, nobody held up for 90 s.
+Smoke (`tools/smoke/checks/reading-room.mjs`, 5): the floor in a patch of sun
+more than twice as bright as with sunbeams off, and nothing painted again; a
+cat in the sun; a tapped table's lamps; at dusk the lamps lit in turn as the
+librarian goes, the rail cat's book falling and rising, the clock striking
+when tapped; the spine (16 cases), three galleries with readers on them, and
+a busy hall watched for 7 s: nobody through anybody, no planted foot sliding;
+a phone upright, the bare hall, a lost painting painted again; a resize.
 
-**A resize** (2026-11-29) works as Christmas Village's (§10.41, *A resize*):
-`W`, `H` and `bottom` are the painting on show's, the window's size is
-`view`, and until the new painting is up the old one and the readers,
-weather and motes on it cover the window together (`fit`), the new one
-starting 250 ms after the last resize.
+**A resize** works as Christmas Village's (§10.41.2): the old painting and
+the readers, weather and motes on it cover the window together (`fit`) until
+the new one, started 250 ms after the last resize, is up.
 
 **Not verified** on a real phone or GPU, or in a real browser at speed; the
 thumbnail and the screenshots are headless Chrome's.
