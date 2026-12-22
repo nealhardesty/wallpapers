@@ -37,7 +37,6 @@ class CatOrnamentAnimationManager {
     // Something to do in a few of the scene's seconds (paused with it).
     later(seconds, fn) { this.timers.push({ at: this.time + seconds, fn }); }
 
-    get L() { return this.layout; }
     density() { return this.host.quality?.density ?? 1; }
     wants(name) { return this.host.quality?.effects?.includes(name) ?? true; }
 
@@ -144,7 +143,6 @@ class CatOrnamentAnimationManager {
         const fr = Math.max(W, H) * 0.5;
         this.fireX = this.side < 0 ? W + fr * 0.35 : -fr * 0.35;
         this.bg = CatRoom.background({ ...L, u: ou }, dpr, this.day, WP.seededRandom(1225), { fire: this.sprites.fire, glow: this.sprites.treeGlow, glowR: this.glowR(), fireX: this.fireX });
-        this.palette = palette;
         this.hookLocal = this.treeArt.hooks[this.side < 0 ? 0 : 1];
         this.tree = this.tree && prev ? this.tree : { phi: 0, omega: 0, state: 'still', lights: 1 };
         this.pendulum = this.pendulum || { theta: 0.15, omega: 0, length: 34 * ou, hung: true };
@@ -277,7 +275,7 @@ class CatOrnamentAnimationManager {
         const p = this.pendulum, at = this.ornamentAt(), L = this.layout;
         p.hung = false;
         const v = p.omega * p.length;
-        p.free = { x: at.x, y: at.y, vx: Math.cos(p.theta) * v, vy: -Math.sin(p.theta) * v * 0.3, spin: 0, angle: 0, floor: Math.min(L.floor.y1, L.baseY + 26 * L.u + Math.random() * 30 * L.u), sprite: this.sprites.the, rest: 0 };
+        p.free = { x: at.x, y: at.y, vx: Math.cos(p.theta) * v, vy: -Math.sin(p.theta) * v * 0.3, angle: 0, floor: Math.min(L.floor.y1, L.baseY + 26 * L.u + Math.random() * 30 * L.u), sprite: this.sprites.the, rest: 0 };
     }
 
     // The tree starts to go. `dir` the side.
@@ -439,7 +437,7 @@ class CatOrnamentAnimationManager {
         const a = this.treePoint(lx, ly), t = this.tree, L = this.layout;
         const side = t.phi >= 0 ? 1 : -1, px = L.treeX + side * this.treeArt.pivot;
         const rx = a.x - px, ry = a.y - L.baseY;
-        this.loose.push({ x: a.x, y: a.y, vx: -ry * t.omega, vy: rx * t.omega, spin: 0, angle: Math.random() * 6, sprite, star,
+        this.loose.push({ x: a.x, y: a.y, vx: -ry * t.omega, vy: rx * t.omega, angle: Math.random() * 6, sprite, star,
             floor: Math.min(L.floor.y1, L.baseY + (8 + Math.random() * 46) * L.u), rest: 0 });
     }
 

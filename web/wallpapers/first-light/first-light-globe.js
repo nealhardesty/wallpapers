@@ -156,9 +156,6 @@ class FirstLightGlobe {
         return T;
     }
 
-    // Is the table worked out for this tilt?
-    get laidOut() { return !!this.table && this.table.ready >= this.table.n; }
-
     tableSlice(end) {
         const { AW, AH, LW, LH, GH } = FIRST_LIGHT_TEX, t = this.tex, T = this.table;
         const { px, py, ex, ey, ez, lon, rowA, rowL, rowZ, gv, vv, sp, cp } = T, ZW = t.ZW, ZH = t.ZH, DEG = 180 / Math.PI;

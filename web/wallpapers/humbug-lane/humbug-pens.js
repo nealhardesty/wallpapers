@@ -150,7 +150,7 @@ const HumbugPens = (() => {
 
         // Finish a sprite: lamplight, this style's texture, halos. Returns the work still to do, a little at a time (the brush), or null.
         close() {
-            const { ctx, S } = this, cv = ctx.canvas;
+            const { ctx } = this, cv = ctx.canvas;
             this.light(cv);
             this.end();
             return this.texture(cv);
@@ -315,5 +315,5 @@ const HumbugPens = (() => {
         return pen;
     }
 
-    return { canvas, rgb, css, mul, mix, HOURS, Pen, PaperPen, STYLES, open, live, halo, brush, nearest };
+    return { canvas, rgb, css, mul, mix, HOURS, Pen, STYLES, open, live, halo, brush, nearest };
 })();

@@ -48,7 +48,6 @@ class HarvestAnimationManager {
         this.sun = { alt: 30, x: 0.5 };
         this.moon = { alt: -30, x: 0.5, age: 10, phase: 0.3, illum: 0.5, light: 0 };
         this.holiday = null;
-        this.stashed = 0;
         this.shooting = null;
         this.shootIn = 20;
         this.millAngle = 0;
@@ -210,7 +209,7 @@ class HarvestAnimationManager {
     }
 
     bakeSprites(random) {
-        const { dpr, u, L } = this, foliage = HarvestArt.palette(this.config);
+        const { dpr, u } = this, foliage = HarvestArt.palette(this.config);
         const treeH = this.treeHeight();
         this.sprites.trees = [0, 1, 2, 3].map(() => HarvestArt.tree(treeH, dpr, foliage, random));
         this.sprites.apples = ['#c8322a', '#d8402e', '#b8302c', '#c8a030'].map(c => HarvestArt.apple(14 * u, dpr, c));
@@ -755,7 +754,7 @@ class HarvestAnimationManager {
     // ---- Drawing -----------------------------------------------------------------------------------
 
     draw() {
-        const { ctx, wg, dpr, W, H, L, light, config } = this;
+        const { ctx, wg, dpr, W, H, config } = this;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.globalAlpha = 1;
         ctx.globalCompositeOperation = 'source-over';
@@ -1150,7 +1149,7 @@ class HarvestAnimationManager {
 
     // Everything that glows after dark: windows, lamps and the bonfire.
     drawLights(ctx) {
-        const { config, L, light, u } = this, dark = light.dark;
+        const { config, L, light } = this, dark = light.dark;
         const festive = this.holiday === 'day' ? 1 : 0;
         if (dark > 0.02 && config.village && config.lights) {
             // Lit panes, then their glow.

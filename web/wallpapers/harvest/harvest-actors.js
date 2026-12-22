@@ -837,7 +837,7 @@ class HarvestScarecrow {
     constructor(m) {
         this.m = m;
         this.look = 0;
-        this.crow = { state: 'perch', t: 0, wait: 30 + Math.random() * 40, x: 0, y: 0, hop: 0 };
+        this.crow = { state: 'perch', t: 0, wait: 30 + Math.random() * 40, x: 0, y: 0 };
     }
 
     update(dt) {
@@ -1002,7 +1002,6 @@ class HarvestGreatPumpkin {
         this.glow = 0;
         this.x = 0; this.y = 0;
         this.sparks = [];
-        this.shown = false;
     }
 
     // Wake it now, if it's dark enough; says whether it's going to.
@@ -1262,7 +1261,6 @@ class HarvestCat {
         this.spot = { x: this.x, y: this.y };      // on the ground now, sized by depth
         this.state = 'stalk';
         this.wait = (this.wasAsleep ? 2.4 : 1.4) + Math.random() * 1.2;
-        this.stalkFor = this.wait;
         this.zs = [];
         return true;
     }

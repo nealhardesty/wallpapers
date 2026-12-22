@@ -229,7 +229,7 @@ const FirstLightLogic = (() => {
     const midnightGlow = since => since < 0 ? 0 : Math.exp(-since / (1.1 * HOUR));
 
     return {
-        MINUTE, HOUR, DAY, wrap, clamp, mod,
+        MINUTE, HOUR, DAY, wrap, clamp,
         zoneGrid, zoneAt, placeList,
         offsetOf, offsetsAt, newYearIn, newYearOffsets, strikes, windowOf, season, meridian, sinceMidnight,
         POPULATION, WORLD, population, progress,

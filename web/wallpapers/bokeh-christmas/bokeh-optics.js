@@ -148,7 +148,7 @@
     const rgb = hex => { const n = parseInt(String(hex).slice(1), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
     const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
     const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${+a.toFixed(4)})`;
-    const WHITE = [255, 255, 255], HOT = [255, 236, 196];   // a filament's white is warm: a red's heart goes amber, never pink
+    const HOT = [255, 236, 196];   // a filament's white is warm: a red's heart goes amber, never pink
     const AMBER = [255, 156, 48], TEAL = [64, 205, 214];
 
     // The rim's fringe for a colour: amber in front of focus, teal behind.
@@ -196,7 +196,7 @@
             this.round = this.o.shape === 'round';
             this.sprites = new Map();
             this.queue = new Map();
-            this.stats = { baked: 0, standIns: 0 };
+            this.stats = { baked: 0 };
         }
 
         key(colour, b, sideOf, level, dir) { return `${colour}|${b}|${sideOf < 0 ? 'f' : 'b'}|${level}|${dir}`; }
@@ -220,7 +220,6 @@
             if (now) { s = this.bake(colour, b, sideOf, level, dir); this.sprites.set(k, s); return { s, rot }; }
             if (!this.queue.has(k)) this.queue.set(k, [colour, b, sideOf, level, dir]);
             // A stand-in: the nearest baked size of this look, else of no cut.
-            this.stats.standIns++;
             for (const lv of level ? [level, 0] : [0]) {
                 const i = BUCKETS.indexOf(b);
                 for (let step = 1; step < BUCKETS.length; step++) {
@@ -360,7 +359,7 @@
     }
 
     root.BokehOptics = {
-        SENSOR_DIAG, SHAPES, BLADES, BUCKETS, BUCKET_MAX, EYE_STEPS, EYE_ANGLES,
+        SHAPES, BUCKETS, BUCKET_MAX, EYE_STEPS,
         focalPx, coc, cocPx, discRadius, side, energy,
         aperture, area, catsEye, eyeLevel, falloff,
         bucket, fringe, profile, onionRings, rgb, mix,

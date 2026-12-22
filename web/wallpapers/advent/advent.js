@@ -136,13 +136,6 @@ class AdventCalendarAnimationManager {
         console.log('Advent calendar stopped');
     }
 
-    destroy() {
-        this.stop();
-        if (this._onResize) window.removeEventListener('resize', this._onResize);
-        if (this.canvas && this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
-        this.canvas = null;
-    }
-
     // -----------------------------------------------------------------------
     // Dates
     // -----------------------------------------------------------------------
@@ -272,8 +265,7 @@ class AdventCalendarAnimationManager {
                 openedAt: 0,
                 hoverK: 0,
                 jiggleAt: -10,
-                cache: null,
-                cacheTime: -1
+                cache: null
             });
         }
 
@@ -1783,7 +1775,6 @@ class AdventCalendarAnimationManager {
         }
         const ctx = door.cache.getContext('2d');
         this.paintTreat(ctx, door, w, h, this.time - door.openedAt);
-        door.cacheTime = this.time;
     }
 
     // Paint a treat into a w x h pixel context. Shared by the doors and the
@@ -2337,12 +2328,5 @@ class AdventCalendarAnimationManager {
         sp.card.style.transform = `translate(${sp.dx}px, ${sp.dy}px) scale(${sp.scale})`;
         sp.card.style.opacity = '0';
         setTimeout(() => sp.overlay.remove(), 420);
-    }
-    // -----------------------------------------------------------------------
-    // Settings dialog
-    // -----------------------------------------------------------------------
-
-    defaults() {
-        return WP.settings.defaults();
     }
 }

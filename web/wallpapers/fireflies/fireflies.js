@@ -19,10 +19,6 @@ class FirefliesAnimationManager {
         this.setupColorSchemes();
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     setupColorSchemes() {
         this.colorSchemes = {
             classic: [
@@ -517,12 +513,5 @@ class FirefliesAnimationManager {
         this.ctx.globalAlpha = 1;
 
         this.animationId = requestAnimationFrame((time) => this.animate(time));
-    }
-
-    destroy() {
-        this.stop();
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-        }
     }
 }

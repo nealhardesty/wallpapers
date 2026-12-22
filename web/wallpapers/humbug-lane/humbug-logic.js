@@ -576,5 +576,5 @@ const HumbugLogic = (() => {
     const stride = phase => Math.sin(phase * TAU);
 
     return { TAU, clamp, lerp, smooth, rng, hash, noise, ridge, FRAMINGS, GROUND, LAYERS, frame, laneScale, WALLS, PAINTS, DOORS, ROOFS, AWNINGS, BULBS, PRESENTS, SHOPS, BOOKS, PUBS, WORKS,
-        building, square, church, park, treelot, alley, wall, kiosk, SET, CIVIC, PLACES, Street, HILL_TILE, MOUNT_TILE, hillY, hillTile, mountY, LAMP_GAP, lampsBetween, swag, hands, stride };
+        building, square, church, park, treelot, alley, wall, kiosk, SET, CIVIC, Street, HILL_TILE, MOUNT_TILE, hillY, hillTile, mountY, lampsBetween, swag, hands, stride };
 })();

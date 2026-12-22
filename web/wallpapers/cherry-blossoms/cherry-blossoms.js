@@ -75,7 +75,6 @@ class CherryBlossomAnimationManager {
 
     onQuality() { this.refill(); }
     density() { return this.host.quality?.density ?? 1; }
-    effect(name) { return this.host.quality?.effects?.includes(name) ?? true; }
 
     // ---- Building ----------------------------------------------------------------------------
 

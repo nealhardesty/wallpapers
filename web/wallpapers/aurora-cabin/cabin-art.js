@@ -331,7 +331,7 @@ const CabinArt = (() => {
 
     // ---- The land ----------------------------------------------------------------------------
     function paintLand(L, ctx) {
-        const { cam, lay, look, o, decor } = ctx, cab = cam.cabin;
+        const { cam, lay, decor } = ctx, cab = cam.cabin;
         paintGround(L, ctx);
         paintPath(L, ctx);
         // The windows' light on the snow, through the panes, before anything stands on it.

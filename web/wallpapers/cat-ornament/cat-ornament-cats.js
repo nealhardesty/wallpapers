@@ -545,5 +545,5 @@ const CatArt = (() => {
         return c;
     }
 
-    return { COATS, POSES, copy, toward, make, draw, shadowSprite };
+    return { POSES, copy, toward, make, draw, shadowSprite };
 })();

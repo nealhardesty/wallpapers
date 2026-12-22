@@ -420,5 +420,5 @@ const BaseballArt = (() => {
         if (title) { c.fillStyle = accent; c.fillRect(x + 1, y + 1, w - 2, 9); text(c, title, x + 4, y + 2, '#ffffff'); }
     }
 
-    return { KY, KZ, SKINS, UMPIRE, width, text, wrap, mix, layout, px, py, canvas, park, kit, man, mascot, trophy, box, noise };
+    return { KY, UMPIRE, width, text, wrap, mix, layout, px, py, canvas, park, kit, man, mascot, trophy, box, noise };
 })();

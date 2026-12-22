@@ -298,7 +298,7 @@ const VillageArt = (() => {
     // and the street, packed by runners.
     function lanes(P, L) {
         if (L.road) {
-            const { sx, sy, sc, W } = P.cam, z = L.road.z + P.cam.dz(1), s = sc(z), y = sy(z);
+            const { sy, sc, W } = P.cam, z = L.road.z + P.cam.dz(1), s = sc(z), y = sy(z);
             P.set({ cls: CLS.GROUND, m: MAT.SNOW, size: 6, ang: 0.02, haze: 0 });
             for (let px = -20; px < W + 20; px += 1.6 * s) P.fill(P.vary([0.885, 0.875, 0.955], 0.02, 0.01), g => ell(g, px + P.rr(-0.4, 0.4) * s, y + P.rr(-0.25, 0.25) * s, P.rr(1.6, 2.6) * s, P.rr(0.5, 0.8) * s));
             const g = P.alb; g.save(); g.strokeStyle = 'rgba(176,180,214,0.7)'; g.lineWidth = Math.max(0.8, 0.12 * s);
@@ -692,5 +692,5 @@ const VillageArt = (() => {
         P.run();
     }
 
-    return { compose, fir, lantern, fine, star, SNOW, LAMP, WINDOW };
+    return { compose, fir, lantern, fine, star, SNOW, WINDOW };
 })();

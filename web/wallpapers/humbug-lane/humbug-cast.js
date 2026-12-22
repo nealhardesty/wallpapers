@@ -11,7 +11,7 @@
 // and drawn a little larger) and a height above that lane (y).
 
 const HumbugCast = (() => {
-    const L = HumbugLogic, { TAU, clamp, lerp, hash } = L, G = L.GROUND;
+    const L = HumbugLogic, { TAU, clamp, lerp } = L, G = L.GROUND;
     const SKIN = ['#e8b890', '#d9a47a', '#f0c8a0', '#a8724a', '#c98a5a', '#8a5a3a'];
     const COATS = ['#2a3350', '#4a2e1e', '#1f4a38', '#5a1f1f', '#3a3a44', '#6a5a3a', '#22335a', '#3f5a48', '#7a4a2a', '#262322'];
     const SCARVES = ['#b3261e', '#1f6a3a', '#c89a1f', '#e9e2d0', '#22438a', '#e0732a'];
@@ -301,7 +301,7 @@ const HumbugCast = (() => {
             if (s.pond) for (let i = 0; i < s.skaters; i++) { const e = newPerson(r, i === 0 ? 'child' : 'walker'); Object.assign(e, { skater: true, lot: s.i, pond: { x: s.x + s.pond.x, y: s.pond.y, rx: s.pond.rx * 0.82, ry: s.pond.ry * 0.6 }, a: r() * TAU, w: r.range(0.25, 0.5) * (r.chance(0.5) ? 1 : -1), carry: null, moving: true, z: base, size: e.size * 0.82 }); this.ents.push(e); }
             if (s.kind === 'pub') { this.pub.set(s.i, { cheer: 0 }); if (r.chance(0.6)) { const e = newPerson(r, 'walker'); Object.assign(e, { x: s.x + s.door.x + s.door.w + 1.1, z: G.pave1 - 0.05, dir: -1, moving: false, carry: 'fiddle', skirt: false, bonnet: false, hat: 'cap', fiddler: true, lot: s.i, sing: true }); this.ents.push(e); } }
             if (typeof HumbugPlaces !== 'undefined' && HumbugPlaces.POP[s.kind]) HumbugPlaces.POP[s.kind](this, s);
-            if (s.kind === 'square' && r.chance(0.9)) for (let i = 0; i < 2; i++) { const e = newPerson(r, 'walker'); Object.assign(e, { x: s.x + s.tree.x + (i ? 2.6 : -2.9) + r.range(-0.4, 0.4), z: G.pave1 - 0.02, dir: i ? -1 : 1, moving: false, carry: i ? 'mug' : null, lot: s.i, idle: true }); this.ents.push(e); }
+            if (s.kind === 'square' && r.chance(0.9)) for (let i = 0; i < 2; i++) { const e = newPerson(r, 'walker'); Object.assign(e, { x: s.x + s.tree.x + (i ? 2.6 : -2.9) + r.range(-0.4, 0.4), z: G.pave1 - 0.02, dir: i ? -1 : 1, moving: false, carry: i ? 'mug' : null, lot: s.i }); this.ents.push(e); }
         }
         lampLife(it) { const r = this.r, c = this.m.config; if (c.robins && r.chance(0.3)) this.ents.push({ kind: 'robin', x: it.x + r.range(-0.2, 0.2), y: 4.12, z: G.kerb, lamp: it.s.i, size: 1.25, seed: r.int(1, 1e6), next: r.range(2, 6), dir: r.chance(0.5) ? 1 : -1, h: 0.25 }); if (c.carolers && it.s.i % 5 === 0 && !this.ents.some(e => e.choir && Math.abs(e.x - it.x) < 30)) this.choir(it.x + 1.4, { lamp: it.s.i }); }
 

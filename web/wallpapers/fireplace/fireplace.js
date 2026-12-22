@@ -156,7 +156,6 @@ class FireplaceAnimationManager {
 
         this.companion = null;
         this.decorations = null;
-        this.decorTheme = 'none';
 
         this.flameSprites = [];
         this.smokeSprite = null;
@@ -774,7 +773,6 @@ class FireplaceAnimationManager {
 
     buildDecorations() {
         const theme = this.resolveDecorationTheme();
-        this.decorTheme = theme;
         this.decorations = null;
         if (theme === 'none' || !this.canvas) return;
 
@@ -2241,18 +2239,5 @@ class FireplaceAnimationManager {
         }
 
         ctx.restore();
-    }
-
-    // --------------------------------------------------------- config dialog
-
-    defaults() {
-        return WP.settings.defaults();
-    }
-
-    destroy() {
-        this.stop();
-        if (this.canvas && this.canvas.parentNode) {
-            this.canvas.parentNode.removeChild(this.canvas);
-        }
     }
 }

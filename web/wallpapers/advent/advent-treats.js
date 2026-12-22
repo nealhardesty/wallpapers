@@ -1084,7 +1084,7 @@ const AdvArt = {
         hedgehog: { name: 'Hedgie', fur: '#f3d9b8', belly: '#fff0dc', ears: 'spiky', spikes: '#8a6248', nose: '#3b2a2a' },
         squirrel: { name: 'Squirrel', fur: '#c97a45', belly: '#f6dfc4', ears: 'pointy', inner: '#f6b39a', tail: 'squirrel', nose: '#5a3328' },
         reindeer: { name: 'Reindeer', fur: '#b07b4b', belly: '#ecd2b4', ears: 'pointy', inner: '#ecd2b4', antlers: true, muzzle: '#ecd2b4', nose: '#e8384f' },
-        alien:    { name: 'Zib', fur: '#9be37a', belly: '#d4f7c0', ears: 'antenna', eyes3: true },
+        alien:    { name: 'Zib', fur: '#9be37a', belly: '#d4f7c0', ears: 'antenna' },
         dragon:   { name: 'Dragon', fur: '#7fd39b', belly: '#fff0b8', ears: 'horns', inner: '#ffd447', spinesColor: '#4fae76', tail: 'dragon' },
         monster:  { name: 'Mo', fur: '#a785e8', belly: '#d9c8ff', ears: 'horns', inner: '#fff3c4', cyclops: true, mouth: 'grin' },
         sheep:    { name: 'Lamb', fur: '#f3dcc8', belly: '#ffffff', ears: 'droop', wool: '#fffaf2', inner: '#ffc1cc' },
@@ -3553,7 +3553,6 @@ Object.assign(ADVENT_TREATS, {
             const s = 10;
             const cx = 8;
             const hy = advT.headOn(gy, s);
-            const jarY = hy + 8;
             const fall = advClamp((k - 0.5) / 1.6, 0, 1);
             const caught = k > 2.1;
             advA.critter(ctx, S.p.c || 'mouse', cx - 12, hy, s, { t: S.t, arms: 'up', lookY: caught ? 0 : -1, lookX: 1, eyes: caught && k < 4 ? 'happy' : undefined, hat: S.p.hat });
@@ -4218,11 +4217,6 @@ Object.assign(ADVENT_TREATS, {
             advA.ground(ctx, S, gy, '#3a2f55', 2);
             advA.critter(ctx, S.p.c || 'monster', 0, advT.headOn(gy, 12), 12, { t: S.t, arms: 'up', mouth: 'open', lookY: -1, hat: S.p.hat });
         }
-    },
-
-    witchBrew: {
-        caption: () => 'Witch\'s cat stirs the pot',
-        draw(ctx, S) { ADVENT_TREATS.cauldron.draw(ctx, S); }
     },
 
     owlMoon: {

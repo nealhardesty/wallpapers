@@ -133,8 +133,6 @@ const FlipNoise = (() => {
         for (let i = 0; i < L.length; i++) { L[i] += sl(i / RATE); R[i] += sr(i / RATE); }
     }
 
-    const filtered = (src, ...filters) => () => filters.reduce((x, f) => f.run(x), src());
-
     function rain(L, R, rand, secs, { rate, bed: level, rumble = 0, size = 1 }) {
         bed(L, R, rand, n => {
             const hp = new Biquad('hp', 450), lp = new Biquad('lp', 9000), lo = new Biquad('lp', 380);
@@ -522,11 +520,6 @@ class FlipSound {
         });
         this.slots[slot] = { kind, sources, gain };
         this.log.push(['noise', kind]);
-    }
-
-    silence() {
-        this.noise(0, null, 0);
-        this.noise(1, null, 0);
     }
 
     pause() { this.paused = true; this.ctx?.suspend().catch(() => {}); }

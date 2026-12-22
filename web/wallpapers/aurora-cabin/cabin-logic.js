@@ -108,7 +108,6 @@ const CabinLogic = (() => {
     const sy = (cam, y, z) => cam.hY - cam.fpx * (y - cam.camH) / z;
     const project = (cam, x, y, z) => [sx(cam, x, z), sy(cam, y, z)];
     const worldX = (cam, px, z) => (px - cam.cx) * z / cam.fpx;
-    const worldY = (cam, py, z) => cam.camH + (cam.hY - py) * z / cam.fpx;
     const groundY = (cam, x, z) => sy(cam, ground(cam, x, z), z);
     // The depth of the ground seen at (px, py), marching out: null beyond zMax.
     function groundDepthAt(cam, px, py, zMax = 100) {
@@ -128,7 +127,6 @@ const CabinLogic = (() => {
     }
     const crestPx = (cam, px, seed) => cam.hY - crestRise(cam, px / cam.W, seed) * cam.Hu;
     // The crest's height in the world at x (m), at its depth: where the reindeer walk.
-    const crestH = (cam, x, seed) => worldY(cam, crestPx(cam, sx(cam, x, RIDGE_Z), seed), RIDGE_Z);
 
     // ---- The cabin, in the world -----------------------------------------------------------------
     // A point on the cabin in its own frame: u along the front (0 at the
@@ -213,7 +211,7 @@ const CabinLogic = (() => {
         const R = rng(seed * 2654435761 + 7), cab = cam.cabin, W = cam.W;
         const half = z => W / 2 * z / cam.fpx + 4;
         const ops = openings(cab);
-        const corner = cabinPoint(cab, 0, 0, 0), backR = cabinPoint(cab, cab.L, cab.D, 0);
+        const corner = cabinPoint(cab, 0, 0, 0);
         const firs = [];
         // The woods: behind the cabin and out to the right, thick toward the
         // back; thin scattered spruce on the lake's far shore and up the
@@ -291,7 +289,7 @@ const CabinLogic = (() => {
             const t = i / 30, x = mix(steps.x, steps.x - 7 - R() * 0.2, t) + Math.sin(t * 3.1) * 1.4, z = mix(steps.z, 5, Math.pow(t, 0.85));
             path.push({ x, z, w: mix(0.7, 1.1, t) });
         }
-        return { seed, firs, birches, tree, treeBulbs, eaves, porch, moon, drifts, path, ops, corner, backR };
+        return { seed, firs, birches, tree, treeBulbs, eaves, porch, moon, drifts, path, ops, corner };
     }
 
     // ---- Decorations -----------------------------------------------------------------------------
@@ -299,7 +297,6 @@ const CabinLogic = (() => {
     const DECOR = ['wreath', 'eaves', 'porch', 'tree', 'candles', 'lantern', 'sled'];
     const DECOR_KEYS = { wreath: 'decoWreath', eaves: 'decoEaves', porch: 'decoPorch', tree: 'decoTree', candles: 'decoCandles', lantern: 'decoLantern', sled: 'decoSled' };
     const LEVELS = { none: [], simple: ['wreath', 'lantern', 'candles'], festive: DECOR };
-    const LEVEL_ORDER = ['season', 'none', 'simple', 'festive', 'custom'];
     // In season: December to Twelfth Night.
     const inSeason = date => date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() <= 6);
     // Which decorations are up, as a Set, for the settings and the date.
@@ -454,9 +451,9 @@ const CabinLogic = (() => {
     return {
         TAU, clamp, mix, smooth, rng, hash, noise2, fbm, hue, isPink, hexRgb,
         PALETTES, PALETTE_ORDER, LAMP, PATTERNS, PATTERN_ORDER, moving, twinkle, filament,
-        CAM_H, RIDGE_Z, CABIN, baseGround, ground, onLake, camera, sx, sy, project, worldX, worldY, groundY, groundDepthAt,
-        crestRise, crestPx, crestH, cabinPoint, cabinLocal, cabinRidge, PORCH_PITCH, porchEave, surface, openings, windowPool, layout,
-        DECOR, DECOR_KEYS, LEVELS, LEVEL_ORDER, inSeason, decorFor,
+        RIDGE_Z, baseGround, ground, onLake, camera, sx, sy, project, worldX, groundY, groundDepthAt,
+        crestPx, cabinPoint, cabinLocal, cabinRidge, porchEave, surface, openings, windowPool, layout,
+        DECOR, DECOR_KEYS, LEVELS, decorFor,
         auroraNight, auroraHour, auroraActivity, auroraPace, curtains, curtainAt, rayPhases, rays, auroraProfile, AURORA_LIGHT,
         smokeStep, houseLevel, decoLevel, lookAt, isEveningDusk, dayKey, moonPhase, festive,
     };

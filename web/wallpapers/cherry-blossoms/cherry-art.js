@@ -4,7 +4,7 @@
 // colour and shape, and the ground: grass, a path, or water. Everything is
 // baked at the device's pixel ratio; the frame only copies.
 const CherryArt = (() => {
-    const { rgb, mix, hexToRgb, lerp, clamp } = CherryLogic;
+    const { rgb, mix, hexToRgb } = CherryLogic;
 
     function canvas(w, h, dpr = 1) {
         const c = document.createElement('canvas');

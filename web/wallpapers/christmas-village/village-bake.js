@@ -463,5 +463,5 @@ const VillageBake = (() => {
         return c.getImageData(0, 0, 1, 1).data[3] > 40;
     }
 
-    return { bake, Painting, DIR_A, DIR_B, WARM_MAX };
+    return { bake, Painting, WARM_MAX };
 })();

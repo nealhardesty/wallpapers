@@ -20,10 +20,6 @@ class BingWallpaperManager {
         this.clear();
     }
 
-    destroy() {
-        this.clear();
-    }
-
     // Removes the photo and overlay. Bumping the request counter makes a
     // late Bing response a no-op instead of replacing a newer selection.
     clear() {
