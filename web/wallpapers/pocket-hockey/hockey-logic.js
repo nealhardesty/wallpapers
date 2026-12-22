@@ -326,6 +326,52 @@ const HockeyLogic = (() => {
         pk.shot = null;
     }
 
+    // Two from different sides, closing: a check, if one of them means it or they come together hard enough.
+    function check(g, a, b, nx, ny, closing) {
+        const aInto = a.vx * nx + a.vy * ny, bInto = -(b.vx * nx + b.vy * ny);
+        const hitter = a.hit === b.i ? a : b.hit === a.i ? b : aInto >= bInto ? a : b, victim = hitter === a ? b : a;
+        const meant = hitter.hit === victim.i;
+        if (hitter.hitCool > 0 || victim.immune > 0 || closing < (meant ? 22 : 50)) return;
+        hitter.hitCool = hitter.move === 'bulldozer' ? 260 : 300 + Math.floor(rnd(g) * 500);
+        const power = closing / 90 + hitter.chk * 0.5 - victim.chk * 0.4 + (hitter.move === 'bulldozer' ? 0.25 + 0.08 * hitter.lvl : 0) + (meant ? 0.1 : -0.2) - 0.6;
+        if (rnd(g) < power) {
+            const big = closing > 44 || hitter.move === 'bulldozer';
+            knock(g, victim, hitter, 50 + Math.floor(rnd(g) * 40) + (big ? 20 : 0));
+            victim.vx = hitter.vx * 0.6 + (hitter === a ? nx : -nx) * 22;
+            victim.vy = hitter.vy * 0.6 + (hitter === a ? ny : -ny) * 22;
+            hitter.vx *= 0.5; hitter.vy *= 0.5;
+            hitter.st.hit++;
+            g.hits[hitter.team]++;
+            if (hitter.move === 'bulldozer') hitter.st.mv++;
+            event(g, 'hit', { by: hitter.i, on: victim.i, big, move: hitter.move === 'bulldozer' });
+        }
+    }
+
+    // Two bodies: they push apart, and now and then one goes down.
+    function bump(g, a, b, live) {
+        const dx = b.x - a.x, dy = b.y - a.y, reach = (a.g ? GOALIE_R : SKATER_R) + (b.g ? GOALIE_R : SKATER_R), d2 = dx * dx + dy * dy;
+        if (d2 >= reach * reach) return;
+        const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d, over = reach - d;
+        const wa = a.g ? 0 : b.g ? 1 : 0.5, wb = b.g ? 0 : a.g ? 1 : 0.5;
+        a.x -= nx * over * wa; a.y -= ny * over * wa;
+        b.x += nx * over * wb; b.y += ny * over * wb;
+        const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+        if (closing <= 0) return;
+        // Share the bump.
+        a.vx -= nx * closing * wa * 0.9; a.vy -= ny * closing * wa * 0.9;
+        b.vx += nx * closing * wb * 0.9; b.vy += ny * closing * wb * 0.9;
+        if (!live || a.down > 0 || b.down > 0) return;
+        if (a.g || b.g) {
+            // Nobody moves a goalie. Charging one ends on the seat of the trousers.
+            const s = a.g ? b : a;
+            if (!a.g || !b.g) if (closing > 48 && rnd(g) < 0.3) { knock(g, s, null, 45); event(g, 'crash', { by: s.i }); }
+        } else if (a.team !== b.team) check(g, a, b, nx, ny, closing);
+        else if (closing > 52 && rnd(g) < 0.2) {
+            knock(g, a, null, 50); knock(g, b, null, 60);
+            event(g, 'oops', { by: a.i, on: b.i });
+        }
+    }
+
     function movePlayers(g, live) {
         const P = g.P;
         for (const p of P) {
@@ -354,45 +400,7 @@ const HockeyLogic = (() => {
             if (!a.on) continue;
             for (let j = i + 1; j < P.length; j++) {
                 const b = P[j];
-                if (!b.on) continue;
-                const dx = b.x - a.x, dy = b.y - a.y, reach = (a.g ? GOALIE_R : SKATER_R) + (b.g ? GOALIE_R : SKATER_R), d2 = dx * dx + dy * dy;
-                if (d2 >= reach * reach) continue;
-                const d = Math.sqrt(d2) || 1e-6, nx = dx / d, ny = dy / d, over = reach - d;
-                const wa = a.g ? 0 : b.g ? 1 : 0.5, wb = b.g ? 0 : a.g ? 1 : 0.5;
-                a.x -= nx * over * wa; a.y -= ny * over * wa;
-                b.x += nx * over * wb; b.y += ny * over * wb;
-                const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
-                if (closing <= 0) continue;
-                // Share the bump.
-                a.vx -= nx * closing * wa * 0.9; a.vy -= ny * closing * wa * 0.9;
-                b.vx += nx * closing * wb * 0.9; b.vy += ny * closing * wb * 0.9;
-                if (!live || a.down > 0 || b.down > 0) continue;
-                if (a.g || b.g) {
-                    // Nobody moves a goalie. Charging one ends on the seat of the trousers.
-                    const s = a.g ? b : a;
-                    if (!a.g || !b.g) if (closing > 48 && rnd(g) < 0.3) { knock(g, s, null, 45); event(g, 'crash', { by: s.i }); }
-                } else if (a.team !== b.team) {
-                    const aInto = a.vx * nx + a.vy * ny, bInto = -(b.vx * nx + b.vy * ny);
-                    const hitter = a.hit === b.i ? a : b.hit === a.i ? b : aInto >= bInto ? a : b, victim = hitter === a ? b : a;
-                    const meant = hitter.hit === victim.i;
-                    if (hitter.hitCool > 0 || victim.immune > 0 || closing < (meant ? 22 : 50)) continue;
-                    hitter.hitCool = hitter.move === 'bulldozer' ? 260 : 300 + Math.floor(rnd(g) * 500);
-                    const power = closing / 90 + hitter.chk * 0.5 - victim.chk * 0.4 + (hitter.move === 'bulldozer' ? 0.25 + 0.08 * hitter.lvl : 0) + (meant ? 0.1 : -0.2) - 0.6;
-                    if (rnd(g) < power) {
-                        const big = closing > 44 || hitter.move === 'bulldozer';
-                        knock(g, victim, hitter, 50 + Math.floor(rnd(g) * 40) + (big ? 20 : 0));
-                        victim.vx = hitter.vx * 0.6 + (hitter === a ? nx : -nx) * 22;
-                        victim.vy = hitter.vy * 0.6 + (hitter === a ? ny : -ny) * 22;
-                        hitter.vx *= 0.5; hitter.vy *= 0.5;
-                        hitter.st.hit++;
-                        g.hits[hitter.team]++;
-                        if (hitter.move === 'bulldozer') hitter.st.mv++;
-                        event(g, 'hit', { by: hitter.i, on: victim.i, big, move: hitter.move === 'bulldozer' });
-                    }
-                } else if (closing > 52 && rnd(g) < 0.2) {
-                    knock(g, a, null, 50); knock(g, b, null, 60);
-                    event(g, 'oops', { by: a.i, on: b.i });
-                }
+                if (b.on) bump(g, a, b, live);
             }
         }
     }
@@ -499,27 +507,26 @@ const HockeyLogic = (() => {
         event(g, 'final', { winner, how });
     }
 
-    function movePuck(g) {
+    // On a stick: it goes where he does.
+    function movePuckWith(g, c) {
         const pk = g.puck, P = g.P;
-        if (pk.owner >= 0) {
-            const c = P[pk.owner];
-            if (!c.on || c.down > 0) loosen(g, c, null);
-            else {
-                const x0 = pk.x, o = { x: stickX(c), y: stickY(c), vx: 0, vy: 0 };
-                boards(o, PUCK_R, 0);
-                // Carried over the line between the posts counts too, unless the goalie is on it.
-                for (const s of [-1, 1]) {
-                    if (c.g || !(x0 * s < GOAL_X && o.x * s >= GOAL_X && Math.abs(o.y) < NET_HALF - 0.4)) continue;
-                    const keeper = P[g.T[s > 0 ? 1 : 0].goalie];
-                    if (keeper.on && hyp(keeper.x - o.x, keeper.y - o.y) < GOALIE_R + 3.5) { gain(g, keeper); keeper.st.sv++; keeper.st.sa++; g.shots[c.team]++; g.lastSave = g.tick; event(g, 'save', { by: keeper.i, from: c.i, stuffed: true }); return; }
-                    pk.x = o.x; pk.y = o.y;
-                    return goal(g, s > 0 ? 0 : 1);
-                }
-                netBlock(o, PUCK_R, true);
-                pk.x = o.x; pk.y = o.y; pk.vx = c.vx; pk.vy = c.vy;
-                return;
-            }
+        const x0 = pk.x, o = { x: stickX(c), y: stickY(c), vx: 0, vy: 0 };
+        boards(o, PUCK_R, 0);
+        // Carried over the line between the posts counts too, unless the goalie is on it.
+        for (const s of [-1, 1]) {
+            if (c.g || !(x0 * s < GOAL_X && o.x * s >= GOAL_X && Math.abs(o.y) < NET_HALF - 0.4)) continue;
+            const keeper = P[g.T[s > 0 ? 1 : 0].goalie];
+            if (keeper.on && hyp(keeper.x - o.x, keeper.y - o.y) < GOALIE_R + 3.5) { gain(g, keeper); keeper.st.sv++; keeper.st.sa++; g.shots[c.team]++; g.lastSave = g.tick; event(g, 'save', { by: keeper.i, from: c.i, stuffed: true }); return; }
+            pk.x = o.x; pk.y = o.y;
+            return goal(g, s > 0 ? 0 : 1);
         }
+        netBlock(o, PUCK_R, true);
+        pk.x = o.x; pk.y = o.y; pk.vx = c.vx; pk.vy = c.vy;
+    }
+
+    // Loose: across the ice, off the posts, the nets and the boards. True if it went in.
+    function slidePuck(g) {
+        const pk = g.puck;
         for (let sub = 0; sub < 2; sub++) {
             const x0 = pk.x, y0 = pk.y;
             pk.x += pk.vx * STEP / 2;
@@ -528,7 +535,7 @@ const HockeyLogic = (() => {
             for (const s of [-1, 1]) {
                 if (!(x0 * s < GOAL_X && pk.x * s >= GOAL_X)) continue;
                 const y = y0 + (pk.y - y0) * ((GOAL_X - x0 * s) / ((pk.x - x0) * s || 1e-6));
-                if (Math.abs(y) < NET_HALF - 0.3) return goal(g, s > 0 ? 0 : 1);
+                if (Math.abs(y) < NET_HALF - 0.3) { goal(g, s > 0 ? 0 : 1); return true; }
             }
             // The posts ring.
             for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
@@ -545,10 +552,13 @@ const HockeyLogic = (() => {
             if (boards(pk, PUCK_R, 0.72) > 30 && pk.shot) pk.shot = null;
         }
         pk.vx *= SLIDE; pk.vy *= SLIDE;
-        const speed = hyp(pk.vx, pk.vy);
-        if (speed < 3) pk.vx = pk.vy = 0;
+        if (hyp(pk.vx, pk.vy) < 3) pk.vx = pk.vy = 0;
+        return false;
+    }
 
-        // Goalies: a body in the way, and a glove.
+    // Goalies: a body in the way, and a glove. True if one of them met it.
+    function meetGoalies(g, speed) {
+        const pk = g.puck, P = g.P;
         for (let team = 0; team < 2; team++) {
             const k = P[g.T[team].goalie];
             if (!k.on || k.leaving) continue;
@@ -564,15 +574,20 @@ const HockeyLogic = (() => {
                 if (moved) { k.st.mv++; k.moveCool = 300; }
                 event(g, 'save', { by: k.i, from: pk.shot.by, big: pk.shot.d < 26 || speed > 190, move: moved ? k.moveName : '' });
             }
-            if (speed < 60 || rnd(g) < 0.3 + 0.4 * k.iq + (k.move === 'glove' ? 0.1 + 0.05 * k.lvl : 0)) { gain(g, k); return; }
+            if (speed < 60 || rnd(g) < 0.3 + 0.4 * k.iq + (k.move === 'glove' ? 0.1 + 0.05 * k.lvl : 0)) { gain(g, k); return true; }
             // A rebound, out into the slot.
             const out = att(team), turn = (rnd(g) - 0.5) * 1.9, pace = Math.min(speed * 0.4, 75) + 15;
             pk.x = k.x + dx / d * lim; pk.y = k.y + dy / d * lim;
             pk.vx = Math.cos(turn) * pace * out; pk.vy = Math.sin(turn) * pace;
             pk.shot = null; pk.to = -1; pk.from = k.i; pk.free = g.tick + 10;
-            return;
+            return true;
         }
-        // Skaters: a body blocks, a stick collects.
+        return false;
+    }
+
+    // Skaters: a body blocks, a stick collects.
+    function meetSkaters(g, speed) {
+        const pk = g.puck, P = g.P;
         for (let n = 0; n < P.length; n++) {
             const p = P[(n + (g.tick % 2) * 7) % P.length];
             if (!p.on || p.g) continue;
@@ -614,6 +629,18 @@ const HockeyLogic = (() => {
             }
             return;
         }
+    }
+
+    function movePuck(g) {
+        const pk = g.puck;
+        if (pk.owner >= 0) {
+            const c = g.P[pk.owner];
+            if (c.on && c.down <= 0) return movePuckWith(g, c);
+            loosen(g, c, null);
+        }
+        if (slidePuck(g)) return;
+        const speed = hyp(pk.vx, pk.vy);
+        if (!meetGoalies(g, speed)) meetSkaters(g, speed);
     }
 
     // When and where a skater could meet the puck.
