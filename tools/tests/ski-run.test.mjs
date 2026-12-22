@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import vm from 'node:vm';
 
 const DIR = resolve(import.meta.dirname, '../../web/wallpapers/ski-run');
-const FILES = ['ski-logic.js', 'ski-models.js', 'ski-gl.js', 'ski-run.js'];
+const FILES = ['../shared/snowfield.js', 'ski-logic.js', '../shared/mesh-soup.js', 'ski-models.js', '../shared/gl-renderer.js', 'ski-gl.js', 'ski-run.js'];
 const sources = Object.fromEntries(FILES.map(name => [name, readFileSync(join(DIR, name), 'utf8')]));
 const context = vm.createContext({});
 vm.runInContext(readFileSync(resolve(DIR, '../../core/wp.js'), 'utf8'), context);
@@ -20,7 +20,7 @@ for (const name of FILES) vm.runInContext(sources[name], context);
 vm.runInContext(readFileSync(resolve(DIR, '../catalog.js'), 'utf8'), context);
 // The logic is pure, so the tests that ski for minutes run it as a plain
 // function: a vm context makes its inner loops ten times slower.
-const { L, M, SkiSoup, SkiStack } = new Function(`${sources['ski-logic.js']}; ${sources['ski-models.js']}; return { L: SkiLogic, M: SkiModels, SkiSoup, SkiStack };`)();
+const { L, M, SkiSoup, MatrixStack } = new Function(`${FILES.slice(0, 4).map(name => sources[name]).join('\n')}\nreturn { L: SkiLogic, M: SkiModels, SkiSoup, MatrixStack };`)();
 const plain = value => JSON.parse(JSON.stringify(value));
 const CFG = { speed: 1, tricks: 1, wipeouts: true, friends: 3, others: 1, wildlife: true, kinds: ['ski', 'board', 'ski', 'board'] };
 
@@ -567,7 +567,7 @@ test('pole plants: one at each edge change, the new inside pole, a fifth of a se
     }
     // The figure: riding, both poles' tips are off the snow whatever the tilt, the skid and the chest; in a plant that pole's tip
     // is on the snow beside its ski's tip. (As drawn: the lowest of each pole's own triangles, along the snow's normal.)
-    const soup = new SkiSoup(), st = new SkiStack(), who = M.look('ski', false, 'glacier', 0.4), B = M.BONES, grey = [70, 72, 80];
+    const soup = new SkiSoup(), st = new MatrixStack(), who = M.look('ski', false, 'glacier', 0.4), B = M.BONES, grey = [70, 72, 80];
     let low = 9, high = 0, off = 0, away = 0;
     for (const [yaw, pitch, bank] of [[0, 0, 0], [0.7, -0.3, 0.2]]) {
         st.reset(0, 0, 0, yaw).rx(-pitch).rz(bank);
@@ -778,7 +778,7 @@ test('no two turns alike: shorter on the steep and longer on the flat, a rhythm 
 });
 
 test('deep snow: the skis ride in it, deepest at the apex and up out of it at each edge change; hardly at all on a groomer; nobody under the surface', () => {
-    const soup = new SkiSoup(), st = new SkiStack(), who = M.look('ski', false, 'glacier', 0.4), B = M.BONES;
+    const soup = new SkiSoup(), st = new MatrixStack(), who = M.look('ski', false, 'glacier', 0.4), B = M.BONES;
     // (The crouch as the manager's pose() gives it to the figure: the deeper the skis are, the more the legs are folded over them.)
     assert.ok(sources['ski-run.js'].includes('1.6 * Math.max(0, sink - 0.08)') && sources['ski-run.js'].includes('y = r.y - sink - cam.y'));
     const hips = r => { soup.clear(); M.figure(soup, st, 0, 0, 0, who, { yaw: 0, tilt: r.tilt, press: r.press, skid: r.skid, crouch: L.clamp(0.46 + 0.3 * r.absorb + 1.6 * Math.max(0, r.sink - 0.08), 0, 1), sink: r.sink }); return (B[1] + B[10]) / 2 - r.sink; };
@@ -828,7 +828,7 @@ test('deep snow: the skis ride in it, deepest at the apex and up out of it at ea
 });
 
 test('poles are carried, not held out: tips back beside the boots and a forearm outside the feet; a planted tip stays where it touched the snow', () => {
-    const soup = new SkiSoup(), st = new SkiStack(), who = M.look('ski', false, 'glacier', 0.4), B = M.BONES;
+    const soup = new SkiSoup(), st = new MatrixStack(), who = M.look('ski', false, 'glacier', 0.4), B = M.BONES;
     let near = 9, far = 0, aft = 9, wide = 0;
     for (let tilt = -0.9; tilt <= 0.901; tilt += 0.1) {
         for (const [skid, face, press] of [[0, 0, 1], [0.15, 0.1, 1.3], [-0.2, -0.3, 1.1], [0.1, -0.25, 1], [0, 0.3, 1.2]]) {
@@ -928,13 +928,13 @@ test('the camera behind: banked into the lead\'s turn by three degrees at the mo
             assert.ok(!r.air && !r.lane && cam.shot === 'follow');
             ar += ((nvr - vr) * 60) ** 2; ac += ((nvc - vc) * 60) ** 2; n++;
             most = Math.max(most, Math.abs(cam.roll)); step = Math.max(step, Math.abs(cam.roll - was));
-            // Turning right (lean > 0) the camera's top goes to its right, as SkiRenderer.aim has a roll above zero: into the turn.
+            // Turning right (lean > 0) the camera's top goes to its right, as GlRenderer.aim has a roll above zero: into the turn.
             if (Math.abs(r.lean) > 0.4) { hard++; if (cam.roll * r.lean > 0) into++; }
             off = Math.max(off, Math.abs(turned(Math.atan2(r.x - cam.x, r.z - cam.z) - cam.heading)));
         }
         pr = ur; pc = uc; vr = nvr; vc = nvc; was = cam.roll;
     }
-    assert.ok(/r0\.map\(\(v, i\) => v \* cr - u0\[i\] \* sr\), u = u0\.map\(\(v, i\) => v \* cr \+ r0\[i\] \* sr\)/.test(sources['ski-gl.js']), 'the renderer rolls the camera some other way now');
+    assert.ok(/r0\.map\(\(v, i\) => v \* cr - u0\[i\] \* sr\), u = u0\.map\(\(v, i\) => v \* cr \+ r0\[i\] \* sr\)/.test(sources['../shared/gl-renderer.js']), 'the renderer rolls the camera some other way now');
     // (But for the moment after each edge change that it takes to come over: a third of a second.)
     assert.ok(hard > 1000 && into > 0.95 * hard, `banked into the turn on ${into} of ${hard} steps of a hard turn`);
     assert.ok(most > 0.02 && most < 0.0524 && step < 0.003, `rolled ${(most * DEG).toFixed(2)}° at the most, ${(step * DEG).toFixed(3)}° in a step`);
@@ -947,7 +947,7 @@ test('the camera behind: banked into the lead\'s turn by three degrees at the mo
 });
 
 test('a tumble ends the right way up and goes over on to its back: no jump from the last of it to lying still', () => {
-    const soup = new SkiSoup(), st = new SkiStack();
+    const soup = new SkiSoup(), st = new MatrixStack();
     for (const kind of ['ski', 'board']) {
         const W = L.world(7, { ...QUIET, kinds: [kind] }, { sections: ['groomer'] }), r = W.riders[0], who = M.look(kind, false, 'glacier', 0.4);
         for (let i = 0; i < 300; i++) L.worldStep(W, 1 / 60, null);
@@ -1214,7 +1214,7 @@ test('models: trees in three levels of detail, riders of every kind in every pos
         assert.ok(top > 0.6 && top <= 1.001, `tree ${kind} is ${top} tall`);
         assert.ok(wide < (kind === 5 ? 1.3 : 0.45), `tree ${kind} is ${wide} wide`);
     }
-    const soup = new SkiSoup(), st = new SkiStack();
+    const soup = new SkiSoup(), st = new MatrixStack();
     const poses = [{}, { lean: 1, crouch: 1 }, { lean: -1 }, { tuck: 1 }, { air: 1, grab: 1, spin: [3, 1, 0.4] }, { air: 1, spread: 1 }, { stop: 1 }, { sit: 1 }, { plough: 1, size: 0.65 }, { stop: 1, wave: 1 }, { stop: 1, walk: 1.3 }, { stop: 1, sit: 1, drink: 0.9 }, { stop: 1, sit: 1, drink: 0 },
         ...['tumble', 'lie', 'sit', 'shake', 'rise'].map(phase => ({ fall: { phase, t: 0.3, roll: 2, turn: 1 } }))];
     for (const kind of ['ski', 'board', 'none']) {
@@ -1325,7 +1325,7 @@ test('models: trees in three levels of detail, riders of every kind in every pos
 });
 
 test('snowboarders: the board on its edge and both feet on it; sat into a chair on the heels, long and forward on the toes; in balance, and no pop between', () => {
-    const soup = new SkiSoup(), st = new SkiStack(), who = M.look('board', false, 'glacier', 0.4), B = M.BONES, W = 0.135;
+    const soup = new SkiSoup(), st = new MatrixStack(), who = M.look('board', false, 'glacier', 0.4), B = M.BONES, W = 0.135;
     const far = (a, b) => Math.hypot(B[a] - B[b], B[a + 1] - B[b + 1], B[a + 2] - B[b + 2]);
     const is = (b, c) => soup.B[b + 16] === c[0] && soup.B[b + 17] === c[1] && soup.B[b + 18] === c[2];
     const knee = o => Math.acos((0.45 ** 2 + 0.43 ** 2 - far(o, o + 6) ** 2) / (2 * 0.45 * 0.43));
@@ -1520,7 +1520,7 @@ test('cheap and clean: no per-frame pixel reads, blurs, clocks, timers or storag
         assert.ok(!/\bfetch\(|XMLHttpRequest|new Image\(|importScripts/.test(source), `${name}: loads something`);
     }
     // The logic and the models never touch the page; only the logic's own seeded numbers decide the mountain.
-    for (const name of ['ski-logic.js', 'ski-models.js']) {
+    for (const name of FILES.slice(0, 4)) {
         assert.ok(!/\bdocument\b|\bwindow\b|requestAnimationFrame/.test(sources[name]), `${name}: touches the page`);
         assert.ok(!/Math\.random/.test(sources[name]), `${name}: rolls its own dice`);
     }

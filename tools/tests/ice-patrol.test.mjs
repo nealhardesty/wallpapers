@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import vm from 'node:vm';
 
 const DIR = resolve(import.meta.dirname, '../../web/wallpapers/ice-patrol');
-const FILES = ['ice-logic.js', 'ice-gl.js', 'ice-cockpit.js', 'ice-patrol.js'];
+const FILES = ['../shared/snowfield.js', 'ice-logic.js', '../shared/gl-renderer.js', 'ice-gl.js', 'ice-cockpit.js', 'ice-patrol.js'];
 const sources = Object.fromEntries(FILES.map(name => [name, readFileSync(join(DIR, name), 'utf8')]));
 const context = vm.createContext({});
 vm.runInContext(readFileSync(resolve(DIR, '../../core/wp.js'), 'utf8'), context);
@@ -20,7 +20,7 @@ for (const name of FILES) vm.runInContext(sources[name], context);
 vm.runInContext(readFileSync(resolve(DIR, '../catalog.js'), 'utf8'), context);
 // The logic is pure, so the tests that fly for minutes run it as a plain
 // function: a vm context makes its inner loops ten times slower.
-const L = new Function(`${sources['ice-logic.js']}; return IceLogic;`)();
+const L = new Function(`${sources['../shared/snowfield.js']}; ${sources['ice-logic.js']}; return IceLogic;`)();
 const plain = value => JSON.parse(JSON.stringify(value));
 
 const seeded = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;

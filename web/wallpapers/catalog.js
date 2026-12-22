@@ -464,7 +464,7 @@
               { keys: ['v'], label: 'Next frame', run: tv => tv.cycleFrame() },
           ] },
         { id: 'ice-patrol', name: 'Ice Patrol', icon: '🛩️', accent: '#8fd8ff', background: '#0a1420',
-          scripts: ['ice-patrol/ice-logic.js', 'ice-patrol/ice-gl.js', 'ice-patrol/ice-cockpit.js', 'ice-patrol/ice-patrol.js'],
+          scripts: ['shared/snowfield.js', 'ice-patrol/ice-logic.js', 'shared/gl-renderer.js', 'ice-patrol/ice-gl.js', 'ice-patrol/ice-cockpit.js', 'ice-patrol/ice-patrol.js'],
           make: host => new IcePatrolAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['shadows', 'medium'], ['sparkle', 'medium']],
           keys: [
@@ -500,7 +500,7 @@
               { keys: ['s'], label: 'Hold up the standings, the leading bats, the leading arms', run: baseball => baseball.sheet() },
           ] },
         { id: 'wayfarer', name: 'Wayfarer', icon: '🥾', accent: '#f0b860', background: '#1a2233',
-          scripts: ['wayfarer/way-logic.js', 'wayfarer/way-models.js', 'wayfarer/way-detail.js', 'wayfarer/way-actors.js', 'wayfarer/way-people.js', 'wayfarer/way-companions.js', 'wayfarer/way-gl.js', 'wayfarer/wayfarer.js'],
+          scripts: ['wayfarer/way-logic.js', 'shared/mesh-soup.js', 'wayfarer/way-models.js', 'wayfarer/way-detail.js', 'wayfarer/way-actors.js', 'wayfarer/way-people.js', 'wayfarer/way-companions.js', 'shared/gl-renderer.js', 'wayfarer/way-gl.js', 'wayfarer/wayfarer.js'],
           make: host => new WayfarerAnimationManager(host), cost: 'high', interactive: true,
           effects: [['shadows', 'medium'], ['mirror', 'medium']],
           keys: [
@@ -511,7 +511,7 @@
               { keys: ['g'], label: 'The druid changes shape, or the rogue slips into the shadows (and back)', run: walk => walk.craftNow() },
           ] },
         { id: 'ski-run', name: 'Fresh Tracks', icon: '⛷️', accent: '#9fd6ff', background: '#b9cbe0',
-          scripts: ['ski-run/ski-logic.js', 'ski-run/ski-models.js', 'ski-run/ski-gl.js', 'ski-run/ski-run.js'],
+          scripts: ['shared/snowfield.js', 'ski-run/ski-logic.js', 'shared/mesh-soup.js', 'ski-run/ski-models.js', 'shared/gl-renderer.js', 'ski-run/ski-gl.js', 'ski-run/ski-run.js'],
           make: host => new SkiRunAnimationManager(host), cost: 'high', interactive: true,
           effects: [['shadows', 'medium'], ['sparkle', 'medium']],
           keys: [

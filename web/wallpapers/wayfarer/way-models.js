@@ -9,18 +9,9 @@
 // snow). WaySoup is a growing list of them; a model is a soup in its own
 // metres, stamped into a square's soup with a turn, a size and its colours.
 
-class WaySoup {
+class WaySoup extends MeshSoup {
     constructor(cap = 384) {
-        this.cap = cap;
-        this.n = 0;
-        this.buf = new ArrayBuffer(cap * 24);
-        this.F = new Float32Array(this.buf);
-        this.B = new Uint8Array(this.buf);
-        this.slots = new Uint8Array(cap);
-        this.col = [255, 255, 255];
-        this.slot = 0;
-        this.e = [0, 0, 0, 0];
-        this.m = null;
+        super(cap);
         this.dye = null;
         this.shine = 0;
         this.coursed = false;
@@ -34,22 +25,6 @@ class WaySoup {
     // Stripes, patches, socks and bibs are all this. null switches it off.
     mark(dye) { this.dye = dye; return this; }
 
-    // Shapes added from here on go through this 3×4 matrix (null: none).
-    at(m) { this.m = m; return this; }
-
-    need(k) {
-        if (this.n + k <= this.cap) return;
-        while (this.n + k > this.cap) this.cap *= 2;
-        const B = this.B, S = this.slots;
-        this.buf = new ArrayBuffer(this.cap * 24);
-        this.F = new Float32Array(this.buf);
-        this.B = new Uint8Array(this.buf);
-        this.B.set(B.subarray(0, this.n * 24));
-        this.slots = new Uint8Array(this.cap);
-        this.slots.set(S.subarray(0, this.n));
-    }
-
-    clear() { this.n = 0; return this; }
     // What the next shapes are painted with: a colour, which of the stamp's tints recolours it, and the shader's extras.
     paint(col, slot = 0) { this.col = col; this.slot = slot; this.shine = col.shine || 0; return this; }
     fx(sway = 0, glow = 0, flutter = 0) { this.e = [sway, glow, flutter, 0]; return this; }
@@ -71,24 +46,6 @@ class WaySoup {
         this.slots[this.n++] = this.slot;
     }
 
-    // Flat faces. Points are [x, y, z]; counter-clockwise seen from outside, or give the normal.
-    tri(a, b, c, n = null, ao = [1, 1, 1]) {
-        if (!n) {
-            const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-            n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-            const l = (Math.hypot(n[0], n[1], n[2]) || 1) * (n[1] < -0.01 ? -1 : 1);     // whichever way it was wound, it faces up
-            n = [n[0] / l, n[1] / l, n[2] / l];
-        }
-        this.v(a[0], a[1], a[2], n[0], n[1], n[2], ao[0]);
-        this.v(b[0], b[1], b[2], n[0], n[1], n[2], ao[1]);
-        this.v(c[0], c[1], c[2], n[0], n[1], n[2], ao[2]);
-        return this;
-    }
-    quad(a, b, c, d, n = null, ao = [1, 1, 1, 1]) {
-        this.tri(a, b, c, n, [ao[0], ao[1], ao[2]]);
-        this.tri(a, c, d, n, [ao[0], ao[2], ao[3]]);
-        return this;
-    }
     // A box about (cx, cy, cz) with half-sizes; `foot` darkens its lower edge.
     box(cx, cy, cz, hx, hy, hz, foot = 0.8, top = null) {
         const x0 = cx - hx, x1 = cx + hx, y0 = cy - hy, y1 = cy + hy, z0 = cz - hz, z1 = cz + hz, f = [foot, foot, 1, 1];

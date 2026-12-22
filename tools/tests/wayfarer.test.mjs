@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import vm from 'node:vm';
 
 const DIR = resolve(import.meta.dirname, '../../web/wallpapers/wayfarer');
-const FILES = ['way-logic.js', 'way-models.js', 'way-detail.js', 'way-actors.js', 'way-people.js', 'way-companions.js', 'way-gl.js', 'wayfarer.js'];
+const FILES = ['way-logic.js', '../shared/mesh-soup.js', 'way-models.js', 'way-detail.js', 'way-actors.js', 'way-people.js', 'way-companions.js', '../shared/gl-renderer.js', 'way-gl.js', 'wayfarer.js'];
 const sources = Object.fromEntries(FILES.map(name => [name, readFileSync(join(DIR, name), 'utf8')]));
 const context = vm.createContext({});
 vm.runInContext(readFileSync(resolve(DIR, '../../core/wp.js'), 'utf8'), context);
@@ -20,7 +20,7 @@ for (const name of FILES) vm.runInContext(sources[name], context);
 vm.runInContext(readFileSync(resolve(DIR, '../catalog.js'), 'utf8'), context);
 // The logic and the models are pure, so the tests that walk for hours run
 // them as a plain function: a vm context makes inner loops ten times slower.
-const { L, M, A, D, P, K, Soup, Stack } = new Function(`${FILES.slice(0, 6).map(name => sources[name]).join('\n')}\nreturn { L: WayLogic, M: WayModels, A: WayActors, D: WayDetail, P: WayPeople, K: WayCompanions, Soup: WaySoup, Stack: WayStack };`)();
+const { L, M, A, D, P, K, Soup, Stack } = new Function(`${FILES.slice(0, 7).map(name => sources[name]).join('\n')}\nreturn { L: WayLogic, M: WayModels, A: WayActors, D: WayDetail, P: WayPeople, K: WayCompanions, Soup: WaySoup, Stack: MatrixStack };`)();
 const plain = value => JSON.parse(JSON.stringify(value));
 const seeded = seed => () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
 const world = L.world(7);
@@ -413,7 +413,7 @@ test('settings: the panel offers what the code knows, and the keys are declared'
     const entry = context.WP.entry('wayfarer');
     assert.deepEqual(plain(entry.keys.flatMap(k => k.keys)), ['v', 't', 'x', 'n', 'g']);
     assert.deepEqual(plain(entry.effects.map(([name]) => name)), ['shadows', 'mirror']);
-    assert.deepEqual(plain(entry.scripts), FILES.map(name => `wayfarer/${name}`));
+    assert.deepEqual(plain(entry.scripts), FILES.map(name => join('wayfarer', name)));
 });
 
 test('cheap and clean: no per-frame pixel reads, blurs, clocks, timers or storage of its own; shaders a WebGL 1 GPU will take', () => {
@@ -425,7 +425,7 @@ test('cheap and clean: no per-frame pixel reads, blurs, clocks, timers or storag
         assert.ok(!/https?:\/\//.test(source), `${name}: a URL`);
         assert.ok(!/new Image\(|fetch\(|XMLHttpRequest|import\(/.test(source), `${name}: loads something`);
     }
-    for (const name of ['way-logic.js', 'way-models.js', 'way-detail.js', 'way-people.js', 'way-companions.js']) assert.ok(!/Math\.random|document\.|window\.|performance\./.test(sources[name]), `${name} is not pure`);
+    for (const name of ['way-logic.js', '../shared/mesh-soup.js', 'way-models.js', 'way-detail.js', 'way-people.js', 'way-companions.js']) assert.ok(!/Math\.random|document\.|window\.|performance\./.test(sources[name]), `${name} is not pure`);
     const shaders = plain(vm.runInContext(`[WAY_SHADERS.solidVS, WAY_SHADERS.groundFS(true), WAY_SHADERS.groundFS(false), WAY_SHADERS.propFS(true), WAY_SHADERS.waterFS(true), WAY_SHADERS.waterFS(false), WAY_SHADERS.skyVS, WAY_SHADERS.skyFS, WAY_SHADERS.spriteVS, WAY_SHADERS.spriteFS, WAY_SHADERS.fallVS, WAY_SHADERS.fallFS, WAY_SHADERS.depthVS, WAY_SHADERS.depthFS]`, context));
     for (const source of shaders) {
         const code = source.replace(/\/\/.*$/gm, '');
