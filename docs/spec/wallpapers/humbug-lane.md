@@ -1,6 +1,7 @@
 ### 10.45 Humbug Lane (`humbug-lane`, owner request, 2026-11-30; **built 2026-11-30**)
 
-The owner: "the 'neverending' dicken's (london old school, but timeless)
+A side-on stroll down a Victorian street at Christmas that never ends. The
+owner: "the 'neverending' dicken's (london old school, but timeless)
 street. Kind of like the endless scrolling of the roku app on its
 screensaver… a constant passing by of the houses, shops, factories, etc of
 a victorian era (but timeless) Christmas time street. Lots of christmas
@@ -9,13 +10,11 @@ the painting style of Christmas Village, the library and Torchlight ("very
 soft, very lit. Blurred, but very trackable"); "Lego style" ("a giant lego
 set panning by"); and, "a stretch", a well-cartooned studio style.
 
-Twelve questions went to the owner first. The answers:
+The owner's decisions:
 
 - **One street, four skins.** A single generator says what stands where;
-  a style only draws it. Offered two directions for the cartoon look
-  (hand-painted backgrounds, or a bold picture-book), the owner took both,
-  so there are four: *painted*, *toy bricks*, *storybook*, *picture-book*.
-  All four in one go.
+  a style only draws it: *painted*, *toy bricks*, *storybook* (hand-painted
+  backgrounds) and *picture-book* (bold lines).
 - **A flat side-on tracking shot, in layers**: "a front set and back set of
   buildings on another street, with decorated hills behind that, and
   perhaps even mountains in the distance (yes I know, not in london, but
@@ -30,7 +29,7 @@ Twelve questions went to the owner first. The answers:
 - **Close, mid and wide** as a setting, "with emphasis on mid shot".
 - **Scenery moves left**; Android's home screens shift the layers; a drag
   pushes the street.
-- The name, from four: **Humbug Lane**, a wink at the source with no
+- The name: **Humbug Lane**, a wink at the source with no
   title and no character's name in it.
 
 **A public repository** (`AGENTS.md`): the brick look uses no brand's name,
@@ -59,11 +58,10 @@ from the pavement.
   a banner, a star, firs in tubs, parcels on the step, all by *Trimmings*),
   where a cat could sit (`perches`: sills, steps, eaves, barrels) and
   what light it throws on the snow (`lights`).
-  - **Fourteen shops**, each with its own goods in the window and two or
-    three names: baker, toys, books, sweets, poulterer (the prize bird
+  - **Shops**, 31 sorts, each with its own goods in the window and two or
+    three names, never the same twice running: baker, toys, books, sweets, poulterer (the prize bird
     hangs in it), chandler, clocks, hatter, grocer, apothecary (coloured
-    bottles that glow), music, post office, tea rooms, pies. Never the
-    same shop twice running.
+    bottles that glow), music, post office, tea rooms, pies, and those of §10.45.8.
   - **Taverns**: bow windows of small panes, a painted sign on a bracket,
     barrels at the door, nine names.
   - **Works**: tall, arched windows, a chimney stack, and what is made
@@ -74,10 +72,10 @@ from the pavement.
   stalls, railings, carollers); the **church** (a tower with a clock
   that keeps the real time, a belfry, a spire, three stained windows);
   the **park** (a frozen pond with skaters, firs, a bench, a snowman);
-  the **tree seller's lot**.
+  the **tree seller's lot**; and the places of §10.45.8.
 - **The back street** is the same generator with `far`: houses and a
-  shop now and then, no squares or alleys, a church's spire over the
-  roofs.
+  shop now and then, no squares or alleys, and over the roofs a church's
+  spire, a gasholder, a fair's wheel or a viaduct.
 - **Hills** by stretches of 40 hill-metres (`hillTile`): cottages with
   their eaves strung, firs, a great lit tree, a chapel, a windmill with
   bulbs on its sails, a bonfire, a lane of lanterns. **Mountains**: two
@@ -140,7 +138,7 @@ arched, round, dormer, stained, a shop's, a tavern's), doors (panelled,
 arched with a fanlight, glazed, a works' double doors), snow lying in
 lumps on every level edge, icicles, wreaths, garlands, strings of bulbs,
 firs, presents, lanterns, lamps, barrels, bins, a snowman, a market
-stall, and 32 things for a shop's window.
+stall, and 63 things for a shop's window.
 
 - **A lit window is a piece of a second sprite.** A lot is drawn twice:
   *dark* (every window unlit) and *lit*, through a clip of the windows
@@ -217,23 +215,24 @@ boil a little (the pen is reseeded five times a second).
 
 #### 10.45.6 Tests
 
-- **Unit** (`tools/tests/humbug-lane.test.mjs`, 11): the frame on eight screens
-  and three framings; the street the same for the same seed, without a
-  gap for 4 km, with every kind of building and place, never a place or
-  a shop twice running; every setting that says what is built; every
-  window, door and seat on its own building, the counting house's one
-  candle; **every kind of lot drawn in every mode by a pen that only
-  measures, inside its own sprite**; the ground, a lamp, the front and
-  all 32 goods; skylines without a step; lamps the same however they are
-  asked for; no paint, bulb or parcel that is pink (the owner, §10.41),
-  in the tables or anywhere in the five scripts.
-- **Stage** (`tools/smoke/checks/humbug-lane.mjs`, 7): a street and its company on the first
-  frames, the brush finishing, a metre a second with each layer at its
-  own pace, and a street still there a kilometre on with what is behind
-  forgotten; the four looks from the same lots, each its own picture;
-  every tap (with the real mouse); a drag and its easing, Android's
-  swipe and inset; a phone, close, wide by night, Low against High and a
-  bare street with nobody on it; settings live; a resize.
+- **Unit** (`tools/tests/humbug-lane.test.mjs`, 12): the frame on eight
+  screens and three framings; the street the same for the same seed, without
+  a gap for 4 km, with every kind of building and place; every setting that
+  says what is built; every window, door and seat on its own building, the
+  counting house's one candle; **every kind of lot drawn in every mode by a
+  pen that only measures, inside its own sprite**; the ground, a lamp, the
+  front and every shop's goods; skylines without a step; lamps the same
+  however they are asked for; the halls, places and bookshops of §10.45.8; no
+  paint, bulb or parcel that is pink (the owner, §10.41), in the tables or
+  the colours the scripts mix for themselves.
+- **Stage** (`tools/smoke/checks/humbug-lane.mjs`, 8): a street and its
+  company on the first frames, the brush finishing, a metre a second with
+  each layer at its own pace, and a street still there a kilometre on with
+  what is behind forgotten; the four looks from the same lots, each its own
+  picture; every tap (with the real mouse); every hall, place and sort of
+  shop brought into view, drawn, peopled and tapped; a drag and its easing,
+  Android's swipe and inset; a phone, close, wide by night, Low against High
+  and a bare street with nobody on it; settings live; a resize.
 
 #### 10.45.7 What it is not, and what was not built
 
@@ -266,35 +265,22 @@ Hard-won, 2026-11-30:
 - **Few inks need the right inks.** With no greys among them, the
   picture-book's stone took the nearest green; with greys, far snow by
   night took grey. Snow goes only to the blues.
-- **`node tools/bench.mjs <id>` rewrites `costs.js` from what it has measured**, so
-  entries kept by hand went with it; the file was put back and one line
-  added.
-
-A review of the first build (a second reader, 2026-11-30) found, and
-these are fixed and smoke-checked:
-
-- **A new framing or tier drew nothing again.** Both cleared `view` to ask
-  for a new layout, which `resize` took for the first frame; the old
-  sprites were laid out at the new scale until they had passed.
-- **Drawing it again made everybody twice.** New sprites are new items,
-  and each was peopled afresh while its old residents lived on: four
-  presses of `L` took eight cats to 44. A repaint now hands each lot's
-  windows and its "peopled" on to the item that replaces it, and
-  carollers belong to the lot or the lamp they stand by.
+- **A new framing or tier must redraw.** Clearing `view` to ask for a new
+  layout looked to `resize` like the first frame, and the old sprites were
+  laid out at the new scale until they had passed.
+- **Drawing it again must not people it again.** New sprites are new items: a
+  repaint hands each lot's windows and its "peopled" on to the item that
+  replaces it, and carollers belong to the lot or the lamp they stand by.
+  (Four presses of `L` had taken eight cats to 44.)
 - **A stretch left of the start has a negative number**, and the twinkle
-  picked a bulb by it: an error on the first frames for one seed in
-  eight.
+  picks a bulb by it.
 - **Settings arrive together** (Reset sends them all): the first one that
-  matched returned, and the rest were dropped.
-- What is swept is no longer brushed, and a new sky gives up the one
-  being brushed; a cab comes in from wholly outside the picture
-  whichever way it faces; the bell swings by the clock, not the frame;
-  lots are kept 14 m behind the edge, past a home-screen pan's reach;
-  *Moon* and *Stars* repaint only the sky; *Cat Size* reaches the cats
-  already out; a tier's change keeps the snow that is falling.
+  matches must not return before the rest.
+- Lots are kept 14 m behind the edge, past a home-screen pan's reach; a cab
+  comes in from wholly outside the picture whichever way it faces; the bell
+  swings by the clock, not the frame.
 
-Proposed and not built: a river and its bridge; a railway viaduct behind
-the roofs with a train on it; a theatre; a chimney sweep; the day, or the
+Not built: a chimney sweep; the day, or the
 real clock, or decorations that grow through December (the owner chose a
 fixed dusk); a place in December's Seasonal rotation (§4.2: not asked
 for); sound.
@@ -302,3 +288,79 @@ for); sound.
 **Not verified** on a real phone or GPU, or in a real browser at speed;
 the thumbnail and the screenshots are headless Chrome's. Each look was
 judged by eye from those, at 1600 × 900 and at a phone's size.
+
+#### 10.45.8 Twenty more places, and bookshops (`humbug-places.js`, owner request, 2026-12-01)
+
+The owner: "build all 20… Also bookstores, lots of different bookstores (and
+maybe a library)." Every name is invented; nothing out of the book.
+
+- **Shops** (`kind: 'shop'`, new `SHOPS` types, each with its own goods in
+  the window and a sign of its sort on a bracket, `HumbugArt.EXTRA`): a
+  **toy theatre** (puppets bob on a little stage; a tap drops the curtain
+  and it rises on another scene), a **glassblower** (the furnace breathes;
+  a tap blows another bauble, up to seven), a **cheesemonger** (a ginger cat
+  loafs on the wheels; a tap and she sits up crossly), a **printer and
+  binder** (the press works; a tap sends a broadsheet fluttering into the
+  street), **umbrellas** (a tap and every one in the window snaps open), a
+  **pawnbroker** (three brass balls; a lamp that gutters, and flares at a
+  tap), a **fishmonger** (a tap and a herring leaps), **lamps and lanterns**
+  (a tap and they go dark, then come back one at a time), **songbirds**
+  (they hop; a tap lets one out for a lap of the street).
+- **Bookshops, of every sort** (`BOOKS`): the old general one and eight
+  more: **rare books** (folios, an hourglass, a green reading lamp),
+  **children's books** (picture books, a rocking horse, a kite), **maps and
+  charts** (a globe on the bracket), **second-hand** (a trestle of penny
+  books on the pavement), **ghost stories** (a raven on the sign, a candle
+  that flickers, a crystal ball), **poetry**, a **stationer** (inkpots,
+  quills, sealing wax) and **the sleeping cat** (books and tea; a cat on
+  the stack, its tail going). A tap on any bookshop's window lets a book
+  out: it flaps round a loop like a bird and goes home. A **Bookshops**
+  setting (0 to 2) says what share of the shops sell books: about a quarter
+  at 1, half at 2, none at 0.
+- **Halls and stations** in the terrace, a house's place but grander (a
+  **Halls and Stations** setting, 0 to 2; never two of a kind running):
+  - the **music hall**: its name in lights, a canopy of bulbs that chase
+    (faster after a tap), playbills, a queue in top hats and bonnets; a tap
+    on the doors or the name opens them on the light and the queue cheers;
+  - the **railway station**: a booking hall under a fan of glass with
+    travellers in it, a clock that keeps the real time (the church's
+    hands), a glazed train shed behind whose steam is the chimney smoke's;
+    a tap on the hall and it whistles;
+  - the **fire station**: two red doors, a bell in a turret, a dalmatian at
+    the door; a tap opens the doors on the pump and the horses, and rings
+    the bell;
+  - the **ice works**: frost on the brick, a block swaying on the hoist; a
+    tap sends it down the chute to the cart;
+  - the **children's home**: every window lit, paper chains, cut-out
+    snowflakes and faces at the glass, children at the railings who cannot
+    keep still; a tap and they jump and wave;
+  - the **public library**: steps, six columns, a pediment with its motto,
+    a copper dome with a lantern and a star; tall windows of shelves, a
+    green lamp and a ladder in each, readers turning pages; **two stone
+    lions in red scarves and wreaths**, who yawn when tapped. A tap on a
+    window lets a book out.
+  - a **kiosk** the width of a door between terraces: chestnuts, muffins,
+    potatoes, the seller warm in the hatch, a brazier smoking.
+- **Places**, as rare as the square (`PLACES.front`): the **frozen canal**
+  (the street crosses it on a humped bridge and we look down the cut:
+  warehouses going away, narrowboats frozen in with their stovepipes
+  going, a lit bridge at the vanishing point, skaters), the **covered
+  market** (iron and glass, stalls of geese, holly, oranges, toys, sweets,
+  lanterns and puddings, shoppers), the **almshouses** (little homes round
+  a courtyard, a pump, the tree they share, old folk at their doors with
+  lanterns), the **observatory** (a round tower, a lit clock, a copper dome
+  whose telescope a tap turns, and a shooting star) and the **abbey's
+  ruined arch** (open to the sky, tracery with candles in it, ivy, a
+  churchyard, carollers in its shelter; a tap and they sing out).
+- **Behind the roofs** (`PLACES.far`): a **gasholder** hung with rings of
+  bulbs, a winter fair's **wheel** of lit gondolas, and a **viaduct** with
+  a train of lit carriages, its engine smoking.
+- **How it is said** (`humbug-places.js`): each place's art is registered
+  with `HumbugArt.LOTS` and drawn by any pen, once, into the lot's sprite;
+  `LIVE` and `LIVE_SHOP` draw what moves over it each frame; `POP` gives it
+  its company; `tap` answers first (before the windows, which keep their
+  own taps: a window that can go on or off still does); `FX` are effects
+  that fly their own way (a book, a bird, a broadsheet, a shooting star).
+- **Cost**: within the noise of the street without them (bench 2026-12-01:
+  8.0, 20.6, 34.7% busy on Low, Medium, High at 4× throttle); what moves in a
+  place is a few shapes, and only for the lots in sight.
