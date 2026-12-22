@@ -26,7 +26,7 @@ the windows' pools, layout, decorations, the aurora, smoke), `cabin-art.js`
 `aurora-cabin.js` (the manager). It loads Lone Tree's `lone-logic.js`,
 `lone-art.js` and `lone-animals.js` and uses their brush, plates,
 `paintFir`, `farFir`, `moonDisc`, glows and animal rigs; Lone Tree exports
-those (`makeLayer`, `both`, `firShapes`, `paintFir`, `farFir`, `moonDisc`),
+those (`makeLayer`, `both`, `paintFir`, `farFir`, `moonDisc`),
 and its animals take two optional fields (`a.like`, a rig to borrow, and
 `a.K`, its proportions, with `K.scale` in the bear's pose) that Lone Tree
 never sets.

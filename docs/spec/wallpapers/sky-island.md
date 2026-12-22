@@ -21,7 +21,7 @@ owner's decisions:
 - Seasonal has it as year-round filler.
 
 - **Pixels:** the canvas is the picture at its own resolution
-  (`pixelSize` × round(min(width, height)/480 − 0.1): 2 on a laptop or a
+  (a pixel is round(min(width, height)/480 × `pixelSize` − 0.1): 2 on a laptop or a
   1080p monitor, 3 at 1440p, 4 at 4K, 1 on a phone) and CSS scales it up
   pixelated. Small sprites are rows of characters mapped to colours
   (`SkyIslandArt.rows`), facing left, flipped to face right: people 7×12
