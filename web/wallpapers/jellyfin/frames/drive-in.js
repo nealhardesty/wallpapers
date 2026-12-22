@@ -31,7 +31,7 @@
     const LETTERS = size => `700 ${size.toFixed(1)}px Impact, Haettenschweiler, "Arial Narrow", "Helvetica Neue", sans-serif`;
 
     // A tiny seeded random, so the lot is the same on every repaint.
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded } = JellyfinFrames;
     const hash = text => { let h = 2166136261; for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 2147483646) + 1; };
     const ease = q => 1 - (1 - q) ** 2;
 

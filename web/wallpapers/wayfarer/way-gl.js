@@ -10,13 +10,6 @@
 // are.
 
 const WAY_GLSL = {
-    head: `
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-`,
     // The sky without its lamps (also what distance fades into), the light, and the painter's finish.
     common: `
 uniform vec3 uZenith, uHorizon, uGlow, uSunDir, uLightDir, uLight, uFill, uBounce;
@@ -136,7 +129,7 @@ void main() {
 }`,
 
     groundFS: shadows => `
-${WAY_GLSL.head}
+${GL_HEAD}
 varying vec3 vRel, vNormal, vAt;
 varying vec4 vColour, vExtra;
 uniform vec4 uHole;        // the near squares, from the camera: min x, min z, max x, max z
@@ -179,7 +172,7 @@ void main() {
 }`,
 
     propFS: shadows => `
-${WAY_GLSL.head}
+${GL_HEAD}
 varying vec3 vRel, vNormal, vAt;
 varying vec4 vColour, vExtra;
 varying float vGloss;
@@ -269,7 +262,7 @@ void main() {
     vDepth = gl_Position.z * 0.5 + 0.5;
 }`,
     depthFS: `
-${WAY_GLSL.head}
+${GL_HEAD}
 varying float vDepth;
 void main() {
     vec3 e = fract(vDepth * vec3(1.0, 255.0, 65025.0));
@@ -277,7 +270,7 @@ void main() {
 }`,
 
     waterFS: mirror => `
-${WAY_GLSL.head}
+${GL_HEAD}
 varying vec3 vRel, vNormal, vAt;
 varying vec4 vColour, vExtra;
 uniform vec4 uHole;
@@ -329,7 +322,7 @@ void main() {
 }`,
 
     skyFS: `
-${WAY_GLSL.head}
+${GL_HEAD}
 varying vec3 vDir;
 uniform vec3 uSunCol, uMoon[2], uMoonCol[2];
 uniform vec2 uMoonSize;
@@ -397,7 +390,7 @@ void main() {
     gl_Position = uVP * vec4(p, 1.0);
 }`,
     spriteFS: `
-${WAY_GLSL.head}
+${GL_HEAD}
 varying vec2 vCorner;
 varying vec4 vColour;
 void main() {
@@ -430,7 +423,7 @@ void main() {
     vShade = vec3(aCorner.y, aCorner.x * 2.0 - 1.0, smoothstep(0.3, 1.5, c0.w) * min(1.0, (2.0 * width + 2.0) / (len + 2.0 * width)));
 }`,
     fallFS: `
-${WAY_GLSL.head}
+${GL_HEAD}
 varying vec3 vShade;
 uniform vec4 uTint;
 void main() {
@@ -439,14 +432,14 @@ void main() {
 }`,
 };
 
-class WayRenderer {
+// The same slots in every program, so a square's buffers are described once.
+const WAY_SLOTS = [['aPos', 0], ['aSeed', 0], ['aNormal', 1], ['aShape', 1], ['aCorner', 1], ['aColour', 2], ['aExtra', 3]];
+
+class WayRenderer extends GlRenderer {
     constructor(canvas) {
-        this.canvas = canvas;
-        this.gl = null;
-        this.lost = false;
+        super(canvas, 'wayfarer', 0.3, 5000, WAY_SLOTS);
         this.quality = { shadows: 0, mirror: true, drops: 3000 };
         this.box = [36, 26, 36];
-        this.matVP = new Float32Array(16);
         this.matShadow = new Float32Array(16);
         this.lampAt = new Float32Array(16);
         this.lampCol = new Float32Array(16);
@@ -456,12 +449,8 @@ class WayRenderer {
 
     // False when there is no WebGL to be had.
     init() {
-        const options = { antialias: true, alpha: false, depth: true, stencil: false, preserveDrawingBuffer: true, powerPreference: 'low-power' };
-        const gl = this.gl = this.canvas.getContext('webgl2', options) || this.canvas.getContext('webgl', options);
+        const gl = this.open(true);
         if (!gl) return false;
-        const info = gl.getExtension('WEBGL_debug_renderer_info');
-        // Drawn on the CPU (a VM, a remote desktop, headless Chrome): every pixel is dear.
-        this.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '');
         this.sky = this.program('sky', WAY_SHADERS.skyVS, WAY_SHADERS.skyFS);
         this.sprite = this.program('sprite', WAY_SHADERS.spriteVS, WAY_SHADERS.spriteFS);
         this.fall = this.program('fall', WAY_SHADERS.fallVS, WAY_SHADERS.fallFS);
@@ -474,34 +463,6 @@ class WayRenderer {
         this.ground = this.props = this.water = this.drops = this.shadowTarget = null;
         this.applyQuality(this.quality, true);
         return true;
-    }
-
-    program(name, vs, fs) {
-        const gl = this.gl, program = gl.createProgram();
-        for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-            const shader = gl.createShader(type);
-            gl.shaderSource(shader, source);
-            gl.compileShader(shader);
-            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`wayfarer ${name} shader: ${gl.getShaderInfoLog(shader)}`);
-            gl.attachShader(program, shader);
-        }
-        // The same slots in every program, so a square's buffers are described once.
-        for (const [key, slot] of [['aPos', 0], ['aSeed', 0], ['aNormal', 1], ['aShape', 1], ['aCorner', 1], ['aColour', 2], ['aExtra', 3]]) gl.bindAttribLocation(program, slot, key);
-        gl.linkProgram(program);
-        if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`wayfarer ${name} program: ${gl.getProgramInfoLog(program)}`);
-        const uniforms = new Map(), attributes = new Map();
-        return {
-            program,
-            u: key => { if (!uniforms.has(key)) uniforms.set(key, gl.getUniformLocation(program, key)); return uniforms.get(key); },
-            a: key => { if (!attributes.has(key)) attributes.set(key, gl.getAttribLocation(program, key)); return attributes.get(key); },
-        };
-    }
-
-    buffer(target, data, usage) {
-        const gl = this.gl, buffer = gl.createBuffer();
-        gl.bindBuffer(target, buffer);
-        gl.bufferData(target, data, usage || gl.STATIC_DRAW);
-        return buffer;
     }
 
     // The painter's washes: four tileable noises, one to a channel.
@@ -549,34 +510,8 @@ class WayRenderer {
             if (this.water) gl.deleteProgram(this.water.program);
             this.water = this.program('water', WAY_SHADERS.solidVS, WAY_SHADERS.waterFS(quality.mirror));
         }
-        if (force || (this.shadowTarget ? this.shadowTarget.size : 0) !== quality.shadows) {
-            if (this.shadowTarget) { gl.deleteFramebuffer(this.shadowTarget.frame); gl.deleteTexture(this.shadowTarget.texture); gl.deleteRenderbuffer(this.shadowTarget.depth); this.shadowTarget = null; }
-            if (quality.shadows) {
-                const size = quality.shadows, texture = gl.createTexture(), frame = gl.createFramebuffer(), depth = gl.createRenderbuffer();
-                gl.bindTexture(gl.TEXTURE_2D, texture);
-                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-                for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-                gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-                gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, size, size);
-                gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-                gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-                gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-                const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-                if (ok) this.shadowTarget = { size, texture, frame, depth };
-            }
-        }
-        if (force || !this.drops || this.drops.count !== quality.drops) {
-            if (this.drops) { gl.deleteBuffer(this.drops.vertices); gl.deleteBuffer(this.drops.indices); }
-            const count = Math.min(quality.drops, 16000), vertices = new Float32Array(count * 4 * 6), indices = new Uint16Array(count * 6);
-            const corners = [[0, -1], [0, 1], [1, 1], [1, -1]];
-            for (let i = 0; i < count; i++) {
-                const seed = [Math.random(), Math.random(), Math.random(), (i + 0.5) / count];
-                corners.forEach((corner, c) => vertices.set([...seed, ...corner], (i * 4 + c) * 6));
-                indices.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
-            }
-            this.drops = { count, vertices: this.buffer(gl.ARRAY_BUFFER, vertices), indices: this.buffer(gl.ELEMENT_ARRAY_BUFFER, indices) };
-        }
+        if (force || (this.shadowTarget ? this.shadowTarget.size : 0) !== quality.shadows) this.shadowTarget = this.shadowMap(quality.shadows, this.shadowTarget);
+        if (force || !this.drops || this.drops.count !== quality.drops) this.drops = this.flakeBox(quality.drops, this.drops);
     }
 
     // A square's triangles, handed to the GPU. Its typed arrays can then be let go.
@@ -593,20 +528,6 @@ class WayRenderer {
         if (!gl || !square.gl) return;
         for (const part of Object.values(square.gl)) if (part) gl.deleteBuffer(part.buffer);
         square.gl = null;
-    }
-
-    resize(width, height) {
-        if (this.canvas.width !== width || this.canvas.height !== height) { this.canvas.width = width; this.canvas.height = height; }
-    }
-
-    // The camera's own directions, and the matrix from the world about it to the screen.
-    // lift raises the picture's middle by that share of the screen's height (what the host's insets leave clear).
-    aim(cam, tanY, aspect, lift = 0) {
-        const sh = Math.sin(cam.heading), ch = Math.cos(cam.heading), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
-        const f = [sh * cp, sp, ch * cp], r = [ch, 0, -sh], u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
-        const near = 0.3, far = 5000, sx = 1 / (tanY * aspect), sy = 1 / tanY, a = -(far + near) / (far - near), b = -2 * far * near / (far - near);
-        this.matVP.set([sx * r[0], sy * u[0] + lift * f[0], -a * f[0], f[0], sx * r[1], sy * u[1] + lift * f[1], -a * f[1], f[1], sx * r[2], sy * u[2] + lift * f[2], -a * f[2], f[2], 0, 0, b, 0]);
-        return { f, r, u, tan: [tanY * aspect, tanY], lift };
     }
 
     // The sun's own view of the ground about `focus` (from the camera): a square box, `reach` metres across.
@@ -872,11 +793,6 @@ class WayRenderer {
             gl.drawElements(gl.TRIANGLES, this.drops.count * 6, gl.UNSIGNED_SHORT, 0);
         }
         gl.depthMask(true);
-    }
-
-    dispose() {
-        this.gl?.getExtension('WEBGL_lose_context')?.loseContext();
-        this.gl = null;
     }
 }
 

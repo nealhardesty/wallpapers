@@ -23,41 +23,9 @@
 
     const STEP = 83;                                   // the fire's 12 fps
     const CHANGE_MS = 900, PAUSE_MS = 600, PLAY_MS = 450;
-    // Hardwood's heating curve (the fireplace wallpaper's), coolest first.
-    const HEAT = [[0, 18, 4, 2], [0.16, 84, 14, 4], [0.32, 166, 40, 8], [0.5, 224, 92, 14], [0.68, 252, 152, 32], [0.85, 255, 208, 104], [1, 255, 246, 210]];
+    const { seeded, hash, clamp01, bake, heat } = JellyfinFrames;
 
-    // A tiny seeded random, so the room is the same on every repaint.
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    // A stable hash in 0..1: the same 83 ms slice always flickers the same
-    // way, however often the overlay is redrawn within it.
-    const hash = (a, b) => {
-        let x = Math.imul(a ^ 0x2c1b3c6d, 0x297a2d39) ^ Math.imul(b + 0x632be5ab, 0x85ebca6b);
-        x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12;
-        return (x >>> 0) / 4294967296;
-    };
     const ease = q => (q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2);
-    const clamp01 = q => Math.max(0, Math.min(1, q));
-
-    function heat(t) {
-        for (let i = 1; i < HEAT.length; i++) {
-            if (t <= HEAT[i][0] || i === HEAT.length - 1) {
-                const lo = HEAT[i - 1], hi = HEAT[i], k = clamp01((t - lo[0]) / (hi[0] - lo[0]));
-                return [1, 2, 3].map(j => Math.round(lo[j] + (hi[j] - lo[j]) * k));
-            }
-        }
-        return HEAT[0].slice(1);
-    }
-
-    // An offscreen canvas of w × h CSS px at the given pixel ratio.
-    function bake(w, h, dpr, draw) {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.ceil(w * dpr));
-        canvas.height = Math.max(1, Math.ceil(h * dpr));
-        const c = canvas.getContext('2d');
-        c.scale(dpr, dpr);
-        draw(c);
-        return canvas;
-    }
 
     // A soft round glow, white-hot to clear, baked once per colour.
     const glows = new Map();

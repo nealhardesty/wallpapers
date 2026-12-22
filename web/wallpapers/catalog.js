@@ -182,7 +182,7 @@
         // harvest-sky.js gives it the real sun and moon; village-logic.js has the camera, the light, the calendar and the windows' hours.
         { id: 'christmas-village', name: 'Christmas Village', icon: '☃️', accent: '#ffb86a', background: '#1a2148',
           scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js',
-              'christmas-village/village-buildings.js', 'shared/village-bake.js', 'christmas-village/village-looks.js', 'christmas-village/village-cast.js', 'christmas-village/christmas-village.js'],
+              'christmas-village/village-buildings.js', 'shared/village-bake.js', 'shared/painted-scene.js', 'christmas-village/village-looks.js', 'christmas-village/village-cast.js', 'christmas-village/christmas-village.js'],
           make: host => new ChristmasVillageAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['reflections', 'medium'], ['moving-lights', 'medium'], ['aurora', 'medium']],
           keys: [
@@ -199,7 +199,7 @@
           ] },
         // Christmas Village's method on a mountain: its plates and bake, with the real sun and moon (harvest-sky.js) and the windows' hours (village-logic.js).
         { id: 'torchlight', name: 'Torchlight Descent', icon: '🔥', accent: '#ff9a4a', background: '#1b2346',
-          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js', 'shared/painted-scene.js',
               'torchlight/torch-logic.js', 'torchlight/torch-art.js', 'torchlight/torch-cast.js', 'torchlight/torchlight.js'],
           make: host => new TorchlightAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['moving-lights', 'medium']],
@@ -215,7 +215,7 @@
         // Candles in carved ice on a frozen lake, skaters, and midnight relighting it from the shore out (SPEC §10.52):
         // Christmas Village's plates and bake, the real sun and moon (harvest-sky.js), its spruces (village-art.js).
         { id: 'ice-lanterns', name: 'Ice Lanterns on the Lake', icon: '🕯️', accent: '#ffb35c', background: '#0b1226',
-          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js', 'shared/painted-scene.js',
               'ice-lanterns/ice-logic.js', 'ice-lanterns/ice-art.js', 'ice-lanterns/ice-cast.js', 'ice-lanterns/ice-lanterns.js'],
           make: host => new IceLanternsAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['reflections', 'medium']],
@@ -468,7 +468,7 @@
               { keys: ['v'], label: 'Next frame', run: tv => tv.cycleFrame() },
           ] },
         { id: 'ice-patrol', name: 'Ice Patrol', icon: '🛩️', accent: '#8fd8ff', background: '#0a1420',
-          scripts: ['ice-patrol/ice-logic.js', 'ice-patrol/ice-gl.js', 'ice-patrol/ice-cockpit.js', 'ice-patrol/ice-patrol.js'],
+          scripts: ['shared/snowfield.js', 'ice-patrol/ice-logic.js', 'shared/gl-renderer.js', 'ice-patrol/ice-gl.js', 'ice-patrol/ice-cockpit.js', 'ice-patrol/ice-patrol.js'],
           make: host => new IcePatrolAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['shadows', 'medium'], ['sparkle', 'medium']],
           keys: [
@@ -504,7 +504,7 @@
               { keys: ['s'], label: 'Hold up the standings, the leading bats, the leading arms', run: baseball => baseball.sheet() },
           ] },
         { id: 'wayfarer', name: 'Wayfarer', icon: '🥾', accent: '#f0b860', background: '#1a2233',
-          scripts: ['wayfarer/way-logic.js', 'wayfarer/way-models.js', 'wayfarer/way-detail.js', 'wayfarer/way-actors.js', 'wayfarer/way-people.js', 'wayfarer/way-companions.js', 'wayfarer/way-gl.js', 'wayfarer/wayfarer.js'],
+          scripts: ['wayfarer/way-logic.js', 'shared/mesh-soup.js', 'wayfarer/way-models.js', 'wayfarer/way-detail.js', 'wayfarer/way-actors.js', 'wayfarer/way-people.js', 'wayfarer/way-companions.js', 'shared/gl-renderer.js', 'wayfarer/way-gl.js', 'wayfarer/wayfarer.js'],
           make: host => new WayfarerAnimationManager(host), cost: 'high', interactive: true,
           effects: [['shadows', 'medium'], ['mirror', 'medium']],
           keys: [
@@ -515,7 +515,7 @@
               { keys: ['g'], label: 'The druid changes shape, or the rogue slips into the shadows (and back)', run: walk => walk.craftNow() },
           ] },
         { id: 'ski-run', name: 'Fresh Tracks', icon: '⛷️', accent: '#9fd6ff', background: '#b9cbe0',
-          scripts: ['ski-run/ski-logic.js', 'ski-run/ski-models.js', 'ski-run/ski-gl.js', 'ski-run/ski-run.js'],
+          scripts: ['shared/snowfield.js', 'ski-run/ski-logic.js', 'shared/mesh-soup.js', 'ski-run/ski-models.js', 'shared/gl-renderer.js', 'ski-run/ski-gl.js', 'ski-run/ski-run.js'],
           make: host => new SkiRunAnimationManager(host), cost: 'high', interactive: true,
           effects: [['shadows', 'medium'], ['sparkle', 'medium']],
           keys: [
@@ -530,7 +530,7 @@
         // A great library, painted as Christmas Village is (its plates, bake and light), with the real sun's shafts
         // across the floor; harvest-sky.js for the sun and moon.
         { id: 'reading-room', name: 'The Reading Room', icon: '📚', accent: '#e8b45a', background: '#2a1c14',
-          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'shared/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'shared/village-bake.js', 'shared/painted-scene.js',
               'reading-room/reading-logic.js', 'reading-room/reading-art.js', 'reading-room/reading-cast.js', 'reading-room/reading-room.js'],
           make: host => new ReadingRoomAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['shafts', 'medium'], ['dust', 'medium']],

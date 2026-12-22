@@ -6,8 +6,8 @@ import { join, resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
 
 const ROOT = resolve(import.meta.dirname, '../..');
-const DIR = join(ROOT, 'web/wallpapers/wayfarer'), FILES = ['way-logic.js', 'way-models.js', 'way-detail.js', 'way-actors.js', 'way-people.js', 'way-companions.js'];
-export const way = new Function(`${FILES.map(f => readFileSync(join(DIR, f), 'utf8')).join('\n')}\nreturn { L: WayLogic, M: WayModels, D: WayDetail, A: WayActors, P: WayPeople, K: WayCompanions, Soup: WaySoup, Stack: WayStack };`)();
+const DIR = join(ROOT, 'web/wallpapers/wayfarer'), FILES = ['way-logic.js', '../shared/mesh-soup.js', 'way-models.js', 'way-detail.js', 'way-actors.js', 'way-people.js', 'way-companions.js'];
+export const way = new Function(`${FILES.map(f => readFileSync(join(DIR, f), 'utf8')).join('\n')}\nreturn { L: WayLogic, M: WayModels, D: WayDetail, A: WayActors, P: WayPeople, K: WayCompanions, Soup: WaySoup, Stack: MatrixStack };`)();
 
 // A cell of cw × ch pixels of `soup`, from `view` (a yaw: 0 is the subject's right side, π/2 in front of it), framing
 // box { w, h (metres), cz (the middle, along z), y0 (the foot) }, with ground below 0 and `marks` ([x, 0, z, far side?])

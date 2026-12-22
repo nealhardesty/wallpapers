@@ -99,7 +99,7 @@ class WayfarerAnimationManager {
         // Whoever is half there (the rogue unseen, the druid between two shapes) is drawn apart, see-through.
         this.ghosts = [{ soup: new WaySoup(4096), alpha: 0, shimmer: 0 }, { soup: new WaySoup(4096), alpha: 0, shimmer: 0 }];
         this.scene.ghosts = this.ghosts;
-        this.stack = new WayStack();
+        this.stack = new MatrixStack();
         this.glows = new WaySprites(900);
         this.puffs = new WaySprites(256);
         if (!this.host.params.thumb) {

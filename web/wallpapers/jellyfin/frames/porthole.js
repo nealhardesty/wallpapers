@@ -28,7 +28,7 @@
     const GREEN = '125, 255, 180';
 
     // A tiny seeded random, so the hull is the same on every repaint.
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded } = JellyfinFrames;
 
     const WORDS = {
         setup: 'NO CONTACT', demo: 'NO CONTACT', signedout: 'NO CONTACT',

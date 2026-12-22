@@ -18,67 +18,16 @@
 // the walls go into the light before the sky's, and the shafts in the air
 // over the lit picture. A frame is one blit and the cast (reading-cast.js).
 
-class ReadingRoomAnimationManager {
+class ReadingRoomAnimationManager extends PaintedScene {
     constructor(host) {
-        this.host = host;
-        this.config = WP.settings.load();
-        this.running = false;
-        this.listeners = [];
-        this.time = 0;
-        this.pointerType = 'mouse';
-        this.scene = null;
-        this.next = null;
+        super(host, 'reading-room', { motes: 'dust', shafts: 'shafts' });
         this.light = null;
-        this.lightKey = '';
-        this.sun = { alt: -20, x: 0.5 };
-        this.moon = { alt: 30, x: 0.5, age: 10, phase: 0.3, illum: 0.5, light: 0 };
-        this.dirty = null;
-        this.lastStep = 0;
         this.beamKey = '';
         this.motes = [];
         this.outside = [];
-        this.clouds = [];
-        this.stars = [];
-        this.bakes = 0;
-        this.fx = { motes: 1, shafts: 1 };
     }
 
-    // ---- Lifecycle ------------------------------------------------------------
-
-    start() {
-        if (this.running) return;
-        this.running = true;
-        const canvas = this.canvas = document.createElement('canvas');
-        canvas.id = 'reading-room-canvas';
-        Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', zIndex: '-1', pointerEvents: 'none' });
-        document.body.appendChild(canvas);
-        this.ctx = canvas.getContext('2d');
-        this.cycleBase = this.host.now().getTime();
-        this.syncEffects(true);
-        this.resize();
-        this.listen();
-        canvas.addEventListener('contextlost', e => e.preventDefault());
-        canvas.addEventListener('contextrestored', () => this.rebuild(true));
-        this.last = 0;
-        this.frameId = requestAnimationFrame(now => this.frame(now));
-    }
-
-    stop() {
-        if (!this.running) return;
-        this.running = false;
-        cancelAnimationFrame(this.frameId);
-        for (const off of this.listeners) off();
-        this.listeners = [];
-        this.canvas.remove();
-        this.canvas = this.ctx = this.scene = this.next = this.cast = null;
-    }
-
-    listen() {
-        const on = (target, type, fn) => { target.addEventListener(type, fn, { passive: true }); this.listeners.push(() => target.removeEventListener(type, fn)); };
-        on(window, 'resize', () => this.resize());
-        on(document, 'pointerdown', e => { this.pointerType = e.pointerType; });
-        this.listeners.push(this.host.gestures({ tap: (x, y) => { if (this.pointerType === 'mouse' || this.config.touch) this.tapAt(x, y); } }));
-    }
+    // ---- Settings -------------------------------------------------------------
 
     // Live changes from the panel: what is in the painting means painting it again (the old one stays up meanwhile).
     applySettings(config) {
@@ -95,59 +44,25 @@ class ReadingRoomAnimationManager {
         this.dirty = 'all';
     }
 
-    onQuality() { this.syncEffects(false); if (this.cast) this.cast.trim(); this.beamKey = ''; }
-    syncEffects(now) {
-        const on = name => this.host.quality?.effects?.includes(name) ?? true;
-        this.fxTarget = { motes: on('dust') ? 1 : 0, shafts: on('shafts') ? 1 : 0 };
-        if (now) this.fx = { ...this.fxTarget };
-    }
-    density() { return this.host.quality?.density ?? 1; }
+    onQuality() { super.onQuality(); if (this.cast) this.cast.trim(); this.beamKey = ''; }
 
     // ---- Layout and baking ------------------------------------------------------
 
-    // this.W, this.H and this.bottom are the painting on show's, and
-    // everything drawn over it (the cast, the weather, motes, taps) works in
-    // them; the window's own size is this.view. Until a new painting is up,
-    // the old one and all that moves on it are scaled to cover the window
-    // together (fit), so nothing is ever drawn where the picture is not.
-    resize() {
-        if (!this.canvas) return;
-        const dpr = this.dpr = window.devicePixelRatio || 1;
-        const W = window.innerWidth, H = window.innerHeight;
-        if (!(W >= 16 && H >= 16)) return;
-        this.canvas.width = Math.round(W * dpr); this.canvas.height = Math.round(H * dpr);
-        const bottom = this.host.insets?.bottom || 0, v = this.view;
-        if (v && v.W === W && v.H === H && v.bottom === bottom && (this.scene || this.next)) return;
-        this.view = { W, H, bottom };
-        // A window being dragged sends a resize a frame: paint once it has stopped.
-        if (this.scene) this.rebuildAt = performance.now() + 250; else this.rebuild();
-    }
-
-    rebuild(lost) {
-        if (!this.running || !this.view) return;
-        if (lost) this.scene = null;
-        const { W, H, bottom } = this.view, config = { ...this.config, date: this.host.now() }, q = this.host.quality || {}, tier = q.tier || 'high';
+    compose({ W, H, bottom }) {
+        const config = { ...this.config, date: this.host.now() };
         const cam = ReadingLogic.camera(W, H, bottom);
         const L = ReadingLogic.layout(cam, config);
         cam.bands = L.bandsD.map(D => cam.z(D));
         L.bands = cam.bands;
-        const full = W * H * this.dpr * this.dpr, cap = { low: 0.8e6, medium: 1.4e6, high: 2.5e6 }[tier] || 2.5e6, k = Math.sqrt(Math.min(full, cap) / (W * H));
-        const pw = Math.round(W * k / 2) * 2, ph = Math.round(H * k / 2) * 2;
         const [gx, gy] = cam.p(0, L.glow.y, L.glow.D);
-        const P = new VillagePlates.Plates(cam, pw, ph, Math.round(W * 7 + H * 13) + 20261124, { x: gx, y: gy });
+        const P = this.plates(cam, 20261124, { x: gx, y: gy });
         ReadingArt.compose(P, L, config);
-        const gen = VillageBake.bake(P, { seed: Math.round(W + H * 3), brush: config.brush, passes: tier === 'low' ? 4 : tier === 'medium' ? 5 : 6, ridge: tier !== 'low', weave: tier !== 'low', air: 26 });
-        const T = gen.next().value;
-        T.windows = P.windows; T.shelves = P.shelves;
-        this.next = { gen, T, P, L, cam, W, H, bottom };
-        this.day = this.host.now().toDateString();
-        this.bakes++;
-        if (!this.scene) { while (T.progress < 0.04 && !gen.next().done); this.show(); }
+        this.bake(P, L, { air: 26 });
     }
 
     show() {
-        const n = this.next;
-        this.scene = n.T; this.L = n.L; this.cam = n.cam; this.W = n.W; this.H = n.H; this.bottom = n.bottom;
+        super.show();
+        this.scene.windows = this.next.P.windows; this.scene.shelves = this.next.P.shelves;
         // The glass, as one path, for the weather outside and the sky.
         this.glass = new Path2D();
         for (const w of this.scene.windows) { const p = w.pts; this.glass.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) this.glass.lineTo(p[i][0], p[i][1]); this.glass.closePath(); }
@@ -163,16 +78,7 @@ class ReadingRoomAnimationManager {
         this.stepLight(performance.now(), true);
     }
 
-    bakeSlice(budget) {
-        const n = this.next;
-        if (!n) return;
-        const until = performance.now() + budget;
-        let done = false;
-        while (!done && performance.now() < until) done = n.gen.next().done;
-        if (n.T !== this.scene && (n.T.pass >= 3 || done)) this.show();
-        if (n.T === this.scene) this.painting = !done;
-        if (done) { this.next = null; this.painting = false; this.dirty = 'all'; this.beamKey = ''; }
-    }
+    painted() { this.beamKey = ''; }
 
     // Which table's lamps come on first at dusk: from the door at the far end toward us, as if someone walked down
     // lighting them; each with a moment of its own.
@@ -183,14 +89,6 @@ class ReadingRoomAnimationManager {
 
     buildStars() { const random = WP.seededRandom(88); this.stars = []; for (let i = 0; i < 260; i++) this.stars.push({ x: random() * this.W, y: random() * this.cam.hor, r: (0.5 + random()) * this.cam.u, a: 0.4 + random() * 0.6 }); }
     buildClouds() { const random = WP.seededRandom(51), u = this.cam.u; this.clouds = []; for (let i = 0; i < Math.round((this.config.clouds ?? 4) * 10); i++) this.clouds.push({ x: random() * (this.W + 600 * u) - 300 * u, y: random() * this.cam.hor, w: (60 + random() * 160) * u, h: (12 + random() * 20) * u, v: 0.5 + random() }); }
-
-    paintLost() {
-        try {
-            const g = this.probe ||= VillagePlates.canvas(1, 1).getContext('2d', { willReadFrequently: true }), T = this.scene;
-            g.clearRect(0, 0, 1, 1); g.drawImage(T.paint, T.pw >> 1, T.ph - 2, 1, 1, 0, 0, 1, 1);
-            return g.getImageData(0, 0, 1, 1).data[3] === 0;
-        } catch (e) { return false; }
-    }
 
     // ---- Time and light ---------------------------------------------------------
 
@@ -336,39 +234,11 @@ class ReadingRoomAnimationManager {
         }
     }
 
-    updateGroups(dt) {
-        const T = this.scene, h = T.ps / 2;
-        for (const g of T.groups) {
-            g.want = this.wantOf(g);
-            if (g.level !== g.want) g.level += (g.want - g.level) * Math.min(1, dt * 2.6);
-            if (Math.abs(g.level - g.want) < 0.01) g.level = g.want;
-            if (Math.abs(g.level - g.shown) < 0.035 && !(g.level === g.want && g.shown !== g.want)) continue;
-            g.shown = g.level;
-            if (!g.patch && !g.glow) continue;
-            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-            if (g.patch) { x0 = g.bx / h; y0 = g.by / h; x1 = x0 + g.patch.width / h; y1 = y0 + g.patch.height / h; }
-            if (g.glow) { x0 = Math.min(x0, g.gx / T.ps); y0 = Math.min(y0, g.gy / T.ps); x1 = Math.max(x1, (g.gx + g.glow.width * 2) / T.ps); y1 = Math.max(y1, (g.gy + g.glow.height * 2) / T.ps); }
-            this.smudge([x0, y0, x1 - x0, y1 - y0]);
-        }
-    }
-    smudge(r) {
-        if (this.dirty === 'all') return;
-        if (!this.dirty) { this.dirty = r.slice(); return; }
-        const d = this.dirty, x0 = Math.min(d[0], r[0]), y0 = Math.min(d[1], r[1]), x1 = Math.max(d[0] + d[2], r[0] + r[2]), y1 = Math.max(d[1] + d[3], r[1] + r[3]);
-        this.dirty = [x0, y0, x1 - x0, y1 - y0];
-    }
-
-    stepLight(now, force) {
-        const T = this.scene;
-        if (!T) return;
-        if (this.painting && now - this.lastStep > 170) this.dirty = 'all';
-        if (!this.dirty && now - this.lastStep > 6000 && this.clouds.length) this.dirty = 'all';
-        if (!this.dirty || (!force && now - this.lastStep < 70)) return;
-        const rect = this.dirty === 'all' ? null : this.dirty, xmas = this.L.tree || ReadingLogic.christmas(this.config.decorations, this.host.now());
+    driftSky(now) { if (now - this.lastStep > 6000) this.dirty = 'all'; }
+    relight(rect) {
+        const xmas = this.L.tree || ReadingLogic.christmas(this.config.decorations, this.host.now());
         const sets = { tree: xmas ? 1 : 0, string: xmas ? 1 : 0, candle: this.scene.groups.some(g => g.kind === 'chandelier' && g.level > 0.5) ? 1 : 0 };
-        T.step(this.light, (g, l) => this.drawSky(g, l), rect, { sets, palette: this.palette(), light: (P, c, t, l) => this.sunLight(P, c, t, l), after: (P, g, l) => this.shaftsOver(P, g, l) });
-        this.dirty = null; this.lastStep = now;
-        this.steps = (this.steps || 0) + 1;
+        this.scene.step(this.light, (g, l) => this.drawSky(g, l), rect, { sets, palette: this.palette(), light: (P, c, t, l) => this.sunLight(P, c, t, l), after: (P, g, l) => this.shaftsOver(P, g, l) });
     }
 
     palette() {
@@ -379,9 +249,7 @@ class ReadingRoomAnimationManager {
     // The sky through the glass, at half strength, as Christmas Village keeps every light.
     drawSky(g, l) {
         const { W } = this, cam = this.cam, u = cam.u, css = VillagePlates.css, mix = VillagePlates.mixc, bottom = cam.hor + 40 * u;
-        const gr = g.createLinearGradient(0, 0, 0, bottom);
-        [[0, l.sky0], [0.3, l.sky1], [0.55, l.sky2], [0.78, l.sky3], [1, l.sky4]].forEach(([at, c]) => gr.addColorStop(at, css(c)));
-        g.fillStyle = gr; g.fillRect(0, 0, W, this.H);
+        g.fillStyle = this.skyGradient(g, l, bottom); g.fillRect(0, 0, W, this.H);
         if (l.stars > 0.02) { for (const s of this.stars) { g.globalAlpha = s.a * l.stars; g.fillStyle = '#fff'; g.fillRect(s.x, s.y, s.r, s.r); } g.globalAlpha = 1; }
         const drift = this.time * 3 * u;
         for (const c of this.clouds) {
@@ -396,31 +264,17 @@ class ReadingRoomAnimationManager {
             const f = g.createLinearGradient(0, y1, 0, y1 - hh); f.addColorStop(0, 'rgba(240,246,255,0.55)'); f.addColorStop(1, 'rgba(240,246,255,0)');
             g.fillStyle = f; g.fillRect(x0, y1 - hh, x1 - x0, hh);
         }
-        g.globalCompositeOperation = 'multiply'; g.fillStyle = '#808080'; g.fillRect(0, 0, W, this.H); g.globalCompositeOperation = 'source-over';
+        this.halve(g, this.H);
     }
 
     // ---- Per frame ----------------------------------------------------------------
-
-    frame(now) {
-        if (!this.running) return;
-        this.frameId = requestAnimationFrame(t => this.frame(t));
-        if (!this.scene && !this.next) { this.last = 0; this.resize(); return; }
-        const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
-        this.last = now;
-        if (this.rebuildAt && now >= this.rebuildAt) { this.rebuildAt = 0; this.rebuild(); }
-        if (this.next) this.bakeSlice(Math.max(5, Math.min(14, 350 / (this.host.quality?.fps || 60))));
-        if (!this.scene) return;
-        this.update(dt);
-        this.stepLight(now);
-        this.draw();
-    }
 
     update(dt) {
         this.time += dt;
         this.updateSky();
         if (this.host.now().toDateString() !== this.day && !this.next) { for (const g of this.scene.groups) g.forced = null; this.rebuild(); }
-        for (const k of Object.keys(this.fx)) this.fx[k] += Math.sign(this.fxTarget[k] - this.fx[k]) * Math.min(Math.abs(this.fxTarget[k] - this.fx[k]), dt * 0.6);
-        if ((this.lostCheck = (this.lostCheck || 0) + dt) > 2 && !this.next) { this.lostCheck = 0; if (this.paintLost()) { this.recoveries = (this.recoveries || 0) + 1; console.warn('reading-room: the painting was lost; painting it again'); this.rebuild(true); return; } }
+        this.easeEffects(dt);
+        if (this.recover(dt)) return;
         this.updateGroups(dt);
         this.updateOutside(dt);
         if (this.cast) this.cast.update(dt);
@@ -443,12 +297,8 @@ class ReadingRoomAnimationManager {
     }
 
     draw() {
-        const { ctx } = this, T = this.scene;
-        const [kx, ky, tx, ty] = this.fit();
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.imageSmoothingQuality = 'high';
-        ctx.setTransform(kx, 0, 0, ky, tx, ty);
-        ctx.drawImage(T.lit, 0, 0, this.W, this.H);
+        const { ctx } = this;
+        this.drawPainting(ctx);
         this.drawOutside(ctx);
         this.drawClock(ctx);
         if (this.cast) this.cast.draw(ctx);
@@ -473,16 +323,6 @@ class ReadingRoomAnimationManager {
         }
         ctx.restore();
         ctx.globalAlpha = 1;
-    }
-
-    // The painting's CSS px to the canvas's px: by devicePixelRatio; or,
-    // while a new painting is coming for a new shape of window, the old one
-    // scaled to cover it, its foot on the window's foot, the top cropped.
-    fit() {
-        const cw = this.canvas.width, ch = this.canvas.height, kx = cw / this.W, ky = ch / this.H;
-        if (Math.abs(kx - ky) < 0.01 * kx) return [kx, ky, 0, 0];
-        const k = Math.max(kx, ky);
-        return [k, k, (cw - this.W * k) / 2, ch - this.H * k];
     }
 
     // The great clock keeps the real time.
@@ -538,8 +378,7 @@ class ReadingRoomAnimationManager {
         const T = this.scene;
         if (!T) return;
         // The window's px, as the painting on show's.
-        const [kx, ky, tx, ty] = this.fit(), dx = this.canvas.width / this.view.W, dy = this.canvas.height / this.view.H;
-        x = (x * dx - tx) / kx; y = (y * dy - ty) / ky;
+        [x, y] = this.toPainting(x, y);
         if (this.cast && this.cast.tap(x, y)) return;
         for (let i = T.hits.length - 1; i >= 0; i--) {
             const h = T.hits[i];
@@ -580,7 +419,6 @@ class ReadingRoomAnimationManager {
     callOwl() { return this.cast ? this.cast.callOwl() : null; }
     callLibrarian() { return this.cast ? this.cast.callLibrarian() : null; }
     callBook() { return this.cast ? this.cast.callBook() : null; }
-    repaint() { this.scene = null; this.rebuild(); return '🖌️ Painting it again'; }
     report() {
         const d = this.sky, pad = n => String(n).padStart(2, '0'), s = this.sun.alt;
         const when = s > 30 ? 'the sun is high' : s > 5 ? 'the sun is in at the windows' : s > -6 ? 'the light is going' : 'the lamps are lit';

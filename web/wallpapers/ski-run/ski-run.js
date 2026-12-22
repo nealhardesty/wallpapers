@@ -57,7 +57,7 @@ class SkiRunAnimationManager {
         this.braking = 0;
         this.hinted = false;
         this.input = { steer: 0, tuck: 0, brake: 0, jump: false };
-        this.stack = new SkiStack();
+        this.stack = new MatrixStack();
         this.moving = new SkiSoup(16384);
         this.puffs = new SkiSprites(1400);
         this.glows = new SkiSprites(160);

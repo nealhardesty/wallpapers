@@ -27,15 +27,7 @@ class TorchCast {
         this.sprites = {};
         this.lightCanvas = VillagePlates.canvas(8, 8); this.lc = this.lightCanvas.getContext('2d');
         this.mixCanvas = VillagePlates.canvas(8, 8); this.mc = this.mixCanvas.getContext('2d');
-        this.scratch = VillagePlates.canvas(8, 8); this.sc = this.scratch.getContext('2d');
-        this.cells = T.masks.map(mask => {
-            if (!mask) return null;
-            const c = VillagePlates.canvas(48, 27).getContext('2d', { willReadFrequently: true });
-            c.drawImage(mask, 0, 0, 48, 27);
-            const d = c.getImageData(0, 0, 48, 27).data, out = new Uint8Array(48 * 27);
-            for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] > 8 ? 1 : 0;
-            return out;
-        });
+        T.findCells();
         this.chairs = 0;
         this.build();
         this.wake();
@@ -303,22 +295,7 @@ class TorchCast {
     }
 
     // Put the lit picture back over whatever is nearer than depth z, in a box (CSS px).
-    restore(ctx, z, x, y, w, h) {
-        const T = this.T, k = VillageLogic.bandOf(z, this.L.bands), mask = k >= 0 ? T.masks[k] : null;
-        if (!mask) return;
-        const m = this.m, W = m.W, H = m.H;
-        x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(W - x, Math.ceil(w)); h = Math.min(H - y, Math.ceil(h));
-        if (w < 2 || h < 2) return;
-        const cells = this.cells[k], c0 = Math.floor(x / W * 48), c1 = Math.min(47, Math.floor((x + w) / W * 48)), r0 = Math.floor(y / H * 27), r1 = Math.min(26, Math.floor((y + h) / H * 27));
-        let any = false;
-        for (let r = r0; r <= r1 && !any; r++) for (let c = c0; c <= c1; c++) if (cells[r * 48 + c]) { any = true; break; }
-        if (!any) return;
-        const ps = T.ps, dpr = m.dpr, sw = Math.ceil(w * dpr), sh = Math.ceil(h * dpr), s = this.scratch, g = this.sc;
-        if (s.width < sw || s.height < sh) { s.width = Math.max(s.width, sw); s.height = Math.max(s.height, sh); }
-        g.globalCompositeOperation = 'copy'; g.drawImage(T.lit, x * ps, y * ps, w * ps, h * ps, 0, 0, sw, sh);
-        g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, x * ps / 2, y * ps / 2, w * ps / 2, h * ps / 2, 0, 0, sw, sh);
-        ctx.drawImage(s, 0, 0, sw, sh, x, y, w, h);
-    }
+    restore(ctx, z, x, y, w, h) { this.T.restore(ctx, VillageLogic.bandOf(z, this.L.bands), x, y, w, h, this.m.dpr); }
 
     // Every torch's light on the snow, at once: pools into one half-size canvas, the painting multiplied by it, added.
     drawPools(ctx, pools) {

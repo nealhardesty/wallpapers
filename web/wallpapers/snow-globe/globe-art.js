@@ -1148,9 +1148,48 @@ const SnowGlobeArt = (() => {
         return c;
     }
 
+    // A cat's tail along pts, [x, y, half-width] each, from the i0th: a furred ribbon, banded as the coat is.
+    // X and Y place them; h is the cat's height.
+    function tail(g, art, pts, i0, X, Y, h) {
+        const P = art.P, n = pts.length - 1, left = [], right = [];
+        for (let i = i0; i <= n; i++) {
+            const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], dx = X(b[0]) - X(a[0]), dy = Y(b[1]) - Y(a[1]), l = Math.hypot(dx, dy) || 1, r = pts[i][2] * h;
+            const x = X(pts[i][0]), y = Y(pts[i][1]);
+            left.push([x - dy / l * r, y + dx / l * r]); right.push([x + dy / l * r, y - dx / l * r]);
+        }
+        const tip = pts[n], tx = X(tip[0]), ty = Y(tip[1]), tr = tip[2] * h;
+        const path = new Path2D();
+        path.moveTo(left[0][0], left[0][1]);
+        for (const q of left) path.lineTo(q[0], q[1]);
+        for (let i = right.length - 1; i >= 0; i--) path.lineTo(right[i][0], right[i][1]);
+        path.closePath();
+        const cap = new Path2D(); cap.arc(tx, ty, tr, 0, Math.PI * 2);
+        const col = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+        g.fillStyle = col(P.base); g.fill(path); g.fill(cap);
+        g.save(); g.clip(path); g.lineCap = 'round';
+        const line = (off, w, style) => { g.strokeStyle = style; g.lineWidth = w; g.beginPath(); for (let i = i0; i <= n; i++) { const p = pts[i], x = X(p[0]), y = Y(p[1]) + off * p[2] * h; i === i0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); };
+        line(0.8, h * 0.035, 'rgba(10,8,18,0.34)');
+        line(-0.6, h * 0.02, `rgba(${P.light[0]},${P.light[1]},${P.light[2]},0.5)`);
+        const band = P.stripe || (P.mottle && P.mottle[0]) || P.patches, cols = [P.base, P.light, P.base, band || P.base];
+        for (let i = i0 + 1; i < n; i++) {
+            const a = pts[i - 1], b = pts[i + 1], dx = X(b[0]) - X(a[0]), dy = Y(b[1]) - Y(a[1]), l = Math.hypot(dx, dy) || 1, r = pts[i][2] * h, x = X(pts[i][0]), y = Y(pts[i][1]);
+            for (let k = 0; k < 3; k++) {
+                const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453, f = q - Math.floor(q), off = (f - 0.5) * 1.6 * r;
+                const stripe = band && (P.stripe ? i % 3 === 0 : f > 0.6);
+                g.strokeStyle = col(stripe ? band : cols[(i + k) % 3]); g.globalAlpha = stripe ? 0.55 : 0.38; g.lineWidth = r * (stripe ? 0.6 : 0.45);
+                g.beginPath(); g.moveTo(x - dy / l * off - dx / l * r, y + dx / l * off - dy / l * r); g.lineTo(x - dy / l * off + dx / l * r * 1.4, y + dx / l * off + dy / l * r * 1.4); g.stroke();
+            }
+        }
+        g.globalAlpha = 1;
+        g.restore();
+        if (P.white && P.bib) { g.fillStyle = col(P.white); g.beginPath(); g.arc(tx, ty, tr * 1.15, 0, Math.PI * 2); g.fill(); }
+        const fl = art.C.fluff || 0;
+        g.strokeStyle = `rgba(${P.base[0]},${P.base[1]},${P.base[2]},0.7)`; g.lineWidth = h * (0.006 + 0.006 * fl); g.lineJoin = 'round'; g.stroke(path);
+    }
+
     return {
         canvas, css, shade, lerp, blob, poly, mottle, light, glow, strokes, paint, weave,
-        outside, room, black, base, key, glass, glassRefl, caustic, behind, ground, thing, cat,
+        outside, room, black, base, key, glass, glassRefl, caustic, behind, ground, thing, cat, tail,
         flake, star, clump, sequin, glint, petal, moonFlake, emberFlake, fireflyFlake, note,
         WARM, COOL, SNOW, MOODS,
     };
