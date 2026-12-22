@@ -1125,5 +1125,3 @@ class NineLivesRunAnimationManager {
         return { ...G.debug(), W: this.W, H: this.playH, lowH: this.lowH, s: this.s, worldTop: this.worldTop, dark: G.dark, critters: this.critters.length, weather: this.weather.length, sky: this.config.sky, season: this.season() };
     }
 }
-
-if (typeof module !== 'undefined') module.exports = NineLivesRunAnimationManager;

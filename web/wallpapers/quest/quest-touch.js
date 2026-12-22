@@ -137,10 +137,8 @@ const QuestTouch = (() => {
         };
     }
 
-    // Size, corner and side, applied to a controller that already exists, so
-    // a size slider restyles the real thing rather than rebuilding it.
+    // Size, corner and side.
     function style(root, opts) {
-        if (!root) return;
         root.dataset.pos = opts.touchPosition || 'bottom';
         if (opts.touchSwap) root.dataset.swap = '1';
         else delete root.dataset.swap;
@@ -283,7 +281,5 @@ const QuestTouch = (() => {
         document.head.appendChild(style);
     }
 
-    return { create, style, injectStyles };
+    return { create };
 })();
-
-if (typeof module !== 'undefined') module.exports = QuestTouch;

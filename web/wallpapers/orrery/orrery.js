@@ -350,7 +350,6 @@ class OrreryAnimationManager {
             paths[id] = OrreryMath.orbitPath(id, date, n).map(p => this.toPlane(p));
         }
         this.orbits = { ms: date.getTime(), key: this.orbitKey(), paths };
-        this.planeKey = null;
     }
 
     // The planet's path over the last trailLength of its orbit, newest first.

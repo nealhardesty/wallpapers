@@ -87,7 +87,7 @@ class IceCast {
                 gr.addColorStop(0, 'rgba(255,214,140,1)'); gr.addColorStop(0.3, 'rgba(255,168,72,0.8)'); gr.addColorStop(0.7, 'rgba(230,128,48,0.32)'); gr.addColorStop(1, 'rgba(160,110,70,0.06)');
                 g.fillStyle = gr; g.fillRect(0, 0, glow.width, glow.height);
             }
-            out.push({ kind: 'lantern', l, d: l.d, box, mask, glow, scale, level: 0, flare: 0, flick: 1, drawnOver: false });
+            out.push({ kind: 'lantern', l, d: l.d, box, mask, glow, scale, level: 0, flare: 0, flick: 1 });
         }
         for (const s of P.solids) {
             // The near spruces: whatever is tall and close.
@@ -560,7 +560,7 @@ class IceCast {
     drawSled(ctx, S, mirror) {
         const cam = this.cam, z = S.sd / cam.zm, s = cam.sc(z), a = Math.atan2(S.d - S.sd, S.x - S.sx), ca = Math.cos(a), sa = Math.sin(a);
         const P = (bx, by, bz) => cam.pd(S.sx + bx * ca - bz * sa, mirror ? -by : by, S.sd + bx * sa + bz * ca);
-        if (!mirror) { this.relight(S, 1 / 30, 0.5); S.childTones = null; }
+        if (!mirror) this.relight(S, 1 / 30, 0.5);
         const col = (c, k = 1) => this.tone(S, c, mirror ? k * 0.55 : k);
         ctx.lineCap = 'round';
         // Runners and slats.
@@ -617,7 +617,6 @@ class IceCast {
             o.level = lv;
             o.flick = 0.86 + 0.07 * Math.sin(t * 7.3 + ph) + 0.05 * Math.sin(t * 17.9 + ph * 1.7) + 0.03 * Math.sin(t * 31 + ph * 0.3) - (Math.sin(t * 0.7 + ph) > 0.96 ? 0.12 : 0);
             o.flare = Math.max(g?.flare || 0, 0);
-            o.drawnOver = false;
         }
         const drawn = [];
         this.drawGloss(ctx, t, refl);
@@ -646,7 +645,7 @@ class IceCast {
             drawn.push({ d: it.d, box });
         }
         // Then everything standing, far to near.
-        const items = actors.map(it => ({ ...it, actor: true }));
+        const items = [...actors];
         for (const o of this.lanternOcc) items.push({ kind: 'lantern', o, d: o.d });
         for (const o of this.occ) if (o.kind === 'tree') items.push({ kind: 'tree', o, d: o.d });
         items.sort((p, q) => q.d - p.d);

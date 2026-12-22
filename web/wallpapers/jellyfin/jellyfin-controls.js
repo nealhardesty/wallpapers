@@ -150,9 +150,6 @@ const JellyfinControls = (() => {
         ctx.restore();
     }
 
-    // The mark for an action, as a control shows it at rest.
-    const MARK = { play: 'both', back: 'back', fwd: 'fwd', prev: 'prev', next: 'next', mute: 'mute' };
-
     // ---- Shared drawing -------------------------------------------------------------
 
     // A soft ring of light round a hovered control.
@@ -338,7 +335,7 @@ const JellyfinControls = (() => {
         ctx.restore();
     }
 
-    return { MIN, PRESS_MS, FLASH_MS, REVEAL_MS, ACTIONS, LABELS, MARK, REST, on, zone, hit, actionAt, actionsOf, find, point, state,
+    return { MIN, PRESS_MS, FLASH_MS, REVEAL_MS, ACTIONS, LABELS, REST, on, zone, hit, actionAt, actionsOf, find, point, state,
         glyph, halo, button, turnArrows, flash, tip, bar, barBack };
 })();
 

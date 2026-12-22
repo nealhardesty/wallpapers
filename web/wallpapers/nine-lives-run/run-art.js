@@ -130,7 +130,6 @@ const NineArt = (() => {
         butterfly: [{ pal: { y: '#fcd800', o: '#f88818', k: '#2c2838' }, rows: ['yy.yy', 'yokoy', '.yky.'] }, { pal: { y: '#fcd800', o: '#f88818', k: '#2c2838' }, rows: ['.....', 'yykyy', '.oko.'] }],
         butterfly2: [{ pal: { y: '#78c8fc', o: '#3c78d8', k: '#2c2838' }, rows: ['yy.yy', 'yokoy', '.yky.'] }, { pal: { y: '#78c8fc', o: '#3c78d8', k: '#2c2838' }, rows: ['.....', 'yykyy', '.oko.'] }],
         duck: [{ pal: { g: '#289848', w: '#fcfcfc', b: '#a87848', B: '#7c5028', y: '#fcb818', k: '#140c1c' }, rows: ['..gg.....', '.gkg.....', 'yygg.....', '..bbbbbb.', '..bwwwbbb', '...BBBBB.'] }],
-        duckling: [{ pal: { y: '#fce048', Y: '#e8b818', o: '#f88818', k: '#140c1c' }, rows: ['.yy...', 'yky...', 'oyyyy.', '.yYYyy', '..yyy.'] }],
         fish: [{ pal: { o: '#f88818', O: '#c85808', w: '#fcfcfc', k: '#140c1c' }, rows: ['..ooo..o', '.owkooOo', 'ooooooo.', '.OOOO..o'] }],
         // The mail carrier: a satchel of letters and a wave
         carrier: [{ pal: { c: '#3c5ca8', C: '#283c78', s: '#f0c098', h: '#5c3418', b: '#a87040', k: '#140c1c', w: '#fcfcfc', l: '#e8e0c8' }, rows: [
@@ -164,7 +163,6 @@ const NineArt = (() => {
         p_magnet: [{ pal: { r: '#e83030', R: '#a81818', w: '#e8e8f0', k: '#140c1c' }, rows: ['rr..rr', 'rr..rr', 'rr..rr', 'rR..Rr', 'rrrrrr', '.rRRr.', 'ww..ww'] }],
         p_bell: [{ pal: { y: '#fcd800', Y: '#c8a000', w: '#fcf8a8', r: '#e83030', k: '#5c4000' }, rows: ['..rr..', '.yyyy.', 'ywyyyy', 'ywyyyY', 'yyyyYY', 'YYkkYY', '..kk..'] }],
         // Little bits
-        zz: [{ pal: { w: '#fcfcfc' }, rows: ['www', '.w.', 'www'] }],
         note: [{ pal: { y: '#fcd800' }, rows: ['.yy', '.y.', '.y.', 'yy.'] }],
         heart: [{ pal: { r: '#e83030', w: '#fca8a8' }, rows: ['r.r', 'rwr', '.r.'] }],
         flower_r: [{ pal: { p: '#e83030', y: '#fcd800', g: '#38a838' }, rows: ['.p.', 'pyp', '.p.', '.g.', 'gg.'] }],
@@ -211,7 +209,6 @@ const NineArt = (() => {
             });
         }
         sprFlip(name, frame = 0) { return this.get(`runf:${name}:${frame}`, () => QA.flipCanvas(this.spr(name, frame))); }
-        nframes(name) { return (S[name] || [0]).length; }
         // A critter: Quest's monster, or one of ours; frames facing left and right
         foe(kind) {
             return this.get('foe:' + kind, () => {
@@ -1021,7 +1018,5 @@ const NineArt = (() => {
         }
     }
 
-    return { LW, LOOK, S, FOE_PAL, Bank, skyColours, skyStrip, cloudSprite, soilTile, paintForeground, paintLayers, paintChunk, styleOf, painter, blob, balloonBig, canvas };
+    return { LW, LOOK, S, Bank, skyStrip, cloudSprite, soilTile, paintForeground, paintLayers, paintChunk, styleOf, blob, balloonBig, canvas };
 })();
-
-if (typeof module !== 'undefined') module.exports = NineArt;

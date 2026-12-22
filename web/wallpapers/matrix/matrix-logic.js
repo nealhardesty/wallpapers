@@ -19,7 +19,6 @@ const MatrixLogic = (() => {
             return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         };
         next.range = (lo, hi) => lo + next() * (hi - lo);
-        next.int = (lo, hi) => lo + Math.floor(next() * (hi - lo + 1));
         next.pick = list => list[Math.floor(next() * list.length)];
         return next;
     }
@@ -219,7 +218,6 @@ const MatrixLogic = (() => {
             k: random.range(0.5, Math.max(0.5, maxK)),
             len: Math.max(3, Math.round(p.trailRows * random.range(0.55, 1.25))),
             bright: random() < p.brightShare,
-            born: 0,
         });
         col.wait = random.range(0.4, 3.2) / Math.max(0.1, p.rate);
     }
@@ -233,7 +231,6 @@ const MatrixLogic = (() => {
         const moving = col.stall <= 0;
         for (const d of col.drops) {
             if (moving) d.head += p.speed * d.k * Math.max(0.2, wobble) * dt;
-            d.born += dt;
         }
         // Gone once the tail is below the bottom.
         col.drops = col.drops.filter(d => d.head - d.len <= p.rows);

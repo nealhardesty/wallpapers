@@ -76,5 +76,3 @@ class NineTouch {
         if (this.ctl) { this.ctl.destroy(); this.ctl = null; }
     }
 }
-
-if (typeof module !== 'undefined') module.exports = NineTouch;

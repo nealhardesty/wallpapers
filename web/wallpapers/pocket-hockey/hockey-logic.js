@@ -1217,8 +1217,8 @@ const HockeyLogic = (() => {
 
     return {
         playRound, hero: hero_,
-        STEP, HL, HW, CORNER, GOAL_X, NET_HALF, NET_DEPTH, CREASE, PUCK_R, SKATER_R, GOALIE_R, DOOR_X, DOOR_Y, PERIOD, CELEBRATE, BREAK, SHORT_BREAK, TEAMS, MOVES, TROPHY,
-        rnd, hash, newWorld, newGame, step, simulate, record, nextSeason, playOut, standings, featured, leaders, points, overall, rating, last,
-        skaters, goalieOn, spot, att, doorX, stickX, stickY, inside, boards, throwItem, resurfacer, breakLength, lineup, shoot, gain, pulls,
+        STEP, HL, HW, CORNER, GOAL_X, NET_HALF, NET_DEPTH, CREASE, PUCK_R, SKATER_R, GOALIE_R, PERIOD, BREAK, TEAMS, MOVES, TROPHY,
+        newWorld, newGame, step, simulate, record, nextSeason, playOut, standings, featured, leaders, points, rating, last,
+        skaters, spot, inside, boards, throwItem, resurfacer, breakLength, shoot, gain,
     };
 })();

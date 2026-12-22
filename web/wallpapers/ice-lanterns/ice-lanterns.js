@@ -269,7 +269,6 @@ class IceLanternsAnimationManager {
         const tm = (this.host.now().getTime() - o.at) / 1000, style = this.manual ? this.manual.style : this.config.midnight;
         this.mid = IceLogic.midnight(tm, { hush: o.hush, reach: this.reach || 200, lasts: o.lasts });
         if (!this.mid) return;
-        this.midAt = o.at;
         if (style === 'year' && this.L) {
             const year = IceLogic.comingYear(new Date(o.at + 1000));
             if (year !== this.candleYear) { this.candleYear = year; this.candles = IceLogic.numerals(this.cam, this.L, year); }

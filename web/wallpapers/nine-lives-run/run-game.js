@@ -65,7 +65,7 @@ const NineGame = (() => {
             this.r = N.mulberry(opts.seed || 1);
             this.dark = 0;
             this.time = 0;
-            this.manual = { active: false, idle: 0, dir: 0, jumpT: 0, hold: false, holdT: 0, down: false, run: false, takeovers: 0, resumes: 0 };
+            this.manual = { active: false, idle: 0, dir: 0, jumpT: 0, hold: false, holdT: 0, down: false, run: false, resumes: 0 };
             this.stats = { treats: 0, crates: 0, pounces: 0, oops: 0, falls: 0, hits: 0, stretches: 0, naps: 0, biomes: [], journeys: 0, friends: 0, acts: {}, mistakes: 0, warps: 0, powers: 0, distance: 0, chunks: [], proofs: 0, rebuilt: 0 };
             this.particles = [];
             this.floaters = [];
@@ -145,7 +145,7 @@ const NineGame = (() => {
 
         newHero(x, y) {
             const b = N.newBody(x, y);
-            Object.assign(b, { act: null, actT: 0, invuln: 0, flat: 0, warp: null, snow: 0, splash: 0, slideT: 0, blink: 0, combo: 0, knock: null, flash: 0 });
+            Object.assign(b, { act: null, invuln: 0, flat: 0, warp: null, snow: 0, splash: 0, blink: 0, combo: 0, knock: null, flash: 0 });
             return b;
         }
         freshAi() { return { route: null, i: 0, replan: 0, act: null, actCool: 6 + this.rand(0, 6), jump: null, wait: 0, back: 0, stuck: 0, lastX: -1, sinceMistake: 0, ignore: new Map(), danger: 0, idleT: 18 + this.rand(0, 14), dangerCool: 0 }; }
@@ -248,7 +248,7 @@ const NineGame = (() => {
         input(o) {
             const m = this.manual;
             if (!m.active && o.hold === false && Object.keys(o).length === 1) return;     // letting go of a jump never takes over
-            if (!m.active) { m.active = true; m.takeovers++; this.ai.route = null; this.ai.jump = null; this.hero.act = null; this.ai.act = null; }
+            if (!m.active) { m.active = true; this.ai.route = null; this.ai.jump = null; this.hero.act = null; this.ai.act = null; }
             m.idle = 0;
             if ('dir' in o) m.dir = o.dir;
             // A press is remembered a moment (so one just before landing still
@@ -1118,12 +1118,7 @@ const NineGame = (() => {
     }
 
     NineGame.DIFFICULTY = DIFFICULTY;
-    NineGame.PACE = PACE;
-    NineGame.MANUAL_IDLE = MANUAL_IDLE;
     NineGame.MAX_FRIENDS = MAX_FRIENDS;
     NineGame.FRIEND_EVERY = FRIEND_EVERY;
-    NineGame.QUIPS = QUIPS;
     return NineGame;
 })();
-
-if (typeof module !== 'undefined') module.exports = NineGame;

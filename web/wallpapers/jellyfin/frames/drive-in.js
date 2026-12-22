@@ -176,7 +176,7 @@
         const twinkle = stars.filter(s => s.r > 1.05 && !inside(s, face)).slice(0, 12);
         const moon = portrait ? { x: w * 0.8, y: h * 0.065, r: Math.min(w, h) * 0.045 } : { x: board.x + board.w * 0.55, y: h * 0.13, r: Math.min(w, h) * 0.04 };
 
-        const L = { portrait, floor, horizon, depth, screen, face, board, crown, inner, frame, bulbs, frontW, sb, sbooth, vpx, aisle, back, front, booth, beam, start, stars, twinkle, moon };
+        const L = { portrait, floor, horizon, depth, screen, face, board, crown, inner, frame, bulbs, frontW, sb, vpx, aisle, back, front, booth, beam, start, stars, twinkle, moon };
         if (on) radio(L, w, h - env.insets.bottom, dash);
         return L;
     }

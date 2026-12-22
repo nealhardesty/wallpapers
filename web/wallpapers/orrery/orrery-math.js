@@ -289,7 +289,7 @@ const OrreryMath = (() => {
     }
 
     return {
-        PLANETS, julian, centuries, inRange, kepler, elementsAt, heliocentric, orbitPath,
-        geocentric, elongation, isRetrograde, sunLongitude, seasons, moon, galilean, zodiac, zodiacAt,
+        PLANETS, julian, centuries, inRange, kepler, heliocentric, orbitPath,
+        geocentric, elongation, isRetrograde, seasons, moon, galilean, zodiac, zodiacAt,
     };
 })();

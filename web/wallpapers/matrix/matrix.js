@@ -112,7 +112,6 @@ class MatrixAnimationManager {
         const front = make(1, 1);
         this.layers = this.config.depth && this.effect('depth') ? [make(0.62, 0.42), front] : [front];
         this.time = 0;
-        this.ticks = 0;
         // Without the intro (or on a resize), it's been raining a while already.
         if (!this.config.intro || resize) this.advance(12, 0.1);
     }

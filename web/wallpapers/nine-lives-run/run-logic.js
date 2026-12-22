@@ -25,7 +25,6 @@ const NineLogic = (() => {
     const TL = TowerLogic;
     const { mulberry, pick, clamp } = TL;
 
-    const TITLE = 'Nine Lives Run';
     const STEP = 1 / 60;
     const TILE = 8;
     const ROWS = 24;               // the world's height in tiles; the view adds sky above
@@ -591,7 +590,7 @@ const NineLogic = (() => {
         const sliding = e.m === 'shell' && e.st === 'slide';
         const ahead = Math.floor((nx + e.dir * e.w) / TILE), row = Math.floor((e.y - 2) / TILE);
         if (solidT(W.tile(ahead, row)) || (e.h > 7 && solidT(W.tile(ahead, row - 1)))) {
-            e.dir = -e.dir; e.vx = sliding ? e.dir * SHELL_V : 0; e.bumped = true;
+            e.dir = -e.dir; e.vx = sliding ? e.dir * SHELL_V : 0;
             if (e.m === 'charge' && e.st === 'dash') { e.st = 'rest'; e.stT = 1.2; }
         } else if (e.ground && e.m !== 'roll' && !sliding && !supportT(W.tile(ahead, Math.round(e.y / TILE)))) {
             if (e.m === 'charge' && e.st === 'dash') { e.st = 'rest'; e.stT = 0.9; e.vx = 0; }
@@ -1353,26 +1352,6 @@ const NineLogic = (() => {
         }
         return spec;
     }
-    // Build the chunk a spec asks for, proved passable for the move sets given
-    // (a new seed until it is; plain ground if nothing works, which never happens)
-    function buildChunk(spec, entry, seed, Ms, opts = {}) {
-        for (let tries = 0; tries < 10; tries++) {
-            const s = (seed + tries * 7919) >>> 0;
-            let ch;
-            if (spec.set >= 0 && tries < 3) ch = setPiece(spec.biome, spec.set, entry, s);
-            else ch = genChunk({ biome: spec.biome, from: spec.from, seed: s, entry, stretchEnd: spec.stretchEnd, exit: opts.exit, foes: opts.foes, treats: opts.treats, powerK: opts.powerK });
-            ch.from = spec.from;
-            ch.stretchEnd = spec.stretchEnd;
-            if (spec.stretchEnd && !ch.nap) continue;
-            if (Ms.every(M => passable(ch, M))) { ch.tries = tries; return ch; }
-        }
-        const ch = flatChunk(40, entry, spec.biome);
-        ch.from = spec.from; ch.stretchEnd = spec.stretchEnd;
-        if (spec.stretchEnd) ch.nap = { x: nodeX(33), y: (ROWS - entry) * TILE };
-        ch.tries = 10;
-        return ch;
-    }
-
     // Is a column part of a gap (nothing to stand on all the way down)?
     function isGap(W, c) {
         const ch = W.chunkAt(c);
@@ -1382,15 +1361,13 @@ const NineLogic = (() => {
     }
 
     return {
-        TITLE, STEP, TILE, ROWS, HW, HH, JUMP_K, SPRING_H, LIVES, TREATS_FOR_LIFE,
-        EMPTY, GROUND, BLOCK, PLAT, CRATE, USED, SPRING, solidT, topT, supportT,
+        STEP, TILE, ROWS, HW, HH, JUMP_K, SPRING_H, LIVES, TREATS_FOR_LIFE,
+        GROUND, BLOCK, PLAT, CRATE, USED, SPRING, solidT, supportT,
         BIOMES, JOURNEY, STRETCHES_PER_BIOME, CHUNKS_PER_STRETCH, journeyFor, FOES, POWERS, POWER_ORDER, SET_PIECES,
         FEEL, season, darkness, skyHour, hourOf, moves, powered, sigOf, tierSpeed, tierOf, rampTo,
-        World, place, flatChunk, proofWorld, newBody, stepBody, newFoe, stepFoe, foeHit, pounced, kicked, stepShot, shotHit, SHELL_V, SHOT_G,
-        key, spotOf, colOf, rowOf, tierK, standable, nodeX, runway, runTier, JUMPS, inputAt, holdAt, simulate, stoppable, edgesFrom, search, route, passable, cacheFor,
-        genChunk, setPiece, nextSpec, buildChunk, isGap, foeFor, MIN_H, MAX_H,
+        World, place, flatChunk, proofWorld, newBody, stepBody, newFoe, stepFoe, foeHit, pounced, kicked, stepShot, shotHit, SHELL_V,
+        key, spotOf, colOf, standable, nodeX, runway, JUMPS, inputAt, holdAt, simulate, search, route, passable,
+        genChunk, setPiece, nextSpec, isGap, foeFor,
         mulberry, pick, clamp,
     };
 })();
-
-if (typeof module !== 'undefined') module.exports = NineLogic;

@@ -13,9 +13,7 @@
 // ============================================================================
 
 const QuestEngineData = (() => {
-    const QA = QuestArt;
-    const QW = QuestWorld;
-    const T = QW.T;
+    const T = QuestWorld.T;
 
     const WEAPONS = {
         sword: { kind: 'melee', reach: 12, width: 10, dur: 0.24, cd: 0.32, style: 'blade', blade: '#e8e8f8', bladeLo: '#9898b8', hilt: '#a86c38', guard: '#fcc800' },
@@ -144,7 +142,7 @@ const QuestEngineData = (() => {
         nightvision: { name: 'Night Vision', ramp: ['#001400', '#004c10', '#18a838', '#a8fca8'] }
     };
 
-    return { QA, QW, T, WEAPONS, DIFFICULTY, CURRENCY_ICON, ITEM_INFO, UPGRADE_ORDER, OBJ_PAL, TINT, BIOME_OBJ_PAL, NPCS, SAGE_NPC, FILTERS };
+    return { T, WEAPONS, DIFFICULTY, CURRENCY_ICON, ITEM_INFO, UPGRADE_ORDER, OBJ_PAL, TINT, BIOME_OBJ_PAL, NPCS, SAGE_NPC, FILTERS };
 })();
 
 // ----------------------------------------------------------------------------
@@ -535,13 +533,6 @@ class QuestAnimationManager {
         console.log('Pixel Quest stopped');
     }
 
-    destroy() {
-        this.stop();
-        if (this._onResize) window.removeEventListener('resize', this._onResize);
-        if (this.canvas && this.canvas.parentNode) this.canvas.parentNode.removeChild(this.canvas);
-        this.canvas = null;
-    }
-
     // -----------------------------------------------------------------------
     // Interaction: optional keyboard takeover and click-to-guide
     // -----------------------------------------------------------------------
@@ -670,15 +661,8 @@ class QuestAnimationManager {
                 ],
             ],
         });
-        this.touch = { root: ctl.root, pause: ctl.buttons.pause, paused: null, destroy: ctl.destroy };
+        this.touch = { pause: ctl.buttons.pause, paused: null, destroy: ctl.destroy };
         this.syncTouchPause();
-    }
-
-    // Size, corner and side, applied to a controller that already exists. The
-    // settings dialog restyles the real thing rather than rebuilding it on
-    // every tick of the size slider.
-    styleTouchControls(opts, root) {
-        QuestTouch.style(root || (this.touch && this.touch.root), opts);
     }
 
     destroyTouchControls() {
@@ -744,7 +728,7 @@ class QuestAnimationManager {
         });
         this.rng = QA.mulberry32(seed ^ 0x5bd1e995);
         this.diff = diff;
-        this.stats = { rooms: 0, monsters: 0, friends: 0, money: 0, hearts: 0, deaths: 0, naps: 0, bushes: 0, startedAt: 0, signs: 0 };
+        this.stats = { rooms: 0, monsters: 0, friends: 0, money: 0, hearts: 0, deaths: 0, naps: 0, bushes: 0, signs: 0 };
         this.makeHero(pick.key, pick.variant);
         this.dayClock = 0.15 + Math.random() * 0.2;
 
@@ -1417,7 +1401,7 @@ class QuestAnimationManager {
             kind: 'enemy', boss: true, type: kind, def, x, y, hp, maxHp: hp, dir: 'down', alive: true,
             spawning: true, spawnT: 1.2, w: 24, h: 22, z: 0, mv: null, pause: 1, animT: 0, invuln: 0, knock: null, stun: 0,
             shootT: 2, rest: 1, hopN: 0, visible: true, phaseT: 0, speed: def.speed * this.diff.speed, vx: 0, vy: 0,
-            baseX: x, baseY: y, t: 0
+            t: 0
         };
         this.enemies.push(e);
         return e;
@@ -5439,5 +5423,3 @@ class QuestAnimationManager {
         this.renderRoom();
     }
 }
-
-if (typeof module !== 'undefined') module.exports = { QuestAnimationManager, QuestSpriteBank, QuestEngineData };

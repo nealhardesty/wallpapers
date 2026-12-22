@@ -81,13 +81,13 @@ const LoneAnimals = (() => {
 
     // A new visitor: enters beyond one edge of the view [x0, x1] (world m at
     // its depth), walking in. R: a random 0..1 source.
-    function make(kind, z, x0, x1, R, groundAt) {
+    function make(kind, z, x0, x1, R) {
         const K = KINDS[kind], dir = R() < 0.5 ? 1 : -1, margin = K.length * 1.4 + 0.6, neck = { deer: 0.85, fox: 0.55, bear: 0.2 }[kind];
         return {
             kind, z, dir, x: dir > 0 ? x0 - margin : x1 + margin, x0, x1, margin,
             state: 'walk', t: 0, wait: 2.5 + R() * 3, phase: 0, amp: 0, neck, neckT: neck,
             ears: 0, earT: 0, nuzzle: 0, stops: 0, maxStops: kind === 'fox' ? 1 + Math.floor(R() * 2) : 2 + Math.floor(R() * 2),
-            planted: {}, prints: [], done: false, groundAt,
+            planted: {}, prints: [], done: false,
             // The bear: up on its hind legs once, maybe, when it is near the tree (treeX, set by the caller).
             rear: 0, willRear: kind === 'bear' && R() < 0.4, reared: false,
         };
@@ -605,5 +605,5 @@ const LoneAnimals = (() => {
     }
 
 
-    return { KINDS, VISITS, nextVisit, pickKind, mode, ik2, make, step, foot, pose, legPhase, draw };
+    return { KINDS, nextVisit, pickKind, mode, ik2, make, step, foot, pose, legPhase, draw };
 })();

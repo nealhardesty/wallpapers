@@ -35,7 +35,6 @@ class MurmurationAnimationManager {
         this.last = 0;
         this.listeners = [];
         this.pointerType = 'mouse';
-        this.paths = null;
     }
 
     // ---- Lifecycle -----------------------------------------------------------

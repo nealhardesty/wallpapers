@@ -1395,7 +1395,5 @@ const TowerArt = (() => {
         }
     }
 
-    return { FILTERS, mapper, recolorCanvas, recolorCss, Bank, text, paintStage, paintHouse, SPRITES, VILLAIN_ART, ROOM_LOOK, composeFigure };
+    return { FILTERS, Bank, text, paintStage, paintHouse, composeFigure };
 })();
-
-if (typeof module !== 'undefined') module.exports = TowerArt;

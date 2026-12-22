@@ -103,7 +103,7 @@ const LighthouseLight = (() => {
     // The characteristics the settings offer, in order (the L key cycles them).
     const CHARTED = ['Fl(2) 10s', 'Fl 5s', 'Fl(3) 15s', 'Fl(4) 20s', 'LFl 10s', 'Q', 'Q(9) 15s', 'Iso 4s', 'Oc 6s', 'Oc(2) 10s'];
 
-    return { parse, intensity, beamAngles, describe, CHARTED, RAMP };
+    return { parse, intensity, beamAngles, describe, CHARTED };
 })();
 
 globalThis.LighthouseLight = LighthouseLight;   // for the unit tests, which load this in a vm

@@ -373,5 +373,5 @@ const IceArt = (() => {
         P.spots.groups = groups;
     }
 
-    return { compose, CANDLE, bankY };
+    return { compose };
 })();

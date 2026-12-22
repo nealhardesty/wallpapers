@@ -367,7 +367,6 @@ const QuestWorld = (() => {
         // A warp hole that found no room to sit in takes its partner with it
         for (const t of world.tunnels) {
             if (t.a.portal.x !== undefined && t.b.portal.x !== undefined) continue;
-            t.broken = true;
             for (const end of [t.a, t.b]) {
                 const r = over.rooms[end.ry][end.rx];
                 if (end.portal.x !== undefined) r.base[end.portal.y * cols + end.portal.x] = T.FLOOR;
@@ -937,7 +936,7 @@ const QuestWorld = (() => {
         // Grow the tree
         const target = Math.min(gw * gh, randInt(rng, 5, 7) + index * 2 + (big ? 2 : 0));
         const sx = Math.floor(gw / 2), sy = gh - 1;
-        const nodes = [{ x: sx, y: sy, parent: null, depth: 0, dirFromParent: null }];
+        const nodes = [{ x: sx, y: sy, parent: null, depth: 0 }];
         const at = new Map([[`${sx},${sy}`, nodes[0]]]);
         let guard = 0;
         while (nodes.length < target && guard++ < 2000) {
@@ -948,7 +947,7 @@ const QuestWorld = (() => {
             if (nx < 0 || ny < 0 || nx >= gw || ny >= gh || at.has(`${nx},${ny}`)) continue;
             // The entrance keeps its south side for the way out
             if (from === nodes[0] && d === 's') continue;
-            const n = { x: nx, y: ny, parent: from, depth: from.depth + 1, dirFromParent: d };
+            const n = { x: nx, y: ny, parent: from, depth: from.depth + 1 };
             nodes.push(n);
             at.set(`${nx},${ny}`, n);
         }
@@ -1150,7 +1149,5 @@ const QuestWorld = (() => {
         }
     }
 
-    return { T, SOLID, OPEN, DIRS, DIR_KEYS, SIZES, generate, exitCells, flood, walkable };
+    return { T, SOLID, OPEN, DIRS, DIR_KEYS, generate, exitCells };
 })();
-
-if (typeof module !== 'undefined') module.exports = QuestWorld;

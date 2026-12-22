@@ -140,20 +140,6 @@ const QuestArt = (() => {
             return this;
         }
 
-        // Darken the lower-right rim of each filled region: cheap form shading
-        shadeEdges(amount = -0.25) {
-            const out = this.px.slice();
-            for (let y = 0; y < this.h; y++) {
-                for (let x = 0; x < this.w; x++) {
-                    const c = this.get(x, y);
-                    if (!c) continue;
-                    if (!this.get(x + 1, y) || !this.get(x, y + 1)) out[y * this.w + x] = shade(c, amount);
-                }
-            }
-            this.px = out;
-            return this;
-        }
-
         toCanvas() {
             const cv = document.createElement('canvas');
             cv.width = this.w;
@@ -4038,7 +4024,7 @@ const QuestArt = (() => {
             ground: '#fcc4e0', ground2: '#f8a8d0', ground3: '#fce4f0', path: '#fce8a8',
             wall: 'candycane', obstacles: ['lollipop', 'gumdrop', 'gumdrop', 'candycane'], decor: 'sprinkles', cuttable: 'gumdrop',
             pal: { p: '#f85898', P: '#b81860', w: '#fcfcfc', W: '#d8d8d8', r: '#e83030', g: '#58d838', G: '#289818', l: '#fcb8d8' },
-            water: '#8c4c28', waterName: 'chocolate', enemies: ['gingerbread', 'gummy', 'cupcake', 'redslime'], critters: ['butterfly'],
+            water: '#8c4c28', enemies: ['gingerbread', 'gummy', 'cupcake', 'redslime'], critters: ['butterfly'],
             weather: 'sprinkles', layouts: ['scatter', 'mirror', 'pond', 'clusters', 'ring'],
             adj: ['Gumdrop', 'Lollipop', 'Sugarplum', 'Taffy', 'Bonbon', 'Marshmallow', 'Fudge', 'Sprinkle'],
             noun: ['Glade', 'Kingdom', 'Hills', 'Meadow', 'Lane', 'Boulevard']
@@ -4211,10 +4197,8 @@ const QuestArt = (() => {
     };
 
     return {
-        PixelGrid, flipCanvas, silhouette, half, flipRows, shade, mix, hexToRgb, rgbToHex, mulberry32, hash2,
+        PixelGrid, flipCanvas, silhouette, half, flipRows, shade, mix, hexToRgb, mulberry32, hash2,
         OUTLINE, FONT, ICONS, BODIES, HEADS, GEARS, TEMPLATES, HEROES, HATS, COMPANIONS, ENEMIES, BOSSES,
         paintBoss, OBJECTS, BIOMES, WORLD_THEMES, DUNGEON_THEMES, WORDS
     };
 })();
-
-if (typeof module !== 'undefined') module.exports = QuestArt;

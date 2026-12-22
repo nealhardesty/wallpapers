@@ -293,7 +293,7 @@ const LoneArt = (() => {
     // ---- The picture ---------------------------------------------------------------------------
     // Paint every layer's underpainting for a camera and layout. o: { look,
     // ps, moon (bool), phase (0..1), festive ('eve' | 'day' | null) }.
-    // Returns { layers: { far, mid, near, fore }, crestY }.
+    // Returns { layers: { far, mid, near, fore }, crestTop }.
     function underpaint(cam, lay, o) {
         const look = LOOKS[o.look] || LOOKS.night, ps = o.ps, W = cam.W, H = cam.H, T = cam.tree;
         const depths = LoneLogic.layerDepths(cam);
@@ -339,7 +339,7 @@ const LoneArt = (() => {
         const fore = makeLayer('fore', depths.fore, { x0: -mo, y0: 0, x1: W + mo, y1: H }, ps, { x0: -mo, y0: 0, x1: W + mo, y1: H });
         paintFore(fore, cam, lay, look, moonSide);
 
-        return { layers: { far, mid, near, fore }, crestY, crestTop };
+        return { layers: { far, mid, near, fore }, crestTop };
     }
 
     function paintSky(L, cam, lay, look, o, crestTop) {
@@ -918,7 +918,7 @@ const LoneArt = (() => {
         return c;
     }
 
-    // (makeLayer, both, firShapes, paintFir, farFir and moonDisc are also
+    // (makeLayer, both, paintFir, farFir and moonDisc are also
     // Aurora Cabin's: its spruces, plates and moon are painted the same way.)
-    return { LOOKS, WARM, canvas, css, lerp, scale, underpaint, brush, WIDTHS, bakeSteps, blurred, glow, starburst, grainTile, hasFilter, makeLayer, both, firShapes, paintFir, farFir, moonDisc };
+    return { LOOKS, canvas, css, lerp, scale, underpaint, brush, WIDTHS, bakeSteps, blurred, glow, starburst, grainTile, makeLayer, both, paintFir, farFir, moonDisc };
 })();

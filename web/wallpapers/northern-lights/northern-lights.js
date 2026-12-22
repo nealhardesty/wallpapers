@@ -198,10 +198,6 @@ class NorthernLightsAnimationManager {
         this.starsShown = this.config.starCount * this.quality.density;
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     async init() {
         this.createCanvas();
         console.log('Northern Lights animation manager initialized');
@@ -914,28 +910,5 @@ class NorthernLightsAnimationManager {
         ctx.drawImage(this.trees, 0, 0);
 
         this.animationId = requestAnimationFrame((time) => this.animate(time));
-    }
-
-    destroy() {
-        this.stop();
-        if (this.onResize) {
-            window.removeEventListener('resize', this.onResize);
-            this.onResize = null;
-        }
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-            this.canvas = null;
-            this.ctx = null;
-        }
-        this.curtains = [];
-        this.stars = [];
-        this.auroraCanvas = null;
-        this.auroraCtx = null;
-        this.bloomA = null;
-        this.bloomB = null;
-        this.reflection = null;
-        this.terrain = null;
-        this.trees = null;
-        this.sprite = null;
     }
 }

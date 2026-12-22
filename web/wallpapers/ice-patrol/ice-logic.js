@@ -402,7 +402,6 @@ const IceLogic = (() => {
         out.sun = out.sun.map(c => c * (1 - 0.93 * o));
         out.day = smooth(-7, 3, sunEl);                    // 0 night, 1 day: instrument lamps, headlights, cockpit shade
         out.stars = (1 - smooth(-14, -3, sunEl)) * (1 - o);
-        out.moonlight = 1 - smooth(-9, -3, sunEl);         // the moons take over as the lamp
         return out;
     }
 
@@ -526,10 +525,10 @@ const IceLogic = (() => {
 
     return {
         clamp, smooth, mix, mix3, RAD,
-        bake, pack, slopes, sample, perlin, lattice,
+        bake, pack, slopes, sample, lattice,
         LAYERS, SHAPE, uvOf, terrain,
         FLIGHT, flightStart, flightStep, flightAdvance, PILOT, pilotStart, pilotStep,
-        SUN_MAX, bodies, light, LIGHT,
+        SUN_MAX, bodies, light,
         WEATHER, weatherStart, weatherStep, air,
         bob, scanCell, GREEBLE, greebles,
     };
