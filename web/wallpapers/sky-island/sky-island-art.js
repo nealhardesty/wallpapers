@@ -289,6 +289,57 @@ const SkyIslandArt = (() => {
 
     // ---- Trees -------------------------------------------------------------------------------------
 
+    // The three sorts of canopy, on the canvas `canopy` (its context `cg`),
+    // over a trunk `th` high at `cx`.
+
+    // Tiers of a fir, jagged at the edges, the right side in shade.
+    function pineCanopy({ cg, size, season, tones: [dark, mid, light], H, cw, th, cx }) {
+        const tiers = size + 3, top = 0, bottom = H - th;
+        for (let y = top; y <= bottom; y++) {
+            const t = (y - top) / Math.max(1, bottom - top);
+            const tier = Math.floor(t * tiers), within = t * tiers - tier;
+            const hw = Math.round((0.25 + within * 0.75) * (0.35 + 0.65 * (tier + 1) / tiers) * (cw / 2)) - (y % 2 && within > 0.5 ? 1 : 0);
+            for (let x = cx - hw; x <= cx + hw; x++) dot(cg, x, y, x > cx + hw * 0.35 ? dark : x < cx - hw * 0.4 ? light : mid);
+            if (season === 'winter' && within < 0.35) for (let x = cx - hw; x <= cx + hw; x++) dot(cg, x, y, (x + y) % 3 ? P.snow : P.snow2);
+        }
+        dot(cg, cx, 0, light);
+    }
+    // Bare branches, a dusting of snow.
+    function bareCanopy({ cg, kind, tones: [dark, mid], trunkC, H, cw, th, cx }) {
+        const top = kind === 'tall' ? 0 : 2;
+        for (let y = top; y < H - th; y++) {
+            const t = (y - top) / Math.max(1, H - th - top);
+            const hw = Math.max(0, Math.round((cw / 2) * (kind === 'tall' ? 0.4 : Math.sin(t * Math.PI) * 0.9)));
+            for (let x = cx - hw; x <= cx + hw; x++) if ((x * 7 + y * 3) % 5 < 2 || Math.abs(x - cx) < 1) dot(cg, x, y, (x + y) % 3 ? mid : dark);
+            for (let x = cx - hw; x <= cx + hw; x++) if ((x * 5 + y * 11) % 7 < 2) dot(cg, x, Math.max(0, y - 1), P.snow);
+        }
+        for (let y = 0; y < th + 1; y++) dot(cg, cx, H - th - 1 + y, trunkC);
+    }
+    // Clumps of foliage: a few overlapping discs, each lit from the upper left;
+    // then what the kind bears in the season.
+    function leafyCanopy({ cg, canopy, kind, size, season, k, tones: [dark, mid, light, hi], W, cw, ch, cx }) {
+        const rx = cw / 2, ry = kind === 'tall' ? (ch + 5) / 2 : ch / 2, cy = ry + 1;
+        const n = 3 + size;
+        const clumps = [];
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + k * 6; clumps.push({ x: cx + Math.cos(a) * rx * 0.42, y: cy + Math.sin(a) * ry * 0.42, r: Math.min(rx, ry) * 0.62 }); }
+        clumps.push({ x: cx, y: cy - ry * 0.1, r: Math.min(rx, ry) * 0.75 });
+        const inside = (x, y) => clumps.some(cl => ((x - cl.x) / (cl.r * (rx / Math.min(rx, ry)))) ** 2 + ((y - cl.y) / (cl.r * (ry / Math.min(rx, ry)))) ** 2 <= 1);
+        for (let y = 0; y < Math.ceil(ry * 2 + 2); y++) for (let x = 0; x < W; x++) {
+            if (!inside(x, y)) continue;
+            // Each clump's own light: toward its upper left, light; its lower right, dark.
+            let best = null;
+            for (const cl of clumps) { const d = Math.hypot((x - cl.x) / rx, (y - cl.y) / ry) / (cl.r / Math.min(rx, ry)); if (d <= 1 && (!best || cl.y + cl.x * 0.2 > best.y + best.x * 0.2)) best = cl; }
+            const lx = (x - best.x) / (best.r * rx / Math.min(rx, ry)), ly = (y - best.y) / (best.r * ry / Math.min(rx, ry));
+            const l = -(lx * 0.7 + ly);
+            const edge = !inside(x + 1, y + 1) || !inside(x + 1, y);
+            dot(cg, x, y, edge && l < 0.3 ? dark : l > 0.55 && (x + y) % 2 ? hi : l > 0.1 ? light : l > -0.4 ? mid : dark);
+        }
+        if (kind === 'apple' && (season === 'summer' || season === 'autumn')) for (let i = 0; i < size * 3 + 3; i++) dot(cg, 2 + Math.floor(hash(i, 7) * (W - 4)), 2 + Math.floor(hash(i, 9) * (ry * 2 - 4)), '#d9453a');
+        if (kind === 'apple' && season === 'spring') for (let i = 0; i < size * 4 + 4; i++) dot(cg, 2 + Math.floor(hash(i, 3) * (W - 4)), 1 + Math.floor(hash(i, 5) * (ry * 2 - 3)), '#fbe4ee');
+        if (kind === 'cherry' && season === 'spring') for (let i = 0; i < size * 4 + 6; i++) dot(cg, 2 + Math.floor(hash(i, 11) * (W - 4)), 1 + Math.floor(hash(i, 13) * (ry * 2 - 3)), '#ffffff');
+        outline(canopy, shade(dark, -0.35));
+    }
+
     // A tree of a kind and size, for a season: a trunk and a canopy as two
     // sprites, so the canopy can sway. The canopy is clumps of foliage in
     // four tones with an outline, lit from the upper left.
@@ -309,54 +360,10 @@ const SkyIslandArt = (() => {
             const picks = [['#a04a1e', '#d0702a', '#e8923c', '#f6c060'], ['#9a2a20', '#c8402e', '#e06a4a', '#f0a070'], ['#9a7a1a', '#c8a02a', '#e8c23a', '#f6e080'], ['#8a5a1a', '#b87a2a', '#d89a3a', '#f0c870'], ['#7a7a2a', '#a0a040', '#c0c060', '#e0e090']];
             tones = picks[Math.floor(k * picks.length) % picks.length];
         }
-        const [dark, mid, light, hi] = tones;
-        const bare = season === 'winter' && kind !== 'pine';
-        const snow = season === 'winter';
-        if (kind === 'pine') {
-            // Tiers of a fir, jagged at the edges, the right side in shade.
-            const tiers = size + 3, top = 0, bottom = H - th;
-            for (let y = top; y <= bottom; y++) {
-                const t = (y - top) / Math.max(1, bottom - top);
-                const tier = Math.floor(t * tiers), within = t * tiers - tier;
-                const hw = Math.round((0.25 + within * 0.75) * (0.35 + 0.65 * (tier + 1) / tiers) * (cw / 2)) - (y % 2 && within > 0.5 ? 1 : 0);
-                for (let x = cx - hw; x <= cx + hw; x++) dot(cg, x, y, x > cx + hw * 0.35 ? dark : x < cx - hw * 0.4 ? light : mid);
-                if (snow && within < 0.35) for (let x = cx - hw; x <= cx + hw; x++) dot(cg, x, y, (x + y) % 3 ? P.snow : P.snow2);
-            }
-            dot(cg, cx, 0, light);
-        } else if (bare) {
-            // Bare branches, a dusting of snow.
-            const top = kind === 'tall' ? 0 : 2;
-            for (let y = top; y < H - th; y++) {
-                const t = (y - top) / Math.max(1, H - th - top);
-                const hw = Math.max(0, Math.round((cw / 2) * (kind === 'tall' ? 0.4 : Math.sin(t * Math.PI) * 0.9)));
-                for (let x = cx - hw; x <= cx + hw; x++) if ((x * 7 + y * 3) % 5 < 2 || Math.abs(x - cx) < 1) dot(cg, x, y, (x + y) % 3 ? mid : dark);
-                for (let x = cx - hw; x <= cx + hw; x++) if ((x * 5 + y * 11) % 7 < 2) dot(cg, x, Math.max(0, y - 1), P.snow);
-            }
-            for (let y = 0; y < th + 1; y++) dot(cg, cx, H - th - 1 + y, trunkC);
-        } else {
-            // Clumps of foliage: a few overlapping discs, each lit from the upper left.
-            const rx = cw / 2, ry = kind === 'tall' ? (ch + 5) / 2 : ch / 2, cy = ry + 1;
-            const n = 3 + size;
-            const clumps = [];
-            for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + k * 6; clumps.push({ x: cx + Math.cos(a) * rx * 0.42, y: cy + Math.sin(a) * ry * 0.42, r: Math.min(rx, ry) * 0.62 }); }
-            clumps.push({ x: cx, y: cy - ry * 0.1, r: Math.min(rx, ry) * 0.75 });
-            const inside = (x, y) => clumps.some(cl => ((x - cl.x) / (cl.r * (rx / Math.min(rx, ry)))) ** 2 + ((y - cl.y) / (cl.r * (ry / Math.min(rx, ry)))) ** 2 <= 1);
-            for (let y = 0; y < Math.ceil(ry * 2 + 2); y++) for (let x = 0; x < W; x++) {
-                if (!inside(x, y)) continue;
-                // Each clump's own light: toward its upper left, light; its lower right, dark.
-                let best = null;
-                for (const cl of clumps) { const d = Math.hypot((x - cl.x) / rx, (y - cl.y) / ry) / (cl.r / Math.min(rx, ry)); if (d <= 1 && (!best || cl.y + cl.x * 0.2 > best.y + best.x * 0.2)) best = cl; }
-                const lx = (x - best.x) / (best.r * rx / Math.min(rx, ry)), ly = (y - best.y) / (best.r * ry / Math.min(rx, ry));
-                const l = -(lx * 0.7 + ly);
-                const edge = !inside(x + 1, y + 1) || !inside(x + 1, y);
-                dot(cg, x, y, edge && l < 0.3 ? dark : l > 0.55 && (x + y) % 2 ? hi : l > 0.1 ? light : l > -0.4 ? mid : dark);
-            }
-            if (kind === 'apple' && (season === 'summer' || season === 'autumn')) for (let i = 0; i < size * 3 + 3; i++) dot(cg, 2 + Math.floor(hash(i, 7) * (W - 4)), 2 + Math.floor(hash(i, 9) * (ry * 2 - 4)), '#d9453a');
-            if (kind === 'apple' && season === 'spring') for (let i = 0; i < size * 4 + 4; i++) dot(cg, 2 + Math.floor(hash(i, 3) * (W - 4)), 1 + Math.floor(hash(i, 5) * (ry * 2 - 3)), '#fbe4ee');
-            if (kind === 'cherry' && season === 'spring') for (let i = 0; i < size * 4 + 6; i++) dot(cg, 2 + Math.floor(hash(i, 11) * (W - 4)), 1 + Math.floor(hash(i, 13) * (ry * 2 - 3)), '#ffffff');
-            if (snow) for (let x = 1; x < W - 1; x++) { let y = 0; while (y < H && !inside(x, y)) y++; if (y < H) { dot(cg, x, y, P.snow); if ((x * 3) % 4 === 0) dot(cg, x, y + 1, P.snow2); } }
-            outline(canopy, shade(dark, -0.35));
-        }
+        const d = { cg, canopy, kind, size, season, k, tones, trunkC, W, H, cw, ch, th, cx };
+        if (kind === 'pine') pineCanopy(d);
+        else if (season === 'winter') bareCanopy(d);
+        else leafyCanopy(d);
         return { trunk: { c, w: W, h: H, ax: cx }, canopy: { c: canopy, w: W, h: H, ax: cx } };
     }
 
