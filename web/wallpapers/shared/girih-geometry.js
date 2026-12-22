@@ -1,6 +1,6 @@
 // Girih geometry: Hankin's "polygons in contact" over the Archimedean
 // tilings, as pure functions with no DOM, so the unit tests can run it in a
-// Node vm (tools/girih.test.mjs) and Stained Glass can borrow it for its
+// Node vm (tools/tests/girih.test.mjs) and Stained Glass can borrow it for its
 // geometric windows (the catalog loads this file for both).
 //
 // Method. Every base tiling here is made of regular polygons with unit edges.

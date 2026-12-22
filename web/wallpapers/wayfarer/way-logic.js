@@ -2,7 +2,7 @@
 // endless road, the land it crosses (eight kinds of country, in a shuffled
 // round so the walk always arrives somewhere new), the villages, cities and
 // landmarks along it, the sky by the hour, the weather, and the traveller's
-// own journey. tools/wayfarer.test.mjs walks it for days.
+// own journey. tools/tests/wayfarer.test.mjs walks it for days.
 //
 // The world is laid out along the road. The road runs on in +z for ever,
 // wandering in x; every 360 m of it is a "leg" of one country, with a place

@@ -2,7 +2,7 @@
 // where everything is put for a screen of a given shape, the line the
 // skiers take down the mountain and along the run-out, the procession and
 // its tumbles, what they plant at the bottom, the figures they make, and
-// which evening is which. No DOM in here, so tools/torchlight.test.mjs can
+// which evening is which. No DOM in here, so tools/tests/torchlight.test.mjs can
 // run it in Node. The light itself is Christmas Village's (VillageLogic.light).
 
 const TorchLogic = (() => {

@@ -1,5 +1,5 @@
 // First Light's logic, with no DOM, so the unit tests run it in a Node vm
-// (tools/first-light.test.mjs):
+// (tools/tests/first-light.test.mjs):
 //
 //   - the time zones grid (first-light-data.js) and the populated places,
 //     decoded;

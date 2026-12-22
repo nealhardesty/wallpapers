@@ -3,7 +3,7 @@
 // titles, Resurrections), the colour ramps, and the rain itself: fixed cells
 // that light up as a wave passes down the column, the way the film's code
 // works (nothing ever falls; symbols stay put and the light moves). No DOM in
-// here, so tools/matrix.test.mjs runs it in Node.
+// here, so tools/tests/matrix.test.mjs runs it in Node.
 
 const MatrixLogic = (() => {
     // ---- Random ------------------------------------------------------------------------------

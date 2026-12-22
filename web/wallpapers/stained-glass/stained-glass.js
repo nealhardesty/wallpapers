@@ -15,7 +15,7 @@
 // The time of day comes from host.now(), so ?date=…T12:00 and T00:00 show
 // noon and midnight.
 
-// ---- Pure helpers (no DOM): unit tested in tools/stained-glass.test.mjs -----
+// ---- Pure helpers (no DOM): unit tested in tools/tests/stained-glass.test.mjs -----
 
 (function (root) {
     'use strict';

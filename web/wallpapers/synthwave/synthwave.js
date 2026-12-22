@@ -9,7 +9,7 @@
 // copied back up with 'lighter', never shadowBlur.
 
 // The geometry, kept pure so the unit tests can prove the grid moves by
-// elapsed time: the same distance at any frame rate (tools/synthwave.test.mjs).
+// elapsed time: the same distance at any frame rate (tools/tests/synthwave.test.mjs).
 const SynthwaveGrid = {
     SPACING: 0.25,    // world units between grid lines, both ways (the camera is 1 unit up)
     SPEED: 3,         // world units a second at Speed 1

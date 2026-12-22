@@ -117,7 +117,7 @@ every merge attempt:
 ## 1. Bump, commit and open the PR
 
 - Branch: `git checkout -b version-X.Y.Z`.
-- Bump the version in **all four places** (SPEC §5 "Version"; `tools/wp.test.mjs` fails if they
+- Bump the version in **all four places** (SPEC §5 "Version"; `tools/tests/wp.test.mjs` fails if they
   disagree), changing nothing else on those lines:
   - `web/manifest.json`: `"version": "X.Y.Z"`. The source of truth: the extension, the zips'
     and APK's file names, and Android's `versionName`/`versionCode`

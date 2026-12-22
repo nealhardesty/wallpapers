@@ -3,7 +3,7 @@
 // layout of an island from a seed: its three tiers and their cliffs, the
 // water from the spring to the cascade, the village streets and their
 // houses, the farm, the trees, the dock, the stairs between tiers, and the
-// spots the townsfolk go to. No DOM in here, so tools/sky-island.test.mjs
+// spots the townsfolk go to. No DOM in here, so tools/tests/sky-island.test.mjs
 // runs it in Node.
 
 const SkyIslandLogic = (() => {

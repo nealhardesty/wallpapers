@@ -3,7 +3,7 @@
 // each shaft of it lands on the floor or the far bookcases, what the hour
 // does to the light indoors, where everything is put for a screen of a
 // given shape, and the cats' small decisions. No DOM in here, so
-// tools/reading-room.test.mjs runs it in Node. The light's arithmetic and
+// tools/tests/reading-room.test.mjs runs it in Node. The light's arithmetic and
 // the brushwork are Christmas Village's (village-logic.js, village-plates.js,
 // village-bake.js); the sky outside the windows is its sky.
 //

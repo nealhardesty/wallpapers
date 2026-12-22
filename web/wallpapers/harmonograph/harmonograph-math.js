@@ -1,5 +1,5 @@
 // Harmonograph maths (SPEC §10.6): pure functions, no DOM, so the unit tests
-// can run this file in a Node vm (tools/harmonograph.test.mjs).
+// can run this file in a Node vm (tools/tests/harmonograph.test.mjs).
 //
 // A lateral harmonograph: two pendulums push the pen in x and in y, and a
 // third, rotary one swings the paper in a small circle. Each term is

@@ -2,7 +2,7 @@
 // IANA zone and rough coordinates (public geography, to a hundredth of a
 // degree). At least one city for every inhabited UTC offset, including the
 // odd ones: −9:30, −3:30, +3:30, +4:30, +5:30, +5:45, +6:30, +8:45, +9:30,
-// +10:30, +12:45, +13 and +14 (tools/world-clock.test.mjs checks). West to
+// +10:30, +12:45, +13 and +14 (tools/tests/world-clock.test.mjs checks). West to
 // east, roughly. No DOM, so the tests load it in a Node vm.
 
 const WORLD_CITIES = [

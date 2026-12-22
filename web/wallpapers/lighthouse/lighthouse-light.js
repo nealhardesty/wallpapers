@@ -4,7 +4,7 @@
 // function of elapsed time in seconds, so the flashes keep their character
 // at any frame rate: a frame at 10 fps and one at 120 fps that land on the
 // same moment see the same light. No DOM; the unit tests load this file in
-// a Node vm (tools/lighthouse.test.mjs).
+// a Node vm (tools/tests/lighthouse.test.mjs).
 
 const LighthouseLight = (() => {
     'use strict';

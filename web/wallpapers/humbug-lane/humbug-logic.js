@@ -1,6 +1,6 @@
 // Humbug Lane's pure logic (SPEC §10.45): how the picture is framed, and
 // what stands where along a street that never ends. No canvas in here, so
-// tools/humbug-lane.test.mjs can run it in Node.
+// tools/tests/humbug-lane.test.mjs can run it in Node.
 //
 // Everything is in metres. A lot's own x runs right from its left edge and
 // its y runs UP from the pavement at its foot; the art flips it. The street

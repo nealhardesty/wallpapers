@@ -1,4 +1,4 @@
-// Ice Patrol's world, with no DOM and no WebGL, so tools/ice-patrol.test.mjs
+// Ice Patrol's world, with no DOM and no WebGL, so tools/tests/ice-patrol.test.mjs
 // can run it in Node (SPEC §10.34):
 //
 //   bake      two tileable noise fields: smooth drifts and ridged mountains

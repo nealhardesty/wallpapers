@@ -13,7 +13,7 @@ const BokehLogic = (() => {
     // ---- Colours ---------------------------------------------------------------------------------
 
     // No pinks or magentas, by the owner's taste: reds stay on the orange
-    // side of red. tools/bokeh-christmas.test.mjs checks every hue.
+    // side of red. tools/tests/bokeh-christmas.test.mjs checks every hue.
     const PALETTES = {
         classic: { name: '🎄 Classic C9', colours: ['#ff3c1e', '#26d65a', '#ffa020', '#3a78ff', '#ffd48e'] },   // red and blue never side by side
         warm: { name: '✨ Warm white', colours: ['#ffd49a', '#ffc886', '#ffe0b4', '#ffbe78'] },

@@ -2,7 +2,7 @@
 // and one sprite baker. Shared: Bokeh Christmas loads it, and so can any
 // wallpaper that wants lights out of focus (the catalog lists this file in
 // its `scripts`). No DOM until a Baker bakes, so the unit tests run the rest
-// in a Node vm (tools/bokeh-christmas.test.mjs).
+// in a Node vm (tools/tests/bokeh-christmas.test.mjs).
 //
 // The model. A point light at distance d, with the lens focused at s, focal
 // length f and f-number N, images as a blur disc ("circle of confusion") of

@@ -212,16 +212,16 @@ bench-clock: ## Just the clock overlay's cost: a bouncing clock with seconds aga
 	@node tools/bench.mjs clock
 
 wayfarer-sight: ## Wayfarer: how often a wild animal is plainly in the follow camera's picture, by country and setting (SPEC §10.38)
-	node tools/wayfarer-sight.mjs
+	node tools/wayfarer/sight.mjs
 
 wayfarer-gait: ## Wayfarer: how the four-legged things walk, trot and gallop, and the cat on the shoulder, as a sheet of frames in dist/ (ARGS="--kinds=stag,cat"; no browser)
-	@node tools/wayfarer-gait.mjs $(ARGS)
+	@node tools/wayfarer/gait.mjs $(ARGS)
 
 wayfarer-models: ## Wayfarer: every tree and some houses at each level of detail, with their triangles, as a sheet in dist/ (ARGS="--trees=oak,fir"; no browser)
-	@node tools/wayfarer-models.mjs $(ARGS)
+	@node tools/wayfarer/models.mjs $(ARGS)
 
 wayfarer-budget: ## Wayfarer: triangles a frame on each tier in a forest, a village and a grand city, from behind and from an orbit (ARGS="--tiers=high"; needs Chrome)
-	@node tools/wayfarer-budget.mjs $(ARGS)
+	@node tools/wayfarer/budget.mjs $(ARGS)
 
 android-bench: ## Each wallpaper at each tier on the connected device: frame times and battery (SPEC §4.8)
 	@ADB="$(ADB)" node tools/android-bench.mjs
@@ -265,7 +265,7 @@ audit-history: ## Scan every blob ever committed
 	@node tools/audit.mjs --history
 
 test: ## Run the unit tests
-	@node --test 'tools/*.test.mjs'
+	@node --test 'tools/tests/*.test.mjs'
 
 smoke: extension ## Boot every wallpaper in headless Chrome (needs Chrome; CHROME_PATH to override)
 	@node tools/smoke.mjs

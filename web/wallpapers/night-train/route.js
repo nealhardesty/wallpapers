@@ -1,6 +1,6 @@
 // Night Train's journey (SPEC §10.16): a seeded route of segments, and the
 // train's motion along it. Pure, with no DOM and no clock, so the unit tests
-// can run a ten-minute journey in milliseconds (tools/night-train.test.mjs).
+// can run a ten-minute journey in milliseconds (tools/tests/night-train.test.mjs).
 //
 // Positions are in units along the line: a unit is 1/800 of the window's
 // height on the near layer, so time on the journey doesn't depend on the

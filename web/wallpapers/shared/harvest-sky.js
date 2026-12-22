@@ -1,6 +1,6 @@
 // Harvest Valley's sky: where the sun and moon are, which phase the moon is
 // in, and what colour the air is. Pure functions with no DOM, so
-// tools/harvest.test.mjs can run them in Node.
+// tools/tests/harvest.test.mjs can run them in Node.
 //
 // The astronomy is the simple, honest kind: the sun's declination from the
 // day of the year, hour angles from the clock, and the moon from the mean

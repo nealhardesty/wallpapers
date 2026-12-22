@@ -1,7 +1,7 @@
 // Lone Tree (SPEC §10.48): the pure parts. A snowy, hilly evergreen forest at
 // night in metres, seen through a lens; one fir in a clearing on the middle
 // slope hung with Christmas lights. No DOM here, so the unit tests run it in
-// a Node vm (tools/lone-tree.test.mjs).
+// a Node vm (tools/tests/lone-tree.test.mjs).
 //
 // The world: x to the right, y up, z away from the camera, metres. The
 // camera stands on a rise and looks level; a point lands at

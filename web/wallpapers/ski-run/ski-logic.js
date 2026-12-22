@@ -1,4 +1,4 @@
-// Fresh Tracks' mountain, with no DOM and no WebGL, so tools/ski-run.test.mjs
+// Fresh Tracks' mountain, with no DOM and no WebGL, so tools/tests/ski-run.test.mjs
 // can run it in Node (SPEC §10.39):
 //
 //   course    an endless run stitched from sections (groomed piste, powder,

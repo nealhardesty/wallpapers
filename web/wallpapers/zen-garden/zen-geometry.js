@@ -1,6 +1,6 @@
 // Zen Garden geometry: where the stones sit, how a rake's tines follow a
 // smoothed path and bend around them, and the gardener's pattern. Pure
-// functions, no DOM, so the unit tests (tools/zen-garden.test.mjs) run them
+// functions, no DOM, so the unit tests (tools/tests/zen-garden.test.mjs) run them
 // in a Node vm. Units are CSS px.
 
 const ZenGeometry = (() => {

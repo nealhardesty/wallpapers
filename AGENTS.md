@@ -131,7 +131,7 @@ SPEC.md §4 has the full contract. The short version:
      `tools/smoke/checks/<id>.mjs` (`node tools/smoke.mjs <id>` runs them; copy
      the format from an existing one; helpers are in `tools/smoke/harness.mjs`,
      made-up network answers in `fixtures.mjs` beside it) and, for pure logic, a
-     `tools/<id>.test.mjs`.
+     `tools/tests/<id>.test.mjs`.
    - Look at `dist/smoke/<id>.png`.
    - Try `web/index.html?w=<id>&panel=open`, `?w=<id>&tier=low` and
      `?w=<id>&host=android`.

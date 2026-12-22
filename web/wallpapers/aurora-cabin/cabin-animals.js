@@ -16,7 +16,7 @@
 //     ahead of the fore, in fours), a sit on its haunches to nibble, the tail
 //     curled up over its back.
 //
-// The plans and poses are pure (tools/aurora-cabin-animals.test.mjs runs
+// The plans and poses are pure (tools/tests/aurora-cabin-animals.test.mjs runs
 // them in a Node vm); sprite() paints a pose with the scene's light.
 
 const CabinAnimals = (() => {

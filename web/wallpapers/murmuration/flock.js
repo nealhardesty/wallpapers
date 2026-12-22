@@ -1,5 +1,5 @@
 // Murmuration: the flock and the evening, as pure logic with no DOM, so the
-// unit tests can fly thousands of birds in Node (tools/murmuration.test.mjs).
+// unit tests can fly thousands of birds in Node (tools/tests/murmuration.test.mjs).
 // murmuration.js draws it.
 //
 // Each starling steers by its seven nearest neighbours, however far away

@@ -2,7 +2,7 @@
 // the hour does to the light, where everything is put for a screen of a
 // given shape, the calendar (whether it's Christmas Eve, and how far off),
 // when each window is lit, and how a skater keeps to the ice. No DOM in
-// here, so tools/christmas-village.test.mjs can run it in Node. The sun and
+// here, so tools/tests/christmas-village.test.mjs can run it in Node. The sun and
 // moon come from harvest-sky.js.
 
 const VillageLogic = (() => {

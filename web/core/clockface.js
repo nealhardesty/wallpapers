@@ -1,6 +1,6 @@
 // The clock overlay's logic (SPEC §4.9): what the clock says, where it goes,
 // what colour it is. Pure: no DOM, no storage, no timers, so Node can test it
-// (tools/clockface.test.mjs runs this file in a vm). core/clockface-view.js
+// (tools/tests/clockface.test.mjs runs this file in a vm). core/clockface-view.js
 // draws it, and clockface-settings.js is its defaults and schema.
 // (WP.clock is the host.now() time source; this is WP.clockface.)
 

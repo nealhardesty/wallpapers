@@ -396,7 +396,7 @@ Phase 4 and 6 take it:
   nothing to move, the new id's settings from another `configVersion` (the
   flat village's) are dropped, as the loader would drop them anyway. It
   is idempotent and writes nothing on a fresh run (unit-tested in
-  `tools/wp.test.mjs`; a player smoke check boots a display with the old
+  `tools/tests/wp.test.mjs`; a player smoke check boots a display with the old
   id's choice and settings). Import maps a file the same way
   (`WP.migrated`), leaving out what the rename drops rather than removing
   anything already stored, and `?w=<old id>` opens the new id, which also
@@ -1388,7 +1388,7 @@ spec has a stated price:
 
 #### Tests (done-checks for Phase 10)
 
-- **Unit** (`tools/clockface.test.mjs`, Node, no browser, injected clock):
+- **Unit** (`tools/tests/clockface.test.mjs`, Node, no browser, injected clock):
   - every `style` at several instants, with 12 and 24 hour, midnight and
     noon, and `N` in Roman; `words` across the hour; `binary` at 23:59:58;
     `hex` and `beats` against hand-computed values
@@ -1828,7 +1828,7 @@ Implemented in `tools/audit.mjs` (Phase 1), with four modes:
 Everything runs from `make ci` (lint, audit, audit-history, test, smoke);
 GitHub Actions runs only that.
 
-- `make test`: Node unit tests (`tools/*.test.mjs`), no browser.
+- `make test`: Node unit tests (`tools/tests/*.test.mjs`), no browser.
   - `audit.test.mjs`: every audit rule, plus real throwaway git repos.
   - `wp.test.mjs`: loads `core/wp.js` and the catalog into a Node `vm`,
     the same classic scripts the browser runs. It checks:
@@ -1916,7 +1916,7 @@ GitHub Actions runs only that.
     frames until input
   - `make bench` and `make android-bench` (§4.8, "Measuring it"); not in CI
 - Phase 7 added:
-  - `tools/legacy.test.mjs`: the old homepage's settings import as
+  - `tools/tests/legacy.test.mjs`: the old homepage's settings import as
     changes only, fitted to today's controls, version-checked, neko's
     coats, the chosen wallpaper and advent's state, links never; and every
     homepage setting is either still a setting or retired for a recorded
@@ -1946,7 +1946,7 @@ phase can mostly run in parallel.
 ### Phase 1: Scaffold and safety net (before any code lands)
 
 - [x] 1.1 Makefile with `help` (default), `serve`, `lint`, `audit`, `audit-staged`, `audit-history`, `test`, `ci`, `hooks`, `clean`. → `make` lists them.
-- [x] 1.2 `tools/audit.mjs` (§7.2) with `.audit-denylist` support (gitignored), and `tools/audit.test.mjs`: 14 tests, including end-to-end runs in throwaway git repos. → seeded violations fail; the clean tree and history pass. The tests caught a bug before it shipped: CGNAT addresses needed five octets to match.
+- [x] 1.2 `tools/audit.mjs` (§7.2) with `.audit-denylist` support (gitignored), and `tools/tests/audit.test.mjs`: 14 tests, including end-to-end runs in throwaway git repos. → seeded violations fail; the clean tree and history pass. The tests caught a bug before it shipped: CGNAT addresses needed five octets to match.
 - [x] 1.3 `.githooks/` pre-commit, commit-msg and pre-push hooks via `make hooks`; `.github/workflows/ci.yml` runs `make ci` with full history. → green locally; CI on push.
 
 ### Phase 2: Import (fresh copy, allowlist only)
@@ -2097,7 +2097,7 @@ groundwork comes first. It has the same done-checks as Phase 8, plus its own:
 - [x] 9.7 **Power** (§10.21 *Energy*): the server-side resolution cap by tier, poster mode on battery saver or under 20%, and a `make bench` entry. → on battery the request asks for ≤ 720p; with battery saver on, no video element exists.
 
 Done 2026-10-23. Every "→" check is a smoke check (`node tools/smoke.mjs
-jellyfin`, against the fixture server) or a unit test (`tools/jellyfin.test.mjs`).
+jellyfin`, against the fixture server) or a unit test (`tools/tests/jellyfin.test.mjs`).
 Built differently from the plan, on the spike's evidence:
 - **No extension permission at all:** Jellyfin's CORS answers every origin,
   so `optional_host_permissions` was dropped (a test keeps it out).
@@ -2139,7 +2139,7 @@ passes, and the visible ones have been looked at in `dist/smoke/` and at
 - [x] 10.7 **Night mode, `hideOn`, `?clock=<motion>`, Put the clock back**, and a `make bench` row. → bounce with seconds under 2% busy on Low and 1% on Medium.
 - [x] 10.8 **Docs:** the README's *Use* section, SPEC §4.4's panel layout and §4.5's keys (drop "planned"), and this section's *As built* note. → `make ci`.
 
-Done 2026-10-28; the "→" checks are `tools/clockface.test.mjs` (38 unit tests)
+Done 2026-10-28; the "→" checks are `tools/tests/clockface.test.mjs` (38 unit tests)
 and `make smoke-clock` (`node tools/smoke.mjs clock`: 17 checks, also part of
 the player suite, and one more under the extension), plus `make bench-clock`. Built differently from the plan: see the
 *As built* note at the end of §4.9.
@@ -2148,11 +2148,11 @@ the player suite, and one more under the extension), plus `make bench-clock`. Bu
 ### Phase 11: Harvest Valley (owner, 2026-10-28)
 
 A Thanksgiving mash-up wallpaper, specified in §10.22. Built in one go; each
-"→" check is in `tools/harvest.test.mjs` (7 unit tests) or `node tools/smoke.mjs harvest`
+"→" check is in `tools/tests/harvest.test.mjs` (7 unit tests) or `node tools/smoke.mjs harvest`
 (4 checks, plus the generic boot, panel and storage ones).
 
 - [x] 11.0 `harvest` with the sky, village, fields, patch, orchard, geese, leaves and weather, every part on its own switch. → unit tests for the moon (against known new and full moons), sun times, the holiday and the light ramps; smoke: frame-one cast, a tap shakes a tree, a squirrel delivers an apple, the Great Pumpkin rises only at night, every part left out still boots and draws.
-- [x] 11.1 Seasonal's November becomes `harvest` (was the fish tank, a placeholder). → `tools/wp.test.mjs`.
+- [x] 11.1 Seasonal's November becomes `harvest` (was the fish tank, a placeholder). → `tools/tests/wp.test.mjs`.
 - [x] 11.2 Cats (owner request): random coats, sizes and temperaments, mostly asleep. Configurable autumn colours (owner request): seven presets and a custom palette.
 - [x] 11.3 Docs, the thumbnail (`make thumbnails`), and a `make bench` row (4.4% busy on Low, 5.3% on Medium, 13% on High at 4× throttle).
 
@@ -2978,7 +2978,7 @@ no village, no orchard, no day (only the moon), and so on.
 
 The flames were good; the logs were cartoon pipes (rounded rectangles with
 stripes and an end cap at each end). `fireplace-wood.js` (`FireplaceWood`,
-geometry unit-tested in `tools/fireplace.test.mjs`) replaces them:
+geometry unit-tested in `tools/tests/fireplace.test.mjs`) replaces them:
 
 - **Shape.** Each log is an outline sampled along its length: taper, bow,
   knots that swell one edge, and branch stubs. One cut in three is split
@@ -3140,7 +3140,7 @@ original art, and grew a household:
     - Christmas: Dec 10–26, santa hats and antlers in turn
   - Settings: holiday hats only (default), assorted (holiday hats on
     holidays), none, or any one hat. The panel's list of hats lives in
-    `settings.js` (the panel doesn't load `hats.js`). `tools/neko.test.mjs`
+    `settings.js` (the panel doesn't load `hats.js`). `tools/tests/neko.test.mjs`
     keeps it, the coats and the anchors in step with the code.
 - **Size.** 32–256 px in 16 px steps (default 64, 2×). The canvas is sized
   by `devicePixelRatio` and the art is snapped to device pixels, so 48 px
@@ -3597,14 +3597,14 @@ rather than sitting on it:
   as at a resume. Direct play just sets `currentTime`.
 - **Hard-won facts:**
   - `k` and `c` are the player's own (`PLAYER_KEYS`, checked in
-    `tools/clockface.test.mjs`), so the YouTube trio is `j`, `Space`, `l`.
+    `tools/tests/clockface.test.mjs`), so the YouTube trio is `j`, `Space`, `l`.
   - The 24 s smoke fixture ends a few seconds after +15 from its start:
     a check that waits after a forward skip sees the next item's change.
   - A frame that draws a control live must also skip it in `draw`, or a
     hover draws it twice.
 - **Off** (`showControls: false`): `L.controls` is empty, the art is
   painted without them, and taps behave as before.
-- **Tests:** `tools/jellyfin-controls.test.mjs` (the hitting);
+- **Tests:** `tools/tests/jellyfin-controls.test.mjs` (the hitting);
   smoke taps every control on every frame with real mouse events and
   checks each action took, drives the keys, seeks a transcode (one
   `PlaybackInfo` with `StartTimeTicks` for two quick presses) and checks
@@ -3622,7 +3622,7 @@ computed in code with no network: Standish's Keplerian elements (JPL;
 Table 1 for 1800–2050, Tables 2a/2b outside it), Kepler's equation by
 Newton, the Moon from a short Meeus series, Jupiter's four on circular
 orbits, the IAU zodiac and the seasons (`OrreryMath`,
-`tools/orrery.test.mjs`).
+`tools/tests/orrery.test.mjs`).
 
 **As built (November 2026):**
 
@@ -4272,7 +4272,7 @@ whole islands; the ground below; the orbiters.
   paced on a steady timeline (the next due a frame after the last, never
   sooner) rather than from the rAF timestamp, which over-ran. Low 21%,
   Medium 38%.
-- **Tests.** Unit (`tools/sky-island.test.mjs`): the seeded random, the
+- **Tests.** Unit (`tools/tests/sky-island.test.mjs`): the seeded random, the
   seasons, Easter and Thanksgiving, every holiday's run-up and day and the
   owner's dates, the names, 240 layouts' invariants and reproducibility,
   the routes (within a tier, between tiers by the stairs), the day's plan.
@@ -4348,7 +4348,7 @@ film does something else, and this is built on it:
   core), tinted per hue through `source-in`. Smoke: code on frame one in
   fixed cells (a cell's glyph is the same a second later with the clock
   off), about 30 frames a second, L and H, a tap's splash, one layer on
-  Low. Unit (`tools/matrix.test.mjs`): the glyph set and its flips, the
+  Low. Unit (`tools/tests/matrix.test.mjs`): the glyph set and its flips, the
   paths on the grid, the looks' ramps (flat, gradient, binary), the colour
   ramp, the intro order, the rain (speed, the trail, spacing, the density,
   the intro's hold, strings in order).
@@ -4413,7 +4413,7 @@ from the picker made it throw every frame). Rebuilt from nothing:
   resize keeps the petals in the air. Smoke: a bough
   and petals on frame one, landing on the grass, a gust when called, a
   tap's flurry, S and N, afloat on water at night. Unit
-  (`tools/cherry-blossoms.test.mjs`): noise, the tree (the corner, the
+  (`tools/tests/cherry-blossoms.test.mjs`): noise, the tree (the corner, the
   taper, the generations, blossom on every twig, depth order, the same
   tree from the same seed, the other styles), the wind (gusts about as
   often as asked, never nothing between), a petal's fall and landing, the
@@ -4619,7 +4619,7 @@ when they arrive late for 2.5 s it gives up its shadows, then pixels
   frame on a 2D canvas, each a slice of the real `height`, under the same
   cockpit. Flat, but alive, and what the smoke test times.
 
-**Tests.** Unit (`tools/ice-patrol.test.mjs`): the fields tile and repeat
+**Tests.** Unit (`tools/tests/ice-patrol.test.mjs`): the fields tile and repeat
 from a seed; the bytes decode to the floats; terrain is continuous with
 both plains and mountains; the flight covers the same ground at 10, 30, 60
 and 120 fps and never comes within 4 m of the snow at any speed, height or
@@ -4710,7 +4710,7 @@ English instead: headless Chrome in CI is such a device.
   after every bout; never in thumb mode). **Keys:** `N` to the finish, or
   on to the next thing; `B` the ranking sheet. A tap throws a cushion
   (`touch`). The panel's "Found a new league" starts again.
-- **Tests.** Unit (`tools/sumo.test.mjs`): names, the schedule, 1,500
+- **Tests.** Unit (`tools/tests/sumo.test.mjs`): names, the schedule, 1,500
   bouts all ending with a fitting technique, the better man usually but
   not always winning, thirty tournaments keeping a whole sheet, a saved
   league carrying on. Smoke: in the ring on frame one, a bout decided and
@@ -4806,7 +4806,7 @@ ice resurfacer is "Old Smoothie".
   middle of a first period; a returning one resumes at the step it left.
   Never in thumb mode. The panel's "Found a new league" starts again, and
   a status line says where the season is.
-- **Tests.** Unit (`tools/pocket-hockey.test.mjs`, 12): the league and
+- **Tests.** Unit (`tools/tests/pocket-hockey.test.mjs`, 12): the league and
   schedule; 72 games that end, plausibly, with every body and the puck
   inside the boards at every step; a strong side beating a weak one most
   times, not all; the same seed, and a game put through JSON mid-shift,
@@ -4935,7 +4935,7 @@ consulted, so a clash cannot be ruled out, only made unlikely.
   wave and a beach ball; on the hot-dog seller, a hot dog (`touch`). The
   panel's "Found a new league" starts again, and its Follow list takes the
   clubs' names from `host.panel`.
-- **Tests.** Unit (`tools/baseball.test.mjs`): leagues whole and plain;
+- **Tests.** Unit (`tools/tests/baseball.test.mjs`): leagues whole and plain;
   the calendar; 417 games refereed pitch by pitch, each box score proved
   (line score, batters' and pitchers' lines, the putout proof, decisions);
   every play sane on its own; a season's numbers (measured 2026-11-15 over
@@ -5609,7 +5609,7 @@ creature, marking or design is taken from one.
     forest in autumn, a far orbit): High 463k (455k without wildlife),
     Medium 227k (227k), Low 89k (89k).
 - **A sixth pass (2026-11-16): the wildlife was there and was not seen.**
-  - *Measured.* `make wayfarer-sight` (`tools/wayfarer-sight.mjs`,
+  - *Measured.* `make wayfarer-sight` (`tools/wayfarer/sight.mjs`,
     `WayLogic.wildSeen`) walks each country behind the follow camera and,
     every four seconds, counts the wild animals in the picture: on the
     screen, 12 px tall or more at 1080p, with nothing between (the ground,
@@ -5682,7 +5682,7 @@ creature, marking or design is taken from one.
     leg's middle and hundreds of metres off for the rest. The water lay
     1.6 m below level ground that ran flat out to its brink, so from a
     camera 2.5 m up the brink hid it. And the seaward side was as wooded
-    as the landward. Measured (`node tools/wayfarer-sight.mjs --water`,
+    as the landward. Measured (`node tools/wayfarer/sight.mjs --water`,
     `WayLogic.waterSeen`: rays through the follow camera's picture, each
     to the first thing it meets; a sample counts when open water is 3% of
     the picture or more): 0% of samples over 3 km and three seeds, and 1%
@@ -5803,13 +5803,13 @@ creature, marking or design is taken from one.
     this way, were already a little over on both before the pass). A real
     GPU draws 800k triangles without noticing; the GPU watch above still
     steps down a machine that struggles.
-  - *Tools.* `make wayfarer-gait` (`tools/wayfarer-gait.mjs`): rows of
+  - *Tools.* `make wayfarer-gait` (`tools/wayfarer/gait.mjs`): rows of
     frames of any kind at a walk, trot and gallop from the side, with the
     feet's marks on the ground (a planted foot is a dot), and the cat on the
     shoulder from four sides. `make wayfarer-models`: every tree plain, rich
     and fine and four houses lite, plain, rich and fine, with their
     triangles. Both pose the wallpaper's own triangles in Node and fill them
-    with a small z-buffer (`tools/wayfarer-raster.mjs`): no browser, the same
+    with a small z-buffer (`tools/wayfarer/raster.mjs`): no browser, the same
     sheet every time. `make wayfarer-budget`: the table above.
   - *Not verified* as the rest of this section: on a real GPU, at speed.
 - **A ninth pass (2026-11-24): "more small animals (squirrels in the forest, perhaps mice in the village/cities, and any others that make sense)", then "there needs to be more of them (and set the configurable number much higher)".**
@@ -5875,7 +5875,7 @@ creature, marking or design is taken from one.
   fallback draws every traveller as the same cut-out in their own colours,
   and none of the company.
 
-**Tests.** Unit (`tools/wayfarer.test.mjs`, 28; the fourth pass added the boughs over the deep forest's road, the bow's string, the company changing on the road and nobody spinning; the fifth, the walk to a fire and back, and wildlife; the sixth, wildlife seen; the seventh, the coast; the eighth, four feet (the joints, a planted foot at 10, 30 and 120 fps, the gaits by speed, the far rigs), keeping right, giving way, and the cat on the shoulder (37 now); the third pass added the country chosen and honoured, autumn in the woods, and the border that does not change its mind; the six before that: the orbit in clear air at 48 bearings and heights for an hour, its drag, fixed and turning at 10 and 120 fps; every companion posed, the count, the named cats against the roster, the seed; the company on the road, by the fire and at any frame rate; every traveller, the druid's changes and the rogue's hiding; grand cities; fine models and budgets). Smoke adds: the orbit's drag, wheel, overhead, grass and a village at four bearings; six companions, none, the barbarian's brand, the druid there and back, the rogue unseen and back; a grand city before its gate, in its square at five bearings, on its drawbridge and from down the road at night. The original sixteen: the road never jumps or
+**Tests.** Unit (`tools/tests/wayfarer.test.mjs`, 28; the fourth pass added the boughs over the deep forest's road, the bow's string, the company changing on the road and nobody spinning; the fifth, the walk to a fire and back, and wildlife; the sixth, wildlife seen; the seventh, the coast; the eighth, four feet (the joints, a planted foot at 10, 30 and 120 fps, the gaits by speed, the far rigs), keeping right, giving way, and the cat on the shoulder (37 now); the third pass added the country chosen and honoured, autumn in the woods, and the border that does not change its mind; the six before that: the orbit in clear air at 48 bearings and heights for an hour, its drag, fixed and turning at 10 and 120 fps; every companion posed, the count, the named cats against the roster, the seed; the company on the road, by the fire and at any frame rate; every traveller, the druid's changes and the rogue's hiding; grand cities; fine models and budgets). Smoke adds: the orbit's drag, wheel, overhead, grass and a village at four bearings; six companions, none, the barbarian's brand, the druid there and back, the rogue unseen and back; a grand city before its gate, in its square at five bearings, on its drawbridge and from down the road at night. The original sixteen: the road never jumps or
 doubles back, is level across and no steeper than a third along; the
 ground is continuous and the road is never awash; every round has all
 the countries (nine now), never two stretches the same running, and every kind of place
@@ -6176,7 +6176,7 @@ their thousands cheap; without WebGL or without that, the 2D fallback runs.
   near in flat colour, trees as triangles, riders as blocks of their kit.
   It is what the smoke test times.
 
-**Tests.** Unit (`tools/ski-run.test.mjs`, 32; chairlifts clear of the
+**Tests.** Unit (`tools/tests/ski-run.test.mjs`, 32; chairlifts clear of the
 snow on six mountains; a hand on the lead (tuck, a stop, a held jump,
 spins stomped and short, a flip with a grab, a board's 180, nothing from a
 key held into the jump, five minutes of a restless hand on two mountains); the last thirteen are how
@@ -6340,7 +6340,7 @@ the import.
 | A gear button for the current wallpaper's settings | The panel; the corner gear; a long press on touch | ✓ |
 | `c` settings, `f` fullscreen | `c` or `,`, `f`; also `[` `]` `?` | ✓ |
 | `h` hides the page around the wallpaper | Nothing to hide: only the wallpaper shows | n/a |
-| 301 settings in 18 stored configs (`<name>Config`, `questConfig`, `questStandaloneConfig`, `snowConfig`, `wallpaperConfig`) | 288 carried as they were. Neko's `theme` became `coat`. 12 retired: `statusBarHeight` ×8 (host insets), `quality` ×2 (the Auto governor), quest's `dim` (nothing sits on top now), neko's `enableSounds` | ✓, enforced by a unit test (`tools/legacy.test.mjs`) |
+| 301 settings in 18 stored configs (`<name>Config`, `questConfig`, `questStandaloneConfig`, `snowConfig`, `wallpaperConfig`) | 288 carried as they were. Neko's `theme` became `coat`. 12 retired: `statusBarHeight` ×8 (host insets), `quality` ×2 (the Auto governor), quest's `dim` (nothing sits on top now), neko's `enableSounds` | ✓, enforced by a unit test (`tools/tests/legacy.test.mjs`) |
 | Standalone pages (`snow.html`, `quest.html`, …) with tuned presets | `?w=<id>` deep links; the presets are the defaults (Appendix A) | ✓ |
 | Advent's keys, `?date=`, `?theme=` | Declared keys, `?date=`, `?theme=`; its `s` (settings) is `c` or `,` now | ✓ |
 | Quest's keys and play | Declared keys and the same play; its `c`/`o` (settings) is `c` or `,` now | ✓ |
@@ -6902,7 +6902,7 @@ one bake (smoke-checked).
 
 #### 10.41.6 Tests
 
-- **Unit** (`tools/christmas-village.test.mjs`, 12): the camera's round
+- **Unit** (`tools/tests/christmas-village.test.mjs`, 12): the camera's round
   trips, the ground meeting the inset, and that we stand on a hill; the
   light with no jumps from midnight to noon, warm against cool at dusk,
   within what a plate holds; the layout on eight screens (the whole town
@@ -7322,7 +7322,7 @@ invented, and everything is drawn in code.
   about 460,000 strokes at 1280 × 800, shown as it paints. The massif's
   cells are worked out once per layout (some 150,000 at 1600 × 900, two
   noise lookups and a dozen more per cell), within the first slice.
-- **Unit** (`tools/torchlight.test.mjs`, 12): the camera's round trips and
+- **Unit** (`tools/tests/torchlight.test.mjs`, 12): the camera's round trips and
   a phone's taller mountain; the layout on eight screens (the inn and the
   finish in view and above the inset, no chalet on the run or in the inn,
   every figure in the picture and clear of the inn with no two torches in
@@ -7475,7 +7475,7 @@ nothing else moves, and none at all with no cat, no candle and no snow
 outside. Bench (4× throttle, a phone): Low 6.7%, Medium 11.0%, High 18.8%;
 after the rework (solids, lights, the tree), Low 12.2%, Medium 18.5%, High 24.3%.
 
-**Tests.** Unit (`tools/snow-globe.test.mjs`, 12): the layout at five screens,
+**Tests.** Unit (`tools/tests/snow-globe.test.mjs`, 12): the layout at five screens,
 both sides and three sizes; the books balance through shakes and steps,
 inside the glass and above the floor; settling at 10, 30 and 120 fps;
 snow on the roofs of every scene (eleven), the water turbulent after a
@@ -7783,7 +7783,7 @@ throttle, a phone's size; before the third tier and the spine, 16.2%, 31.1%
 and 41.4%: the cast costs a frame what it did, 0.55 ms on the build
 machine, and the rise is the bake and the light steps with 32 more lamps).
 
-**Tests.** Unit (`tools/reading-room.test.mjs`, 11): the camera against
+**Tests.** Unit (`tools/tests/reading-room.test.mjs`, 11): the camera against
 Christmas Village's depth; the sun south at noon, east then west, 26.6° and
 73.4° at the solstices; the windows; the beams left in the morning, right in
 the afternoon, every patch inside the hall, the south wall's panes separate,
@@ -8036,7 +8036,7 @@ boil a little (the pen is reseeded five times a second).
 
 #### 10.45.6 Tests
 
-- **Unit** (`tools/humbug-lane.test.mjs`, 11): the frame on eight screens
+- **Unit** (`tools/tests/humbug-lane.test.mjs`, 11): the frame on eight screens
   and three framings; the street the same for the same seed, without a
   gap for 4 km, with every kind of building and place, never a place or
   a shop twice running; every setting that says what is built; every
@@ -8210,7 +8210,7 @@ it idles anyway.
 **Keys:** N or Space turns the card now or deals the next, B goes back one,
 H holds a card, R cycles romaji. A tap does what N does (`tapToFlip`).
 
-**Tests.** Unit (`tools/kotoba.test.mjs`, 16): the romaji table, particles,
+**Tests.** Unit (`tools/tests/kotoba.test.mjs`, 16): the romaji table, particles,
 the charts, every hand-written and generated line well formed, every sign
 drawable, faces for every card of every deck both ways, the three orders,
 font names. Smoke: no frames while a card holds; it turns and the next is
@@ -8462,7 +8462,7 @@ aperture, R Almost now.
 2.3% busy on Low, 3.6% on Medium, 7.5% on High at 4× throttle. Steady, on a
 tripod and between pulls it sends no frames.
 
-**Tests.** Unit (`tools/bokeh-christmas.test.mjs`, 22, including every scene resting short of its lights with something passing by the lens): the circle of
+**Tests.** Unit (`tools/tests/bokeh-christmas.test.mjs`, 22, including every scene resting short of its lights with something passing by the lens): the circle of
 confusion (zero at focus, its limit at infinity, scaling), the floor at any
 focus, projection on three shapes of screen, fringe sides, energy, every
 aperture outline (symmetry, bowed blades, turning), the cat's eye, profile
@@ -8833,7 +8833,7 @@ kept, and a bear joined them later; squirrels were not.
     with a bear walking mid-view: 13.7% on Low, 23.9% on Medium, 36.9% on
     High. With a deer: 13.7%, 22.5% and 36.6%. With none, in the same run:
     10.4%, 16.7% and 26.1%. With *Often* one is on the slope about 40% of the time.
-- **Unit tests** (`tools/lone-tree.test.mjs`, 23):
+- **Unit tests** (`tools/tests/lone-tree.test.mjs`, 23):
   - colour: no pink anywhere, and the pool's colour;
   - the camera on five screens (in frame, above the inset, its focal
     length), and the projection's inverses;
@@ -9239,7 +9239,7 @@ game's own is `TowerLogic.TITLE`.
   about a hundred small sprites and one upscale. Particles and hazards are
   capped by density. Bench at 4× throttle on a phone (2026-12-03, with the
   sixteen villains): 4.2% busy on Low, 5.2% on Medium, 9.1% on High.
-- **Unit tests** (`tools/impawsible-tower.test.mjs`, 13): every handmade
+- **Unit tests** (`tools/tests/impawsible-tower.test.mjs`, 13): every handmade
   tower at eight sizes and generated levels in every room, finishable by
   every Quest hero; the layout's rules (ground, room for the villain,
   towers, every shelf reachable, climbables seated); the moves (jump
@@ -9559,7 +9559,7 @@ day and night by the real hour and seasons by the calendar.
   look, T next hat, P next palette.
 - **Cost** (§4.8): 6.9% busy on Low, 6.2% on Medium, 9.6% on High at 4×
   throttle on a phone.
-- **Unit tests** (`tools/nine-lives-run.test.mjs`, 19): the classic feel
+- **Unit tests** (`tools/tests/nine-lives-run.test.mjs`, 19): the classic feel
   (an eased start to walking and running speed, the glide, a skid stopping
   sooner, a tap against a held jump against a running one, the terminal
   velocity, a little air control); the stomp's bounce, higher held; the
@@ -9654,7 +9654,7 @@ struck next to one that hasn't, within six hours of each other" (the date
 line, 24 hours apart, never draws).
 
 **Time** (`FirstLightLogic`, pure, unit-tested in
-`tools/first-light.test.mjs`): `newYearIn(zone, year)` is the moment a zone
+`tools/tests/first-light.test.mjs`): `newYearIn(zone, year)` is the moment a zone
 reads 00:00 on 1 January (no zone changes its clocks that night; tested);
 `strikes(year)` lists each distinct offset in order, +14 first and −12 last,
 26 hours apart; `season(ms)` keeps the New Year from a day before the first
@@ -9914,7 +9914,7 @@ spruce where a lantern's pool meets the moonlit blue.
 - **Cost** (§4.8): 8.2% busy on Low, 26.6% on Medium, 41.4% on High at 4×
   throttle on a phone (2026-12-08, with the new skating; the old, on the
   same machine that day: 9.0%, 24.4%, 40.4%).
-- **Unit tests** (`tools/ice-lanterns.test.mjs`, 12): the camera's round
+- **Unit tests** (`tools/tests/ice-lanterns.test.mjs`, 12): the camera's round
   trips; the layout on eight screens and three counts (all placed, in the
   picture, off the land, never on top of each other, seeded, the kinds and
   places); the lamplighter's round (every lantern once, bank first, at
@@ -10179,7 +10179,7 @@ another December wallpaper comes along); until then it isn't in the list.
   did, and High pays for drawing them 60 times a second; by day 6.1%, 6.7%,
   15.2%). Painting is capped by tier (0.8, 1.4, 2.6 megapixels); the aurora
   as above; flakes and smoke × density.
-- **Unit tests** (`tools/aurora-cabin.test.mjs`, 11): no pink anywhere; the
+- **Unit tests** (`tools/tests/aurora-cabin.test.mjs`, 11): no pink anywhere; the
   camera on four screens; the cabin's frame inverts; the pools lie on the
   surface in front of their walls; the layout (deterministic, nothing on the
   ice or in the yard, sorted); decorations by season, level and toggle; one
@@ -10187,7 +10187,7 @@ another December wallpaper comes along); until then it isn't in the list.
   the curtains move continuously (a frame's change of time and activity
   moves folds under 0.0015 of the width, the sheet under 0.01; rays change
   under 6/s at a point at the fastest pace; speeds within what real rays and
-  waves look like from this far, never frozen); the smoke at 10 and 120 fps. `tools/aurora-cabin-animals.test.mjs` (11):
+  waves look like from this far, never frozen); the smoke at 10 and 120 fps. `tools/tests/aurora-cabin-animals.test.mjs` (11):
   coats without pink, hours and rates, whole visits at 10 and 60 fps, the
   herd's spacing, no sliding feet, the raccoon's stand, the fox's pounce, the
   squirrel's fours.
@@ -10367,7 +10367,7 @@ minute (`host.idleUntil`), or the next second with seconds, a blinking
 colon or a timer showing (on the timer's own beat). Bench: about 1% busy
 on Low.
 
-**Tests.** `tools/flip-clock.test.mjs` (the logic, every sound bakes
+**Tests.** `tools/tests/flip-clock.test.mjs` (the logic, every sound bakes
 finite and seamless, the panel lists every sound, every letter and digit
 in fourteen segments); smoke checks: a minute flips, AM turns to PM on its
 card at noon, the date as flaps, an LED's AM/PM in its glyphs, pixel lines

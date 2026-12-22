@@ -1,5 +1,5 @@
 // World Clock's maths, with no DOM, so the unit tests run it in a Node vm
-// (tools/world-clock.test.mjs):
+// (tools/tests/world-clock.test.mjs):
 //
 //   - the sun: the subsolar point from NOAA's low-precision formulas (after
 //     Meeus, Astronomical Algorithms): declination and the equation of time,

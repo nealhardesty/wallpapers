@@ -1,6 +1,6 @@
 // Wiki Pond's reading of Wikimedia's recent-changes stream: which events to
 // show and what each becomes on the pond. Pure functions, no DOM; the unit
-// tests load this file in a Node vm (tools/wiki-pond.test.mjs).
+// tests load this file in a Node vm (tools/tests/wiki-pond.test.mjs).
 
 const WikiPondEvents = (() => {
     'use strict';

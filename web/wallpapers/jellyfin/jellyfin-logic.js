@@ -1,6 +1,6 @@
 // Jellyfin's decisions, with no DOM (SPEC §10.21): which subtitle track,
 // what plays next, what the browser can play directly, how sharp, from
-// where. The unit tests (tools/jellyfin.test.mjs) load this in a Node vm.
+// where. The unit tests (tools/tests/jellyfin.test.mjs) load this in a Node vm.
 
 const JellyfinLogic = (() => {
     'use strict';

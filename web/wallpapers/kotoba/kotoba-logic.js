@@ -1,7 +1,7 @@
 // Kotoba's rules, with no drawing and no dice of their own (SPEC §10.46):
 // kana to romaji, the cards each deck holds, what each face of a card says,
 // how long it stays, and which card comes next. Unit tested in
-// tools/kotoba.test.mjs.
+// tools/tests/kotoba.test.mjs.
 const KotobaLogic = (() => {
     // ---- Kana to romaji --------------------------------------------------------
     // Hepburn. Everything is derived from the kana, so a card's romaji can

@@ -1,7 +1,7 @@
 // Aurora Cabin (SPEC §10.53): the pure parts. A lone log cabin in deep snow
 // on a knoll by a frozen lake, an open ridge beyond it, spruce woods behind,
 // and the northern lights over it all. No DOM here, so the unit tests run it
-// in a Node vm (tools/aurora-cabin.test.mjs).
+// in a Node vm (tools/tests/aurora-cabin.test.mjs).
 //
 // The world, as Lone Tree's (LoneLogic): x to the right, y up, z away from
 // the camera, metres. The camera stands on the snow 1.7 m up and looks level
