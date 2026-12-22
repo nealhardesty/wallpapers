@@ -1,19 +1,18 @@
-### 10.49 Im-paw-sible Tower (`impawsible-tower`, owner request, 2026-12-03; **built 2026-12-03**)
+### 10.49 Im-paw-sible Tower (`impawsible-tower`, owner request, 2026-12-03)
 
-A whimsical single-screen climbing game in a giant house, seen as a cat
-sees it, in the spirit of Pixel Quest (its heroes, hats, companions,
-palettes and model of play). A villain has run off with the treats and
-climbed to the top of something tall; the hero climbs after it, collecting
-treats on the way; treats fill a bowl, and **a full bowl brings a friend**
-(one of Quest's companions) to the trail behind, about one a room. At the top the villain flees with a gag
-of its own and the next room begins. It plays itself; the owner takes over
-whenever they like. It is our own game in the genre: no ape, no barrels, no
-girders, no heights in metres; every room, hazard, character and line is
-ours.
+A whimsical single-screen climbing game in a giant house, seen as a cat sees
+it, in the spirit of Pixel Quest (its heroes, hats, companions, palettes and
+model of play). A villain has run off with the treats and climbed to the top
+of something tall; the hero climbs after it, collecting treats on the way;
+treats fill a bowl, and **a full bowl brings a friend** (one of Quest's
+companions) to the trail behind, about one a room. At the top the villain
+flees with a gag of its own and the next room begins. It plays itself; the
+owner takes over whenever they like. It is our own game in the genre: no
+ape, no barrels, no girders, no heights in metres; every room, hazard,
+character and line is ours.
 
 "Im-paw-sible Tower" is a working name: the id is the folder's and the
-defaults' and schema's key; the menu's name is the catalog's `name`, the
-game's own is `TowerLogic.TITLE`.
+defaults' and schema's key; the name people see is the catalog's `name`.
 
 #### 10.49.1 The cast (`tower-logic.js`)
 
@@ -39,8 +38,7 @@ game's own is `TowerLogic.TITLE`.
   may come.
 - **Villains** (one per game, in turn through those in season; or a fixed
   one, any month), each with its own sprite, hazards, taunts, intro and
-  exit. Sixteen: the first seven, and nine more (owner, 2026-12-03: "we
-  need more villains"), three of them seasonal by `host.now()`
+  exit. Sixteen, three of them seasonal by `host.now()`
   (`months`, `villainsFor`). A villain with a home room leads the way
   through it: when a game tours the house and its room wasn't drawn, it
   takes one of the four rooms' places six times in ten.
@@ -117,15 +115,13 @@ game's own is `TowerLogic.TITLE`.
   reachable by the weakest climber (walks, climbs, hops a 12 px gap), which
   is all a level may ask; climbables are re-seated after shelves are split
   for springy spots. Shelves are repaired before bridges: a bridge has
-  nothing under it to climb from, so repairing it first stretched it across
-  the next tower's shelves, a long runway the hazards never stopped rolling
-  down (the knight's endless kitchen, fixed 2026-12-04). A climbable may
-  reach the lost shelf or anything it walks to (`weakGroup`): the tree's
-  garland pieces are each 9 to 16 px, too short for tinsel 5 px in from
-  both ends, so repair used to stretch one flat under the rest of its
-  swag, a branch the hero paced along beneath the garland the planner
-  thought it was on (34 of 96 generated trees). Garland takes tinsel 2 px
-  in from its ends, since its pieces run on into each other. Then the planner proves it: the tests run every
+  nothing under it to climb from, so repairing it first stretches it across
+  the next tower's shelves, a long runway the hazards never stop rolling
+  down. A climbable may reach the lost shelf or anything it walks to
+  (`weakGroup`), and garland takes tinsel 2 px in from its ends (others 5),
+  since its pieces, each 9 to 16 px, run on into each other; otherwise
+  repair stretches one flat under its swag, a branch the hero paces along
+  for ever. Then the planner proves it: the tests run every
   handmade tower at eight sizes and over 500 generated levels for every
   Quest hero.
 
@@ -157,11 +153,10 @@ game's own is `TowerLogic.TITLE`.
   where it started (a wizard's float that falls short) is dropped. Nothing
   leaves a springy spot but its bounces and a level step-off, and the
   step-off only where no shelf within the bounce would catch you on the
-  way down. A third of the planned hops (two thirds of the astronaut's)
-  used to land somewhere else; now all do, and the tests hold it above
-  99% (a wizard, a duck and the robot among the heroes tried). The moves
-  cost about 6 ms a level to build (50 at most), once, behind the title
-  card. Dijkstra over the ports.
+  way down. (Unchecked, a third of the planned hops, and two thirds of the
+  astronaut's, landed somewhere else; the tests hold it above 99%.) The
+  moves cost about 6 ms a level to build (50 at most), once, behind the
+  title card. Dijkstra over the ports.
 
 #### 10.49.4 The game and the autoplay (`tower-game.js`)
 
@@ -173,8 +168,7 @@ game's own is `TowerLogic.TITLE`.
   TREATS ARE HOME!" with the whole trail. Nine lives (the Lives setting:
   3, 5 or 9); out of them, the villain gets away and the next one takes
   over.
-- **Difficulty** (`DIFFICULTY`; owner, 2026-12-03: "some way to control the
-  difficulty in config just like the zelda clone"). Five steps, each
+- **Difficulty** (`DIFFICULTY`). Five steps, each
   faster, busier and less forgiving than the last:
 
   | Difficulty | Hazards come (× the villain's pace) | Hazard speed | Hitbox slack | Lives | Autoplay misses a hazard | Autoplay looks ahead every | Measured (autoplay, 80 minutes each, all sixteen villains) |
@@ -186,12 +180,11 @@ game's own is `TowerLogic.TITLE`.
   | Im-paw-sible | 2.1× | 1.35× | −1.5 px (a near thing counts) | three at most | 16% | 6 steps | 59 rooms, 2.4 bonks a room, 44 games lost and 2 won |
 
   **Hazard density** (`hazardDensity`, 0 to 200%, as Quest's enemy density)
-  multiplies how often the villain and the room throw, and raises the cap
-  on hazards in play above 100%; at 0 the villain only taunts (the yarn
-  still rolls by). Difficulty, density and lives are new keys or a new
-  value, so saved settings carry over with no `configVersion` bump; Lives
-  takes effect from the next game. Every level stays finishable on every
-  setting: hazards never change the level, only the odds.
+  multiplies how often the villain and the room throw, and raises the cap on
+  hazards in play above 100%; at 0 the villain only taunts (the yarn still
+  rolls by). Lives takes effect from the next game. Every level stays
+  finishable on every setting: hazards never change the level, only the
+  odds.
 - **Friends are earned** (`FRIENDS`, `feed`; owner, 2026-12-03: "we gain
   kitten companions wayyy too fast"). Every treat scores 100 and goes in the
   bowl (the thin gold bar under the HUD); a full bowl brings a friend with
@@ -208,8 +201,6 @@ game's own is `TowerLogic.TITLE`.
   | Now and then (default) | 6 | 2 | about 1.0 to 1.2 |
   | Rarely | 12 | 1 | about 0.5 |
 
-  `friends` is a new key, so saved settings carry over with no
-  `configVersion` bump (§4.1): an old save simply gets the default.
 - **Power-ups:** a laser pointer (for six seconds the hero chases the red
   dot and swats whatever is in its path; L gives one any time) and catnip
   (zoomies: faster, a little higher, afterimages).
@@ -237,20 +228,16 @@ game's own is `TowerLogic.TITLE`.
   springy spot that a step ends on is arriving there, and the bounce it
   came down into is the one it steers.
   Sweeping every hero over every room at eight sizes and twelve seeds (240 s
-  each), the rooms it failed to clear fell from 618 of 25,344 to 126
-  (kitchen 64 to 5, the Christmas tree 104 to 58), and with the garland
-  repair to 68 (the tree to none). With every hop tried in the physics
-  and the springy spots fixed, 12, none of them loops: slow heroes losing
-  their lives to a busy top shelf on Normal.
+  each), 12 of 25,344 rooms are not cleared, none of them loops: slow
+  heroes losing their lives to a busy top shelf on Normal. (Before the
+  hops were tried in the physics, and before these rules, it was 618.)
 - **Taking over:** arrows or WASD move and climb, Space jumps, Esc gives it
   back, Enter pauses; a tap jumps and a drag steers and climbs
   (`host.gestures`, so Android's page swipes never count; "Taps jump, drags
   steer" turns touch off). After ten seconds without input the autoplay
   takes over again.
-- **The on-screen controller** (owner, 2026-12-03: "touch controls for the
-  im-paw-sible [tower] just like pixel quest"): Pixel Quest's own, shared as
-  `shared/quest-touch.js` (`QuestTouch.create`), which both wallpapers load;
-  Quest builds its pad and buttons from it unchanged. Same settings, names
+- **The on-screen controller** is Pixel Quest's own, shared as
+  `shared/quest-touch.js` (`QuestTouch.create`). Same settings, names
   and defaults as Quest: `touchControls` (off), `touchScale`,
   `touchPosition` (bottom, middle or top corners), `touchSwap`. It comes and
   goes live from the panel (`applySettings`).
@@ -283,9 +270,8 @@ game's own is `TowerLogic.TITLE`.
 - Drawn at its own pixel size into a small canvas and blown up by a whole
   number in one copy (`image-rendering: pixelated`): about 190 game px
   across a phone held upright, about 240 game px tall on a wide screen.
-- **Between stages: the house** (`paintHouse`, `drawIntermission`; owner,
-  2026-12-03: "the 'house' for the cutscene animation is pretty boring...
-  make it fancier"). The house at night from the garden, a storey for each
+- **Between stages: the house** (`paintHouse`, `drawIntermission`). The
+  house at night from the garden, a storey for each
   room of the game:
   - **The house:** clapboard with corner boards and a band at each floor,
     stone at the foot; a steep slate roof with white eaves, a brick chimney,
@@ -354,48 +340,24 @@ game's own is `TowerLogic.TITLE`.
   about a hundred small sprites and one upscale. Particles and hazards are
   capped by density. Bench at 4× throttle on a phone (2026-12-03, with the
   sixteen villains): 4.2% busy on Low, 5.2% on Medium, 9.1% on High.
-- **Unit tests** (`tools/tests/impawsible-tower.test.mjs`, 13): every handmade
-  tower at eight sizes and generated levels in every room, finishable by
-  every Quest hero; the layout's rules (ground, room for the villain,
-  towers, every shelf reachable, climbables seated); the moves (jump
-  heights from the planner's arc, the frog's reach, the robot's hover, the
-  astronaut's float, the duck's soft landings, the penguin's slide); hazards
-  rolling down floor by floor, splitting, shattering, bouncing; the
-  autoplay clearing stages at phone and desktop sizes with every kind of
-  hero; friends earned (the bowl, a room's share, the cap of six, about one
-  a room by default over whole games, often > now and then > rarely);
-  the villains (sixteen, each exit its own and drawn; every one throws
-  each of its own hazards, which then move sensibly, and its hazards are
-  what come in a minute of play; the seasonal three only in season, in
-  June's, October's, December's and January's rotation, any month by the
-  setting; Captain Quackers leads through the bathroom more than six times
-  in ten; every villain's first room finishable and beaten by the
-  autoplay); difficulty (each step faster, busier and less forgiving; a one-pixel
-  brush counts on Im-paw-sible and not on Easy; lives from the setting and
-  Im-paw-sible's three; nothing thrown at 0% density and over 1.4× as much
-  at 200%; more bonks the harder it gets, and Im-paw-sible both cleared and
-  lost); villains in turn; house order and the
-  December tree; taking over and the autoplay's return; the chonker, the
-  coon, Peaceful and the laser; and that the autoplay gets bonked, has near
-  misses and gets distracted, but mostly gets there.
-- **Smoke** (`tools/smoke/checks/impawsible-tower.mjs`): alive on frame one; the autoplay climbs every
-  floor and clears the stage, on a level every hero can finish; fifteen
-  minutes of autoplay come to about one friend a room, never more than two
-  in one, the trail never past six; the on-screen controller (on and off
-  live, the play area above it on a phone, the pad takes over and walks and
-  is never also a tap, the jump button jumps once, pause stops the game and
-  play resumes it, the autoplay back after ten quiet seconds, swapped
-  sides, the middle sides on a desktop, nothing saved); Pixel Quest's own
-  controller check (the shared file) passes on master's Quest and on this
-  one alike; every villain's card, its hazards thrown and its exit drawn,
-  nothing saved; between stages, the windows lit before, midway and at the
-  end of the climb (more each time), the house in the picture, dressed for
-  June (nothing), December (lights on the eaves) and October (lanterns,
-  bats), and on a phone; an arrow takes over and the autoplay returns after ten
-  quiet seconds; a tap takes over; N brings the next villain each time and
-  nothing is saved; December's tree (garland, tinsel, the star, the
-  lights); October's pumpkins and bats; a phone held upright (one tower,
-  the ground above the gesture bar); Game Boy is green.
+- **Unit tests** (`tools/tests/impawsible-tower.test.mjs`, 17): every
+  handmade tower at eight sizes and generated levels in every room,
+  finishable by every hero; the layout's rules; the moves; hazards; the
+  autoplay clearing stages with every kind of hero, and the levels where it
+  used to go round in circles; the planner's hops landing where it thinks;
+  friends earned, at most two a room, the trail stopping at six; the
+  villains (each one's lines, exit and hazards, its season, its home room,
+  every one beaten); difficulty, density and lives; the order of rooms and
+  the December tree; taking over and handing back; the heroes' gifts; and
+  that the autoplay gets bonked, has near misses and gets distracted, but
+  mostly gets there.
+- **Smoke** (`tools/smoke/checks/impawsible-tower.mjs`): alive on frame one;
+  the autoplay climbs, collects, earns a friend now and then and clears the
+  stage; the on-screen controller, on and off live, the ground clear of it
+  on a phone, never also a tap; a key takes over and the autoplay returns
+  after ten quiet seconds; every villain's card, hazards and exit; the house
+  between stages, in June, December and October and on a phone; December's
+  tree and October's pumpkins; a phone held upright; Game Boy is green.
 
 **Not done:** no sound; the friends don't help (they only follow); the
 autoplay's forward look ignores hazards it hasn't met yet (a bauble about

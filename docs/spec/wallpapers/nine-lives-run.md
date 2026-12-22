@@ -1,4 +1,4 @@
-### 10.50 Nine Lives Run (`nine-lives-run`, owner request, 2026-12-03; **built 2026-12-03**)
+### 10.50 Nine Lives Run (`nine-lives-run`, owner request, 2026-12-03)
 
 An endless, side-scrolling pixel platformer in the spirit of Pixel Quest
 and Im-paw-sible Tower, as a wallpaper: a hero (a cat, unless you say
@@ -50,8 +50,8 @@ day and night by the real hour and seasons by the calendar.
   they'd be pink, and our own: a garden snail, a beetle, a crow, a squirrel,
   a pigeon, a moth, a runaway shopping cart, a gull. A pounce from above
   squashes one flat with a treat; a cactus can't be pounced on.
-- **The newer critters** (owner request, 2026-12-08: more of them, all ours,
-  themed by biome), each with its own way of moving:
+- **Critters with their own way of moving** (owner request, 2026-12-08: more
+  of them, all ours, themed by biome):
   - *shelled* (the snail, a hermit crab, a pill bug): pounced, it hides in its
     shell; touch the shell and it's kicked, sliding off at 124 px/s, bouncing
     off walls, over edges, bowling over every critter it meets (a treat
@@ -62,7 +62,7 @@ day and night by the real hour and seasons by the calendar.
     an ice hole, a jack-in-the-box in a gift box) come up for a while and
     sink for a while, never while someone stands right by the pot, so you
     can always step past; the flower and the jack can't be pounced;
-  - *chargers* (a terrier, and the boar now) walk until you're level and in
+  - *chargers* (a terrier, and the boar) walk until you're level and in
     front, wind up with a shiver and a "!", dash, stop at walls and edges,
     rest;
   - *throwers* (a squirrel with acorns, a snow kid with snowballs) face you
@@ -138,7 +138,8 @@ day and night by the real hour and seasons by the calendar.
   way at speed is a skid (3.9, with dust). The jump is held: gravity is 0.45
   of the hero's while rising with jump held and 1.6 once you let go or start
   to fall, so a tap hops and a hold goes the hero's full height (`jumpV` is
-  worked out from it), a running jump 8% higher; falls cap at 150 px/s. In
+  worked out from it), a running jump takes off 8% faster (so about 17%
+  higher); falls cap at 150 px/s. In
   the air you steer a little (up to the speed you took off at) and brake
   harder than you speed up. A pounce bounces you off at 0.75 of a jump,
   higher if jump is held.
@@ -184,19 +185,23 @@ day and night by the real hour and seasons by the calendar.
   chases a leaf, looks at the moon at night. Human mistakes, by difficulty:
   now and then it looks at a cloud and strolls off an edge, or blunders into
   a critter. A watchdog replans if it stands still too long. Pace: stroll
-  (half a walk), trot (a walk), dash (a run): the same physics, held to that top speed; steering, you walk, and run with Shift, X or the wind button.
-- **Taking over:** arrows or WASD, Space or Up to jump (held longer, higher; let go to cut the jump short), Down into a mouse
-  hole or a chute (a blinking arrow shows where), Shift or X to run, Esc to
-  hand back; a tap jumps (a good, middling jump), a drag steers (up jumps, held up higher; down goes in) through
-  `host.gestures`, so Android's page swipes never count ("Taps jump, drags
-  steer" turns it off). Ten quiet seconds and the stroll resumes.
+  (half a walk), trot (a walk), dash (a run): the same physics, held to that
+  top speed; steering, you walk, and run with Shift, X or the wind button.
+- **Taking over:** arrows or WASD, Space or Up to jump (held longer, higher;
+  let go to cut the jump short), Down into a mouse hole or a chute (a
+  blinking arrow shows where), Shift or X to run, Esc to hand back; a tap
+  jumps (a good, middling jump), a drag steers (up jumps, held up higher;
+  down goes in) through `host.gestures`, so Android's page swipes never
+  count ("Taps jump, drags steer" turns it off). Ten quiet seconds and the
+  stroll resumes.
 - **The on-screen controller** is Pixel Quest's shared `QuestTouch`
   (`shared/quest-touch.js`, `nine-touch.js` gives it this game's buttons):
-  the pad walks (up jumps, down goes in), jump (held, higher: `QuestTouch` buttons may take a `release()`), run (tap on, tap off), a paw
-  to hand back to the stroll, pause, settings; `touchControls` (off by
-  default), `touchScale`, `touchPosition`, `touchSwap`, as Quest's. Pad
-  presses never reach the page; at the bottom, the play area shrinks by the
-  controller's measured height so the ground stays above it.
+  the pad walks (up jumps, down goes in), jump (held, higher: `QuestTouch`
+  buttons may take a `release()`), run (tap on, tap off), a paw to hand back
+  to the stroll, pause, settings; `touchControls` (off by default),
+  `touchScale`, `touchPosition`, `touchSwap`, as Quest's. Pad presses never
+  reach the page; at the bottom, the play area shrinks by the controller's
+  measured height so the ground stays above it.
 - **Difficulty** like Quest's: Peaceful (critters harmless), Easy, Normal,
   Hard (more critters, faster); `enemyDensity` 0 to 200%; game speed.
 
@@ -265,38 +270,39 @@ day and night by the real hour and seasons by the calendar.
 
 - **Settings:** hero pool, look, hat, friends; pace, where (the journey or
   one biome), sky, seasonal dressing, weather, wildlife; difficulty, critter
-  density, game speed; palette, pixel size (zoom), HUD, speech bubbles; keyboard, touch, the
-  on-screen controller and its size, place and side.
+  density, game speed; palette, pixel size (zoom), HUD, speech bubbles;
+  keyboard, touch, the on-screen controller and its size, place and side.
 - **Keys:** N a new journey, B on to the next biome now, H next hero, V next
   look, T next hat, P next palette.
 - **Cost** (§4.8): 6.9% busy on Low, 6.2% on Medium, 9.6% on High at 4×
   throttle on a phone.
-- **Unit tests** (`tools/tests/nine-lives-run.test.mjs`, 19): the classic feel
-  (an eased start to walking and running speed, the glide, a skid stopping
-  sooner, a tap against a held jump against a running one, the terminal
-  velocity, a little air control); the stomp's bounce, higher held; the
-  newer critters (a shell hidden, kicked, sliding, bowling a pigeon over in
-  the game, walking on again; the hopper, a wavy flier, a peeker that won't
-  come up beside you, the charger's wind-up and dash, an acorn lobbed, the
-  spider's drop and climb); their gradual arrival by difficulty; generated chunks
-  seeded and passable by every move set; every set piece square, reaching
-  the ground and passable at three heights; the warps (the chonker takes the
-  mouse hole); the moves; crates, the box, ledges and springs; critters
-  turning, hopping, pounced and bumped; the journey's order, transitions,
-  naps, set pieces and seasons; the sky by the hour and the moods; whole
-  journeys by the autoplay (distance, biomes, naps, acts, few lives lost,
-  every chunk proved); pace; taking over and the stroll's return; friends
-  rare and capped; nine lives and the restart; Peaceful, density 0, the
-  laser and the bell; B.
-- **Smoke** (`tools/smoke/checks/nine-lives-run.mjs`): alive on frame one, strolling on for 150 s over
-  chunks every hero can cross; a transition between biomes; a key takes over
-  and the stroll resumes; the controller comes with its setting, a press
-  moves the hero and the ground stays above it on a phone; a jump key held
-  and let go; every newer critter drawn with its pot, shell or thread
-  (`nine-lives-run-critters.png`); chunky bigger than cozy on a desktop and
-  about 120 across a phone, the ground above the controller; a nap and its
-  tally; friends rare and capped; December's lights, October's pumpkins, the
-  sky at noon, dusk and night; Game Boy is green.
+- **Unit tests** (`tools/tests/nine-lives-run.test.mjs`, 19): the classic
+  feel (an eased start to walking and running speed, the glide, a skid
+  stopping sooner, a tap against a held jump against a running one, the
+  terminal velocity, a little air control); the stomp's bounce, higher held;
+  the newer critters (a shell hidden, kicked, sliding, bowling a pigeon over
+  in the game, walking on again; the hopper, a wavy flier, a peeker that
+  won't come up beside you, the charger's wind-up and dash, an acorn lobbed,
+  the spider's drop and climb); their gradual arrival by difficulty;
+  generated chunks seeded and passable by every move set; every set piece
+  square, reaching the ground and passable at three heights; the warps (the
+  chonker takes the mouse hole); the moves; crates, the box, ledges and
+  springs; critters turning, hopping, pounced and bumped; the journey's
+  order, transitions, naps, set pieces and seasons; the sky by the hour and
+  the moods; whole journeys by the autoplay (distance, biomes, naps, acts,
+  few lives lost, every chunk proved); pace; taking over and the stroll's
+  return; friends rare and capped; nine lives and the restart; Peaceful,
+  density 0, the laser and the bell; B.
+- **Smoke** (`tools/smoke/checks/nine-lives-run.mjs`): alive on frame one,
+  strolling on for 150 s over chunks every hero can cross; a transition
+  between biomes; a key takes over and the stroll resumes; the controller
+  comes with its setting, a press moves the hero and the ground stays above
+  it on a phone; a jump key held and let go; every newer critter drawn with
+  its pot, shell or thread (`nine-lives-run-critters.png`); chunky bigger
+  than cozy on a desktop and about 120 across a phone, the ground above the
+  controller; a nap and its tally; friends rare and capped; December's
+  lights, October's pumpkins, the sky at noon, dusk and night; Game Boy is
+  green.
 
 **Not done:** no sound; friends only follow; moving platforms (the boats
 are scenery); the planner never drops down through a ledge.
