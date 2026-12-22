@@ -1,4 +1,4 @@
-### 10.26 Orrery (`orrery`, from §10.5, November 2026)
+### 10.26 Orrery (`orrery`, from §10.5)
 
 The solar system as it is right now (from `host.now()`), or in time-lapse,
 computed in code with no network: Standish's Keplerian elements (JPL;
@@ -6,8 +6,6 @@ Table 1 for 1800–2050, Tables 2a/2b outside it), Kepler's equation by
 Newton, the Moon from a short Meeus series, Jupiter's four on circular
 orbits, the IAU zodiac and the seasons (`OrreryMath`,
 `tools/tests/orrery.test.mjs`).
-
-**As built (November 2026):**
 
 - **Files:** `orrery-math.js` (the sky), `orrery-art.js` (every baked sprite
   and layer: shaded planets lit from +x and turned to the Sun, the corona and
@@ -77,22 +75,21 @@ orbits, the IAU zodiac and the seasons (`OrreryMath`,
   its elongation (evening or morning sky, or too near the Sun), retrograde
   or not, its year; Jupiter's moons and the Moon have their own. A tap on
   empty space closes it; `touch` off ignores taps and drags.
-- **The galactic compass (owner request, November 2026):** `galaxyCompass`
-  puts a globe in a corner of the safe area (`bottom-right` by default, or
-  `off`) whose needle points at Sagittarius A* (RA 266.417°, Dec −29.008°,
-  J2000; ecliptic longitude 266.84°, 5.6° south). The direction goes
-  through the camera's rotation alone (`orient()`, no perspective): from
-  above, longitude λ is at screen angle −λ; tilted, it turns with drags and
-  drift, and the far half of the globe's ecliptic circle is dashed (ticks
-  every 30°, longer at 0°, show it turning: a bare circle turning about its
-  own axis looks still; owner report 2026-11-06), the
+- **The galactic compass (owner request):** `galaxyCompass` puts a globe in a
+  corner of the safe area (`bottom-right` by default, or `off`) whose needle
+  points at Sagittarius A* (RA 266.417°, Dec −29.008°, J2000; ecliptic
+  longitude 266.84°, 5.6° south). The direction goes through the camera's
+  rotation alone (`orient()`, no perspective): from above, longitude λ is at
+  screen angle −λ; tilted, it turns with drags and drift, and the far half of
+  the globe's ecliptic circle is dashed (ticks every 30°, longer at 0°, show
+  it turning: a bare circle turning about its own axis looks still), the
   needle dimmer when it points away. Deep space: dark glass; brass: a ringed
   globe on a stand on the plinth, its name engraved there (GALACTIC CORE;
-  elsewhere "Galactic Core", the owner's name for it); the chart: a
-  paper disc with hatching and degree ticks. It keeps below the readout
-  (top left), above the plinth and clear of the chart's legend. A tap gives
-  its card: the black hole, 26,700 light-years, its constellation and
-  elongation from the Sun. Smoke checks every look × corner.
+  elsewhere "Galactic Core", the owner's name for it); the chart: a paper
+  disc with hatching and degree ticks. It keeps below the readout (top left),
+  above the plinth and clear of the chart's legend. A tap gives its card: the
+  black hole, 26,700 light-years, its constellation and elongation from the
+  Sun. Smoke checks every look × corner.
 - **The Milky Way** (`milkyWay`, deep space only): off draws the starfield
   without its band (the stars spread evenly instead).
 - **Keys:** `=` `+` faster, `-` slower, `0` now, `L` look, `S` scale, `V`
@@ -102,7 +99,8 @@ orbits, the IAU zodiac and the seasons (`OrreryMath`,
   the device is on battery (the power policy's reasons) or the effects are
   shed; every look draws from a cached background and a cached plane; a
   drag from above (which turns nothing) asks for no frames. Bench (phone,
-  4× throttle): 0.9% Low, 5.3% Medium, 8.4% High (⚡). Smoke: every look and scale draws; Mars at the 2025-01-16 opposition
+  4× throttle): 0.9% Low, 5.3% Medium, 8.4% High (⚡).
+- **Smoke:** every look and scale draws; Mars at the 2025-01-16 opposition
   on the Earth's ray from the Sun at every scale and view; `=`, `-`, `0` and
   the toast; far dates clamped, flagged and finite; cards; drag; a phone
   and a taskbar inset; the idle and running frame rates.

@@ -1,15 +1,13 @@
-### 10.21 Jellyfin player (`jellyfin`, owner pick, high priority)
+### 10.21 Jellyfin player (`jellyfin`, owner pick)
 
 Your own Jellyfin server's videos playing behind everything: a playlist
-shuffled by default, or random picks from a library. They play inside a
-frame of your choice, such as an old TV, a fireplace mantel or a drive-in
-screen. Phase 9 builds it. Facts marked *verify* are checked by spike 9.0
-before anything is built on them.
+shuffled by default, random picks from a library, or your favourites. They
+play inside a frame of your choice, such as an old TV, a fireplace mantel or a
+drive-in screen.
 
-**Spike 9.0 results** (2026-10-23, against Jellyfin 12.3.0 in Docker,
-`make jellyfin-dev`, with Chrome 155 and Android WebView 145 on an
-Android 17 emulator). Some of these overturn what was planned below; the
-plan has been corrected to match.
+**What each host can reach** (spike 9.0, 2026-10-23, against Jellyfin 12.3.0
+in Docker, `make jellyfin-dev`, with Chrome 155 and Android WebView 145 on an
+Android 17 emulator; the Mac and iOS rows are later):
 
 | Host | Server over http (localhost, LAN) | Server over https |
 |---|---|---|
@@ -18,9 +16,22 @@ plan has been corrected to match.
 | Extension | ✓ API and video, **no host permission needed**, no prompt (localhost, and a server Chrome was told is on the LAN) | ✓ (inferred) |
 | GitHub Pages | Blocked until Chrome's **local network** prompt is allowed; then ✓ for `localhost` and for LAN **IP addresses** (Chrome lets an IP-literal http request through as a mixed-content warning, unupgraded). An http *hostname* stays blocked | ✓ after the same prompt (a private address is still local; inferred, not tested) |
 | Android WebView | Blocked three ways, all fixed in the app: mixed content (`MIXED_CONTENT_ALWAYS_ALLOW`, for the API), cleartext (a network security config), and Android 17's runtime **`ACCESS_LOCAL_NETWORK`** permission (without it requests hang, then time out). `<video>` from http stays blocked even then, so the app carries media itself (`MediaProxy`) | ✓ (inferred; the permission still applies to LAN addresses) |
-| Mac app (`wp://app`, WKWebView) | Blocked by macOS's **Local Network** privacy until allowed: WebKit's networking helper connects on the app's behalf, so a refusal surfaces as a plain network error ("No answer"), indistinguishable from a server that's off, and there's no prompt from a fetch. The app never asked, and its record sat at `DenyMulticast` (2026-12). Fixed: Info.plist's `NSLocalNetworkUsageDescription`, and Connect (`asks: 'localNetwork'`) asks the app first (`LocalNetwork.swift`): it opens a TCP connection to the typed server from its own process, which raises macOS's question under Wallpapers' name and reports `localNetworkDenied` for certain; if refused, a dialog opens System Settings → Privacy & Security → Local Network. Only private, link-local, `.local` and single-label hosts are probed (this Mac and the internet aren't gated). CORS, ATS and the custom scheme were ruled out: the same page reaches this Mac's own LAN address fine. The screen saver gets the token through `saver-secrets.json` (0600; §10.21 Mac, the screen saver) | ✓ |
-| iOS (every browser is WebKit) and Safari | Blocked: WebKit has no local-network prompt and blocks any http server but localhost from an https page, IP address or not (owner report, 2026-12). `JellyfinLogic.blockedBecause(…, webkit)` says `'webkit'`; the panel says so and the frame shows the `blocked` idle state ("iOS blocks http servers on this page") instead of retrying as `offline`. The fix is an https address (Tailscale Serve, a reverse proxy) | ✓ |
+| Mac app (`wp://app`, WKWebView) | Blocked by macOS's **Local Network** privacy until allowed; Connect asks for it (below) | ✓ |
+| iOS (every browser is WebKit) and Safari | Blocked: WebKit has no local-network prompt and blocks any http server but localhost from an https page, IP address or not (owner report, 2026-12). The panel says so, and the frame shows the `blocked` idle state instead of `offline`. The fix is an https address (Tailscale Serve, a reverse proxy) | ✓ |
 
+- **The Mac's Local Network privacy:** WebKit's networking helper connects on
+  the app's behalf, so a refusal surfaces as a plain network error ("No
+  answer"), indistinguishable from a server that's off, and a fetch raises no
+  prompt. So Info.plist has `NSLocalNetworkUsageDescription`, and Connect
+  (`asks: 'localNetwork'`) asks the app first (`LocalNetwork.swift`): it opens
+  a TCP connection to the typed server from its own process, which raises
+  macOS's question under Wallpapers' name and reports `localNetworkDenied` for
+  certain; if refused, a dialog opens System Settings → Privacy & Security →
+  Local Network. Only private, link-local, `.local` and single-label hosts are
+  probed (this Mac and the internet aren't gated). CORS, ATS and the custom
+  scheme were ruled out: the same page reaches this Mac's own LAN address
+  fine. The screen saver gets the token through `saver-secrets.json` (0600;
+  §10.55).
 - **The server:** `Access-Control-Allow-Origin: *` on the API and media by
   default, preflights included, so `Authorization` headers work from any
   origin. Quick Connect is on by default; its code is six digits.
@@ -34,9 +45,11 @@ plan has been corrected to match.
   one, and `TranscodingUrl` already carries it as `ApiKey=`, so **media
   URLs are secrets** and are never logged.
 - **Formats:** Chrome 155 plays the server's HLS natively (`canPlayType`
-  says "maybe"), as does WebView 145, so there's no `hls.js`. Matroska
-  with H.264 plays directly. A `CodecProfile` height condition makes the
-  server transcode anything taller than the cap.
+  says "maybe"), as does WebView 145, so there's no `hls.js`; a browser
+  without it is offered a progressive MP4 transcode. Matroska with H.264 plays
+  directly. `CodecProfile` conditions make the server transcode anything over
+  the cap; 12.3 scales by width and ignores the height, so the width is the
+  one that counts.
 - **Subtitles:** `.en.sdh.srt` sidecars arrive with `IsHearingImpaired`;
   image tracks (DVD, PGS) arrive with `DeliveryMethod: "Encode"`, and
   asking for one puts `SubtitleMethod=Encode` in the transcode.
@@ -51,43 +64,45 @@ plan has been corrected to match.
   shows the server's name and version, and refuses anything that doesn't
   answer like Jellyfin.
 - **Quick Connect first:** `POST /QuickConnect/Initiate` returns a
-  six-character code. The panel shows it big, the user approves it from
+  six-digit code. The panel shows it big, the user approves it from
   any signed-in Jellyfin app, and the wallpaper polls
   `GET /QuickConnect/Connect?secret=` and then calls
   `POST /Users/AuthenticateWithQuickConnect`. <!-- audit-allow: Jellyfin API path --> No password ever touches
   the wallpaper.
 - **Fallback:** `POST /Users/AuthenticateByName` <!-- audit-allow: Jellyfin API path --> with a username and
   password. The password is sent once and never stored.
-- **Every request** carries
-  `Authorization: MediaBrowser Client="Wallpapers", Device="<host>",
-  DeviceId="<random, per install>", Version="<manifest version>",
-  Token="…"`. Media URLs can't send headers, so they put the token in
-  `api_key=` instead.
+- **Every request** carries `Authorization: MediaBrowser Client="Wallpapers",
+  Device="<host>", DeviceId="<random, per install>", Version="<manifest
+  version>", Token="…"`. Media URLs can't send headers, so they put the token
+  in `api_key=` instead.
 - **The token** lives in `host.storage` (`wp:jellyfin:auth`). It isn't a
-  setting, so Export, Import and Reset never see it. **Sign out** calls
-  `POST /Sessions/Logout` and forgets it. If the server says 401, the
-  panel offers to sign in again; the wallpaper shows its idle screen.
+  setting but a catalog `secrets` key, so Export, Import and Reset never see
+  it. **Sign out** calls `POST /Sessions/Logout` and forgets it. If the
+  server says 401, the panel offers to sign in again; the wallpaper shows its
+  idle screen.
 
 **Choosing what plays (`source`)**
-- `playlist` (the default): `GET /Users/{user}/Items?IncludeItemTypes=Playlist&Recursive=true`
-  fills the picker, then `GET /Playlists/{id}/Items?UserId=`.
-- `library`, "for the adventurous": `GET /Users/{user}/Views` lists the
-  libraries, then
-  `GET /Users/{user}/Items?ParentId=&IncludeItemTypes=Movie,Episode,MusicVideo,Video&Recursive=true&SortBy=Random&Limit=50`
-  is fetched again whenever the batch runs out. `libraryFilter` narrows
-  it: unwatched only, favourites, or a maximum parental rating.
-- `favorites`: the user's favourite videos, across every library.
-- **Order (`order`):** `shuffle` is the default, `in order` is the
-  alternative. Shuffle uses a shuffle bag: each item plays once before
+- `playlist` (the default): `/Items?IncludeItemTypes=Playlist&Recursive=true`
+  fills the picker (`playlistId: ''` is the first), then
+  `/Playlists/{id}/Items`.
+- `library`, "for the adventurous": `/UserViews` lists the libraries, then
+  `/Items?ParentId=&IncludeItemTypes=Movie,Episode,MusicVideo,Video&Recursive=true&SortBy=Random&Limit=50`,
+  fetched again whenever the batch runs out. `libraryFilter` narrows it:
+  everything, unwatched only, or family-friendly (PG and under).
+- `favorites`: the user's favourite videos, across every library, in the same
+  random batches.
+- **Order (`order`):** `shuffle` is the default; `inOrder` applies to a
+  playlist only (favourites and libraries always shuffle). Shuffle uses a shuffle bag: each item plays once before
   any repeats, the bag is reshuffled each round, and the last item of one
   round never opens the next. The bag lives in `host.storage`, so a new
   tab carries on through the same round.
 - **How much of each item (`segment`):**
+  - `auto` (the default): `whole` on a computer, `clips` on Android.
   - `whole`: each item plays to the end.
-  - `clips`: 1, 3 or 10 minutes from a random point, skipping the first
-    and last 5% (titles and credits).
-  - `channel surf`: short clips with a "channel change" between them.
-    This suits a wallpaper best, since a two-hour film isn't ambient.
+  - `clips`: `clipMinutes` (1, 3 or 10) from a random point, skipping the
+    first and last 5% (titles and credits).
+  - `surf`: channel surfing, 20 to 40 s each with a "channel change" between
+    them. This suits a wallpaper best, since a two-hour film isn't ambient.
 
 **Playback**
 - **Picking the stream:** `POST /Items/{id}/PlaybackInfo` with a device
@@ -95,16 +110,14 @@ plan has been corrected to match.
   - Direct play (`/Videos/{id}/stream?static=true&MediaSourceId=…`) is
     used whenever the container and codecs fit **and** the source is
     within the tier's resolution cap.
-  - Otherwise the server transcodes (`TranscodingUrl`, HLS) at the cap.
-    HLS is native in Android WebView, and *verify* in desktop Chrome. If
-    it isn't native there, the fallback is a progressive MP4 transcode or
-    a vendored `hls.js` (Apache-2.0, with a `THIRD_PARTY.md` line); the
-    spike decides.
-- **Resume:** the position per item is saved to `host.storage` every
-  10 s and on `stop()`, so every new tab carries on where the last one
+  - Otherwise the server transcodes (`TranscodingUrl`) at the cap.
+- **Resume** (`whole` only; a clip's place means nothing): the position per
+  item is saved to `host.storage` every 10 s, on pause and on `stop()` (the
+  newest 200), so every new tab carries on where the last one
   left off instead of restarting the film. Items under 2 minutes always
   start from 0.
-- **One tab at a time:** a `BroadcastChannel('wp:jellyfin')` hands
+- **One tab at a time:** a claim written to `host.storage`
+  (`wp:jellyfin:claim`), which other tabs hear as a `storage` event, hands
   playback to the newest visible stage. The others pause, keep their
   last frame and release the decoder, so ten new tabs don't mean ten
   decoders and ten soundtracks.
@@ -115,14 +128,14 @@ plan has been corrected to match.
     without the second check a hidden WebView reacting to a settings
     change took playback from the one on screen and kept it.
   - A tap on "Playing in another tab" takes playback back.
-- **Audio (`startMuted`, on by default):** every start is muted, and a
-  small 🔇 shows for a few seconds. `m` toggles, as does a tap anywhere
-  on the video (`tapForSound`, on by default; off, only a tap on the
-  icon): a phone has no `m`, and the icon is gone after 4 s. Switching
-  `startMuted` in the panel applies to what's playing. With `startMuted` off, the wallpaper tries to play with sound and
-  falls back to muted if the browser's autoplay policy refuses (it will
-  without a recent user gesture), then offers a "tap for sound" toast.
-  Volume is a setting, and is remembered.
+- **Audio (`startMuted`, on by default):** every start is muted, and a small
+  🔇 shows for a few seconds. `m` toggles, as does a tap anywhere on the video
+  (`tapForSound`, on by default; off, only a tap on the icon): a phone has no
+  `m`, and the icon is gone after 4 s. Switching `startMuted` in the panel
+  applies to what's playing. With `startMuted` off, the wallpaper tries to
+  play with sound and falls back to muted if the browser's autoplay policy
+  refuses (it will without a recent user gesture), then offers a "tap for
+  sound" toast.
 - **Reporting to Jellyfin** (`reportPlayback`, off by default; see Open
   questions): `POST /Sessions/Playing`, then `/Playing/Progress` and
   `/Playing/Stopped`.
@@ -154,8 +167,7 @@ plan has been corrected to match.
   `<track>` in `hidden` mode.
   - We draw the cues ourselves on the frame canvas, so they sit inside
     the TV's screen, above `host.insets.bottom`, in a style that suits
-    the frame: a chunky teletext box on the old TV, a typewriter face on
-    the cinema.
+    the frame.
   - Cues redraw only on `cuechange`, so subtitles cost nothing in
     between.
 - **Image formats** (PGS, VobSub) can't be drawn as text, so the server
@@ -166,13 +178,13 @@ plan has been corrected to match.
 
 **Frames** (`frame`)
 
-Each frame is drawn in code. Its static art goes on a cached canvas built
-once per resize: the art with a transparent "screen" hole, laid out
-around the real `<video>` element. Only small bits animate, at the
-`motion: 'slow'` rate. Every frame has a landscape and a portrait layout,
-since a phone held upright gets a TV on a stand rather than a tiny
-letterbox. The screen rect always keeps the video's aspect ratio, and
-`fit` (contain, cover) applies inside it.
+Each frame is drawn in code, one file in `frames/`. Its static art goes on a
+cached canvas built once per resize: the art with a transparent "screen" hole,
+laid out around the real `<video>` element. Only small bits animate, on an
+overlay canvas (`frameMotion`, off on Low). Every frame has a landscape and a
+portrait layout, since a phone held upright gets a TV on a stand rather than a
+tiny letterbox. The screen rect always keeps the video's aspect ratio; with no
+frame, `fit` chooses contain or cover.
 
 - **None:** the video full-bleed, contain or cover. The cheapest frame.
 - **Old TV:** a 1970s wood-grain console.
@@ -180,10 +192,10 @@ letterbox. The screen rect always keeps the video's aspect ratio, and
     every change), a speaker grille, and a rounded CRT screen.
   - A static scanline overlay and a glass glare.
   - Between items, a burst of snow from a few pre-rendered noise tiles
-    (never per-frame random pixels), with a hiss if sound is on.
-  - On `stop()`, the classic collapse to a bright dot.
-- **Big Old TV** (`big-tv`, 2026-11-15, owner idea): the Old TV's
-  sibling, nearly all screen.
+    (never per-frame random pixels).
+  - On pause, the classic collapse to a bright dot.
+- **Big Old TV** (`big-tv`, owner idea): the Old TV's sibling, nearly all
+  screen.
   - The video takes about 88% of a landscape viewport's width (less only
     where the height runs out first: about 81% at 16:9 with the controls
     along the bottom) and about 92% of an upright one's. A slim cabinet
@@ -235,21 +247,22 @@ letterbox. The screen rect always keeps the video's aspect ratio, and
   light, with a brass plaque: "*Title* (Year). Moving pictures on canvas."
 - **Ambilight:** the screen floats on a dark wall, and the video's colours
   spill onto the wall around it.
-  - A 16×9 `drawImage` of the video, a few times a second, scaled up as
+  - A 16×9 `drawImage` of the video, four times a second, scaled up as
     the glow. Smooth scaling blurs it for free.
   - No `getImageData` and no `ctx.filter`, so it stays within §4.8.
 - **Camcorder:** a viewfinder.
-  - `REC ●` blinking, a battery icon, a date stamp (from `host.now()`, in
-    the 1990s orange), corner brackets, and an occasional zoom jitter.
-  - A VHS variant: a `PLAY ▶` on-screen display and tracking lines when
-    items change.
-- **Porthole:** a riveted brass submarine porthole, with bubbles drifting
-  up past the glass and the odd fish silhouette.
+  - `REC ●` blinking, a battery icon, a date stamp (`host.now()` thirty years
+    back, in the 1990s orange), corner brackets, and an occasional zoom jitter.
+- **VHS** (`vhs`, same file): a black CRT on a silver VCR whose display blinks
+  12:00, a `PLAY ▶` on-screen display, and tracking noise when items change.
+- **Porthole:** looking in through a submarine's brass viewing port, an
+  oblong one (a round one would crop away half of a wide film), with bubbles
+  drifting up past the glass and the odd fish.
 - **Arcade:** a cabinet with the item's title lit on the marquee, side art
   and a joystick; `INSERT COIN` blinks between items.
-- **Seasonal:** picks the frame by date (Mantel in winter, Drive-in in
-  summer), like the player's Seasonal choice.
-- **Three for Christmas** (2026-11-15, owner idea), sharing
+- **Seasonal:** picks the frame by date: Mantel in winter, Drive-in in
+  summer, else the Old TV.
+- **Three for Christmas** (owner idea), sharing
   `frames/christmas-kit.js` (`JellyfinXmas`: strands of lights, fir,
   bows, holly, baubles, presents, a tree, the mantel's fire, a window on
   the snow). Their options are settings named `xmas…`, shown in the panel
@@ -290,15 +303,14 @@ letterbox. The screen rect always keeps the video's aspect ratio, and
   - Cost: the overlay draws one baked glow per bulb, the flakes as small
     rects (clipped to the panes, less whatever stands in front of them)
     and the fire's baked tongues at 12 fps; one still picture on Low.
-    Seasonal still picks the Mantel in winter.
 
-Frames are a registry, `{ id, layout(w, h, aspect) → { screen, … },
-paintStatic(ctx), tick(ctx, t), transition(kind), drawCue(ctx, cue) }`,
-so a new one is a single file. Colour treatments that suit a frame
-(sepia for the old TV, green for a handheld) are CSS `filter` on the
-`<video>` element: GPU, not canvas. This is noted as the one exception to
-§4.8, because it can stop the video using a hardware overlay. Each
-treatment is optional, and off on Low.
+Frames are a registry (`JellyfinFrames.add`; the contract is at the top of
+`jellyfin-frames.js`): `layout`, `paint`, `idle` and `cue`, and optionally
+`tick`, `transition` and `flash`, so a new one is a single file. Colour
+treatments that suit a frame (a touch of sepia for the old TV) are CSS
+`filter` on the `<video>` element: GPU, not canvas. This is the one exception
+to §4.8, because it can stop the video using a hardware overlay; it is the
+effect `videoFilter`, off on Low.
 
 **Energy**
 
@@ -314,65 +326,46 @@ default is to spend as little as possible.
   transcode, which a home server is for.
 - **Power policy (§4.8):**
   - On battery: a 720p ceiling.
-  - Battery saver or under 20%: **poster mode.** No video at all. The
-    item's backdrop (`/Items/{id}/Images/Backdrop`) is shown in the same
-    frame with a slow Ken Burns drift and its title, and moves on every
-    few minutes. A setting can force poster mode everywhere.
-- **Pause for real.** `host.onPause` pauses the video; `stop()` also
+  - Battery saver or under 20%, and any time on battery on Android: **poster
+    mode.** No video at all. The item's backdrop
+    (`/Items/{id}/Images/Backdrop`, else its Primary) is shown in the same
+    frame with a slow Ken Burns drift and its title, and moves on every 3
+    minutes. `posterMode` can force it everywhere, or never.
+- **Pause for real.** `onPause` pauses the video; `stop()` also
   clears `src` and calls `load()` so the decoder is freed. A hidden tab
   never decodes.
 - **Catalog:** `cost: 'high'`, `effects: [['ambilight', 'medium'],
-  ['videoFilter', 'medium'], ['frameMotion', 'low']]`.
+  ['videoFilter', 'medium'], ['frameMotion', 'medium']]`.
 - **Android:** a video playing behind the home screen all day is the worst
-  case for battery. The default there is `segment: clips` with poster mode
-  on battery, so full video only plays while charging. *Verify*:
-  `<video>` decoding in a WebView inside a live wallpaper (§6.1), under
-  both spike strategies.
+  case for battery. There `segment: 'auto'` means clips, and poster mode on
+  battery means full video only plays while charging.
 
-**Network** (new groundwork, task 9.2)
-- **The problem:** every other wallpaper's host is fixed and checked in
-  three places (catalog, `URL_ALLOW`, `host_permissions`). Here, the host
-  is whatever the user types.
-- **Catalog:** `network: 'user'` declares "a single origin the user
-  types". The tests accept it in place of a host list, and the audit
-  still forbids any real server address in the repo, docs and fixtures.
-  Fixtures use `jellyfin.invalid`. The mock keeps one token per DeviceId,
-  as a real server does, so the smoke run signs each fresh page in as its
-  own device (as each fresh page really is): one shared device let the
-  next page's sign-in revoke the token of the page still running, and its
-  last PlaybackInfo came back 401 now and then on CI. A check that skips
-  waits on `m.playing` (set once the server has answered), not `m.item`
-  (set the moment a skip starts).
-- **Extension:** `optional_host_permissions: ["http://*/*",
-  "https://*/*"]`. The panel's *Connect* button calls
-  `chrome.permissions.request({ origins: [serverOrigin + '/*'] })`, which
-  needs a user gesture, and the player owns the panel, so it has one.
-  The user grants exactly one origin. *Verify* whether a CORS fetch
-  and a `<video>` source from an extension page need the grant at all;
-  if neither does, the spike drops it.
-- **CORS:** Jellyfin answers browser clients on other origins by default
-  (*verify*). If a server or reverse proxy doesn't, the panel says
-  exactly which header is missing.
-- **Mixed content and private networks:** the https Pages copy can't
-  reach an `http://` LAN server, and Chrome prompts before a public page
-  talks to a private address. The panel detects both and explains them
-  (see Open questions). `file://`, `make serve`, the extension and
-  Android don't have these problems.
-- **Offline or server down:** the frame's idle screen, never a blank one.
-  The old TV shows a test card with "NO SIGNAL", the cinema closed
-  curtains, the drive-in "INTERMISSION". Reconnects with backoff.
+**Network**
+- **Catalog:** every other wallpaper's host is fixed and checked in three
+  places (catalog, `URL_ALLOW`, `host_permissions`); here it is whatever the
+  user types. `network: 'user'` declares "a single origin the user types". The
+  tests accept it in place of a host list, and the audit still forbids any
+  real server address in the repo, docs and fixtures.
+- **Extension:** no host permission is needed, for the API or the video.
+- **When the page can't reach the server,** the panel says why
+  (`JellyfinLogic.blockedBecause`, `explain`): an
+  http hostname or Safari from an https page, a local-network prompt or
+  permission to allow, or simply no answer.
+- **Offline or server down:** the frame's idle screen, never a blank one
+  (the old TV shows a test card with "NO SIGNAL"). It reconnects after 5 s,
+  doubling to 5 minutes.
 
-**Settings** (suggested keys)
-- `server`, `source`, `playlistId`, `libraryId`, `libraryFilter`,
-  `order` (shuffle), `segment`
-- `startMuted` (on), `volume`, `tapForSound` (on)
-- `subtitles` (always), `subtitleLanguage` (`eng`), `burnInImageSubs`
-- `frame` (Old TV), `fit`, `showTitle`, `showControls` (on)
-- `bigTvWood` (walnut), `bigTvStyle` (seventies), `bigTvControls`
-  (side), `bigTvOrnament` (plant): the Big Old TV's own
-- `maxResolution` (auto), `posterMode` (auto), `reportPlayback` (off)
+**Settings** (defaults in brackets)
+- `server`, `source` (playlist), `playlistId`, `libraryId`, `libraryFilter`
+  (all), `order` (shuffle), `segment` (auto), `clipMinutes` (3)
+- `startMuted` (on), `volume` (0.6), `tapForSound` (on)
+- `subtitles` (always), `subtitleLanguage` (`eng`), `burnInImageSubs` (on)
+- `frame` (Old TV), `fit`, `showTitle` (on), `showControls` (on), and the
+  frames' own `bigTv…` and `xmas…` options (above)
+- `maxResolution` (auto, 480, 720, 1080, 2160), `posterMode` (auto, always,
+  never), `reportPlayback` (off)
 
-**Controls** (`showControls`, on; built December 2026, `jellyfin-controls.js`)
+**Controls** (`showControls`, on; `jellyfin-controls.js`)
 
 Every frame carries play/pause, 15 s back, 15 s on, the one before, the
 next and the sound, as part of its own art, so they belong to the scene
@@ -426,20 +419,31 @@ rather than sitting on it:
   as at a resume. Direct play just sets `currentTime`.
 - **Hard-won facts:**
   - `k` and `c` are the player's own (`PLAYER_KEYS`, checked in
-    `tools/tests/clockface.test.mjs`), so the YouTube trio is `j`, `Space`, `l`.
+    `tools/tests/clockface.test.mjs`), so the YouTube trio is `j`, `Space`,
+    `l`.
   - The 24 s smoke fixture ends a few seconds after +15 from its start:
     a check that waits after a forward skip sees the next item's change.
   - A frame that draws a control live must also skip it in `draw`, or a
     hover draws it twice.
 - **Off** (`showControls: false`): `L.controls` is empty, the art is
   painted without them, and taps behave as before.
-- **Tests:** `tools/tests/jellyfin-controls.test.mjs` (the hitting);
-  smoke taps every control on every frame with real mouse events and
-  checks each action took, drives the keys, seeks a transcode (one
-  `PlaybackInfo` with `StartTimeTicks` for two quick presses) and checks
-  the overlay goes quiet after a press on Low.
+- **Tests:** `tools/tests/jellyfin-controls.test.mjs` (the hitting) and
+  `jellyfin.test.mjs` (`jellyfin-logic.js`: addresses, subtitles, the bag,
+  clips, the device profile). Smoke (`tools/smoke/checks/jellyfin.mjs`, with
+  the mock server in `tools/jellyfin-mock.mjs`) taps every control on every
+  frame with real mouse events and checks each action took, drives the keys,
+  seeks a transcode (one `PlaybackInfo` with `StartTimeTicks` for two quick
+  presses) and checks the overlay goes quiet after a press on Low.
 
 **Privacy:** titles in the panel and on frames come from the user's own
 server and stay on screen only, as `textContent`. Logs never include the
 server address, token or titles. The smoke run's mock server uses
 made-up titles such as "Test Pattern No. 3".
+
+**The mock server** (fixtures at `jellyfin.invalid`; `make jellyfin-mock`)
+keeps one token per DeviceId, as a real server does, so the smoke run signs
+each fresh page in as its own device: with one shared device, the next page's
+sign-in revoked the token of the page still running, and its last
+PlaybackInfo came back 401 now and then on CI. A check that skips waits on
+`m.playing` (set once the server has answered), not `m.item` (set the moment a
+skip starts).
