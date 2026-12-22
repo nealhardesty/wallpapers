@@ -17,7 +17,7 @@ ported from elsewhere. None was found.
 |---|---|---|
 | snow | *xsnow* (Rick Jansen; later Willem Vermin, GPL-3+) | Our own physics. The tree and flakes are code-drawn pixel art in `snow.js`, an homage to the classic xsnow look. xsnow's pixmaps are **not** included. |
 | quest | Classic top-down 8-bit adventure games | Original sprites, tiles, font and world generator. A few affectionate parody lines and names ("IT'S A SECRET TO EVERYBODY", Lonk, Zelderp). No game assets. |
-| matrix | The "digital rain" from the film *The Matrix* | Rendered from the system monospace font. |
+| matrix | The "digital rain" from the film *The Matrix* | Our own strokes for the title sequence's glyphs (mirrored half-width katakana, numerals), in `matrix-logic.js`. No font and no film assets. |
 | wiki-pond | Hatnote's *Listen to Wikipedia* (Stephen LaPorte and Mahmoud Hashemi) | The idea of edits as rings coloured by who made them. Our own pond, lotuses and sounds, drawn and synthesised in code; no Hatnote code, sounds or assets. |
 
 ## Public-domain art
