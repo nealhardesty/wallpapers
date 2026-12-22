@@ -717,63 +717,37 @@ const SnowGlobeLogic = (() => {
         return c;
     }
 
-    function catStep(c, dt, ctx) {
-        const rand = ctx.rand || Math.random, ev = [];
-        const prof = ctx.profile || {};
-        const mScale = prof.mischiefK || 1, sScale = prof.sleepK || 1, pScale = prof.peekK || 1;
-        c.t += dt;
-        c.blink -= dt;
-        c.tail += dt * (c.state === 'watch' ? 2.6 : c.state === 'sleep' ? 0.35 : c.state === 'peek' ? 1.8 : 1);
-        const go = (state, dur) => { c.state = state; c.t = 0; c.dur = dur; c.hit = false; };
+    function catGo(c, state, dur) { c.state = state; c.t = 0; c.dur = dur; c.hit = false; }
 
-        // Moving snow catches the eye (unless peeking or deeply asleep).
-        if ((ctx.swirl || 0) > 0.35 && (c.state === 'sit' || c.state === 'groom' || (c.state === 'sleep' && rand() < dt * 0.5))) {
-            go('watch', 4 + rand() * 6);
-            if (!ctx.poseLock || ctx.poseLock === 'auto') c.pose = 'sit';
-        }
+    // What the cat does next: a throw of the dice, weighted by the snow, the mischief setting and who it is.
+    function catNext(c, ctx, rand, free) {
+        const prof = ctx.profile || {}, m = clamp((ctx.mischief ?? 0.5) * (prof.mischiefK || 1), 0, 1.4), moving = (ctx.swirl || 0) > 0.15;
+        if (ctx.byCat && ctx.calmFor > (ctx.every || 120) && c.state !== 'sleep') { catGo(c, 'bat', 1.6); return; }
+        const w = {
+            sit: 1.0,
+            watch: moving ? 3.0 : 0.35,
+            groom: moving ? 0.2 : 0.8,
+            blink: 0.7,
+            sleep: (moving ? 0 : 0.5 + (c.state === 'sleep' ? 2.0 : 0)) * (prof.sleepK || 1),
+            tap: (moving ? 0.6 : 0.25) * m * 2,
+            bat: moving ? 0 : 0.05 * m,
+            peek: (moving ? 0.42 : 0.14) * clamp(ctx.mischief ?? 0.5, 0.1, 1) * (prof.peekK || 1),
+        };
+        let r = rand() * Object.values(w).reduce((a, b) => a + b, 0), next = 'sit';
+        for (const [k, v] of Object.entries(w)) { r -= v; if (r <= 0) { next = k; break; } }
+        const dur = {
+            sit: 3 + rand() * 5, watch: 3 + rand() * 6, groom: 4 + rand() * 4, blink: 1.6,
+            sleep: 15 + rand() * 30, tap: 1.1, bat: 1.6, peek: 5.5 + rand() * 3.5,
+        }[next];
+        catGo(c, next, dur);
+        if (!free) return;
+        if (next === 'sleep') c.pose = rand() < 0.65 ? 'curl' : 'loaf';
+        else if (next === 'sit' || next === 'blink') c.pose = rand() < 0.48 ? 'loaf' : 'sit';
+        else if (next === 'watch' || next === 'tap' || next === 'bat') c.pose = 'sit';
+    }
 
-        if (c.state === 'tap' || c.state === 'bat') {
-            if (!ctx.poseLock || ctx.poseLock === 'auto') c.pose = 'sit';
-            const T = c.state === 'bat' ? 1.6 : 1.1, u = c.t / T, contact = c.state === 'bat' ? 0.5 : 0.55;
-            c.paw = u < contact ? smooth(0, contact, u) : u < contact + 0.12 ? 1 : 1 - smooth(contact + 0.12, 1, u);
-            if (!c.hit && u >= contact) { c.hit = true; ev.push(c.state); }
-            if (c.t >= T) { go('watch', 2 + rand() * 3); c.paw = 0; }
-        } else if (c.state === 'peek') {
-            c.paw = 0;
-            c.peekLook = Math.sin(c.t * 1.15) * 0.45;
-            if (c.t >= c.dur) { go('sit', 3 + rand() * 4); }
-        } else if (c.t >= c.dur) {
-            const m = clamp((ctx.mischief ?? 0.5) * mScale, 0, 1.4), moving = (ctx.swirl || 0) > 0.15;
-            if (ctx.byCat && ctx.calmFor > (ctx.every || 120) && c.state !== 'sleep') {
-                go('bat', 1.6);
-            } else {
-                const w = {
-                    sit: 1.0,
-                    watch: moving ? 3.0 : 0.35,
-                    groom: moving ? 0.2 : 0.8,
-                    blink: 0.7,
-                    sleep: (moving ? 0 : 0.5 + (c.state === 'sleep' ? 2.0 : 0)) * sScale,
-                    tap: (moving ? 0.6 : 0.25) * m * 2,
-                    bat: moving ? 0 : 0.05 * m,
-                    peek: (moving ? 0.42 : 0.14) * clamp(ctx.mischief ?? 0.5, 0.1, 1) * pScale,
-                };
-                let r = rand() * Object.values(w).reduce((a, b) => a + b, 0), next = 'sit';
-                for (const [k, v] of Object.entries(w)) { r -= v; if (r <= 0) { next = k; break; } }
-                const dur = {
-                    sit: 3 + rand() * 5, watch: 3 + rand() * 6, groom: 4 + rand() * 4, blink: 1.6,
-                    sleep: 15 + rand() * 30, tap: 1.1, bat: 1.6, peek: 5.5 + rand() * 3.5,
-                }[next];
-                go(next, dur);
-                if (!ctx.poseLock || ctx.poseLock === 'auto') {
-                    if (next === 'sleep') c.pose = rand() < 0.65 ? 'curl' : 'loaf';
-                    else if (next === 'sit' || next === 'blink') c.pose = rand() < 0.48 ? 'loaf' : 'sit';
-                    else if (next === 'watch' || next === 'tap' || next === 'bat') c.pose = 'sit';
-                }
-            }
-        }
-        if (ctx.poseLock && ctx.poseLock !== 'auto' && c.state !== 'tap' && c.state !== 'bat') c.pose = ctx.poseLock;
-        if (c.state === 'purr' && c.t >= c.dur) go('sit', 2 + rand() * 3);
-
+    // Eyes, sleep, purr, peek and head, each easing to where the state wants it.
+    function catSettle(c, dt, ctx, rand) {
         // Eyes: open, wide saucers while watching snow or peeking, shut asleep or slow blinking.
         const shut = c.state === 'sleep' || c.state === 'purr' || (c.state === 'blink' && c.t > 0.2 && c.t < 1.2) || c.blink < 0;
         if (c.blink < -0.14) c.blink = 2 + rand() * 4;
@@ -798,6 +772,38 @@ const SnowGlobeLogic = (() => {
             : c.state === 'groom' ? 0.35
             : c.look;
         c.head += (want - c.head) * (1 - Math.exp(-dt / 0.35));
+    }
+
+    function catStep(c, dt, ctx) {
+        const rand = ctx.rand || Math.random, ev = [];
+        c.t += dt;
+        c.blink -= dt;
+        c.tail += dt * (c.state === 'watch' ? 2.6 : c.state === 'sleep' ? 0.35 : c.state === 'peek' ? 1.8 : 1);
+        const free = !ctx.poseLock || ctx.poseLock === 'auto';       // it may sit, loaf or curl as it likes
+
+        // Moving snow catches the eye (unless peeking or deeply asleep).
+        if ((ctx.swirl || 0) > 0.35 && (c.state === 'sit' || c.state === 'groom' || (c.state === 'sleep' && rand() < dt * 0.5))) {
+            catGo(c, 'watch', 4 + rand() * 6);
+            if (free) c.pose = 'sit';
+        }
+
+        if (c.state === 'tap' || c.state === 'bat') {
+            if (free) c.pose = 'sit';
+            const T = c.state === 'bat' ? 1.6 : 1.1, u = c.t / T, contact = c.state === 'bat' ? 0.5 : 0.55;
+            c.paw = u < contact ? smooth(0, contact, u) : u < contact + 0.12 ? 1 : 1 - smooth(contact + 0.12, 1, u);
+            if (!c.hit && u >= contact) { c.hit = true; ev.push(c.state); }
+            if (c.t >= T) { catGo(c, 'watch', 2 + rand() * 3); c.paw = 0; }
+        } else if (c.state === 'peek') {
+            c.paw = 0;
+            c.peekLook = Math.sin(c.t * 1.15) * 0.45;
+            if (c.t >= c.dur) { catGo(c, 'sit', 3 + rand() * 4); }
+        } else if (c.t >= c.dur) {
+            catNext(c, ctx, rand, free);
+        }
+        if (!free && c.state !== 'tap' && c.state !== 'bat') c.pose = ctx.poseLock;
+        if (c.state === 'purr' && c.t >= c.dur) catGo(c, 'sit', 2 + rand() * 3);
+
+        catSettle(c, dt, ctx, rand);
         c.ear = Math.max(0, c.ear - dt * 3);
         if (rand() < dt * 0.08) c.ear = 1;
         return ev;
