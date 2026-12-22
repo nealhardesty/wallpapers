@@ -270,11 +270,7 @@ class SumoAnimationManager {
         const b = this.bout;
         this.acc += dt;
         while (this.acc >= SumoLogic.STEP && !b.done) { SumoLogic.boutStep(b); this.acc -= SumoLogic.STEP; }
-        for (; this.events < b.events.length; this.events++) {
-            const ev = b.events[this.events], who = ev.who === this.east.w.id ? this.east : this.west;
-            if (ev.type === 'clash') { this.shake = 1; this.dust(b.c, -0.45, 0.2, '#fbf7ec'); } else if (ev.type === 'hit' || ev.type === 'slapped') who.jolt = 0.16;
-            else if (ev.type === 'swapped' || ev.type === 'henka' || ev.type === 'dodged') who.hop = 0.4;
-        }
+        for (; this.events < b.events.length; this.events++) this.onBoutEvent(b.events[this.events]);
         for (const [a, s] of [[this.east, b.a], [this.west, b.b]]) {
             a.x = s.x + s.dir * 0.09;        // drawn a little apart, so two big men read as two
             a.face = s.turned > 0 ? s.dir : -s.dir;
@@ -290,42 +286,55 @@ class SumoAnimationManager {
                 stride: moving ? b.t * 14 : 0,
             });
         }
-        if (b.done) {
-            const world = this.world, winner = b.winner, loser = b.loser;
-            const wi = SumoLogic.indexOf(world, winner.id), li = SumoLogic.indexOf(world, loser.id);
-            const upset = loser.yokozuna || wi - li >= 7;
-            const notes = SumoLogic.result(world, winner, loser);
-            this.save();
-            this.point = winner === this.east.w ? -1 : 1;
-            const kim = SumoLogic.KIMARITE[b.kimarite], note = notes[0], jp = this.kanji, gloss = this.config.gloss || !jp, lines = [];
-            const decided = world.champion != null;
-            if (jp) {
-                lines.push([`${winner.name}の勝ち`, 1.15], [`決まり手　${kim[0]}${b.henka ? '（立合い変化）' : ''}`, 0.9, 400]);
-                if (note?.type === 'star') lines.push([`金星！　${note.who.name}、横綱を破る`, 0.9]);
-                else if (note?.type === 'streak') lines.push([`${note.who.name}　${SumoLogic.numeral(note.n)}連勝`, 0.9]);
-                else if (note?.type === 'winning') lines.push([`${note.who.name}　勝ち越し`, 0.9]);
-                else if (note?.type === 'losing') lines.push([`${note.who.name}　負け越し`, 0.9]);
-                else if (decided) lines.push([this.card.playoff ? '優勝決定戦、決着' : '優勝決定', 0.9]);
-            }
-            if (gloss) {
-                const k = jp ? 0.62 : 1;
-                lines.push([`${winner.romaji} wins by ${b.kimarite} (${kim[1]}${b.henka ? ', after a sidestep at the charge' : ''})`, k, jp ? 400 : 600]);
-                const small = jp ? 0.62 : 0.78;
-                if (note?.type === 'star') lines.push([`A gold star for ${note.who.romaji}: he has beaten a grand champion`, small, 400]);
-                else if (note?.type === 'streak') lines.push([`That is ${note.n} wins running for ${note.who.romaji}`, small, 400]);
-                else if (note?.type === 'winning') lines.push([`Eight wins: ${note.who.romaji} has his winning record`, small, 400]);
-                else if (note?.type === 'losing') lines.push([`Eight losses: ${note.who.romaji} will fall down the sheet`, small, 400]);
-                else if (decided) lines.push([this.card.playoff ? 'The playoff is settled' : 'And that decides the tournament', small, 400]);
-            }
-            this.said = lines;
-            this.dust(b.loser === this.east.w ? this.east.x : this.west.x, 0, 0.3);
-            this.shake = 0.8;
-            if (upset && this.config.cushions && !this.host.reducedMotion) {
-                const n = Math.round(26 * (this.host.quality?.density ?? 1));
-                for (let i = 0; i < n; i++) this.throwCushion(Math.random() * this.G.w, this.G.cy - this.G.R * (0.9 + Math.random() * 0.6));
-            }
-            this.stage('result');
+        if (b.done) this.verdict();
+    }
+
+    onBoutEvent(ev) {
+        const who = ev.who === this.east.w.id ? this.east : this.west;
+        if (ev.type === 'clash') { this.shake = 1; this.dust(this.bout.c, -0.45, 0.2, '#fbf7ec'); } else if (ev.type === 'hit' || ev.type === 'slapped') who.jolt = 0.16;
+        else if (ev.type === 'swapped' || ev.type === 'henka' || ev.type === 'dodged') who.hop = 0.4;
+    }
+
+    // It's over: into the standings, the fan points, and what is said about it.
+    verdict() {
+        const b = this.bout, world = this.world, winner = b.winner, loser = b.loser;
+        const wi = SumoLogic.indexOf(world, winner.id), li = SumoLogic.indexOf(world, loser.id);
+        const upset = loser.yokozuna || wi - li >= 7;
+        const notes = SumoLogic.result(world, winner, loser);
+        this.save();
+        this.point = winner === this.east.w ? -1 : 1;
+        this.said = this.verdictLines(b, notes[0], world.champion != null);
+        this.dust(b.loser === this.east.w ? this.east.x : this.west.x, 0, 0.3);
+        this.shake = 0.8;
+        if (upset && this.config.cushions && !this.host.reducedMotion) {
+            const n = Math.round(26 * (this.host.quality?.density ?? 1));
+            for (let i = 0; i < n; i++) this.throwCushion(Math.random() * this.G.w, this.G.cy - this.G.R * (0.9 + Math.random() * 0.6));
         }
+        this.stage('result');
+    }
+
+    // The announcement, in Japanese or English or both: who won and how, and what it means for the tournament.
+    verdictLines({ winner, kimarite, henka }, note, decided) {
+        const kim = SumoLogic.KIMARITE[kimarite], jp = this.kanji, gloss = this.config.gloss || !jp, lines = [];
+        if (jp) {
+            lines.push([`${winner.name}の勝ち`, 1.15], [`決まり手　${kim[0]}${henka ? '（立合い変化）' : ''}`, 0.9, 400]);
+            if (note?.type === 'star') lines.push([`金星！　${note.who.name}、横綱を破る`, 0.9]);
+            else if (note?.type === 'streak') lines.push([`${note.who.name}　${SumoLogic.numeral(note.n)}連勝`, 0.9]);
+            else if (note?.type === 'winning') lines.push([`${note.who.name}　勝ち越し`, 0.9]);
+            else if (note?.type === 'losing') lines.push([`${note.who.name}　負け越し`, 0.9]);
+            else if (decided) lines.push([this.card.playoff ? '優勝決定戦、決着' : '優勝決定', 0.9]);
+        }
+        if (gloss) {
+            const k = jp ? 0.62 : 1;
+            lines.push([`${winner.romaji} wins by ${kimarite} (${kim[1]}${henka ? ', after a sidestep at the charge' : ''})`, k, jp ? 400 : 600]);
+            const small = jp ? 0.62 : 0.78;
+            if (note?.type === 'star') lines.push([`A gold star for ${note.who.romaji}: he has beaten a grand champion`, small, 400]);
+            else if (note?.type === 'streak') lines.push([`That is ${note.n} wins running for ${note.who.romaji}`, small, 400]);
+            else if (note?.type === 'winning') lines.push([`Eight wins: ${note.who.romaji} has his winning record`, small, 400]);
+            else if (note?.type === 'losing') lines.push([`Eight losses: ${note.who.romaji} will fall down the sheet`, small, 400]);
+            else if (decided) lines.push([this.card.playoff ? 'The playoff is settled' : 'And that decides the tournament', small, 400]);
+        }
+        return lines;
     }
 
     // After the fan has pointed: the loser goes down or out, the winner straightens up.
