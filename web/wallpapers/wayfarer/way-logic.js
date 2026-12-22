@@ -660,6 +660,146 @@ const WayLogic = (() => {
         grove: [['shroom', 0.3], ['glade', 0.8], ['willow', 1]],
         deepwood: [['oak', 0.55], ['fir', 0.8], ['birch', 0.9], ['willow', 1]],
     };
+    // What scatter(cx, cz) is made of. Each adds its own things to the square it is handed: the list `out`, where the
+    // square is, and what tells whether a place is in it, clear of a camp, or on open road.
+    // Trees, on a jittered grid.
+    function growTrees({ w, out, cx, cz, far, onCamp }) {
+        const STEP = 6.4, N = CHUNK / STEP;
+        for (let j = 0; j < N; j++) {
+            for (let i = 0; i < N; i++) {
+                const gi = cx * N + i, gj = cz * N + j, pick = w.hash(gi, gj, 30);
+                if (far && w.hash(gi, gj, 31) > 0.34) continue;
+                const x = (gi + 0.15 + 0.7 * w.hash(gi, gj, 32)) * STEP, z = (gj + 0.15 + 0.7 * w.hash(gi, gj, 33)) * STEP;
+                const r = w.at(z), b = w.hash(gi, gj, 34) < w.share(x, z) ? r.b : r.a, d = (x - r.x) * r.cos, ad = Math.abs(d), p = r.near;
+                // Woods have glades, and thin out up the valley's sides in the pass.
+                let want = b.land.trees * (0.35 + 1.3 * smooth(0.25, 0.7, noise2(x / 70, z / 70, w.seed + 77)));
+                if (b.biome === 'pass') want *= 1 - smooth(40, 140, ad);
+                if (b.biome === 'farm' && ad > 9) want *= 0.25;
+                if (pick > want || ad < 5.6) continue;
+                { const wt = p.sea || p.lake; if (wt && d * wt.side > 0 && w.hash(gi, gj, 39) > (p.sea ? 0.1 : 0.12) && w.lakeQ(x, z) > (p.sea ? -400 : -60)) continue; }
+                const kinds = TREES[b.biome], roll = w.hash(gi, gj, 35), kind = kinds.find(k => roll < k[1])[0];
+                if (ad < (kind === 'willow' ? 9.5 : kind === 'fir' || kind === 'elder' ? 6.6 : 5.6)) continue;        // the wide ones stand further back
+                if (p.radius && Math.hypot(d, r.dz) < p.radius * 1.12) continue;
+                const town = r.a.grand ? r.a : r.b.grand ? r.b : null;
+                if (town && Math.abs(z - town.zc) < GRAND.A + 112 && ad < 48) continue;          // the fields and shacks outside its gates
+                // And further out the woods stand back from the road, so the towers are seen from a long way off.
+                if (town && Math.abs(z - town.zc) < GRAND.A + 420 && ad < 70 && w.hash(gi, gj, 38) < 0.9 * smooth(GRAND.A + 420, GRAND.A + 300, Math.abs(z - town.zc))) continue;
+                if (p.mound && Math.hypot(d - p.mound.d, r.dz) < 34) continue;
+                if (p.place !== 'none' && !p.radius && Math.hypot(d - p.side * 16, r.dz) < 15) continue;
+                const y = w.ground(x, z);
+                if (y < w.water(x, z) + 0.5 || y - r.y > 60 || onCamp(x, z, 6)) continue;        // not in the water, nor above the tree line
+                // (In the deep forest they are half as big again: old trees, their crowns closing over the road.)
+                out.push({ k: 'tree', kind, x, z, y, yaw: roll * 40, s: (0.75 + 0.6 * w.hash(gi, gj, 36)) * (b.biome === 'deepwood' ? 1.55 : 1), v: w.hash(gi, gj, 37), b: b.biome });
+            }
+        }
+    }
+    // In the deep forest great boughs lean out over the road from either side and meet above it: one a side every
+    // BOUGH metres, turn about. Where another country begins they thin out with the border (the same share).
+    function growBoughs({ w, out, z0, onCamp, inside }) {
+        for (let k = Math.ceil(z0 / (BOUGH / 2) - 1); k * (BOUGH / 2) < z0 + CHUNK + BOUGH; k++) {
+            const side = k % 2 === 0 ? 1 : -1, z = (k + 0.6 * (w.hash(k, 3, 52) - 0.5)) * (BOUGH / 2), r = w.at(z), b = w.hash(k, 3, 50) < w.share(r.x, z) ? r.b : r.a;
+            if (b.biome !== 'deepwood') continue;
+            const d = side * (6.3 + 1.3 * w.hash(k, 3, 51)), x = r.x + d / r.cos, p = r.near;
+            if (!inside(x, z) || (p.radius && Math.hypot(d, r.dz) < p.radius * 1.12 + 6) || (p.place !== 'none' && !p.radius && Math.abs(r.dz) < 24) || onCamp(x, z, 12)) continue;
+            const y = w.ground(x, z);
+            if (y < w.water(x, z) + 0.5 || w.bridge(z) !== null && w.bridge(z) !== undefined || Math.abs(y - r.y) > 2.5) continue;
+            out.push({ k: 'bough', x, z, y, yaw: w.heading(z) - side * Math.PI / 2 + 0.5 * (w.hash(k, 3, 53) - 0.5), s: 0.92 + 0.22 * w.hash(k, 3, 54), v: w.hash(k, 3, 55), b: 'deepwood', side });
+        }
+    }
+    // What a place put here.
+    function placeLayouts({ w, out, z0, far, inside }) {
+        const li = Math.floor((z0 + CHUNK / 2) / SLOT);
+        for (const i of [li - 1, li, li + 1]) {
+            for (const item of w.layout(i)) {
+                if (!inside(item.x, item.z) || (far && !(item.far || item.k === 'cathedral' || item.k === 'hall' || item.k === 'citadel' || item.k === 'ramp' || item.k === 'house' || item.k === 'tower' || item.k === 'wall' || item.k === 'gate' || item.k === 'keep' || item.k === 'spire' || item.k === 'mill' || item.k === 'chapel' || item.k === 'barn'))) continue;
+                out.push({ ...item, y: w.ground(item.x, item.z) });
+            }
+        }
+    }
+    // Off a coast, rocks stand out of the sea: stacks and skerries, a little way out.
+    function raiseStacks({ w, out, z0, inside }) {
+        for (let k = Math.ceil(z0 / 22); k * 22 < z0 + CHUNK; k++) {
+            const z = k * 22 + 14 * (w.hash(k, 5, 56) - 0.5), r = w.at(z), sea = r.near.sea;
+            if (!sea || w.hash(k, 5, 57) > 0.55) continue;
+            const [x] = w.place(z, sea.side * (30 + 85 * w.hash(k, 5, 58) ** 1.3));
+            if (!inside(x, z) || w.lakeQ(x, z) < 7) continue;
+            out.push({ k: 'rock', x, z, y: sea.level - 0.9, yaw: w.hash(k, 5, 59) * 6, s: 2.2 + 4.5 * w.hash(k, 5, 60) ** 2, v: w.hash(k, 5, 61), b: 'coast', stack: true });
+        }
+    }
+    // Small things, thick by the road where they are seen: bushes, rocks, flowers, reeds.
+    function growSmallThings({ w, out, cx, cz, onCamp }) {
+        const FINE = 3.2, M = CHUNK / FINE;
+        for (let j = 0; j < M; j++) {
+            for (let i = 0; i < M; i++) {
+                const gi = cx * M + i, gj = cz * M + j, pick = w.hash(gi, gj, 40);
+                if (pick > 0.5) continue;
+                const x = (gi + w.hash(gi, gj, 41)) * FINE, z = (gj + w.hash(gi, gj, 42)) * FINE;
+                const r = w.at(z), d = (x - r.x) * r.cos, ad = Math.abs(d), b = w.hash(gi, gj, 43) < w.share(x, z) ? r.b : r.a;
+                if (ad < 2.5 || pick > 0.5 * (1 - smooth(14, 60, ad) * (b.biome === 'deepwood' ? 0.9 : 1)) + 0.05) continue;
+                if ((r.near.radius && Math.hypot(d, r.dz) < r.near.radius && !(r.near.grand && beyondWall(d, r.dz) > 2)) || onCamp(x, z, 4.6)) continue;
+                const town = r.a.grand ? r.a : r.b.grand ? r.b : null;
+                if (town && Math.abs(z - town.zc) < GRAND.A + 100 && ad < 22 && Math.abs(z - town.zc) > GRAND.A) continue;
+                const y = w.ground(x, z), level = w.water(x, z), roll = w.hash(gi, gj, 44), v = w.hash(gi, gj, 45);
+                if (y < level - 0.05) { if (y > level - 0.9 && roll < 0.5) out.push({ k: 'reed', x, z, y: level, v, s: 0.8 + 0.6 * roll }); else if (roll > 0.8 && y > level - 2.5 && r.near.lake) out.push({ k: 'lily', x, z, y: level, v, s: 1 }); continue; }
+                if (y < level + 0.5) { if (roll < 0.6) out.push({ k: 'reed', x, z, y, v, s: 0.7 + 0.5 * roll }); continue; }
+                const kind = b.biome === 'pass' ? (roll < 0.36 ? 'rock' : 'tuft') : b.biome === 'moor' ? (roll < 0.14 ? 'rock' : roll < 0.6 ? 'heather' : 'tuft')
+                    : b.biome === 'grove' ? (roll < 0.3 ? 'shroom' : roll < 0.55 ? 'fern' : 'flower') : b.biome === 'deepwood' ? (roll < 0.46 ? 'fern' : roll < 0.54 ? 'shroom' : roll < 0.66 ? 'bush' : roll < 0.74 ? 'rock' : roll < 0.78 && ad > 4.5 ? 'logs' : 'litter') : b.biome === 'forest' ? (roll < 0.3 ? 'fern' : roll < 0.42 ? 'shroom' : roll < 0.6 ? 'bush' : roll < 0.7 ? 'rock' : 'tuft')
+                    : b.biome === 'farm' ? (roll < 0.25 ? 'flower' : 'tuft') : roll < 0.38 ? 'flower' : roll < 0.52 ? 'bush' : roll < 0.6 ? 'rock' : 'tuft';
+                if (kind === 'bush' && ad < 4.4) continue;
+                out.push({ k: kind, x, z, y, v, s: 0.7 + 0.7 * w.hash(gi, gj, 46), yaw: v * 30, b: b.biome, glow: kind === 'shroom' && b.biome === 'grove' });
+            }
+        }
+    }
+    // Along the road: fences, lanterns, milestones, camps, a bridge, and who lives here.
+    function lineRoad({ w, out, z0, inside, open }) {
+        const along = (step, fn) => { for (let k = Math.ceil((z0 - 40) / step); k * step < z0 + CHUNK + 40; k++) fn(k, k * step); };
+        const drop = (k, z, d, more = {}, turn = 0) => {
+            const [x] = w.place(z, d);
+            if (!inside(x, z)) return null;
+            const item = { k, x, z, y: w.ground(x, z), d, yaw: w.heading(z) + turn, ...more };
+            out.push(item);
+            return item;
+        };
+        along(4, (k, z) => {
+            const r = w.at(z), b = r.t > 0.5 ? r.b : r.a;
+            if (!open(z, 6)) return;
+            for (const side of [-1, 1]) {
+                const run = w.hash(Math.floor(k / 9), side, 50);
+                if (b.biome === 'farm' && run < 0.8) drop('fence', z, side * 3.5, { len: 4 });
+                else if (b.biome === 'moor' && run < 0.3) drop('drywall', z, side * 4.4, { len: 4, v: w.hash(k, side, 51) });
+                else if (b.biome === 'meadow' && run < 0.3) drop('fence', z, side * 3.4, { len: 4 });
+            }
+        });
+        along(48, (k, z) => {
+            if (!open(z, 10)) return;
+            const side = w.hash(k, 0, 52) < 0.5 ? -1 : 1, roll = w.hash(k, 1, 52);
+            if (roll < 0.42) drop('lamp', z, side * 3.1, {}, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+            else if (roll < 0.52) drop('milestone', z, side * 2.7, { v: roll });
+            else if (roll < 0.6) drop('shrine', z, side * 4.2, { v: roll }, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+            else if (roll < 0.68) drop('logs', z, side * 4, { v: roll });
+        });
+        along(120, (k, z) => {
+            const c = camp(w, k);
+            if (c) drop('camp', c.z, c.d, { v: c.v, slot: k });
+        });
+        const gate = w.at(z0 + CHUNK / 2).gate || w.at(z0).gate || w.at(z0 + CHUNK).gate;
+        if (gate) {
+            drop('bridge', gate.z, 0, { len: 22, level: w.at(gate.z).streamY, deck: w.at(gate.z).y });
+            drop('lamp', gate.z - 13, 2.6, {}, -Math.PI / 2);
+            drop('spawn', gate.z + gate.flip * 18 * Math.sin(14 / 45), 14, { kind: 'duck', n: 3 });
+        }
+    }
+    // Animals, by the country: a few to a square, well off the road.
+    function settleAnimals({ w, out, cx, cz, x0, z0, open }) {
+        const r = w.at(z0 + CHUNK / 2), b = r.t > 0.5 ? r.b : r.a, lives = w.hash(cx, cz, 60);
+        const herd = { meadow: lives < 0.3 ? 'sheep' : lives < 0.42 ? 'deer' : lives < 0.55 ? 'rabbit' : '', farm: lives < 0.35 ? 'cow' : lives < 0.6 ? 'sheep' : '', forest: lives < 0.25 ? 'deer' : lives < 0.4 ? 'rabbit' : '', moor: lives < 0.3 ? 'sheep' : lives < 0.4 ? 'crow' : '',
+            deepwood: lives < 0.3 ? 'deer' : lives < 0.5 ? 'rabbit' : lives < 0.62 ? 'wisp' : '', pass: lives < 0.2 ? 'goat' : '', lake: lives < 0.4 ? 'duck' : lives < 0.5 ? 'deer' : '', coast: lives < 0.35 ? 'gull' : '', grove: lives < 0.45 ? 'wisp' : lives < 0.6 ? 'deer' : '' }[b.biome];
+        if (herd) {
+            const x = x0 + CHUNK * (0.2 + 0.6 * w.hash(cx, cz, 61)), z = z0 + CHUNK * (0.2 + 0.6 * w.hash(cx, cz, 62)), d = w.lateral(x, z), y = w.ground(x, z), level = w.water(x, z);
+            const afloat = herd === 'duck', okay = afloat ? y < level - 0.3 : y > level + 0.4;
+            if (Math.abs(d) > 7 && Math.abs(d) < 90 && okay && open(z, 20)) out.push({ k: 'spawn', kind: herd, n: herd === 'wisp' ? 4 : herd === 'deer' ? 2 : 3 + Math.floor(lives * 97 % 3), x, z, y: afloat ? level : y, d, yaw: 0 });
+        }
+    }
     function scatters(w) {
         return function scatter(cx, cz, far = false) {
             const out = [], x0 = cx * CHUNK, z0 = cz * CHUNK;
@@ -670,134 +810,17 @@ const WayLogic = (() => {
             const inside = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
             const r0 = w.at(z0 + CHUNK / 2);
             if (Math.abs((x0 + CHUNK / 2 - r0.x) * r0.cos) > 1500) return out;
-
-            // Trees, on a jittered grid.
-            const STEP = 6.4, N = CHUNK / STEP;
-            for (let j = 0; j < N; j++) {
-                for (let i = 0; i < N; i++) {
-                    const gi = cx * N + i, gj = cz * N + j, pick = w.hash(gi, gj, 30);
-                    if (far && w.hash(gi, gj, 31) > 0.34) continue;
-                    const x = (gi + 0.15 + 0.7 * w.hash(gi, gj, 32)) * STEP, z = (gj + 0.15 + 0.7 * w.hash(gi, gj, 33)) * STEP;
-                    const r = w.at(z), b = w.hash(gi, gj, 34) < w.share(x, z) ? r.b : r.a, d = (x - r.x) * r.cos, ad = Math.abs(d), p = r.near;
-                    // Woods have glades, and thin out up the valley's sides in the pass.
-                    let want = b.land.trees * (0.35 + 1.3 * smooth(0.25, 0.7, noise2(x / 70, z / 70, w.seed + 77)));
-                    if (b.biome === 'pass') want *= 1 - smooth(40, 140, ad);
-                    if (b.biome === 'farm' && ad > 9) want *= 0.25;
-                    if (pick > want || ad < 5.6) continue;
-                    { const wt = p.sea || p.lake; if (wt && d * wt.side > 0 && w.hash(gi, gj, 39) > (p.sea ? 0.1 : 0.12) && w.lakeQ(x, z) > (p.sea ? -400 : -60)) continue; }
-                    const kinds = TREES[b.biome], roll = w.hash(gi, gj, 35), kind = kinds.find(k => roll < k[1])[0];
-                    if (ad < (kind === 'willow' ? 9.5 : kind === 'fir' || kind === 'elder' ? 6.6 : 5.6)) continue;        // the wide ones stand further back
-                    if (p.radius && Math.hypot(d, r.dz) < p.radius * 1.12) continue;
-                    const town = r.a.grand ? r.a : r.b.grand ? r.b : null;
-                    if (town && Math.abs(z - town.zc) < GRAND.A + 112 && ad < 48) continue;          // the fields and shacks outside its gates
-                    // And further out the woods stand back from the road, so the towers are seen from a long way off.
-                    if (town && Math.abs(z - town.zc) < GRAND.A + 420 && ad < 70 && w.hash(gi, gj, 38) < 0.9 * smooth(GRAND.A + 420, GRAND.A + 300, Math.abs(z - town.zc))) continue;
-                    if (p.mound && Math.hypot(d - p.mound.d, r.dz) < 34) continue;
-                    if (p.place !== 'none' && !p.radius && Math.hypot(d - p.side * 16, r.dz) < 15) continue;
-                    const y = w.ground(x, z);
-                    if (y < w.water(x, z) + 0.5 || y - r.y > 60 || onCamp(x, z, 6)) continue;        // not in the water, nor above the tree line
-                    // (In the deep forest they are half as big again: old trees, their crowns closing over the road.)
-                    out.push({ k: 'tree', kind, x, z, y, yaw: roll * 40, s: (0.75 + 0.6 * w.hash(gi, gj, 36)) * (b.biome === 'deepwood' ? 1.55 : 1), v: w.hash(gi, gj, 37), b: b.biome });
-                }
-            }
-            // In the deep forest great boughs lean out over the road from either side and meet above it: one a side every
-            // BOUGH metres, turn about. Where another country begins they thin out with the border (the same share).
-            for (let k = Math.ceil(z0 / (BOUGH / 2) - 1); k * (BOUGH / 2) < z0 + CHUNK + BOUGH; k++) {
-                const side = k % 2 === 0 ? 1 : -1, z = (k + 0.6 * (w.hash(k, 3, 52) - 0.5)) * (BOUGH / 2), r = w.at(z), b = w.hash(k, 3, 50) < w.share(r.x, z) ? r.b : r.a;
-                if (b.biome !== 'deepwood') continue;
-                const d = side * (6.3 + 1.3 * w.hash(k, 3, 51)), x = r.x + d / r.cos, p = r.near;
-                if (!inside(x, z) || (p.radius && Math.hypot(d, r.dz) < p.radius * 1.12 + 6) || (p.place !== 'none' && !p.radius && Math.abs(r.dz) < 24) || onCamp(x, z, 12)) continue;
-                const y = w.ground(x, z);
-                if (y < w.water(x, z) + 0.5 || w.bridge(z) !== null && w.bridge(z) !== undefined || Math.abs(y - r.y) > 2.5) continue;
-                out.push({ k: 'bough', x, z, y, yaw: w.heading(z) - side * Math.PI / 2 + 0.5 * (w.hash(k, 3, 53) - 0.5), s: 0.92 + 0.22 * w.hash(k, 3, 54), v: w.hash(k, 3, 55), b: 'deepwood', side });
-            }
-            // What a place put here.
-            const li = Math.floor((z0 + CHUNK / 2) / SLOT);
-            for (const i of [li - 1, li, li + 1]) {
-                for (const item of w.layout(i)) {
-                    if (!inside(item.x, item.z) || (far && !(item.far || item.k === 'cathedral' || item.k === 'hall' || item.k === 'citadel' || item.k === 'ramp' || item.k === 'house' || item.k === 'tower' || item.k === 'wall' || item.k === 'gate' || item.k === 'keep' || item.k === 'spire' || item.k === 'mill' || item.k === 'chapel' || item.k === 'barn'))) continue;
-                    out.push({ ...item, y: w.ground(item.x, item.z) });
-                }
-            }
+            const open = (z, pad = 0) => { const r = w.at(z); return !(r.near.radius && Math.abs(r.dz) < r.near.radius + pad) && !(r.gate && Math.abs(z - r.gate.z) < 16 + pad); };
+            const square = { w, out, cx, cz, x0, z0, far, onCamp, inside, open };
+            growTrees(square);
+            growBoughs(square);
+            placeLayouts(square);
             if (far) return out;
 
-            // Off a coast, rocks stand out of the sea: stacks and skerries, a little way out.
-            for (let k = Math.ceil(z0 / 22); k * 22 < z0 + CHUNK; k++) {
-                const z = k * 22 + 14 * (w.hash(k, 5, 56) - 0.5), r = w.at(z), sea = r.near.sea;
-                if (!sea || w.hash(k, 5, 57) > 0.55) continue;
-                const [x] = w.place(z, sea.side * (30 + 85 * w.hash(k, 5, 58) ** 1.3));
-                if (!inside(x, z) || w.lakeQ(x, z) < 7) continue;
-                out.push({ k: 'rock', x, z, y: sea.level - 0.9, yaw: w.hash(k, 5, 59) * 6, s: 2.2 + 4.5 * w.hash(k, 5, 60) ** 2, v: w.hash(k, 5, 61), b: 'coast', stack: true });
-            }
-            // Small things, thick by the road where they are seen: bushes, rocks, flowers, reeds.
-            const FINE = 3.2, M = CHUNK / FINE;
-            for (let j = 0; j < M; j++) {
-                for (let i = 0; i < M; i++) {
-                    const gi = cx * M + i, gj = cz * M + j, pick = w.hash(gi, gj, 40);
-                    if (pick > 0.5) continue;
-                    const x = (gi + w.hash(gi, gj, 41)) * FINE, z = (gj + w.hash(gi, gj, 42)) * FINE;
-                    const r = w.at(z), d = (x - r.x) * r.cos, ad = Math.abs(d), b = w.hash(gi, gj, 43) < w.share(x, z) ? r.b : r.a;
-                    if (ad < 2.5 || pick > 0.5 * (1 - smooth(14, 60, ad) * (b.biome === 'deepwood' ? 0.9 : 1)) + 0.05) continue;
-                    if ((r.near.radius && Math.hypot(d, r.dz) < r.near.radius && !(r.near.grand && beyondWall(d, r.dz) > 2)) || onCamp(x, z, 4.6)) continue;
-                    const town = r.a.grand ? r.a : r.b.grand ? r.b : null;
-                    if (town && Math.abs(z - town.zc) < GRAND.A + 100 && ad < 22 && Math.abs(z - town.zc) > GRAND.A) continue;
-                    const y = w.ground(x, z), level = w.water(x, z), roll = w.hash(gi, gj, 44), v = w.hash(gi, gj, 45);
-                    if (y < level - 0.05) { if (y > level - 0.9 && roll < 0.5) out.push({ k: 'reed', x, z, y: level, v, s: 0.8 + 0.6 * roll }); else if (roll > 0.8 && y > level - 2.5 && r.near.lake) out.push({ k: 'lily', x, z, y: level, v, s: 1 }); continue; }
-                    if (y < level + 0.5) { if (roll < 0.6) out.push({ k: 'reed', x, z, y, v, s: 0.7 + 0.5 * roll }); continue; }
-                    const kind = b.biome === 'pass' ? (roll < 0.36 ? 'rock' : 'tuft') : b.biome === 'moor' ? (roll < 0.14 ? 'rock' : roll < 0.6 ? 'heather' : 'tuft')
-                        : b.biome === 'grove' ? (roll < 0.3 ? 'shroom' : roll < 0.55 ? 'fern' : 'flower') : b.biome === 'deepwood' ? (roll < 0.46 ? 'fern' : roll < 0.54 ? 'shroom' : roll < 0.66 ? 'bush' : roll < 0.74 ? 'rock' : roll < 0.78 && ad > 4.5 ? 'logs' : 'litter') : b.biome === 'forest' ? (roll < 0.3 ? 'fern' : roll < 0.42 ? 'shroom' : roll < 0.6 ? 'bush' : roll < 0.7 ? 'rock' : 'tuft')
-                        : b.biome === 'farm' ? (roll < 0.25 ? 'flower' : 'tuft') : roll < 0.38 ? 'flower' : roll < 0.52 ? 'bush' : roll < 0.6 ? 'rock' : 'tuft';
-                    if (kind === 'bush' && ad < 4.4) continue;
-                    out.push({ k: kind, x, z, y, v, s: 0.7 + 0.7 * w.hash(gi, gj, 46), yaw: v * 30, b: b.biome, glow: kind === 'shroom' && b.biome === 'grove' });
-                }
-            }
-            // Along the road: fences, lanterns, milestones, camps, a bridge, and who lives here.
-            const along = (step, fn) => { for (let k = Math.ceil((z0 - 40) / step); k * step < z0 + CHUNK + 40; k++) fn(k, k * step); };
-            const drop = (k, z, d, more = {}, turn = 0) => {
-                const [x] = w.place(z, d);
-                if (!inside(x, z)) return null;
-                const item = { k, x, z, y: w.ground(x, z), d, yaw: w.heading(z) + turn, ...more };
-                out.push(item);
-                return item;
-            };
-            const open = (z, pad = 0) => { const r = w.at(z); return !(r.near.radius && Math.abs(r.dz) < r.near.radius + pad) && !(r.gate && Math.abs(z - r.gate.z) < 16 + pad); };
-            along(4, (k, z) => {
-                const r = w.at(z), b = r.t > 0.5 ? r.b : r.a;
-                if (!open(z, 6)) return;
-                for (const side of [-1, 1]) {
-                    const run = w.hash(Math.floor(k / 9), side, 50);
-                    if (b.biome === 'farm' && run < 0.8) drop('fence', z, side * 3.5, { len: 4 });
-                    else if (b.biome === 'moor' && run < 0.3) drop('drywall', z, side * 4.4, { len: 4, v: w.hash(k, side, 51) });
-                    else if (b.biome === 'meadow' && run < 0.3) drop('fence', z, side * 3.4, { len: 4 });
-                }
-            });
-            along(48, (k, z) => {
-                if (!open(z, 10)) return;
-                const side = w.hash(k, 0, 52) < 0.5 ? -1 : 1, roll = w.hash(k, 1, 52);
-                if (roll < 0.42) drop('lamp', z, side * 3.1, {}, side > 0 ? -Math.PI / 2 : Math.PI / 2);
-                else if (roll < 0.52) drop('milestone', z, side * 2.7, { v: roll });
-                else if (roll < 0.6) drop('shrine', z, side * 4.2, { v: roll }, side > 0 ? -Math.PI / 2 : Math.PI / 2);
-                else if (roll < 0.68) drop('logs', z, side * 4, { v: roll });
-            });
-            along(120, (k, z) => {
-                const c = camp(w, k);
-                if (c) drop('camp', c.z, c.d, { v: c.v, slot: k });
-            });
-            const gate = w.at(z0 + CHUNK / 2).gate || w.at(z0).gate || w.at(z0 + CHUNK).gate;
-            if (gate) {
-                drop('bridge', gate.z, 0, { len: 22, level: w.at(gate.z).streamY, deck: w.at(gate.z).y });
-                drop('lamp', gate.z - 13, 2.6, {}, -Math.PI / 2);
-                drop('spawn', gate.z + gate.flip * 18 * Math.sin(14 / 45), 14, { kind: 'duck', n: 3 });
-            }
-            // Animals, by the country: a few to a square, well off the road.
-            const r = w.at(z0 + CHUNK / 2), b = r.t > 0.5 ? r.b : r.a, lives = w.hash(cx, cz, 60);
-            const herd = { meadow: lives < 0.3 ? 'sheep' : lives < 0.42 ? 'deer' : lives < 0.55 ? 'rabbit' : '', farm: lives < 0.35 ? 'cow' : lives < 0.6 ? 'sheep' : '', forest: lives < 0.25 ? 'deer' : lives < 0.4 ? 'rabbit' : '', moor: lives < 0.3 ? 'sheep' : lives < 0.4 ? 'crow' : '',
-                deepwood: lives < 0.3 ? 'deer' : lives < 0.5 ? 'rabbit' : lives < 0.62 ? 'wisp' : '', pass: lives < 0.2 ? 'goat' : '', lake: lives < 0.4 ? 'duck' : lives < 0.5 ? 'deer' : '', coast: lives < 0.35 ? 'gull' : '', grove: lives < 0.45 ? 'wisp' : lives < 0.6 ? 'deer' : '' }[b.biome];
-            if (herd) {
-                const x = x0 + CHUNK * (0.2 + 0.6 * w.hash(cx, cz, 61)), z = z0 + CHUNK * (0.2 + 0.6 * w.hash(cx, cz, 62)), d = w.lateral(x, z), y = w.ground(x, z), level = w.water(x, z);
-                const afloat = herd === 'duck', okay = afloat ? y < level - 0.3 : y > level + 0.4;
-                if (Math.abs(d) > 7 && Math.abs(d) < 90 && okay && open(z, 20)) out.push({ k: 'spawn', kind: herd, n: herd === 'wisp' ? 4 : herd === 'deer' ? 2 : 3 + Math.floor(lives * 97 % 3), x, z, y: afloat ? level : y, d, yaw: 0 });
-            }
+            raiseStacks(square);
+            growSmallThings(square);
+            lineRoad(square);
+            settleAnimals(square);
             return out;
         };
     }
