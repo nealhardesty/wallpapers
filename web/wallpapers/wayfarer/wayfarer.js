@@ -548,12 +548,35 @@ class WayfarerAnimationManager {
     }
     snapCamera() { this.snap = true; this.update(0); }
 
-    // Everyone's own small life.
+    // Everybody and everything that lives by the road, each at its own small business.
     stepActors(dt, me) {
-        const L = WayLogic, w = this.world, t = this.seconds, cam = this.cam;
-        const ease = (v, to) => (v || 0) + (to - (v || 0)) * (dt > 1e-4 ? 1 - Math.exp(-dt / 0.25) : 0);          // (an animal's speed, for its gait: a quarter of a second behind)
-        // A sidestep: whoever is on foot gives way to the camera, the traveller and each other, and comes back after,
-        // walked out to the side of the road (WayLogic.giveWay).
+        const L = WayLogic;
+        this.stepAside(dt, me);
+        for (const group of this.actors.values()) {
+            for (const a of group) {
+                const dx = me.x - a.x, dz = me.z - a.z, near = Math.hypot(dx, dz);
+                if (a.kind === 'folk') { this.stepFolk(a, dt, dx, dz, near); continue; }
+                if (a.kind === 'sails') { a.turn = (a.turn || 0) + dt * (0.5 + 0.25 * this.weather.wet); continue; }
+                if (a.kind === 'boat' || a.kind === 'beam' || a.kind === 'camp') continue;
+                // Animals.
+                if (a.perch) { a.head = near < 25 ? L.clamp(Math.atan2(dx, dz) - a.yaw, -1.3, 1.3) : 0; continue; }       // the cat on the wall only watches
+                a.timer -= dt;
+                if (a.kind === 'wisp' || a.kind === 'gull') continue;
+                if (a.kind === 'duck') { a.turn = (a.turn || a.v * 6) + dt * 0.25; a.x = a.x0 + Math.sin(a.turn + a.v * 9) * 3 * (0.5 + a.v); a.z = a.z0 + Math.cos(a.turn + a.v * 9) * 3 * (0.5 + a.v); a.yaw = a.turn + a.v * 9 + Math.PI / 2; continue; }
+                if (a.kind === 'mouse' || a.kind === 'rat') this.stepMouse(a, dt, dx, dz, near);
+                else if (a.kind === 'crow' || a.kind === 'pigeon' || a.kind === 'sparrow') this.stepBird(a, dt, dx, dz, near);
+                else this.stepGrazer(a, dt, dx, dz, near);
+            }
+        }
+    }
+
+    // An animal's speed, for its gait: a quarter of a second behind.
+    easeSpeed(v, to, dt) { return (v || 0) + (to - (v || 0)) * (dt > 1e-4 ? 1 - Math.exp(-dt / 0.25) : 0); }
+
+    // A sidestep: whoever is on foot gives way to the camera, the traveller and each other, and comes back after,
+    // walked out to the side of the road (WayLogic.giveWay).
+    stepAside(dt, me) {
+        const L = WayLogic, w = this.world, cam = this.cam;
         const folk = [];
         for (const group of this.actors.values()) for (const a of group) if (a.kind === 'folk' && Math.abs(a.x - me.x) + Math.abs(a.z - me.z) < 90) folk.push(a);
         const pushers = [];
@@ -565,101 +588,96 @@ class WayfarerAnimationManager {
             if (a.role === 'stroll' || a.role === 'child') { pushers.push([me.x, me.z, 1.3]); for (const b of folk) if (b !== a) pushers.push([b.x + (b.ox || 0), b.z + (b.oz || 0), 0.95]); }
             L.giveWay(a, dt, w.heading(a.z), pushers, this.justCut);          // (at a cut they are already out of the way)
         }
-        for (const group of this.actors.values()) {
-            for (const a of group) {
-                const dx = me.x - a.x, dz = me.z - a.z, near = Math.hypot(dx, dz);
-                if (a.kind === 'folk') {
-                    a.wave = near < 7 && a.role !== 'guard' && a.role !== 'child' && a.v < 0.6 ? Math.min(1, a.wave + dt * 3) : Math.max(0, a.wave - dt * 2);
-                    if (a.role === 'stroll') {
-                        // Up and down the street, turning at the ends of a beat.
-                        a.z += a.dir * 0.95 * dt * w.at(a.z).cos;
-                        if (Math.abs(a.z - a.z0) > a.range) a.dir = a.z > a.z0 ? -1 : 1;
-                        a.x = w.place(a.z, a.d)[0];
-                        const to = w.heading(a.z) + (a.dir < 0 ? Math.PI : 0);
-                        let turn = (to - a.yaw) % (2 * Math.PI);
-                        if (turn > Math.PI) turn -= 2 * Math.PI;
-                        if (turn < -Math.PI) turn += 2 * Math.PI;
-                        a.yaw += turn * Math.min(1, dt * 4);
-                        a.stride += 0.95 * dt / 1.4;
-                    } else if (a.role === 'child') {
-                        a.turn += dt * 1.25;
-                        a.x = a.x0 + Math.sin(a.turn) * 2.1; a.z = a.z0 + Math.cos(a.turn) * 1.8;
-                        a.yaw = a.turn + Math.PI / 2;
-                        a.stride += dt * 2.6;
-                    } else if (a.role === 'guard' || a.role === 'stand') a.head = L.clamp(Math.atan2(dx, dz) - a.yaw, -1, 1) * (near < 20 ? 1 : 0);
-                    continue;
-                }
-                if (a.kind === 'sails') { a.turn = (a.turn || 0) + dt * (0.5 + 0.25 * this.weather.wet); continue; }
-                if (a.kind === 'boat' || a.kind === 'beam' || a.kind === 'camp') continue;
-                // Animals.
-                if (a.perch) { a.head = near < 25 ? L.clamp(Math.atan2(dx, dz) - a.yaw, -1.3, 1.3) : 0; continue; }       // the cat on the wall only watches
-                a.timer -= dt;
-                const shy = a.kind === 'deer' || a.kind === 'rabbit' || a.kind === 'crow' || a.kind === 'pigeon' || a.kind === 'hen';
-                if (a.kind === 'wisp' || a.kind === 'gull') continue;
-                if (a.kind === 'duck') { a.turn = (a.turn || a.v * 6) + dt * 0.25; a.x = a.x0 + Math.sin(a.turn + a.v * 9) * 3 * (0.5 + a.v); a.z = a.z0 + Math.cos(a.turn + a.v * 9) * 3 * (0.5 + a.v); a.yaw = a.turn + a.v * 9 + Math.PI / 2; continue; }
-                if (a.kind === 'mouse' || a.kind === 'rat') {
-                    // Along the foot of the wall in dashes: a stop, a nibble, up on its haunches for a look; and when
-                    // somebody comes close, a scurry away along the wall and into a crack until they have gone by.
-                    const hd = w.heading(a.z0), fx = Math.sin(hd), fz = Math.cos(hd);
-                    a.s ??= (a.x - a.x0) * fx + (a.z - a.z0) * fz;
-                    if (a.state === 'hid') { if (a.timer < 0 && near > 8) { a.state = 'idle'; a.timer = 1 + 2 * Math.random(); } continue; }
-                    if (a.state !== 'flee' && near < (a.kind === 'rat' ? 3.5 : 4.5)) { a.state = 'flee'; a.timer = 0.7 + 0.6 * a.v; a.dir = (-dx * fx - dz * fz) < 0 ? -1 : 1; }
-                    let speed = 0;
-                    if (a.state === 'flee') { speed = 2.6; if (a.timer < 0) { a.state = 'hid'; a.timer = 4 + 6 * Math.random(); } }
-                    else if (a.state === 'walk') { speed = a.kind === 'rat' ? 1.1 : 1.5; if (a.timer < 0 || Math.abs(a.s - a.goal) < 0.05) { a.state = 'idle'; a.timer = 0.4 + 2 * Math.random(); } }
-                    else if (a.timer < 0) { a.goal = L.clamp(a.s + (Math.random() < 0.5 ? -1 : 1) * (0.4 + 1.6 * Math.random()), -4, 4); a.dir = a.goal > a.s ? 1 : -1; a.state = 'walk'; a.timer = 3; }
-                    if (speed) { const step = speed * dt; a.s = L.clamp(a.s + a.dir * (a.state === 'walk' ? Math.min(step, Math.abs(a.goal - a.s)) : step), -4.5, 4.5); a.gait += step; }
-                    a.x = a.x0 + fx * a.s; a.z = a.z0 + fz * a.s; a.yaw = hd + (a.dir < 0 ? Math.PI : 0);
-                    a.vel = ease(a.vel, speed); a.moving += ((speed ? 1 : 0) - a.moving) * Math.min(1, dt * 10);
-                    const upright = !speed && Math.sin(t * 0.9 + a.v * 20) > 0.3;
-                    a.rest = L.clamp((a.rest || 0) + (upright ? 1 : -1) * dt * 5, 0, 1); a.graze = L.clamp((a.graze || 0) + (!speed && !upright ? 1 : -1) * dt * 5, 0, 1);
-                    continue;
-                }
-                if (a.kind === 'crow' || a.kind === 'pigeon' || a.kind === 'sparrow') {
-                    // On the ground until the traveller comes close; then up, round, and down again further off.
-                    const sparrow = a.kind === 'sparrow';
-                    if (a.state === 'idle' && near < (sparrow ? 5 : 9)) { a.state = 'fly'; a.timer = (sparrow ? 5 : 9) + 6 * a.v; a.turn = Math.atan2(-dx, -dz); a.hop = 0; }
-                    if (a.state === 'fly') {
-                        a.turn += dt * (sparrow ? 1.1 : 0.5) * (a.v < 0.5 ? 1 : -1);
-                        a.alt = Math.min(a.alt + dt * 3.2, (sparrow ? 2.5 + 3 * a.v : 7 + 6 * a.v)) * (a.timer < 2.5 ? Math.max(0, a.timer / 2.5) : 1);
-                        a.x += Math.sin(a.turn) * 6 * dt; a.z += Math.cos(a.turn) * 6 * dt; a.yaw = a.turn;
-                        if (a.timer < 0) { a.state = 'idle'; a.alt = 0; a.x0 = a.x; a.z0 = a.z; }
-                    } else if (sparrow) {
-                        // A sparrow hops: a little jump this way or that, a peck, another.
-                        if (a.hop > 0) { a.hop -= dt; const step = Math.min(dt, a.hop + dt) * 1.6; a.x += Math.sin(a.yaw) * step; a.z += Math.cos(a.yaw) * step; a.alt = 0.06 * Math.sin(Math.PI * Math.max(0, a.hop) / 0.16); }
-                        else { a.alt = 0; if (a.timer < 0) { a.hop = 0.16; a.timer = 0.3 + 1.4 * Math.random(); a.yaw = Math.hypot(a.x - a.x0, a.z - a.z0) > 2 ? Math.atan2(a.x0 - a.x, a.z0 - a.z) : Math.random() * 6.28; } }
-                    }
-                    a.fold = a.state === 'fly' ? 0 : 1;
-                    continue;
-                }
-                if (shy && a.state !== 'flee' && near < (a.kind === 'hen' ? 3 : 14)) { a.state = 'flee'; a.timer = a.kind === 'hen' ? 1.2 : 4.5; a.turn = Math.atan2(-dx, -dz) + (a.v - 0.5); }
-                if (a.state === 'flee') {
-                    const speed = a.kind === 'deer' ? 7 : a.kind === 'hen' ? 2 : 4;
-                    a.x += Math.sin(a.turn) * speed * dt; a.z += Math.cos(a.turn) * speed * dt; a.yaw = a.turn; a.gait += speed * dt / this.farGait(a.kind, 0).stride; a.vel = ease(a.vel, speed); a.moving = 1; a.graze = 0;
-                    if (a.timer < 0) { a.state = 'idle'; a.timer = 6; a.x0 = a.x; a.z0 = a.z; }
-                    continue;
-                }
-                if (a.timer < 0) {
-                    // Graze a while, then amble a few steps to fresh grass.
-                    if (a.state === 'idle') { a.state = 'walk'; a.timer = 2 + 3 * Math.random(); const back = Math.hypot(a.x - a.x0, a.z - a.z0) > 7; a.turn = back ? Math.atan2(a.x0 - a.x, a.z0 - a.z) : Math.random() * 6.28; }
-                    else { a.state = 'idle'; a.timer = 5 + 12 * Math.random(); }
-                }
-                const walking = a.state === 'walk' ? 1 : 0, alert = near < 22 && (a.kind === 'deer' || a.kind === 'rabbit' || a.kind === 'cat');
-                a.moving += (walking - a.moving) * Math.min(1, dt * 3);
-                a.graze += ((walking || alert || a.kind === 'cat' ? 0 : 1) - a.graze) * Math.min(1, dt * 2);
-                if (walking) {
-                    let turn = (a.turn - a.yaw) % (2 * Math.PI);
-                    if (turn > Math.PI) turn -= 2 * Math.PI;
-                    if (turn < -Math.PI) turn += 2 * Math.PI;
-                    a.yaw += turn * Math.min(1, dt * 2);
-                    const speed = a.kind === 'rabbit' ? 1.6 : 0.55;
-                    a.x += Math.sin(a.yaw) * speed * dt; a.z += Math.cos(a.yaw) * speed * dt; a.gait += speed * dt / this.farGait(a.kind, 0).stride; a.vel = ease(a.vel, speed);
-                } else {
-                    a.vel = ease(a.vel, 0);
-                }
-                if (alert) a.head = L.clamp(Math.atan2(dx, dz) - a.yaw, -1.2, 1.2); else a.head = 0;
-            }
+    }
+
+    // One of the people: a wave to whoever passes, and a stroll, a game or a look round. (dx, dz: to the traveller, `near` metres off.)
+    stepFolk(a, dt, dx, dz, near) {
+        const L = WayLogic, w = this.world;
+        a.wave = near < 7 && a.role !== 'guard' && a.role !== 'child' && a.v < 0.6 ? Math.min(1, a.wave + dt * 3) : Math.max(0, a.wave - dt * 2);
+        if (a.role === 'stroll') {
+            // Up and down the street, turning at the ends of a beat.
+            a.z += a.dir * 0.95 * dt * w.at(a.z).cos;
+            if (Math.abs(a.z - a.z0) > a.range) a.dir = a.z > a.z0 ? -1 : 1;
+            a.x = w.place(a.z, a.d)[0];
+            const to = w.heading(a.z) + (a.dir < 0 ? Math.PI : 0);
+            let turn = (to - a.yaw) % (2 * Math.PI);
+            if (turn > Math.PI) turn -= 2 * Math.PI;
+            if (turn < -Math.PI) turn += 2 * Math.PI;
+            a.yaw += turn * Math.min(1, dt * 4);
+            a.stride += 0.95 * dt / 1.4;
+        } else if (a.role === 'child') {
+            a.turn += dt * 1.25;
+            a.x = a.x0 + Math.sin(a.turn) * 2.1; a.z = a.z0 + Math.cos(a.turn) * 1.8;
+            a.yaw = a.turn + Math.PI / 2;
+            a.stride += dt * 2.6;
+        } else if (a.role === 'guard' || a.role === 'stand') a.head = L.clamp(Math.atan2(dx, dz) - a.yaw, -1, 1) * (near < 20 ? 1 : 0);
+    }
+
+    // Along the foot of the wall in dashes: a stop, a nibble, up on its haunches for a look; and when
+    // somebody comes close, a scurry away along the wall and into a crack until they have gone by.
+    stepMouse(a, dt, dx, dz, near) {
+        const L = WayLogic, w = this.world, t = this.seconds;
+        const hd = w.heading(a.z0), fx = Math.sin(hd), fz = Math.cos(hd);
+        a.s ??= (a.x - a.x0) * fx + (a.z - a.z0) * fz;
+        if (a.state === 'hid') { if (a.timer < 0 && near > 8) { a.state = 'idle'; a.timer = 1 + 2 * Math.random(); } return; }
+        if (a.state !== 'flee' && near < (a.kind === 'rat' ? 3.5 : 4.5)) { a.state = 'flee'; a.timer = 0.7 + 0.6 * a.v; a.dir = (-dx * fx - dz * fz) < 0 ? -1 : 1; }
+        let speed = 0;
+        if (a.state === 'flee') { speed = 2.6; if (a.timer < 0) { a.state = 'hid'; a.timer = 4 + 6 * Math.random(); } }
+        else if (a.state === 'walk') { speed = a.kind === 'rat' ? 1.1 : 1.5; if (a.timer < 0 || Math.abs(a.s - a.goal) < 0.05) { a.state = 'idle'; a.timer = 0.4 + 2 * Math.random(); } }
+        else if (a.timer < 0) { a.goal = L.clamp(a.s + (Math.random() < 0.5 ? -1 : 1) * (0.4 + 1.6 * Math.random()), -4, 4); a.dir = a.goal > a.s ? 1 : -1; a.state = 'walk'; a.timer = 3; }
+        if (speed) { const step = speed * dt; a.s = L.clamp(a.s + a.dir * (a.state === 'walk' ? Math.min(step, Math.abs(a.goal - a.s)) : step), -4.5, 4.5); a.gait += step; }
+        a.x = a.x0 + fx * a.s; a.z = a.z0 + fz * a.s; a.yaw = hd + (a.dir < 0 ? Math.PI : 0);
+        a.vel = this.easeSpeed(a.vel, speed, dt); a.moving += ((speed ? 1 : 0) - a.moving) * Math.min(1, dt * 10);
+        const upright = !speed && Math.sin(t * 0.9 + a.v * 20) > 0.3;
+        a.rest = L.clamp((a.rest || 0) + (upright ? 1 : -1) * dt * 5, 0, 1); a.graze = L.clamp((a.graze || 0) + (!speed && !upright ? 1 : -1) * dt * 5, 0, 1);
+    }
+
+    // On the ground until the traveller comes close; then up, round, and down again further off.
+    stepBird(a, dt, dx, dz, near) {
+        const sparrow = a.kind === 'sparrow';
+        if (a.state === 'idle' && near < (sparrow ? 5 : 9)) { a.state = 'fly'; a.timer = (sparrow ? 5 : 9) + 6 * a.v; a.turn = Math.atan2(-dx, -dz); a.hop = 0; }
+        if (a.state === 'fly') {
+            a.turn += dt * (sparrow ? 1.1 : 0.5) * (a.v < 0.5 ? 1 : -1);
+            a.alt = Math.min(a.alt + dt * 3.2, (sparrow ? 2.5 + 3 * a.v : 7 + 6 * a.v)) * (a.timer < 2.5 ? Math.max(0, a.timer / 2.5) : 1);
+            a.x += Math.sin(a.turn) * 6 * dt; a.z += Math.cos(a.turn) * 6 * dt; a.yaw = a.turn;
+            if (a.timer < 0) { a.state = 'idle'; a.alt = 0; a.x0 = a.x; a.z0 = a.z; }
+        } else if (sparrow) {
+            // A sparrow hops: a little jump this way or that, a peck, another.
+            if (a.hop > 0) { a.hop -= dt; const step = Math.min(dt, a.hop + dt) * 1.6; a.x += Math.sin(a.yaw) * step; a.z += Math.cos(a.yaw) * step; a.alt = 0.06 * Math.sin(Math.PI * Math.max(0, a.hop) / 0.16); }
+            else { a.alt = 0; if (a.timer < 0) { a.hop = 0.16; a.timer = 0.3 + 1.4 * Math.random(); a.yaw = Math.hypot(a.x - a.x0, a.z - a.z0) > 2 ? Math.atan2(a.x0 - a.x, a.z0 - a.z) : Math.random() * 6.28; } }
         }
+        a.fold = a.state === 'fly' ? 0 : 1;
+    }
+
+    // A beast of the fields: grazing, ambling to fresh grass, and (the shy ones) away from whoever comes close.
+    stepGrazer(a, dt, dx, dz, near) {
+        const L = WayLogic, shy = a.kind === 'deer' || a.kind === 'rabbit' || a.kind === 'hen';
+        if (shy && a.state !== 'flee' && near < (a.kind === 'hen' ? 3 : 14)) { a.state = 'flee'; a.timer = a.kind === 'hen' ? 1.2 : 4.5; a.turn = Math.atan2(-dx, -dz) + (a.v - 0.5); }
+        if (a.state === 'flee') {
+            const speed = a.kind === 'deer' ? 7 : a.kind === 'hen' ? 2 : 4;
+            a.x += Math.sin(a.turn) * speed * dt; a.z += Math.cos(a.turn) * speed * dt; a.yaw = a.turn; a.gait += speed * dt / this.farGait(a.kind, 0).stride; a.vel = this.easeSpeed(a.vel, speed, dt); a.moving = 1; a.graze = 0;
+            if (a.timer < 0) { a.state = 'idle'; a.timer = 6; a.x0 = a.x; a.z0 = a.z; }
+            return;
+        }
+        if (a.timer < 0) {
+            // Graze a while, then amble a few steps to fresh grass.
+            if (a.state === 'idle') { a.state = 'walk'; a.timer = 2 + 3 * Math.random(); const back = Math.hypot(a.x - a.x0, a.z - a.z0) > 7; a.turn = back ? Math.atan2(a.x0 - a.x, a.z0 - a.z) : Math.random() * 6.28; }
+            else { a.state = 'idle'; a.timer = 5 + 12 * Math.random(); }
+        }
+        const walking = a.state === 'walk' ? 1 : 0, alert = near < 22 && (a.kind === 'deer' || a.kind === 'rabbit' || a.kind === 'cat');
+        a.moving += (walking - a.moving) * Math.min(1, dt * 3);
+        a.graze += ((walking || alert || a.kind === 'cat' ? 0 : 1) - a.graze) * Math.min(1, dt * 2);
+        if (walking) {
+            let turn = (a.turn - a.yaw) % (2 * Math.PI);
+            if (turn > Math.PI) turn -= 2 * Math.PI;
+            if (turn < -Math.PI) turn += 2 * Math.PI;
+            a.yaw += turn * Math.min(1, dt * 2);
+            const speed = a.kind === 'rabbit' ? 1.6 : 0.55;
+            a.x += Math.sin(a.yaw) * speed * dt; a.z += Math.cos(a.yaw) * speed * dt; a.gait += speed * dt / this.farGait(a.kind, 0).stride; a.vel = this.easeSpeed(a.vel, speed, dt);
+        } else {
+            a.vel = this.easeSpeed(a.vel, 0, dt);
+        }
+        if (alert) a.head = L.clamp(Math.atan2(dx, dz) - a.yaw, -1.2, 1.2); else a.head = 0;
     }
 
     // Who else is on the road: carts and walkers coming the other way, and the traveller's own companion.
