@@ -111,7 +111,7 @@ Imported from the private homepage repo, as a **fresh copy with no git history**
 | `fishtank` | fishtank.js, fishtank.html | 139 KB | Interactive. `ctx.filter` blur and per-frame `putImageData`; the hardest on WebView. |
 | `advent` | advent.js, advent-treats.js, advent.html | 365 KB | Interactive. Date-driven; `?date=` time travel. |
 | `quest` | quest.js, quest-art.js, quest-world.js, quest-touch.js (its on-screen controller, shared with `impawsible-tower`), quest.html | 538 KB | Interactive. Playable with keys and touch when standalone. |
-| `impawsible-tower` | tower-logic.js, tower-game.js, tower-art.js, impawsible-tower.js (and Pixel Quest's quest-art.js) | ~3.7k lines | Interactive (keys and touch take over; it plays itself); a single-screen climbing game in a giant house in the spirit of Pixel Quest: Quest's heroes (cats by default), hats and companions, a villain a game (sixteen, three of them seasonal) with the treats at the top, a friend now and then (a full bowl of treats; six at most), Pixel Quest's on-screen controller (`quest/quest-touch.js`, shared), ten rooms and the Christmas tree in December, handmade and generated levels every hero can finish (the autoplay's own planner), seasonal dressing by `host.now()`; keys N, V, H, T, R, P, L (§10.49) |
+| `impawsible-tower` | tower-logic.js, tower-game.js, tower-art.js, impawsible-tower.js (and Pixel Quest's quest-art.js) | ~3.7k lines | Interactive (keys and touch take over; it plays itself); a single-screen climbing game in a giant house in the spirit of Pixel Quest: Quest's heroes (cats by default), hats and companions, a villain a game (sixteen, three of them seasonal) with the treats at the top, a friend now and then (a full bowl of treats; six at most), Pixel Quest's on-screen controller (`shared/quest-touch.js`, shared), ten rooms and the Christmas tree in December, handmade and generated levels every hero can finish (the autoplay's own planner), seasonal dressing by `host.now()`; keys N, V, H, T, R, P, L (§10.49) |
 | `bing` | wallpaper.js (part) | 12 KB | Image of the day, including the info overlay and the 0–7-day picker. **Imported in full**, with per-host fetching (§4.6). |
 | `blank` | — | — | Plain dark background. |
 
@@ -123,7 +123,7 @@ Added in Phase 8, drawn in code (designs in §10.6–10.20):
 | `harmonograph` | harmonograph-math.js, harmonograph.js | ~0.8k lines | Pure segment generator, unit-tested; key N |
 | `pixel-room` | pixel-room-art.js, pixel-room.js | ~1.6k lines | 32-colour palette, sprites in code; interactive; follows `host.now()` |
 | `girih` | girih-geometry.js, girih.js | ~800 lines | Pure strapwork generator, shared with stained-glass; keys N, T |
-| `stained-glass` | stained-glass.js (+ girih/girih-geometry.js) | ~930 lines | Light by `host.now()`; key N |
+| `stained-glass` | stained-glass.js (+ shared/girih-geometry.js) | ~930 lines | Light by `host.now()`; key N |
 | `synthwave` | synthwave.js | ~600 lines | Pure grid maths (`SynthwaveGrid`) |
 | `zen-garden` | zen-geometry.js, zen-garden.js | ~1,000 lines | Interactive (rake); idles between strokes; keys N, R, E |
 | `koi-pond` | koi-art.js, koi-pond.js | ~1,150 lines | Interactive (tap, feed); seasons by `host.now()` |
@@ -4170,7 +4170,7 @@ whole islands; the ground below; the orbiters.
   passing island; Halloween's bats round the tower and a ghost over the
   lake.
 - **The sky:** the sun and moon from Harvest Valley's `HarvestSky.bodies`
-  (the catalog loads `harvest/harvest-sky.js` first); the colours
+  (the catalog loads `shared/harvest-sky.js` first); the colours
   (`SkyIslandLand.light`) ramp over the sun's altitude with a shared night
   and twilight and a day of the season's (summer's cornflower blue,
   spring's fresh, autumn's haze, winter's pale); a dithered gradient baked
@@ -8323,7 +8323,7 @@ the camera sways) and never the thing itself.
 
 Pure functions and one sprite baker, global `BokehOptics`, no DOM until a
 Baker bakes. Written to be loaded by other wallpapers too (Lone Tree is
-next): list `bokeh-christmas/bokeh-optics.js` first in a catalog entry's
+next): list `shared/bokeh-optics.js` first in a catalog entry's
 `scripts`.
 
 | Member | What it does |
@@ -9134,7 +9134,7 @@ game's own is `TowerLogic.TITLE`.
   takes over again.
 - **The on-screen controller** (owner, 2026-12-03: "touch controls for the
   im-paw-sible [tower] just like pixel quest"): Pixel Quest's own, shared as
-  `quest/quest-touch.js` (`QuestTouch.create`), which both wallpapers load;
+  `shared/quest-touch.js` (`QuestTouch.create`), which both wallpapers load;
   Quest builds its pad and buttons from it unchanged. Same settings, names
   and defaults as Quest: `touchControls` (off), `touchScale`,
   `touchPosition` (bottom, middle or top corners), `touchSwap`. It comes and
@@ -9479,7 +9479,7 @@ day and night by the real hour and seasons by the calendar.
   `host.gestures`, so Android's page swipes never count ("Taps jump, drags
   steer" turns it off). Ten quiet seconds and the stroll resumes.
 - **The on-screen controller** is Pixel Quest's shared `QuestTouch`
-  (`quest/quest-touch.js`, `nine-touch.js` gives it this game's buttons):
+  (`shared/quest-touch.js`, `nine-touch.js` gives it this game's buttons):
   the pad walks (up jumps, down goes in), jump (held, higher: `QuestTouch` buttons may take a `release()`), run (tap on, tap off), a paw
   to hand back to the stroll, pause, settings; `touchControls` (off by
   default), `touchScale`, `touchPosition`, `touchSwap`, as Quest's. Pad

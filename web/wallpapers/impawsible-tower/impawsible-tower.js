@@ -152,7 +152,7 @@ class ImpawsibleTowerAnimationManager {
         if (changed(['hero', 'heroVariant', 'villain', 'room', 'levels', 'xmasTree'])) this.newGame(true);
     }
 
-    // ---- The on-screen controller (Pixel Quest's, quest/quest-touch.js) ------------------------
+    // ---- The on-screen controller (Pixel Quest's, shared/quest-touch.js) ------------------------
     // The pad walks and climbs (up only climbs where there's something to
     // climb; down drops through a shelf); the big button jumps; the paw
     // gives the hero back to the autoplay; pause and settings sit above.

@@ -1,5 +1,5 @@
 // Unit tests for Bokeh Christmas: the shared lens (web/wallpapers/
-// bokeh-christmas/bokeh-optics.js, which other wallpapers load too) and the
+// shared/bokeh-optics.js, which other wallpapers load too) and the
 // pure logic (bokeh-logic.js), both loaded into a Node vm as the stage loads
 // them.
 import { test } from 'node:test';

@@ -10,7 +10,7 @@ import vm from 'node:vm';
 
 const WEB = resolve(import.meta.dirname, '../web');
 const context = vm.createContext({});
-vm.runInContext(readFileSync(join(WEB, 'wallpapers/girih/girih-geometry.js'), 'utf8'), context, { filename: 'girih-geometry.js' });
+vm.runInContext(readFileSync(join(WEB, 'wallpapers/shared/girih-geometry.js'), 'utf8'), context, { filename: 'girih-geometry.js' });
 const { Girih } = context;
 
 const RECT = { x0: -12, y0: -12, x1: 12, y1: 12 };

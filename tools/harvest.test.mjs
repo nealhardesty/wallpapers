@@ -1,4 +1,4 @@
-// Harvest Valley's sky (web/wallpapers/harvest/harvest-sky.js): the moon's
+// Harvest Valley's sky (web/wallpapers/shared/harvest-sky.js): the moon's
 // phase and name, the sun's day, the holiday, and the light.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const WEB = resolve(import.meta.dirname, '../web');
-const Sky = new Function(`${readFileSync(join(WEB, 'wallpapers/harvest/harvest-sky.js'), 'utf8')}; return HarvestSky;`)();
+const Sky = new Function(`${readFileSync(join(WEB, 'wallpapers/shared/harvest-sky.js'), 'utf8')}; return HarvestSky;`)();
 
 test('moon: the phase follows known new and full moons to within a day', () => {
     const near = (date, want) => {

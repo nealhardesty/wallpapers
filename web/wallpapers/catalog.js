@@ -62,7 +62,7 @@
         { id: 'halloween', name: 'Halloween Night', icon: '🎃', accent: '#ff9a2e', scripts: ['halloween/halloween.js'],
           make: host => new HalloweenAnimationManager(host), cost: 'high', interactive: true,
           effects: [['bloom', 'medium'], ['grain', 'high'], ['fogMid', 'medium'], ['fogFar', 'high']] },
-        { id: 'harvest', name: 'Harvest Valley', icon: '🌾', accent: '#e8a23a', scripts: ['harvest/harvest-sky.js', 'harvest/harvest-art.js', 'harvest/harvest-actors.js', 'harvest/harvest.js'],
+        { id: 'harvest', name: 'Harvest Valley', icon: '🌾', accent: '#e8a23a', scripts: ['shared/harvest-sky.js', 'harvest/harvest-art.js', 'harvest/harvest-actors.js', 'harvest/harvest.js'],
           make: host => new HarvestAnimationManager(host), cost: 'medium', interactive: true, background: '#0b0a14',
           effects: [['mist', 'medium'], ['beams', 'medium']],
           keys: [
@@ -129,7 +129,7 @@
           ] },
         // bokeh-optics.js is the shared lens: list it first in any wallpaper that wants lights out of focus.
         { id: 'bokeh-christmas', name: 'Bokeh Christmas', icon: '🔆', accent: '#ffb347', background: '#060914',
-          scripts: ['bokeh-christmas/bokeh-optics.js', 'bokeh-christmas/bokeh-logic.js', 'bokeh-christmas/bokeh-christmas.js'],
+          scripts: ['shared/bokeh-optics.js', 'bokeh-christmas/bokeh-logic.js', 'bokeh-christmas/bokeh-christmas.js'],
           make: host => new BokehChristmasAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['foreground', 'medium']],
           keys: [
@@ -141,7 +141,7 @@
           ] },
         // One lit tree on a snowy hillside at night, photographed: painted plates in depth layers, the shared lens (SPEC §10.48).
         { id: 'lone-tree', name: 'Lone Tree', icon: '🌲', accent: '#ffc77a', background: '#070b1c',
-          scripts: ['bokeh-christmas/bokeh-optics.js', 'lone-tree/lone-logic.js', 'lone-tree/lone-art.js', 'lone-tree/lone-animals.js', 'lone-tree/lone-tree.js'],
+          scripts: ['shared/bokeh-optics.js', 'lone-tree/lone-logic.js', 'lone-tree/lone-art.js', 'lone-tree/lone-animals.js', 'lone-tree/lone-tree.js'],
           make: host => new LoneTreeAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['glints', 'medium']],
           keys: [
@@ -177,8 +177,8 @@
         // A New England town in the snow from the hill above it, as a painting (or toy bricks, a storybook, a picture-book: village-looks.js).
         // harvest-sky.js gives it the real sun and moon; village-logic.js has the camera, the light, the calendar and the windows' hours.
         { id: 'christmas-village', name: 'Christmas Village', icon: '☃️', accent: '#ffb86a', background: '#1a2148',
-          scripts: ['harvest/harvest-sky.js', 'christmas-village/village-logic.js', 'christmas-village/village-plates.js', 'christmas-village/village-art.js',
-              'christmas-village/village-buildings.js', 'christmas-village/village-bake.js', 'christmas-village/village-looks.js', 'christmas-village/village-cast.js', 'christmas-village/christmas-village.js'],
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js',
+              'christmas-village/village-buildings.js', 'shared/village-bake.js', 'christmas-village/village-looks.js', 'christmas-village/village-cast.js', 'christmas-village/christmas-village.js'],
           make: host => new ChristmasVillageAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['reflections', 'medium'], ['moving-lights', 'medium'], ['aurora', 'medium']],
           keys: [
@@ -195,7 +195,7 @@
           ] },
         // Christmas Village's method on a mountain: its plates and bake, with the real sun and moon (harvest-sky.js) and the windows' hours (village-logic.js).
         { id: 'torchlight', name: 'Torchlight Descent', icon: '🔥', accent: '#ff9a4a', background: '#1b2346',
-          scripts: ['harvest/harvest-sky.js', 'christmas-village/village-logic.js', 'christmas-village/village-plates.js', 'christmas-village/village-art.js', 'christmas-village/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js',
               'torchlight/torch-logic.js', 'torchlight/torch-art.js', 'torchlight/torch-cast.js', 'torchlight/torchlight.js'],
           make: host => new TorchlightAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['moving-lights', 'medium']],
@@ -211,7 +211,7 @@
         // Candles in carved ice on a frozen lake, skaters, and midnight relighting it from the shore out (SPEC §10.52):
         // Christmas Village's plates and bake, the real sun and moon (harvest-sky.js), its spruces (village-art.js).
         { id: 'ice-lanterns', name: 'Ice Lanterns on the Lake', icon: '🕯️', accent: '#ffb35c', background: '#0b1226',
-          scripts: ['harvest/harvest-sky.js', 'christmas-village/village-logic.js', 'christmas-village/village-plates.js', 'christmas-village/village-art.js', 'christmas-village/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'christmas-village/village-art.js', 'shared/village-bake.js',
               'ice-lanterns/ice-logic.js', 'ice-lanterns/ice-art.js', 'ice-lanterns/ice-cast.js', 'ice-lanterns/ice-lanterns.js'],
           make: host => new IceLanternsAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['reflections', 'medium']],
@@ -247,7 +247,7 @@
           ] },
         // harvest-sky.js (the sun and the moon) loads first: Sky Island shares Harvest Valley's astronomy.
         { id: 'sky-island', name: 'Sky Island', icon: '🏝️', accent: '#7cc4ff', background: '#5a8fd0',
-          scripts: ['harvest/harvest-sky.js', 'sky-island/sky-island-logic.js', 'sky-island/sky-island-art.js', 'sky-island/sky-island-land.js', 'sky-island/sky-island-actors.js', 'sky-island/sky-island.js'],
+          scripts: ['shared/harvest-sky.js', 'sky-island/sky-island-logic.js', 'sky-island/sky-island-art.js', 'sky-island/sky-island-land.js', 'sky-island/sky-island-actors.js', 'sky-island/sky-island.js'],
           settingsScripts: ['sky-island/sky-island-logic.js'],
           make: host => new SkyIslandAnimationManager(host), cost: 'medium', interactive: true,
           keys: [
@@ -260,7 +260,7 @@
               { keys: ['s'], label: 'Next season', run: island => island.nextSeason() },
               { keys: ['h'], label: 'Next holiday', run: island => island.nextHoliday() },
           ] },
-        { id: 'quest', name: 'Pixel Quest', icon: '⚔️', accent: '#ffd166', scripts: ['quest/quest-art.js', 'quest/quest-world.js', 'quest/quest-touch.js', 'quest/quest.js'],
+        { id: 'quest', name: 'Pixel Quest', icon: '⚔️', accent: '#ffd166', scripts: ['quest/quest-art.js', 'quest/quest-world.js', 'shared/quest-touch.js', 'quest/quest.js'],
           make: host => new QuestAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['crt', 'high']],
           keys: [
@@ -278,7 +278,7 @@
           ] },
         // Im-paw-sible Tower (SPEC §10.49): its id is also its folder and its defaults' and schema's key.
         { id: 'impawsible-tower', name: 'Im-paw-sible Tower', icon: '🐾', accent: '#ffb347', background: '#140c1c',
-          scripts: ['quest/quest-art.js', 'quest/quest-touch.js', 'impawsible-tower/tower-logic.js', 'impawsible-tower/tower-game.js', 'impawsible-tower/tower-art.js', 'impawsible-tower/impawsible-tower.js'],
+          scripts: ['quest/quest-art.js', 'shared/quest-touch.js', 'impawsible-tower/tower-logic.js', 'impawsible-tower/tower-game.js', 'impawsible-tower/tower-art.js', 'impawsible-tower/impawsible-tower.js'],
           settingsScripts: ['quest/quest-art.js'],
           make: host => new ImpawsibleTowerAnimationManager(host), cost: 'low', interactive: true,
           keys: [
@@ -416,14 +416,14 @@
               { keys: [' ', 'l'], label: 'Launch a shell', run: show => { show.launchRandom(); } },
               { keys: ['g'], label: 'Grand finale', run: show => { show.grandFinale(); return '🎆 Grand finale'; } },
           ] },
-        { id: 'girih', name: 'Girih', icon: '✴️', accent: '#d9a94a', scripts: ['girih/girih-geometry.js', 'girih/girih.js'],
+        { id: 'girih', name: 'Girih', icon: '✴️', accent: '#d9a94a', scripts: ['shared/girih-geometry.js', 'girih/girih.js'],
           make: host => new GirihAnimationManager(host), cost: 'low', motion: 'slow', background: '#1d2327',
           effects: [['sheen', 'medium']],
           keys: [
               { keys: ['n'], label: 'Next pattern now', run: girih => { girih.nextPattern(); return 'The pattern moves on'; } },
               { keys: ['t'], label: 'Next base tiling', run: girih => girih.nextTiling() },
           ] },
-        { id: 'stained-glass', name: 'Stained Glass', icon: '⛪', accent: '#e0a040', scripts: ['girih/girih-geometry.js', 'stained-glass/stained-glass.js'],
+        { id: 'stained-glass', name: 'Stained Glass', icon: '⛪', accent: '#e0a040', scripts: ['shared/girih-geometry.js', 'stained-glass/stained-glass.js'],
           make: host => new StainedGlassAnimationManager(host), cost: 'low', motion: 'slow', background: '#141210',
           keys: [
               { keys: ['n'], label: 'A new window', run: glass => { glass.newWindow(); return 'A new window'; } },
@@ -526,7 +526,7 @@
         // A great library, painted as Christmas Village is (its plates, bake and light), with the real sun's shafts
         // across the floor; harvest-sky.js for the sun and moon.
         { id: 'reading-room', name: 'The Reading Room', icon: '📚', accent: '#e8b45a', background: '#2a1c14',
-          scripts: ['harvest/harvest-sky.js', 'christmas-village/village-logic.js', 'christmas-village/village-plates.js', 'christmas-village/village-bake.js',
+          scripts: ['shared/harvest-sky.js', 'christmas-village/village-logic.js', 'shared/village-plates.js', 'shared/village-bake.js',
               'reading-room/reading-logic.js', 'reading-room/reading-art.js', 'reading-room/reading-cast.js', 'reading-room/reading-room.js'],
           make: host => new ReadingRoomAnimationManager(host), cost: 'medium', interactive: true,
           effects: [['shafts', 'medium'], ['dust', 'medium']],
@@ -554,7 +554,7 @@
         // Nine Lives Run (SPEC §10.50): an endless side-scrolling stroll, Pixel Quest's cast, the tower's moves.
         { id: 'nine-lives-run', name: 'Nine Lives Run', icon: '🐈', accent: '#7fd36b', background: '#3cbcfc',
           scripts: ['quest/quest-art.js', 'impawsible-tower/tower-logic.js', 'impawsible-tower/tower-art.js',
-              'quest/quest-touch.js', 'nine-lives-run/run-logic.js', 'nine-lives-run/run-game.js', 'nine-lives-run/run-art.js', 'nine-lives-run/nine-touch.js', 'nine-lives-run/nine-lives-run.js'],
+              'shared/quest-touch.js', 'nine-lives-run/run-logic.js', 'nine-lives-run/run-game.js', 'nine-lives-run/run-art.js', 'nine-lives-run/nine-touch.js', 'nine-lives-run/nine-lives-run.js'],
           settingsScripts: ['quest/quest-art.js'],
           make: host => new NineLivesRunAnimationManager(host), cost: 'low', interactive: true,
           keys: [

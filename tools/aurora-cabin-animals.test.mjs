@@ -11,7 +11,7 @@ import vm from 'node:vm';
 
 const WEB = resolve(import.meta.dirname, '../web');
 const context = vm.createContext({});
-for (const file of ['bokeh-christmas/bokeh-optics.js', 'lone-tree/lone-logic.js', 'lone-tree/lone-art.js', 'lone-tree/lone-animals.js', 'aurora-cabin/cabin-animals.js']) {
+for (const file of ['shared/bokeh-optics.js', 'lone-tree/lone-logic.js', 'lone-tree/lone-art.js', 'lone-tree/lone-animals.js', 'aurora-cabin/cabin-animals.js']) {
     vm.runInContext(readFileSync(join(WEB, 'wallpapers', file), 'utf8'), context, { filename: file });
 }
 const C = vm.runInContext('CabinAnimals', context);
