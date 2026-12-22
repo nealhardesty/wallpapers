@@ -217,7 +217,8 @@ their thousands cheap; without WebGL or without that, the 2D fallback runs.
   of detail) sorted into batches each frame on the CPU, culled to the view;
   snow lies on each bough by a per-vertex amount the shader breaks into
   clumps. Riders and the lift are posed from parts on a matrix stack and
-  stamped into one soup a frame. Shadows are one map (2048 on High, 1024 on
+  stamped into one soup a frame (`shared/mesh-soup.js`). The renderer's base
+  is `shared/gl-renderer.js`, the ground's noise `shared/snowfield.js`. Shadows are one map (2048 on High, 1024 on
   Medium) of 130 to 170 m about the lead. Tracks are ribbons that multiply
   what is under them; spray, smoke, mist and lamp glows are sprites; falling
   snow is Ice Patrol's wrapped box. The sky has the sun, a moon, stars,

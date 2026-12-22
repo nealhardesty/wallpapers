@@ -306,7 +306,8 @@ frame, `fit` chooses contain or cover.
 
 Frames are a registry (`JellyfinFrames.add`; the contract is at the top of
 `jellyfin-frames.js`): `layout`, `paint`, `idle` and `cue`, and optionally
-`tick`, `transition` and `flash`, so a new one is a single file. Colour
+`tick`, `transition` and `flash`, so a new one is a single file. `JellyfinFrames` also has the helpers they
+share (`seeded`, `hash`, `clamp01`, `bake`, `heat`). Colour
 treatments that suit a frame (a touch of sepia for the old TV) are CSS
 `filter` on the `<video>` element: GPU, not canvas. This is the one exception
 to §4.8, because it can stop the video using a hardware overlay; it is the

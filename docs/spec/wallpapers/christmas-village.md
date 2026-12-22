@@ -62,6 +62,12 @@ per layout, and a frame is one blit and the cast. Plain 2D canvas, no
 WebGL; after the bake nothing reads the picture's pixels but the lost-canvas
 check (§10.41.5).
 
+`shared/painted-scene.js` runs it for all four painted wallpapers:
+`PaintedScene` has the canvas, the resize, the bake in slices, the light
+steps and the lost-canvas check; `PaintedOutdoors` adds the sky, wind, snow
+and smoke (the Reading Room does without). Each manager extends one and says
+what is its own; the file's header lists what it must supply.
+
 1. **The underpainting** (`Plates`, tens of ms). Every shape is filled
    into several plates at once: its local colour in flat daylight; how it
    **stands** (the row of its foot, kept with most of its precision far

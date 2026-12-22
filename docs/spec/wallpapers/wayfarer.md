@@ -181,6 +181,9 @@ shaders (unchanged on a WebGL 2 context), needing no extensions.
 
 #### The picture (`way-gl.js`)
 
+The renderer extends `shared/gl-renderer.js`, and its moving things are
+stamped with `shared/mesh-soup.js` (both shared with Fresh Tracks).
+
 - **The look.** Colour is painted on the vertices (grass by country and
   season, rock where it is steep, sand at the water, snow where it is cold,
   the fields of a farm, heather on the moor) and then worked over in the

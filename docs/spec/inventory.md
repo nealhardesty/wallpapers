@@ -38,6 +38,10 @@ smoke checks as well (`node tools/smoke.mjs <id>…`).
 |---|---|---|
 | `shared/harvest-sky.js` (the real sun and moon) | – | harvest, christmas-village, torchlight, ice-lanterns, sky-island, reading-room |
 | `shared/village-plates.js`, `shared/village-bake.js` (brush strokes lit by canvas arithmetic, §10.41) | – | christmas-village, torchlight, ice-lanterns, reading-room |
+| `shared/painted-scene.js` (the painted managers' base classes, §10.41.2) | – | christmas-village, torchlight, ice-lanterns, reading-room |
+| `shared/gl-renderer.js` (the WebGL base class: context, programs, buffers, camera, shadow map) | – | ice-patrol, ski-run, wayfarer |
+| `shared/mesh-soup.js` (triangles stamped into one list; a matrix stack) | – | ski-run, wayfarer |
+| `shared/snowfield.js` (the ground's noise and its light) | – | ice-patrol, ski-run |
 | `village-logic.js` | christmas-village | torchlight, ice-lanterns, reading-room |
 | `village-art.js` | christmas-village | torchlight, ice-lanterns |
 | `shared/bokeh-optics.js` (the lens, §10.47.1) | – | bokeh-christmas, lone-tree |
