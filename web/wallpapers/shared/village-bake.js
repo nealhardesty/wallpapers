@@ -184,19 +184,9 @@ const VillageBake = (() => {
         }
     }
 
-    // ---- The bake ---------------------------------------------------------------
-    // opts: { seed, brush (× stroke widths), passes (how many of the six), ridge, weave, air (depths over which the air thickens) }
-    function* bake(P, opts = {}) {
-        const T = new Painting(P, opts), t0 = performance.now();
-        const { cam, pw: W, ph: H, hw, hh, ps } = P;
-        const U = cam.u * ps, HOR = cam.hor * ps, F = cam.f * ps, PPM = cam.ppm * ps, ZM = cam.zm;
-        const R = rng((opts.seed || 1) * 7919 + 13), rr = (a, b) => a + (b - a) * R();
-        yield T;
-
-        // The plates, as numbers. An edge blended between two kinds of surface
-        // or two materials is neither: it takes a neighbour's.
-        const A = P.alb.getImageData(0, 0, W, H).data, G = P.geo.getImageData(0, 0, W, H).data, M = P.mat.getImageData(0, 0, W, H).data;
-        yield;
+    // An edge blended between two kinds of surface or two materials is neither:
+    // it takes a neighbour's.
+    function* cleanPlates(G, M, W, H) {
         for (let y = 0, i = 0; y < H; y++) {
             for (let x = 0; x < W; x++, i += 4) {
                 if (CODES.has(G[i + 1]) && M[i + 2] % 20 === 0) continue;
@@ -206,13 +196,11 @@ const VillageBake = (() => {
             }
             if (y % 200 === 199) yield;
         }
-        const Bm = soften(P.bump.canvas, Math.max(1.5, 1.5 * U)).getImageData(0, 0, hw, hh).data;
-        const ShA = soften(P.shadowA.canvas, Math.max(2, 2.5 * U)).getImageData(0, 0, hw, hh).data, ShB = soften(P.shadowB.canvas, Math.max(2, 2 * U)).getImageData(0, 0, hw, hh).data;
-        yield;
-
-        // Lights: how far each reaches, and a canvas per group the size of that.
-        const lights = P.lights, h = 0.5;
-        for (const L of lights) { L.reach = Math.min(18, Math.sqrt(L.I) * 4.6); L.reach2 = L.reach * L.reach; }
+    }
+    // Lights: how far each reaches, and a canvas per group the size of that.
+    function lightPatches(P, h) {
+        const { cam, pw: W, hw, hh, ps } = P, HOR = cam.hor * ps, F = cam.f * ps, PPM = cam.ppm * ps, ZM = cam.zm;
+        for (const L of P.lights) { L.reach = Math.min(18, Math.sqrt(L.I) * 4.6); L.reach2 = L.reach * L.reach; }
         for (const g of P.groups) {
             let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
             for (const L of g.lights) {
@@ -227,6 +215,79 @@ const VillageBake = (() => {
             g.pc = g.patch.getContext('2d'); g.pc.fillStyle = '#000'; g.pc.fillRect(0, 0, x1 - x0, y1 - y0);
             g.pc.setTransform(h, 0, 0, h, -x0, -y0); g.pc.lineCap = 'round';
         }
+    }
+    // The ice: where it is, and a canvas for what it shows.
+    function iceCanvas(P, T, h) {
+        const { cam, hw, hh, ps } = P;
+        const pad = 26 * cam.u, [x0, y0, x1, y1] = [P.spots.ice[0] - pad, P.spots.ice[1] - pad, P.spots.ice[2] + pad, P.spots.ice[3] + pad], bx = Math.max(0, Math.floor(x0 * ps / 2)), by = Math.max(0, Math.floor(y0 * ps / 2)), bw = Math.min(hw, Math.ceil(x1 * ps / 2)) - bx, bh = Math.min(hh, Math.ceil(y1 * ps / 2)) - by;
+        if (bw > 4 && bh > 4) {
+            const cv = canvas(bw, bh), mask = canvas(bw, bh), mc = mask.getContext('2d');
+            mc.setTransform(h, 0, 0, h, -bx, -by); mc.lineCap = 'round';
+            T.reflects = P.reflections();
+            const big = T.reflects.reduce((m, r) => [Math.max(m[0], r.mask.width), Math.max(m[1], r.mask.height)], [1, 1]);
+            T.ice = { canvas: cv, ctx: cv.getContext('2d'), mask, mc, x: bx * 2 / ps, y: by * 2 / ps, scratch: canvas(big[0], big[1]), blur: canvas(bw / 5, bh / 7) };
+        }
+    }
+    // Glass is lit from within: it joins its own group's light. And the
+    // glow off it, at three sizes, once.
+    function* glassGlow(P) {
+        const { cam, hw, hh, ps } = P;
+        const emit = P.emit.canvas;
+        for (const p of P.groups) {
+            if (!p.patch || !p.glass.length) { delete p.pc; continue; }
+            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+            for (const s of p.glass) { x0 = Math.min(x0, s.x); y0 = Math.min(y0, s.y); x1 = Math.max(x1, s.x + s.w); y1 = Math.max(y1, s.y + s.h); }
+            for (const s of p.halos) { x0 = Math.min(x0, s.x - s.r * 3); y0 = Math.min(y0, s.y - s.r * 3); x1 = Math.max(x1, s.x + s.r * 3); y1 = Math.max(y1, s.y + s.r * 3); }
+            const pad = 44 * cam.u, bx = Math.max(0, Math.floor((x0 - pad) * ps / 2)), by = Math.max(0, Math.floor((y0 - pad) * ps / 2));
+            const bw = Math.min(hw, Math.ceil((x1 + pad) * ps / 2)) - bx, bh = Math.min(hh, Math.ceil((y1 + pad) * ps / 2)) - by;
+            if (bw < 2 || bh < 2) { delete p.pc; continue; }
+            // Its own glass, where nothing stands in front of it.
+            const own = canvas(bw, bh), oc = own.getContext('2d');
+            oc.setTransform(ps / 2, 0, 0, ps / 2, -bx, -by);
+            for (const s of p.glass) { oc.fillStyle = s.col; oc.beginPath(); if (s.round) oc.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w / 2, s.h / 2, 0, 0, TAU); else VillagePlates.poly(oc, s.pts); oc.fill(); }
+            oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'destination-in'; oc.drawImage(emit, bx * 2, by * 2, bw * 2, bh * 2, 0, 0, bw, bh);
+            // Into the patch, as light of its own: the glass shows its colour.
+            const c = p.pc; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'lighter';
+            const flat = canvas(bw, bh), fc = flat.getContext('2d'); fc.drawImage(own, 0, 0); fc.globalCompositeOperation = 'source-in'; fc.fillStyle = 'rgb(160,160,160)'; fc.fillRect(0, 0, bw, bh);
+            c.drawImage(flat, bx - p.bx, by - p.by);
+            // The glow: the glass, spread.
+            const glow = canvas(bw, bh), gc = glow.getContext('2d'); gc.imageSmoothingQuality = 'high';
+            const s2 = canvas(bw / 4, bh / 4), s3 = canvas(bw / 14, bh / 14);
+            s2.getContext('2d').drawImage(own, 0, 0, s2.width, s2.height); s3.getContext('2d').drawImage(s2, 0, 0, s3.width, s3.height);
+            gc.globalCompositeOperation = 'lighter';
+            gc.globalAlpha = 0.14; gc.drawImage(own, 0, 0); gc.globalAlpha = 0.2; gc.drawImage(s2, 0, 0, bw, bh); gc.globalAlpha = 0.16; gc.drawImage(s3, 0, 0, bw, bh);
+            gc.globalAlpha = 1;
+            for (const s of p.halos) {
+                if (!visible(emit, s.x * ps, s.y * ps)) continue;
+                const hx = s.x * ps / 2 - bx, hy = s.y * ps / 2 - by, hr = s.r * 3 * ps / 2, gr = gc.createRadialGradient(hx, hy, 0, hx, hy, hr);
+                gr.addColorStop(0, 'rgba(255,214,140,0.42)'); gr.addColorStop(0.3, 'rgba(255,180,90,0.1)'); gr.addColorStop(1, 'rgba(255,160,70,0)');
+                gc.fillStyle = gr; gc.beginPath(); gc.arc(hx, hy, hr, 0, TAU); gc.fill();
+            }
+            p.glow = glow; p.gx = bx * 2; p.gy = by * 2;
+            delete p.pc;
+            yield;
+        }
+    }
+
+    // ---- The bake ---------------------------------------------------------------
+    // opts: { seed, brush (× stroke widths), passes (how many of the six), ridge, weave, air (depths over which the air thickens) }
+    function* bake(P, opts = {}) {
+        const T = new Painting(P, opts), t0 = performance.now();
+        const { cam, pw: W, ph: H, hw, hh, ps } = P;
+        const U = cam.u * ps, HOR = cam.hor * ps, F = cam.f * ps, PPM = cam.ppm * ps, ZM = cam.zm;
+        const R = rng((opts.seed || 1) * 7919 + 13), rr = (a, b) => a + (b - a) * R();
+        yield T;
+
+        // The plates, as numbers.
+        const A = P.alb.getImageData(0, 0, W, H).data, G = P.geo.getImageData(0, 0, W, H).data, M = P.mat.getImageData(0, 0, W, H).data;
+        yield;
+        yield* cleanPlates(G, M, W, H);
+        const Bm = soften(P.bump.canvas, Math.max(1.5, 1.5 * U)).getImageData(0, 0, hw, hh).data;
+        const ShA = soften(P.shadowA.canvas, Math.max(2, 2.5 * U)).getImageData(0, 0, hw, hh).data, ShB = soften(P.shadowB.canvas, Math.max(2, 2 * U)).getImageData(0, 0, hw, hh).data;
+        yield;
+
+        const lights = P.lights, h = 0.5;
+        lightPatches(P, h);
         const acc = new Float32Array(P.groups.length * 3), touched = [];
 
         // What a place is, read off the plates at picture pixel (x, y).
@@ -290,17 +351,7 @@ const VillageBake = (() => {
             put(T.tmp, p => 1 - p.t);
             pc.drawImage(P.alb.canvas, 0, 0); pc.globalCompositeOperation = 'multiply'; pc.imageSmoothingQuality = 'high'; pc.drawImage(T.tmp, 0, 0, hw, hh, 0, 0, hw * 2, hh * 2); pc.globalCompositeOperation = 'source-over';
         }
-        // The ice: where it is, and a canvas for what it shows.
-        if (P.spots.ice) {
-            const pad = 26 * cam.u, [x0, y0, x1, y1] = [P.spots.ice[0] - pad, P.spots.ice[1] - pad, P.spots.ice[2] + pad, P.spots.ice[3] + pad], bx = Math.max(0, Math.floor(x0 * ps / 2)), by = Math.max(0, Math.floor(y0 * ps / 2)), bw = Math.min(hw, Math.ceil(x1 * ps / 2)) - bx, bh = Math.min(hh, Math.ceil(y1 * ps / 2)) - by;
-            if (bw > 4 && bh > 4) {
-                const cv = canvas(bw, bh), mask = canvas(bw, bh), mc = mask.getContext('2d');
-                mc.setTransform(h, 0, 0, h, -bx, -by); mc.lineCap = 'round';
-                T.reflects = P.reflections();
-                const big = T.reflects.reduce((m, r) => [Math.max(m[0], r.mask.width), Math.max(m[1], r.mask.height)], [1, 1]);
-                T.ice = { canvas: cv, ctx: cv.getContext('2d'), mask, mc, x: bx * 2 / ps, y: by * 2 / ps, scratch: canvas(big[0], big[1]), blur: canvas(bw / 5, bh / 7) };
-            }
-        }
+        if (P.spots.ice) iceCanvas(P, T, h);
         T.masks = P.masks(P.cam.bands || VillageLogic.BANDS);
         T.progress = 0.04;
         yield;
@@ -367,7 +418,6 @@ const VillageBake = (() => {
                     g.globalAlpha = 0.22; g.strokeStyle = `rgb(${clamp(r * 0.84) * 255 | 0},${clamp(gg * 0.84) * 255 | 0},${clamp(b * 0.88) * 255 | 0})`;
                     g.beginPath(); g.moveTo(x0 - ox, y0 - oy); g.quadraticCurveTo(mx - ox, my - oy, x1 - ox, y1 - oy); g.stroke();
                 }
-                // The air goes with the stroke, so that a far thing's edge is not a fringe.
                 // The air goes with the stroke, and whether it is sky: each stroke owns its
                 // place in every plate, so that no edge is a fringe of one thing lit as another.
                 hzc.lineWidth = sw; hzc.strokeStyle = grey(p.t); hzc.beginPath(); hzc.moveTo(x0, y0); hzc.quadraticCurveTo(mx, my, x1, y1); hzc.stroke();
@@ -396,43 +446,7 @@ const VillageBake = (() => {
             yield;
         }
 
-        // Glass is lit from within: it joins its own group's light. And the
-        // glow off it, at three sizes, once.
-        const emit = P.emit.canvas;
-        for (const p of P.groups) {
-            if (!p.patch || !p.glass.length) { delete p.pc; continue; }
-            let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-            for (const s of p.glass) { x0 = Math.min(x0, s.x); y0 = Math.min(y0, s.y); x1 = Math.max(x1, s.x + s.w); y1 = Math.max(y1, s.y + s.h); }
-            for (const s of p.halos) { x0 = Math.min(x0, s.x - s.r * 3); y0 = Math.min(y0, s.y - s.r * 3); x1 = Math.max(x1, s.x + s.r * 3); y1 = Math.max(y1, s.y + s.r * 3); }
-            const pad = 44 * cam.u, bx = Math.max(0, Math.floor((x0 - pad) * ps / 2)), by = Math.max(0, Math.floor((y0 - pad) * ps / 2));
-            const bw = Math.min(hw, Math.ceil((x1 + pad) * ps / 2)) - bx, bh = Math.min(hh, Math.ceil((y1 + pad) * ps / 2)) - by;
-            if (bw < 2 || bh < 2) { delete p.pc; continue; }
-            // Its own glass, where nothing stands in front of it.
-            const own = canvas(bw, bh), oc = own.getContext('2d');
-            oc.setTransform(ps / 2, 0, 0, ps / 2, -bx, -by);
-            for (const s of p.glass) { oc.fillStyle = s.col; oc.beginPath(); if (s.round) oc.ellipse(s.x + s.w / 2, s.y + s.h / 2, s.w / 2, s.h / 2, 0, 0, TAU); else VillagePlates.poly(oc, s.pts); oc.fill(); }
-            oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = 'destination-in'; oc.drawImage(emit, bx * 2, by * 2, bw * 2, bh * 2, 0, 0, bw, bh);
-            // Into the patch, as light of its own: the glass shows its colour.
-            const c = p.pc; c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'lighter';
-            const flat = canvas(bw, bh), fc = flat.getContext('2d'); fc.drawImage(own, 0, 0); fc.globalCompositeOperation = 'source-in'; fc.fillStyle = 'rgb(160,160,160)'; fc.fillRect(0, 0, bw, bh);
-            c.drawImage(flat, bx - p.bx, by - p.by);
-            // The glow: the glass, spread.
-            const glow = canvas(bw, bh), gc = glow.getContext('2d'); gc.imageSmoothingQuality = 'high';
-            const s2 = canvas(bw / 4, bh / 4), s3 = canvas(bw / 14, bh / 14);
-            s2.getContext('2d').drawImage(own, 0, 0, s2.width, s2.height); s3.getContext('2d').drawImage(s2, 0, 0, s3.width, s3.height);
-            gc.globalCompositeOperation = 'lighter';
-            gc.globalAlpha = 0.14; gc.drawImage(own, 0, 0); gc.globalAlpha = 0.2; gc.drawImage(s2, 0, 0, bw, bh); gc.globalAlpha = 0.16; gc.drawImage(s3, 0, 0, bw, bh);
-            gc.globalAlpha = 1;
-            for (const s of p.halos) {
-                if (!visible(emit, s.x * ps, s.y * ps)) continue;
-                const hx = s.x * ps / 2 - bx, hy = s.y * ps / 2 - by, hr = s.r * 3 * ps / 2, gr = gc.createRadialGradient(hx, hy, 0, hx, hy, hr);
-                gr.addColorStop(0, 'rgba(255,214,140,0.42)'); gr.addColorStop(0.3, 'rgba(255,180,90,0.1)'); gr.addColorStop(1, 'rgba(255,160,70,0)');
-                gc.fillStyle = gr; gc.beginPath(); gc.arc(hx, hy, hr, 0, TAU); gc.fill();
-            }
-            p.glow = glow; p.gx = bx * 2; p.gy = by * 2;
-            delete p.pc;
-            yield;
-        }
+        yield* glassGlow(P);
         // A bulb behind something nearer is not seen.
         T.bulbs = P.bulbs.filter(b => { const x = clamp(b.x * ps | 0, 0, W - 1), y = clamp(b.y * ps | 0, 0, H - 1), i = (y * W + x) * 4; return G[i + 1] === CLS.SELF || footOf(G[i], cam) <= b.foot + 3 * cam.u || G[i + 1] === CLS.GROUND; });
         // Places where the sky is open, for the stars that twinkle.
