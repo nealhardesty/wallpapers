@@ -62,7 +62,7 @@ export async function clockChecks(check, playerReady) {
         if (await evaluate(`JSON.parse(localStorage.getItem('wp:clock')).enabled`) !== true) record('not stored');
         await evaluate(`window.__clock = document.getElementById('clock')`);
         await press(']');
-        await waitFor(async () => await evaluate('WP.player.stage.ready && WP.player.stage.id') !== 'rain');
+        await waitFor(() => evaluate(`WP.player.stage.id !== 'rain' && WP.player.stage.ready`));
         await sleep(900);
         if (!await evaluate(`window.__clock === document.getElementById('clock') && __clock.isConnected`)) record('the clock was rebuilt when the wallpaper changed');
         if (await evaluate(`document.querySelectorAll('iframe').length`) !== 1) record('stages left behind');
