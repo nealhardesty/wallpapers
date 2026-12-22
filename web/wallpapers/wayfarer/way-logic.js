@@ -1641,18 +1641,77 @@ const WayLogic = (() => {
         for (const c of leavers) { c.leaving = true; c.riding = 0; if (c.role === 'ride') c.role = 'heel'; c.mode = 'go'; c.prey = null; }
         return { party, leavers };
     }
+    // Whether the company is at the camp, or on the way off the road to it.
+    const campingNow = j => (j.mode === 'camp' || j.mode === 'toCamp') && j.camp;
+    // Fliers go round a point that moves with the traveller; they come down when the walk stops.
+    // (tx, tz) is where it comes down; rest, whether the walk has stopped.
+    function companionFly(c, dt, me, ctx, ease, role, tx, tz, rest) {
+        const kind = c.kind;
+        const landed = (rest > 0.5 && kind.rest !== 'hover') || (role === 'flit' && Math.floor((ctx.t + c.slot * 5) / 11) % 2 === 1);
+        const wide = role === 'soar' ? 15 : role === 'fly' ? 6 + c.slot : role === 'flit' ? 2.6 : kind.high ? 0.5 : 1.15, rate = role === 'soar' ? 0.35 : role === 'fly' ? 0.75 : role === 'flit' ? 1.3 : 0.6;
+        c.turn += dt * rate * (c.slot % 2 ? -1 : 1);
+        const high = landed ? 0 : role === 'soar' ? 19 + 3 * Math.sin(ctx.t / 13) : role === 'fly' ? 5 + 1.6 * Math.sin(ctx.t / 5 + c.slot) : role === 'flit' ? 1.5 + 0.5 * Math.sin(ctx.t / 2) : (kind.high || 1.75) + 0.16 * Math.sin(ctx.t * 1.3 + c.slot);
+        const ox = landed || c.leaving ? tx : me.x + Math.sin(me.heading) * (role === 'hover' ? 0.2 : 3) + Math.sin(c.turn) * wide, oz = landed || c.leaving ? tz : me.z + Math.cos(me.heading) * (role === 'hover' ? 0.2 : 3) + Math.cos(c.turn) * wide;
+        const k = 1 - Math.exp(-dt / (role === 'hover' ? 0.45 : 0.9)), nx = c.x + (ox - c.x) * k, nz = c.z + (oz - c.z) * k, moved = Math.hypot(nx - c.x, nz - c.z);
+        if (moved > 1e-4) { const to = Math.atan2(nx - c.x, nz - c.z); c.bank = ease(c.bank, clamp((((to - c.yaw) % TAU) + TAU + Math.PI) % TAU - Math.PI, -1, 1) * (landed ? 0 : 0.9), 0.4); c.yaw = turnTo(c.yaw, role === 'hover' && moved / Math.max(dt, 1e-3) < 0.6 ? me.heading : to, dt * 5, dt * 6); }
+        c.speed = moved / Math.max(dt, 1e-3);
+        c.vel = 0;          // (a flier's legs are folded: no gait)
+        c.x = nx; c.z = nz;
+        c.alt = ease(c.alt, high, landed ? 0.7 : 1.1);
+        c.wing = ease(c.wing, c.alt > 0.25 || role === 'hover' ? 1 : 0, 0.3);
+        c.gait += dt * (1.2 + c.speed * 0.25);
+    }
+    // On foot, to its place at (tx, tz): at the walk's pace and round everybody. haste: how smartly it closes the gap; spot:
+    // its place by the fire, or null; rest: how much it means to rest. Returns how much it does: nobody walking does.
+    function companionWalk(c, dt, w, j, me, ctx, ease, tx, tz, haste, spot, rest) {
+        const kind = c.kind, others = ctx.others || [], camping = campingNow(j), stopped = j.speed < 0.25;
+        const dx = tx - c.x, dz = tz - c.z, gap = Math.hypot(dx, dz);
+        // The place it makes for moves with the walk. It keeps the walk's pace and closes the gap on top of that: one
+        // that finds itself a little ahead of its place slows down, where it used to turn round and come back (the
+        // pack animals, whose place is ahead of the traveller, did it every time the traveller slowed).
+        // (Only a place in the company moves so: not a place by the fire, nor where it stopped to sniff or wait, nor the way home.)
+        const keeps = !camping && !c.leaving && !c.petted && !(c.mode === 'sniff' || c.mode === 'wait'), fx = keeps ? Math.sin(me.travel) * j.speed : 0, fz = keeps ? Math.cos(me.travel) * j.speed : 0;
+        const settle = (stopped || camping) && gap < 0.45, close = Math.min(gap * 1.6 * haste, kind.top);
+        let vx = settle ? 0 : fx + (gap > 1e-4 ? dx / gap * close : 0), vz = settle ? 0 : fz + (gap > 1e-4 ? dz / gap * close : 0);
+        // Nobody walks through anybody: later ones go round earlier ones, and everyone round the traveller. Going
+        // round is part of where it means to go (so it is walked, facing it); only what is left is a nudge.
+        const rooms = [[me.x, me.z, c.petted ? 0.3 : 0.42 + kind.big * 0.6]];
+        if (ctx.avoid) rooms.push([ctx.avoid.x, ctx.avoid.z, ctx.avoid.room + kind.big]);           // nobody stands in front of a low camera
+        for (const o of others) { if (o === c) break; if (o.x !== null && o.alt < 0.8 && o.riding < 0.5) rooms.push([o.x, o.z, (kind.big + o.kind.big) * 0.62 + 0.12]); }
+        if (!settle) for (const [ox, oz, room] of rooms) { const ax = c.x - ox, az = c.z - oz, a = Math.hypot(ax, az), wide = room * 1.6; if (a < wide && a > 1e-4) { const k = (wide - a) / wide * 3.2 / a; vx += ax * k; vz += az * k; } }
+        let want = Math.hypot(vx, vz);
+        if (want > kind.top) { vx *= kind.top / want; vz *= kind.top / want; want = kind.top; }
+        c.speed += (want - c.speed) * Math.min(1, dt * 4);
+        const most = turnRate(kind) * dt, ahead0 = w.heading(c.z), x0 = c.x, z0 = c.z;
+        // Going somewhere, it walks the way it faces and turns to face the way it means to go (turned far from it, it
+        // turns before it strides): to a place by the fire and back to the road on a curve, never sideways. Only a
+        // small shuffle (a slow step back or aside to keep its place) is taken as it stands.
+        const to = Math.atan2(vx, vz), going = want > 0.5 && c.speed > 0.05 && !(gap < 1.6 && want < 1.8 && Math.abs(turnTo(0, to - c.yaw, 1)) > 1.6);
+        if (going) {
+            c.yaw = turnTo(c.yaw, to, dt * 6, most);
+            const err = Math.abs(turnTo(0, to - c.yaw, 1)), step = Math.min(c.speed * Math.max(0.1, Math.cos(Math.min(err, Math.PI / 2))) * dt, gap + Math.hypot(fx, fz) * dt);
+            c.x += Math.sin(c.yaw) * step; c.z += Math.cos(c.yaw) * step;
+        } else if (want > 0.05 && c.speed > 0.05) { const step = Math.min(c.speed * dt, gap + Math.hypot(fx, fz) * dt); c.x += vx / want * step; c.z += vz / want * step; }
+        for (const [ox, oz, room] of rooms) { const ax = c.x - ox, az = c.z - oz, a = Math.hypot(ax, az); if (a < room && a > 1e-4) { const push = Math.min(room - a, dt * 1.6) / a; c.x += ax * push; c.z += az * push; } }
+        // Standing or shuffling, it faces the fire if it has a place by one, and down the road otherwise.
+        const gone = dt > 1e-4 ? Math.hypot(c.x - x0, c.z - z0) / dt : 0;
+        if (!going) c.yaw = turnTo(c.yaw, spot && (rest > 0.5 || gap < 0.6) ? spot.face : c.mode === 'go' && !camping ? ahead0 : c.yaw, dt * 3, most);
+        c.gait += Math.min(gone, kind.top) * dt; if (dt > 1e-4) c.vel = (c.vel || 0) + (Math.min(gone, kind.top) - (c.vel || 0)) * (1 - Math.exp(-dt / 0.25));
+        c.alt = ease(c.alt, 0, 0.3); c.wing = ease(c.wing, 0, 0.3);
+        return c.speed > 0.3 ? 0 : rest;
+    }
     // One step of one companion's own small life. ctx: { t (seconds), night (0 to 1), passing (somebody is coming the
     // other way), others (the party), scare ({ x, z } of a deer or a rabbit near by, or null), random }.
     function companionStep(c, dt, w, j, ctx) {
-        const kind = c.kind, r = w.at(j.z), me = standing(j, w), random = ctx.random, others = ctx.others || [];
+        const kind = c.kind, r = w.at(j.z), me = standing(j, w), random = ctx.random;
         const ease = (v, to, secs) => v + (to - v) * (1 - Math.exp(-dt / secs));
-        const camping = (j.mode === 'camp' || j.mode === 'toCamp') && j.camp, stopped = j.speed < 0.25;
+        const camping = campingNow(j), stopped = j.speed < 0.25;
         c.still = stopped ? c.still + dt : 0;
         c.timer -= dt; c.cool -= dt; c.since += dt;
         c.alarm = Math.max(0, c.alarm - dt / 2.5);
         // Where it would like to be, in the road's terms (ahead, to the right), and what it is doing there.
         const st = STATIONS[c.slot % STATIONS.length];
-        let ahead = st[0] + 0.5 * Math.sin(ctx.t / (7 + c.slot) + c.slot * 2), side = st[1] + 0.35 * Math.sin(ctx.t / (9.3 + c.slot) + c.slot), rest = 0, down = 0, role = c.role, fly = 0, high, haste = 1;
+        let ahead = st[0] + 0.5 * Math.sin(ctx.t / (7 + c.slot) + c.slot * 2), side = st[1] + 0.35 * Math.sin(ctx.t / (9.3 + c.slot) + c.slot), rest = 0, down = 0, role = c.role, haste = 1;
         if (kind.nocturnal) role = c.leaving || ctx.night > 0.5 ? 'fly' : 'ride';       // an owl sleeps the day away on a shoulder (sent home, it flies there)
         if (kind.close) { ahead = -0.2 + 0.2 * Math.sin(ctx.t / 5); side = 0.75; }                // at the heel
         if (kind.aloof) side += Math.sign(side) * 0.5;
@@ -1720,59 +1779,8 @@ const WayLogic = (() => {
             c.riding = ease(c.riding, !offDuty && (close || c.riding > 0.5) ? 1 : 0, 0.3);
             if (c.riding > 0.5) { c.x = me.x; c.z = me.z; c.yaw = turnTo(c.yaw, me.heading, dt * 6); c.speed = 0; c.vel = 0; rest = 1; }
         } else c.riding = 0;
-        if (air) {
-            // Fliers go round a point that moves with the traveller; they come down when the walk stops.
-            const landed = (rest > 0.5 && kind.rest !== 'hover') || (role === 'flit' && Math.floor((ctx.t + c.slot * 5) / 11) % 2 === 1);
-            const wide = role === 'soar' ? 15 : role === 'fly' ? 6 + c.slot : role === 'flit' ? 2.6 : kind.high ? 0.5 : 1.15, rate = role === 'soar' ? 0.35 : role === 'fly' ? 0.75 : role === 'flit' ? 1.3 : 0.6;
-            c.turn += dt * rate * (c.slot % 2 ? -1 : 1);
-            high = landed ? 0 : role === 'soar' ? 19 + 3 * Math.sin(ctx.t / 13) : role === 'fly' ? 5 + 1.6 * Math.sin(ctx.t / 5 + c.slot) : role === 'flit' ? 1.5 + 0.5 * Math.sin(ctx.t / 2) : (kind.high || 1.75) + 0.16 * Math.sin(ctx.t * 1.3 + c.slot);
-            const ox = landed || c.leaving ? tx : me.x + Math.sin(me.heading) * (role === 'hover' ? 0.2 : 3) + Math.sin(c.turn) * wide, oz = landed || c.leaving ? tz : me.z + Math.cos(me.heading) * (role === 'hover' ? 0.2 : 3) + Math.cos(c.turn) * wide;
-            const k = 1 - Math.exp(-dt / (role === 'hover' ? 0.45 : 0.9)), nx = c.x + (ox - c.x) * k, nz = c.z + (oz - c.z) * k, moved = Math.hypot(nx - c.x, nz - c.z);
-            if (moved > 1e-4) { const to = Math.atan2(nx - c.x, nz - c.z); c.bank = ease(c.bank, clamp((((to - c.yaw) % TAU) + TAU + Math.PI) % TAU - Math.PI, -1, 1) * (landed ? 0 : 0.9), 0.4); c.yaw = turnTo(c.yaw, role === 'hover' && moved / Math.max(dt, 1e-3) < 0.6 ? me.heading : to, dt * 5, dt * 6); }
-            c.speed = moved / Math.max(dt, 1e-3);
-            c.vel = 0;          // (a flier's legs are folded: no gait)
-            c.x = nx; c.z = nz;
-            c.alt = ease(c.alt, high, landed ? 0.7 : 1.1);
-            c.wing = ease(c.wing, c.alt > 0.25 || role === 'hover' ? 1 : 0, 0.3);
-            c.gait += dt * (1.2 + c.speed * 0.25);
-            fly = 1;
-        }
-        if (!fly && c.riding < 0.5) {
-            const dx = tx - c.x, dz = tz - c.z, gap = Math.hypot(dx, dz);
-            // The place it makes for moves with the walk. It keeps the walk's pace and closes the gap on top of that: one
-            // that finds itself a little ahead of its place slows down, where it used to turn round and come back (the
-            // pack animals, whose place is ahead of the traveller, did it every time the traveller slowed).
-            // (Only a place in the company moves so: not a place by the fire, nor where it stopped to sniff or wait, nor the way home.)
-            const keeps = !camping && !c.leaving && !c.petted && !(c.mode === 'sniff' || c.mode === 'wait'), fx = keeps ? Math.sin(me.travel) * j.speed : 0, fz = keeps ? Math.cos(me.travel) * j.speed : 0;
-            const settle = (stopped || camping) && gap < 0.45, close = Math.min(gap * 1.6 * haste, kind.top);
-            let vx = settle ? 0 : fx + (gap > 1e-4 ? dx / gap * close : 0), vz = settle ? 0 : fz + (gap > 1e-4 ? dz / gap * close : 0);
-            // Nobody walks through anybody: later ones go round earlier ones, and everyone round the traveller. Going
-            // round is part of where it means to go (so it is walked, facing it); only what is left is a nudge.
-            const rooms = [[me.x, me.z, c.petted ? 0.3 : 0.42 + kind.big * 0.6]];
-            if (ctx.avoid) rooms.push([ctx.avoid.x, ctx.avoid.z, ctx.avoid.room + kind.big]);           // nobody stands in front of a low camera
-            for (const o of others) { if (o === c) break; if (o.x !== null && o.alt < 0.8 && o.riding < 0.5) rooms.push([o.x, o.z, (kind.big + o.kind.big) * 0.62 + 0.12]); }
-            if (!settle) for (const [ox, oz, room] of rooms) { const ax = c.x - ox, az = c.z - oz, a = Math.hypot(ax, az), wide = room * 1.6; if (a < wide && a > 1e-4) { const k = (wide - a) / wide * 3.2 / a; vx += ax * k; vz += az * k; } }
-            let want = Math.hypot(vx, vz);
-            if (want > kind.top) { vx *= kind.top / want; vz *= kind.top / want; want = kind.top; }
-            c.speed += (want - c.speed) * Math.min(1, dt * 4);
-            const most = turnRate(kind) * dt, ahead0 = w.heading(c.z), x0 = c.x, z0 = c.z;
-            // Going somewhere, it walks the way it faces and turns to face the way it means to go (turned far from it, it
-            // turns before it strides): to a place by the fire and back to the road on a curve, never sideways. Only a
-            // small shuffle (a slow step back or aside to keep its place) is taken as it stands.
-            const to = Math.atan2(vx, vz), going = want > 0.5 && c.speed > 0.05 && !(gap < 1.6 && want < 1.8 && Math.abs(turnTo(0, to - c.yaw, 1)) > 1.6);
-            if (going) {
-                c.yaw = turnTo(c.yaw, to, dt * 6, most);
-                const err = Math.abs(turnTo(0, to - c.yaw, 1)), step = Math.min(c.speed * Math.max(0.1, Math.cos(Math.min(err, Math.PI / 2))) * dt, gap + Math.hypot(fx, fz) * dt);
-                c.x += Math.sin(c.yaw) * step; c.z += Math.cos(c.yaw) * step;
-            } else if (want > 0.05 && c.speed > 0.05) { const step = Math.min(c.speed * dt, gap + Math.hypot(fx, fz) * dt); c.x += vx / want * step; c.z += vz / want * step; }
-            for (const [ox, oz, room] of rooms) { const ax = c.x - ox, az = c.z - oz, a = Math.hypot(ax, az); if (a < room && a > 1e-4) { const push = Math.min(room - a, dt * 1.6) / a; c.x += ax * push; c.z += az * push; } }
-            // Standing or shuffling, it faces the fire if it has a place by one, and down the road otherwise.
-            const gone = dt > 1e-4 ? Math.hypot(c.x - x0, c.z - z0) / dt : 0;
-            if (!going) c.yaw = turnTo(c.yaw, spot && (rest > 0.5 || gap < 0.6) ? spot.face : c.mode === 'go' && !camping ? ahead0 : c.yaw, dt * 3, most);
-            c.gait += Math.min(gone, kind.top) * dt; if (dt > 1e-4) c.vel = (c.vel || 0) + (Math.min(gone, kind.top) - (c.vel || 0)) * (1 - Math.exp(-dt / 0.25));
-            c.alt = ease(c.alt, 0, 0.3); c.wing = ease(c.wing, 0, 0.3);
-            if (c.speed > 0.3) rest = 0;
-        }
+        if (air) companionFly(c, dt, me, ctx, ease, role, tx, tz, rest);
+        else if (c.riding < 0.5) rest = companionWalk(c, dt, w, j, me, ctx, ease, tx, tz, haste, spot, rest);
         // On a bridge, between its parapets.
         if (c.alt < 0.5 && c.riding < 0.5 && w.bridge(c.z) !== null) { const side = w.lateral(c.x, c.z); if (Math.abs(side) > 2.0) c.x = w.place(c.z, clamp(side, -2.0, 2.0))[0]; }
         c.rest = ease(c.rest, rest, rest ? 0.5 : 0.25);
