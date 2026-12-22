@@ -162,8 +162,8 @@ spruce where a lantern's pool meets the moonlit blue.
 
 - **Keys:** N midnight now, L light (or put out) every lantern, S a skater,
   W a flurry, P paint it again, M what is happening on the lake.
-- **Cost** (§4.8): 8.2% busy on Low, 26.6% on Medium, 41.4% on High at 4×
-  throttle on a phone (2026-12-08).
+- **Cost** (§4.8): 7.4% busy on Low, 23.5% on Medium, 40.7% on High at 4×
+  throttle on a phone's size (`bench/results.json`).
 - **Unit tests** (`tools/tests/ice-lanterns.test.mjs`, 12): the camera; the
   layout on eight screens and three counts (all placed, in the picture, off
   the land, never on top of each other); the lamplighter's round (every
