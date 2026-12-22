@@ -98,7 +98,7 @@ background, then the menu bar icon gets a dot and the menu opens with
 **Updates → Check Automatically** turns the daily check off; **Check Now**
 checks on demand. A copy it can't replace (one run straight from Downloads, or
 from a folder you can't write to) only links to the release. More in SPEC
-§10.21 (macOS) and §4.10 (updates).
+§10.55 (macOS) and §4.10 (updates).
 </details>
 
 <details>
@@ -294,7 +294,7 @@ then point the wallpaper at `localhost:8096`. For a phone,
    notarized, without publishing (the zip is the run's `wallpapers-mac`
    artifact); every CI run uploads the Windows zip as an artifact.
 5. The Mac app is Developer ID signed and notarized when the six `MAC_*`
-   secrets are set (SPEC §10.21; on master pushes, tags and manual runs, not
+   secrets are set (SPEC §10.55; on master pushes, tags and manual runs, not
    pull requests); without them it's ad-hoc signed and `make mac-release`
    ends by saying `NOT notarized`. The Windows app is unsigned
    unless all six `WALLPAPERS_SIGN_*` secrets (Azure Trusted Signing) are

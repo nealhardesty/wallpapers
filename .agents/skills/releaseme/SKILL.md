@@ -22,7 +22,7 @@ ask. That includes merging open PRs that are ready (§0, "Ready PRs"): a release
 to `master` directly, never move or delete a tag, never commit a secret.** Stop and report when
 a rule below says to, or when a step fails in a way this file doesn't cover.
 
-**How this repo releases** (README "Releasing", SPEC §6.6 and §10.21, `.github/workflows/ci.yml`):
+**How this repo releases** (README "Releasing", SPEC §6.6 and §10.55, `.github/workflows/ci.yml`):
 features land on master through their own PRs. A release is a separate, small PR titled
 `Version X.Y.Z` on branch `version-X.Y.Z` that only bumps the version (PRs #73, #76). Once it is
 merged, a lightweight tag `vX.Y.Z` on its merge commit makes `ci.yml` run on the tag, and its

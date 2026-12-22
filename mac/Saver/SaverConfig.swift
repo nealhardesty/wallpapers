@@ -3,7 +3,7 @@ import Foundation
 /// What the Wallpapers app mirrors for the saver: `saver.json` in the real
 /// home's Application Support. The saver runs in Apple's sandbox, which can
 /// read that folder (spike M0.3) but not the app's preferences or its web
-/// storage, so the app writes the settings out as plain data (SPEC §10.21),
+/// storage, so the app writes the settings out as plain data (SPEC §10.55),
 /// and sign-in tokens to `saver-secrets.json` beside it (0600), merged in here.
 struct SaverConfig {
     struct Entry { let id: String, pick: Bool }

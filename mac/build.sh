@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds dist/mac/Wallpapers.app (SPEC §10.21). ARCHS="arm64 x86_64" for a universal build.
+# Builds dist/mac/Wallpapers.app (SPEC §10.55). ARCHS="arm64 x86_64" for a universal build.
 set -e
 cd "$(dirname "$0")/.."
 OUT=dist/mac
@@ -7,7 +7,7 @@ APP=$OUT/Wallpapers.app
 VERSION=$(node -p "require('./web/manifest.json').version")
 ARCHS=${ARCHS:-$(uname -m)}
 
-# Signing (SPEC §10.21): a Developer ID when one is given, by name or SHA-1 in
+# Signing (SPEC §10.55): a Developer ID when one is given, by name or SHA-1 in
 # MAC_SIGN_IDENTITY (CI), or found in the keychain with MAC_SIGN=auto (the
 # owner's Mac). Otherwise ad-hoc, which needs no account and no keychain.
 IDENTITY=${MAC_SIGN_IDENTITY:-}
@@ -48,7 +48,7 @@ sed -e "s/__VERSION__/$VERSION/g" -e "s|__HOMEPAGE__|$HOMEPAGE|g" -e "s|__UPDATE
 # (the app makes its own, like Android).
 rsync -a --exclude bing.json --exclude manifest.json --exclude app.webmanifest web/ "$APP/Contents/Resources/web/"
 
-# The screen saver (SPEC §10.21): a bundle Apple's host loads. It shares the
+# The screen saver (SPEC §10.55): a bundle Apple's host loads. It shares the
 # app's asset server and power code, carries its own copy of web/, and is also
 # kept inside the app, which installs it into ~/Library/Screen Savers.
 SAVER="$OUT/Wallpapers.saver"

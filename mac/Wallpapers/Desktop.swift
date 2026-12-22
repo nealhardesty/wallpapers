@@ -22,7 +22,7 @@ final class DesktopScreen {
         self.web = web
         window = DesktopWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
         // Just above Apple's wallpaper picture and below Finder's icon window
-        // (SPEC §10.21, spike M0.1), so the icons and widgets are in front.
+        // (SPEC §10.55, spike M0.1), so the icons and widgets are in front.
         window.level = Desktop.level
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         window.ignoresMouseEvents = true

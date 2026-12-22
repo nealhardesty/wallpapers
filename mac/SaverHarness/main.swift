@@ -1,5 +1,5 @@
 // make mac-saver-test: loads the built Wallpapers.saver outside Apple's host
-// and checks what it promises (SPEC §10.21). It isn't legacyScreenSaver, so it
+// and checks what it promises (SPEC §10.55). It isn't legacyScreenSaver, so it
 // can't show that host's bugs (that's `make mac-saver-live`), but it checks
 // the saver's own logic: settings, choices, displays, clock, watchdog.
 // It puts a window on screen for about a minute. Run it with the screen on.
