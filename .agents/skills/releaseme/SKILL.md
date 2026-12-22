@@ -22,7 +22,7 @@ ask. That includes merging open PRs that are ready (§0, "Ready PRs"): a release
 to `master` directly, never move or delete a tag, never commit a secret.** Stop and report when
 a rule below says to, or when a step fails in a way this file doesn't cover.
 
-**How this repo releases** (README "Releasing", SPEC §6.6 and §10.55, `.github/workflows/ci.yml`):
+**How this repo releases** (README "Releasing", SPEC §5 "Version", §6.6 and §10.55, `.github/workflows/ci.yml`):
 features land on master through their own PRs. A release is a separate, small PR titled
 `Version X.Y.Z` on branch `version-X.Y.Z` that only bumps the version (PRs #73, #76). Once it is
 merged, a lightweight tag `vX.Y.Z` on its merge commit makes `ci.yml` run on the tag, and its
@@ -103,7 +103,7 @@ every merge attempt:
      agent released while you worked. `git rebase --abort`, close your PR with a comment naming
      theirs, and report: there's nothing left for this release to do. If master's version is
      still older, keep yours.
-   - **SPEC.md and README.md** (lists, status lines): keep both entries.
+   - **SPEC.md, `docs/spec/` and README.md** (lists, the chapter index): keep both entries.
    - **Code:** a version PR touches no code, so a code conflict means something is wrong.
      `git rebase --abort`, leave the PR as it is, and report the conflicting files. Never
      resolve by dropping someone else's work.
@@ -117,15 +117,16 @@ every merge attempt:
 ## 1. Bump, commit and open the PR
 
 - Branch: `git checkout -b version-X.Y.Z`.
-- Bump the version in **all four places** (SPEC §5 "Version"; `tools/tests/wp.test.mjs` fails if they
-  disagree), changing nothing else on those lines:
+- Bump the version in **all four places** (SPEC §5 "Version"; `tools/tests/wp.test.mjs` fails if the
+  first three disagree, and nothing checks SPEC's), changing nothing else on those lines:
   - `web/manifest.json`: `"version": "X.Y.Z"`. The source of truth: the extension, the zips'
     and APK's file names, and Android's `versionName`/`versionCode`
     (`android/app/build.gradle.kts` derives both from it, so never edit Gradle) all read it.
   - `web/core/wp.js`: `WP.VERSION = 'X.Y.Z';` (the panel's last line shows it).
   - `web/wallpapers/jellyfin/jellyfin.js`: `static VERSION = 'X.Y.Z';` (the client version
     Jellyfin sees).
-  - `SPEC.md`: the example in the Version bullet, `("Wallpapers X.Y.Z")`.
+  - `SPEC.md`: the example in §5's Version bullet, `("Wallpapers X.Y.Z")`. The chapters in
+    `docs/spec/` name old versions as history; leave them.
   Check with `git grep -nF '<old version>' -- web SPEC.md`: nothing should be left but
   unrelated mentions.
 - `make test`, and note how many tests pass for the PR body.
@@ -230,16 +231,19 @@ Start both watches in the background, at the same time:
 If a run isn't listed yet, wait about 20 s in the background and look again.
 
 Then check what was published: `gh release view vX.Y.Z --json url,assets,body`. A full release
-has six files: `wallpapers-X.Y.Z.apk`, `wallpapers-extension-X.Y.Z.zip`,
+has eight files: `wallpapers-X.Y.Z.apk`, `wallpapers-extension-X.Y.Z.zip`,
 `wallpapers-mac-X.Y.Z.zip` and `wallpapers-windows-X.Y.Z.zip`, the last two each with a
-`.sha256`. Leave the generated notes as they are; earlier releases were never edited.
+`.sha256` and a `.sig` (the updaters' signature, made in CI with the `WALLPAPERS_UPDATE_KEY`
+secret, SPEC §4.10). Leave the generated notes as they are; earlier releases were never edited.
 - **The Mac zip is missing: always build it here and attach it, without asking** (the owner's
   standing order). On a Mac, in a fresh detached worktree at the tag
   (`git worktree add --detach <scratch dir> vX.Y.Z`): `make mac-test`, `make mac-saver-test`,
   then `make mac-release` (all in the background). It must say `arm64 x86_64`, and the zip's
   `shasum -a 256` must match its `.sha256`. Then `gh release upload vX.Y.Z
   dist/wallpapers-mac-X.Y.Z.zip dist/wallpapers-mac-X.Y.Z.zip.sha256`, check that the release
-  lists six files, and remove the worktree. If the tests fail it's real breakage: don't upload,
+  lists both, and remove the worktree. A zip attached by hand has no `.sig` (the key is only in
+  CI's secrets), so installed Mac apps will link to this release instead of installing it: say so
+  in the report. If the tests fail it's real breakage: don't upload,
   classify it as in §4 and report it. Not on a Mac: report that it must be attached by hand.
 - **The Windows zip is missing:** by design (the `release` job's comment) the release still
   goes out when `mac` or `win` fails, with a warning. It isn't a failed release. Classify the
@@ -267,6 +271,6 @@ Keep it short:
   agent's
 - PR checks, master CI (with Pages and `smoke-live`) and the tag's run: each ✓ or ✗, with the
   run URL
-- the release URL (`gh release view vX.Y.Z --json url -q .url`), and which of the six files it
+- the release URL (`gh release view vX.Y.Z --json url -q .url`), and which of the eight files it
   has: say plainly if the Mac or Windows zip is missing, or the APK is the debug build
 - pre-existing failures you left alone, and anything still broken, with the exact error

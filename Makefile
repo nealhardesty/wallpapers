@@ -166,7 +166,7 @@ win-sign-tools: ## Install osslsigncode, which win-release needs to verify a sig
 win-unit: ## Run the Windows app's unit tests (windows/Wallpapers.Tests, no Windows needed)
 	@cd windows && $(DOTNET) test --project Wallpapers.Tests
 
-win-ci:
+win-ci: ## The Windows unit tests as make ci runs them: skipped when dotnet isn't installed
 ifneq ($(DOTNET_FOUND),)
 	@$(MAKE) --no-print-directory win-unit
 else
@@ -283,7 +283,7 @@ deploy: ## Deploy master to GitHub Pages now, skipping make ci (runs .github/wor
 smoke-live: ## Run the stage and player smoke suites against the deployed site, with real network (SMOKE_URL= to pick another)
 	@SMOKE_URL=$(or $(SMOKE_URL),https://nealhardesty.github.io/wallpapers) node tools/smoke.mjs
 
-ci: lint audit audit-history test win-ci smoke ## Everything CI runs (win-unit when dotnet is installed)
+ci: lint audit audit-history test win-ci smoke ## Everything CI's main job runs: lint, audits, unit tests, smoke (and win-unit when dotnet is installed)
 
 clean: ## Remove build output
 	rm -rf dist android/build android/app/build
