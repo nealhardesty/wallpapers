@@ -416,21 +416,12 @@ const QuestWorld = (() => {
         return dist;
     }
 
-    // -----------------------------------------------------------------------
-    // One overworld room
-    // -----------------------------------------------------------------------
-    function genOverworldRoom(world, room, rng, opts) {
-        const W = room.cols, H = room.rows, base = room.base, obj = room.obj;
-        const biome = QA.BIOMES[room.biome];
-        const reserved = new Uint8Array(W * H);
-        const idx = (x, y) => y * W + x;
-        const inside = (x, y) => x >= 1 && y >= 1 && x < W - 1 && y < H - 1;
-
-        // Border
+    // Walls all round; coastal rooms at the edge of the world get sea instead of trees.
+    function layBorder(world, room, biome) {
+        const W = room.cols, H = room.rows, base = room.base, obj = room.obj, idx = (x, y) => y * W + x;
         for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
             if (x === 0 || y === 0 || x === W - 1 || y === H - 1) { base[idx(x, y)] = T.WALL; obj[idx(x, y)] = biome.wall; }
         }
-        // Coastal rooms at the edge of the world get sea instead of trees
         if (room.biome === 'beach' || room.biome === 'lake') {
             const edgeSides = [];
             if (room.ry === 0) edgeSides.push('n');
@@ -447,9 +438,10 @@ const QuestWorld = (() => {
                 }
             }
         }
+    }
 
-        // Exits, with breathing room inside each opening
-        const targets = [];
+    // Exits, with breathing room inside each opening.
+    function openExits({ room, W, H, base, obj, idx, reserved, targets }) {
         for (const d of DIR_KEYS) {
             const cells = exitCells(room, d);
             for (const c of cells) {
@@ -468,29 +460,10 @@ const QuestWorld = (() => {
                 targets.push(idx(x + (d === 'w' ? 1 : d === 'e' ? -1 : 0), y + (d === 'n' ? 1 : d === 's' ? -1 : 0)));
             }
         }
+    }
 
-        const reserveRect = (x0, y0, w, h, pad) => {
-            for (let y = y0 - pad; y < y0 + h + pad; y++) for (let x = x0 - pad; x < x0 + w + pad; x++) {
-                if (x >= 0 && y >= 0 && x < W && y < H) reserved[idx(x, y)] = 1;
-            }
-        };
-        const rectFree = (x0, y0, w, h) => {
-            for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
-                if (!inside(x, y) || reserved[idx(x, y)] || base[idx(x, y)] !== T.FLOOR) return false;
-            }
-            return true;
-        };
-
-        // Start room pedestal: dead centre, waiting for the shards
-        if (room.kind === 'start') {
-            const cx = Math.floor(W / 2), cy = Math.floor(H / 2) - 1;
-            base[idx(cx, cy)] = T.PEDESTAL;
-            room.pedestal = { x: cx, y: cy };
-            reserveRect(cx - 1, cy - 1, 3, 3, 1);
-            targets.push(idx(cx, cy + 1));
-        }
-
-        // Buildings and holes
+    // Buildings and holes: whatever the room leads down or in to. One there is no room for is dropped.
+    function placePortals({ room, rng, W, H, base, obj, idx, targets, rectFree, reserveRect }) {
         for (const p of room.portals) {
             if (p.kind === 'tunnel') {
                 // Roomy spot first; in a cramped room settle for any free cell
@@ -525,8 +498,10 @@ const QuestWorld = (() => {
             if (!placed) p.failed = true;
         }
         room.portals = room.portals.filter(p => !p.failed);
+    }
 
-        // A sign, sometimes
+    // A sign, sometimes.
+    function placeSign({ room, rng, W, H, base, obj, idx, targets, rectFree, reserveRect }) {
         if (room.forceSign || (rng() < 0.28 && room.kind !== 'start')) {
             for (let tries = 0; tries < 60; tries++) {
                 const x = randInt(rng, 2, W - 3), y = randInt(rng, 2, H - 3);
@@ -539,8 +514,150 @@ const QuestWorld = (() => {
                 break;
             }
         }
+    }
 
-        // --- Layout --------------------------------------------------------
+    // How a room is filled, by the name of its layout. Each takes the room being made (see genOverworldRoom).
+    const LAYOUTS = {
+        open({ sow }) { sow(0.03); },
+        scatter({ sow }) { sow(0.09); },
+        clusters({ biome, rng, W, H, obstacle }) {
+            const n = randInt(rng, 3, 3 + Math.round(W * H / 60));
+            for (let c = 0; c < n; c++) {
+                let x = randInt(rng, 2, W - 3), y = randInt(rng, 2, H - 3);
+                const name = pick(rng, biome.obstacles);
+                const len = randInt(rng, 3, 7);
+                for (let s = 0; s < len; s++) {
+                    obstacle(x, y, name);
+                    const d = DIRS[pick(rng, DIR_KEYS)];
+                    x += d.dx; y += d.dy;
+                }
+            }
+        },
+        mirror({ biome, rng, W, H, obstacle }) {
+            // Zelda-style symmetric arrangements: build the left half and
+            // reflect it, sometimes top-to-bottom as well
+            const vert = rng() < 0.4;
+            const n = randInt(rng, 2, 2 + Math.round(W * H / 90));
+            const name = pick(rng, biome.obstacles);
+            for (let c = 0; c < n; c++) {
+                const bx = randInt(rng, 2, Math.floor(W / 2) - 1), by = randInt(rng, 2, vert ? Math.floor(H / 2) - 1 : H - 3);
+                const shape = rng() < 0.5 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : rng() < 0.5 ? [[0, 0], [1, 0], [2, 0]] : [[0, 0], [0, 1], [0, 2]];
+                for (const [ox, oy] of shape) {
+                    const x = bx + ox, y = by + oy;
+                    const mx = W - 1 - x, my = H - 1 - y;
+                    obstacle(x, y, name); obstacle(mx, y, name);
+                    if (vert) { obstacle(x, my, name); obstacle(mx, my, name); }
+                }
+            }
+        },
+        grove({ biome, rng, W, H, obstacle }) {
+            const nz = noiseField(rng, W, H, 3.2);
+            for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+                if (nz(x, y) > 0.6) obstacle(x, y, rng() < 0.75 ? biome.obstacles[0] : null);
+            }
+        },
+        maze({ biome, rng, W, H, obstacle }) {
+            const n = randInt(rng, 3, 6);
+            const name = biome.obstacles[0];
+            for (let c = 0; c < n; c++) {
+                const horiz = rng() < 0.5;
+                const len = randInt(rng, 3, horiz ? Math.floor(W / 2) : Math.floor(H / 2));
+                const x0 = randInt(rng, 2, W - 3), y0 = randInt(rng, 2, H - 3);
+                for (let s = 0; s < len; s++) obstacle(horiz ? x0 + s : x0, horiz ? y0 : y0 + s, name);
+            }
+        },
+        ring({ biome, rng, W, H, obstacle }) {
+            const cx = W / 2 - 0.5, cy = H / 2 - 0.5;
+            const rx = Math.max(2, W / 2 - 3), ry = Math.max(2, H / 2 - 2.5);
+            const name = pick(rng, biome.obstacles);
+            const gap = rng() * Math.PI * 2;
+            for (let a = 0; a < Math.PI * 2; a += 0.12) {
+                if (Math.abs(((a - gap + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.45) continue;
+                obstacle(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), name);
+            }
+            if (rng() < 0.5) obstacle(Math.round(cx), Math.round(cy), 'statue');
+        },
+        // (an oasis is a pond among palms)
+        pond({ room, rng, W, H, water, sow }) {
+            const cx = randInt(rng, Math.floor(W / 3), Math.ceil(W * 2 / 3)), cy = randInt(rng, Math.floor(H / 3), Math.ceil(H * 2 / 3));
+            const rx = randInt(rng, 2, Math.max(2, Math.floor(W / 5))), ry = randInt(rng, 1, Math.max(1, Math.floor(H / 4)));
+            for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
+                const dx = (x - cx) / (rx + 0.5), dy = (y - cy) / (ry + 0.5);
+                if (dx * dx + dy * dy <= 1) water(x, y);
+            }
+            sow(0.05, room.layout === 'oasis' ? 'palm' : null);
+        },
+        lake({ rng, W, H, water, sow }) {
+            const nz = noiseField(rng, W, H, 4);
+            for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+                const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
+                if (nz(x, y) + Math.min(edge, 3) * 0.06 > 0.62) water(x, y);
+            }
+            sow(0.03);
+        },
+        river({ rng, W, H, water, sow }) {
+            const horiz = rng() < 0.5;
+            let pos = horiz ? randInt(rng, 3, H - 4) : randInt(rng, 3, W - 4);
+            const len = horiz ? W : H;
+            for (let s = 1; s < len - 1; s++) {
+                if (rng() < 0.25) pos += rng() < 0.5 ? -1 : 1;
+                pos = Math.max(2, Math.min((horiz ? H : W) - 4, pos));
+                for (let t = 0; t < 2; t++) {
+                    if (horiz) water(s, pos + t); else water(pos + t, s);
+                }
+            }
+            sow(0.04);
+        },
+        rows({ biome, rng, W, H, obstacle }) {
+            const name = biome.obstacles[0];
+            for (let y = 2; y < H - 2; y += 2) for (let x = 2; x < W - 2; x += 3) {
+                if (rng() < 0.75) obstacle(x, y, rng() < 0.85 ? name : null);
+            }
+        },
+        beach({ room, rng, W, H, water, sow }) {
+            // Sea along one side the room has no exit on, if there is one
+            const sides = DIR_KEYS.filter(d => !room.exits[d]);
+            const d = sides.length ? pick(rng, sides) : 's';
+            const depth = randInt(rng, 2, Math.max(2, Math.floor((d === 'n' || d === 's' ? H : W) / 3)));
+            for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+                const dd = d === 'n' ? y : d === 's' ? H - 1 - y : d === 'w' ? x : W - 1 - x;
+                if (dd <= depth + (hashCell(x, y, room.rx * 7 + room.ry) < 0.3 ? 1 : 0)) water(x, y);
+            }
+            sow(0.04);
+        },
+        village({ rng, W, H, obstacle, sow }) {
+            // Paths between the doors, a fence or two, flower beds
+            const fy = randInt(rng, 2, H - 3);
+            if (rng() < 0.7) {
+                const fx = randInt(rng, 2, W - 8);
+                for (let x = fx; x < fx + randInt(rng, 3, 6); x++) obstacle(x, fy, 'fence');
+            }
+            sow(0.03, 'bush');
+        },
+    };
+    LAYOUTS.oasis = LAYOUTS.pond;
+
+    // -----------------------------------------------------------------------
+    // One overworld room
+    // -----------------------------------------------------------------------
+    function genOverworldRoom(world, room, rng, opts) {
+        const W = room.cols, H = room.rows, base = room.base, obj = room.obj;
+        const biome = QA.BIOMES[room.biome];
+        const reserved = new Uint8Array(W * H);
+        const idx = (x, y) => y * W + x;
+        const inside = (x, y) => x >= 1 && y >= 1 && x < W - 1 && y < H - 1;
+        const targets = [];              // what has to be reachable on foot
+        const reserveRect = (x0, y0, w, h, pad) => {
+            for (let y = y0 - pad; y < y0 + h + pad; y++) for (let x = x0 - pad; x < x0 + w + pad; x++) {
+                if (x >= 0 && y >= 0 && x < W && y < H) reserved[idx(x, y)] = 1;
+            }
+        };
+        const rectFree = (x0, y0, w, h) => {
+            for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) {
+                if (!inside(x, y) || reserved[idx(x, y)] || base[idx(x, y)] !== T.FLOOR) return false;
+            }
+            return true;
+        };
         const obstacle = (x, y, name) => {
             if (!inside(x, y)) return false;
             const i = idx(x, y);
@@ -556,152 +673,29 @@ const QuestWorld = (() => {
             if (reserved[i] || base[i] !== T.FLOOR) return;
             base[i] = T.WATER; obj[i] = null;
         };
+        // Sown at random over a share of the floor; no name, any of the biome's own.
+        const sow = (share, name) => {
+            const n = Math.round(W * H * share);
+            for (let i = 0; i < n; i++) obstacle(randInt(rng, 1, W - 2), randInt(rng, 1, H - 2), name);
+        };
+        const s = { room, biome, rng, W, H, base, obj, idx, inside, reserved, targets, rectFree, reserveRect, obstacle, water, sow };
 
-        const layout = room.forceLayout || (room.kind === 'start' ? 'village' : pick(rng, biome.layouts));
-        room.layout = layout;
-        const density = 1;
-        switch (layout) {
-            case 'open': {
-                const n = Math.round(W * H * 0.03 * density);
-                for (let i = 0; i < n; i++) obstacle(randInt(rng, 1, W - 2), randInt(rng, 1, H - 2));
-                break;
-            }
-            case 'scatter': {
-                const n = Math.round(W * H * 0.09 * density);
-                for (let i = 0; i < n; i++) obstacle(randInt(rng, 1, W - 2), randInt(rng, 1, H - 2));
-                break;
-            }
-            case 'clusters': {
-                const n = randInt(rng, 3, 3 + Math.round(W * H / 60));
-                for (let c = 0; c < n; c++) {
-                    let x = randInt(rng, 2, W - 3), y = randInt(rng, 2, H - 3);
-                    const name = pick(rng, biome.obstacles);
-                    const len = randInt(rng, 3, 7);
-                    for (let s = 0; s < len; s++) {
-                        obstacle(x, y, name);
-                        const d = DIRS[pick(rng, DIR_KEYS)];
-                        x += d.dx; y += d.dy;
-                    }
-                }
-                break;
-            }
-            case 'mirror': {
-                // Zelda-style symmetric arrangements: build the left half and
-                // reflect it, sometimes top-to-bottom as well
-                const vert = rng() < 0.4;
-                const n = randInt(rng, 2, 2 + Math.round(W * H / 90));
-                const name = pick(rng, biome.obstacles);
-                for (let c = 0; c < n; c++) {
-                    const bx = randInt(rng, 2, Math.floor(W / 2) - 1), by = randInt(rng, 2, vert ? Math.floor(H / 2) - 1 : H - 3);
-                    const shape = rng() < 0.5 ? [[0, 0], [1, 0], [0, 1], [1, 1]] : rng() < 0.5 ? [[0, 0], [1, 0], [2, 0]] : [[0, 0], [0, 1], [0, 2]];
-                    for (const [ox, oy] of shape) {
-                        const x = bx + ox, y = by + oy;
-                        const mx = W - 1 - x, my = H - 1 - y;
-                        obstacle(x, y, name); obstacle(mx, y, name);
-                        if (vert) { obstacle(x, my, name); obstacle(mx, my, name); }
-                    }
-                }
-                break;
-            }
-            case 'grove': {
-                const nz = noiseField(rng, W, H, 3.2);
-                for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-                    if (nz(x, y) > 0.6) obstacle(x, y, rng() < 0.75 ? biome.obstacles[0] : null);
-                }
-                break;
-            }
-            case 'maze': {
-                const n = randInt(rng, 3, 6);
-                const name = biome.obstacles[0];
-                for (let c = 0; c < n; c++) {
-                    const horiz = rng() < 0.5;
-                    const len = randInt(rng, 3, horiz ? Math.floor(W / 2) : Math.floor(H / 2));
-                    const x0 = randInt(rng, 2, W - 3), y0 = randInt(rng, 2, H - 3);
-                    for (let s = 0; s < len; s++) obstacle(horiz ? x0 + s : x0, horiz ? y0 : y0 + s, name);
-                }
-                break;
-            }
-            case 'ring': {
-                const cx = W / 2 - 0.5, cy = H / 2 - 0.5;
-                const rx = Math.max(2, W / 2 - 3), ry = Math.max(2, H / 2 - 2.5);
-                const name = pick(rng, biome.obstacles);
-                const gap = rng() * Math.PI * 2;
-                for (let a = 0; a < Math.PI * 2; a += 0.12) {
-                    if (Math.abs(((a - gap + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < 0.45) continue;
-                    obstacle(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), name);
-                }
-                if (rng() < 0.5) obstacle(Math.round(cx), Math.round(cy), 'statue');
-                break;
-            }
-            case 'pond':
-            case 'oasis': {
-                const cx = randInt(rng, Math.floor(W / 3), Math.ceil(W * 2 / 3)), cy = randInt(rng, Math.floor(H / 3), Math.ceil(H * 2 / 3));
-                const rx = randInt(rng, 2, Math.max(2, Math.floor(W / 5))), ry = randInt(rng, 1, Math.max(1, Math.floor(H / 4)));
-                for (let y = cy - ry; y <= cy + ry; y++) for (let x = cx - rx; x <= cx + rx; x++) {
-                    const dx = (x - cx) / (rx + 0.5), dy = (y - cy) / (ry + 0.5);
-                    if (dx * dx + dy * dy <= 1) water(x, y);
-                }
-                const n = Math.round(W * H * 0.05);
-                for (let i = 0; i < n; i++) obstacle(randInt(rng, 1, W - 2), randInt(rng, 1, H - 2), layout === 'oasis' ? 'palm' : null);
-                break;
-            }
-            case 'lake': {
-                const nz = noiseField(rng, W, H, 4);
-                for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-                    const edge = Math.min(x, y, W - 1 - x, H - 1 - y);
-                    if (nz(x, y) + Math.min(edge, 3) * 0.06 > 0.62) water(x, y);
-                }
-                const n = Math.round(W * H * 0.03);
-                for (let i = 0; i < n; i++) obstacle(randInt(rng, 1, W - 2), randInt(rng, 1, H - 2));
-                break;
-            }
-            case 'river': {
-                const horiz = rng() < 0.5;
-                let pos = horiz ? randInt(rng, 3, H - 4) : randInt(rng, 3, W - 4);
-                const len = horiz ? W : H;
-                for (let s = 1; s < len - 1; s++) {
-                    if (rng() < 0.25) pos += rng() < 0.5 ? -1 : 1;
-                    pos = Math.max(2, Math.min((horiz ? H : W) - 4, pos));
-                    for (let t = 0; t < 2; t++) {
-                        if (horiz) water(s, pos + t); else water(pos + t, s);
-                    }
-                }
-                const n = Math.round(W * H * 0.04);
-                for (let i = 0; i < n; i++) obstacle(randInt(rng, 1, W - 2), randInt(rng, 1, H - 2));
-                break;
-            }
-            case 'rows': {
-                const name = biome.obstacles[0];
-                for (let y = 2; y < H - 2; y += 2) for (let x = 2; x < W - 2; x += 3) {
-                    if (rng() < 0.75) obstacle(x, y, rng() < 0.85 ? name : null);
-                }
-                break;
-            }
-            case 'beach': {
-                // Sea along one side the room has no exit on, if there is one
-                const sides = DIR_KEYS.filter(d => !room.exits[d]);
-                const d = sides.length ? pick(rng, sides) : 's';
-                const depth = randInt(rng, 2, Math.max(2, Math.floor((d === 'n' || d === 's' ? H : W) / 3)));
-                for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-                    const dd = d === 'n' ? y : d === 's' ? H - 1 - y : d === 'w' ? x : W - 1 - x;
-                    if (dd <= depth + (hashCell(x, y, room.rx * 7 + room.ry) < 0.3 ? 1 : 0)) water(x, y);
-                }
-                const n = Math.round(W * H * 0.04);
-                for (let i = 0; i < n; i++) obstacle(randInt(rng, 1, W - 2), randInt(rng, 1, H - 2));
-                break;
-            }
-            case 'village': {
-                // Paths between the doors, a fence or two, flower beds
-                const fy = randInt(rng, 2, H - 3);
-                if (rng() < 0.7) {
-                    const fx = randInt(rng, 2, W - 8);
-                    for (let x = fx; x < fx + randInt(rng, 3, 6); x++) obstacle(x, fy, 'fence');
-                }
-                const n = Math.round(W * H * 0.03);
-                for (let i = 0; i < n; i++) obstacle(randInt(rng, 1, W - 2), randInt(rng, 1, H - 2), 'bush');
-                break;
-            }
+        layBorder(world, room, biome);
+        openExits(s);
+
+        // Start room pedestal: dead centre, waiting for the shards
+        if (room.kind === 'start') {
+            const cx = Math.floor(W / 2), cy = Math.floor(H / 2) - 1;
+            base[idx(cx, cy)] = T.PEDESTAL;
+            room.pedestal = { x: cx, y: cy };
+            reserveRect(cx - 1, cy - 1, 3, 3, 1);
+            targets.push(idx(cx, cy + 1));
         }
+
+        placePortals(s);
+        placeSign(s);
+        room.layout = room.forceLayout || (room.kind === 'start' ? 'village' : pick(rng, biome.layouts));
+        LAYOUTS[room.layout](s);
 
         // Centre of the room should be reachable too
         targets.push(nearestFloor(room, idx(Math.floor(W / 2), Math.floor(H / 2))));
