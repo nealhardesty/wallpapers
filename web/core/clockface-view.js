@@ -11,7 +11,6 @@
     const C = WP.clockface, { h } = WP;
     const KEY = 'wp:clock';
     const MOVING = new Set(['bounce', 'drift', 'follow']);
-    const FPS = { low: 20, medium: 30, high: 0 };   // the tiers' caps (WP.TIERS); 0 is the display's rate
     const SHY_FADE = 0.15, NIGHT_DIM = 0.3;
 
     const settings = () => ({ defaults: WP.defaultsOf('clock'), schema: WP.schemaOf('clock') });
@@ -184,6 +183,13 @@
     const screen = () => ({ w: innerWidth, h: innerHeight });
     const padFor = m => Math.min(innerWidth, innerHeight) * (m === 'static' && effective().anchor !== 'custom' ? effective().margin : 2) / 100;
 
+    // Where the settings put it, and a point kept inside the bounds.
+    const home = () => {
+        const c = effective();
+        return c.anchor === 'custom' ? C.customPoint(c.x, c.y, bounds, screen(), box) : C.anchorPoint(c.anchor, bounds);
+    };
+    const within = p => ({ x: Math.min(Math.max(p.x, bounds.x0), bounds.x1), y: Math.min(Math.max(p.y, bounds.y0), bounds.y1) });
+
     function setPosition(x, y) {
         motion.x = x;
         motion.y = y;
@@ -216,13 +222,13 @@
         if (!face || !bounds) return;
         const m = mode();
         if (m === 'static') {
-            const c = effective();
-            const point = c.anchor === 'custom' ? C.customPoint(c.x, c.y, bounds, screen(), box) : C.anchorPoint(c.anchor, bounds);
+            const point = home();
             setPosition(point.x, point.y);
         } else if (m === 'teleport' && motion.cell < 0) {
             jump(true);
         } else if (!motion.leg) {
-            setPosition(Math.min(Math.max(motion.x, bounds.x0), bounds.x1), Math.min(Math.max(motion.y, bounds.y0), bounds.y1));
+            const point = within(motion);
+            setPosition(point.x, point.y);
         }
     }
 
@@ -312,7 +318,7 @@
         if (m === 'bounce') {
             // Keep its heading: the way it's actually going, from the old box.
             const old = motion.leg, ahead = old ? old.at(elapsed + 0.01) : pos;
-            const x = Math.min(Math.max(pos.x, bounds.x0), bounds.x1), y = Math.min(Math.max(pos.y, bounds.y0), bounds.y1);
+            const { x, y } = within(pos);
             motion.state = { u: x, v: y, vx: Math.abs(s.vx) * (ahead.x < pos.x ? -1 : 1), vy: Math.abs(s.vy) * (ahead.y < pos.y ? -1 : 1) };
         } else {
             s.t += elapsed * effective().speed;
@@ -327,14 +333,12 @@
     // Follow: ease towards the pointer (or home), and stop once it's there.
     function followFrame(now) {
         motion.raf = 0;
-        const c = effective(), gap = FPS[tier] ? 1000 / FPS[tier] : 0;
+        const { fps } = WP.TIERS[tier], gap = fps ? 1000 / fps : 0;
         if (gap && now - motion.last < gap - 2) { motion.raf = requestAnimationFrame(followFrame); return; }
         const dt = Math.min(0.1, Math.max(0, (now - motion.last) / 1000));
         motion.last = now;
-        const home = c.anchor === 'custom' ? C.customPoint(c.x, c.y, bounds, screen(), box) : C.anchorPoint(c.anchor, bounds);
-        const want = pointer ? { x: pointer.x + 28, y: pointer.y + 28 } : home;
-        const target = { x: Math.min(Math.max(want.x, bounds.x0), bounds.x1), y: Math.min(Math.max(want.y, bounds.y0), bounds.y1) };
-        const next = C.stepFollow({ x: motion.x, y: motion.y }, dt, target, c.speed);
+        const target = within(pointer ? { x: pointer.x + 28, y: pointer.y + 28 } : home());
+        const next = C.stepFollow({ x: motion.x, y: motion.y }, dt, target, effective().speed);
         if (Math.hypot(target.x - next.x, target.y - next.y) < 0.25) { setPosition(target.x, target.y); return; }
         setPosition(next.x, next.y);
         motion.raf = requestAnimationFrame(followFrame);
@@ -377,14 +381,14 @@
     function syncMotion() {
         stopMotion();
         if (!face || paused || hidden || !bounds) return;
-        const m = mode(), c = effective();
+        const m = mode();
         el.classList.toggle('moving', MOVING.has(m));
         el.classList.toggle('editing', panelOpen && m === 'static');
         if (m === 'bounce') { motion.state = C.bounceStart(bounds, Math.random, speedPx()); setPosition(motion.state.u, motion.state.v); bounceLeg(); }
         else if (m === 'drift') { motion.state = { t: env.now().getTime() / 1000 }; driftLeg(); }
         else if (m === 'follow') {
-            const home = c.anchor === 'custom' ? C.customPoint(c.x, c.y, bounds, screen(), box) : C.anchorPoint(c.anchor, bounds);
-            setPosition(home.x, home.y);
+            const point = home();
+            setPosition(point.x, point.y);
             followStart();
         }
         else if (m === 'teleport') { if (motion.cell < 0) jump(true); teleportNext(); }
@@ -405,9 +409,8 @@
     }
     function dragMove(event) {
         if (!dragging) return;
-        const x = Math.min(Math.max(event.clientX - dragging.dx, bounds.x0), bounds.x1);
-        const y = Math.min(Math.max(event.clientY - dragging.dy, bounds.y0), bounds.y1);
-        setPosition(x, y);
+        const point = within({ x: event.clientX - dragging.dx, y: event.clientY - dragging.dy });
+        setPosition(point.x, point.y);
     }
     function dragEnd() {
         if (!dragging) return;
@@ -484,7 +487,6 @@
     view.init = environment => { env = environment; panelOpen = !!WP.panel?.isOpen; };
     view.ready = () => !!env;
     Object.defineProperties(view, {
-        active: { get: () => !!face && !hidden },
         enabled: { get: () => !!env && !!config && effective().enabled },
         box: { get: () => face && { ...box, ...currentPosition() } },
     });
@@ -528,7 +530,7 @@
     };
 
     view.setQuality = next => {
-        if (!FPS.hasOwnProperty(next) || next === tier) return;
+        if (!WP.TIERS[next] || next === tier) return;
         tier = next;
         if (!face) return;
         restyle();
