@@ -18,7 +18,7 @@ the owner's hands rather than an answer is in [history](history.md) (§9).
   struggles:
   - Wayfarer: the near ring (5×5 to 3×3 squares), then thinner trees; in a
     grand city, `sight` (how far off townsfolk are drawn) in `drawLife`,
-    where Medium runs a percent over its triangle target from a far orbit.
+    where Medium runs over its triangle target (§10.38).
   - Fresh Tracks, the heaviest (a few hundred thousand triangles a frame on
     High): thin the ground's far columns by tier.
 - **Does Wayfarer's land still seem to switch?** The owner reported the

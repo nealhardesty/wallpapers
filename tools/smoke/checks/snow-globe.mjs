@@ -3,7 +3,7 @@
 // rocks); it all settles, and then the stage is asked for few frames; a
 // tap on the base winds the music box (it turns, notes play); a tap on
 // the cat is a stroke; B, the cat swipes it; Christmas Eve plays a carol
-// round the tree, and the cat wears a hat; N through all eleven scenes,
+// round the tree; N through all twelve scenes,
 // half a turn puts what was in front behind; the room's lights twinkle
 // at rest; on black, the globe alone.
 import { sleep } from '../../chrome.mjs';
@@ -74,7 +74,7 @@ export default [['snow on frame one, painted as it goes, a drag shakes it, it se
     await sleep(500);
     const asleep = await framesIn(3000);
     if (asleep > 4) record(`${asleep} frames in 3 s with nothing moving (want almost none)`);
-    // Christmas Eve: the tree, a carol already playing, and the cat in a hat.
+    // Christmas Eve: the tree, and a carol already playing.
     if (!await stageWith('snow-globe', { configVersion: 2, cat: 'butters', catPose: 'loaf' }, '&seed=7&date=2026-12-24T20:00')) return record('no boot on Christmas Eve');
     s = await st();
     if (!s.festive || s.scene !== 'tree' || !(s.music.wind > 0.5)) record(`Christmas Eve: ${JSON.stringify({ festive: s.festive, scene: s.scene, music: s.music })}`);
