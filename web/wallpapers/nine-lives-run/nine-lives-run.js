@@ -834,7 +834,6 @@ class NineLivesRunAnimationManager {
             if (hgt > 0) this.px('#fcfcfc', x + i, y + top[i] - hgt, 1, hgt);
         }
     }
-    drawStars(x, y, t) { for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; this.px('#fcd800', x + Math.cos(a) * 7, y + Math.sin(a) * 2, 1, 1); } }
 
     drawParticles() {
         const G = this.game, g = this.g, camX = Math.round(G.camX), top = this.worldTop;

@@ -867,7 +867,7 @@ class QuestAnimationManager {
     }
 
     enterRoom(room, how) {
-        const QA = QuestArt, T = QuestWorld.T, h = this.hero;
+        const QA = QuestArt, h = this.hero;
         const prev = this.room;
         this.room = room;
         this.area = this.world.areas[room.area];
@@ -940,7 +940,7 @@ class QuestAnimationManager {
     }
 
     spawnRoomContents(room, first) {
-        const QA = QuestArt, T = QuestWorld.T, h = this.hero;
+        const QA = QuestArt, h = this.hero;
         const W = room.cols;
         const cleared = room.dungeon !== undefined ? room.cleared : (this.time - room.clearedAt < 75);
 
@@ -1446,7 +1446,7 @@ class QuestAnimationManager {
     }
 
     spawnCritter(kind) {
-        const r = this.room, W = r.cols, H = r.rows;
+        const r = this.room, W = r.cols;
         const T = QuestWorld.T;
         const cells = [];
         for (let i = 0; i < r.tiles.length; i++) {
@@ -2184,7 +2184,7 @@ class QuestAnimationManager {
         h.hp -= dmg;
         h.invuln = 1.1;
         h.atk = null;
-        const dx = h.x - fromX, dy = h.y - fromY, d = Math.hypot(dx, dy) || 1;
+        const dx = h.x - fromX, dy = h.y - fromY;
         // Knockback along the dominant axis keeps the hero on the grid
         if (Math.abs(dx) > Math.abs(dy)) h.knock = { vx: Math.sign(dx) * 150, vy: 0, t: 0.16 };
         else h.knock = { vx: 0, vy: Math.sign(dy || 1) * 150, t: 0.16 };
@@ -2490,7 +2490,7 @@ class QuestAnimationManager {
                 switch (e.state) {
                     case 'hidden': {
                         // Reappear lined up with the hero, a few tiles away
-                        const W = this.room.cols, hx = Math.floor(h.x / 16), hy = Math.floor(h.y / 16);
+                        const hx = Math.floor(h.x / 16), hy = Math.floor(h.y / 16);
                         const opts = [];
                         for (let d = 3; d <= 5; d++) for (const [vx, vy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
                             if (this.enemyCellOK(e, hx + vx * d, hy + vy * d)) opts.push([hx + vx * d, hy + vy * d]);
@@ -2935,7 +2935,7 @@ class QuestAnimationManager {
     }
 
     collect(p) {
-        const h = this.hero, D = QuestEngineData, QA = QuestArt, room = this.room;
+        const h = this.hero, QA = QuestArt, room = this.room;
         if (p.dead) return;
         if (p.shop) {
             if (h.money < p.price) return;
@@ -3275,7 +3275,7 @@ class QuestAnimationManager {
     }
 
     enterPortal(tx, ty) {
-        const T = QuestWorld.T, W = this.world, room = this.room, h = this.hero;
+        const W = this.world, room = this.room, h = this.hero;
         const p = room.portals.find(p => p.x === tx && p.y === ty);
         if (!p) return;
         h.portalCd = 1;
@@ -3626,7 +3626,7 @@ class QuestAnimationManager {
     caveObjective() {
         const h = this.hero, room = this.room;
         const items = this.reachablePickups(this.pickups.filter(p => p.persist || p.type === 'fountain' || p.type === 'nap'));
-        let target = null;
+        let target;
         if (room.caveType === 'shop') {
             const affordable = items.filter(p => p.shop && h.money >= p.price && h.bought < 2 && this.wantsShopItem(p));
             affordable.sort((a, b) => this.shopValue(b) - this.shopValue(a));
@@ -3659,7 +3659,7 @@ class QuestAnimationManager {
     }
 
     dungeonObjective() {
-        const h = this.hero, room = this.room, D = this.world.dungeons[room.dungeon];
+        const room = this.room, D = this.world.dungeons[room.dungeon];
         // Anything to pick up first (chest, key, shard)
         const items = this.reachablePickups(this.pickups.filter(p => p.persist));
         if (items.length) return { cells: items.map(p => this.cellOf(p.x, p.y)), note: 'loot' };
@@ -3729,8 +3729,8 @@ class QuestAnimationManager {
             if (this.blockedExits && this.blockedExits.size) { this.blockedExits = null; return this.areaStep(goal); }
             return null;
         }
-        let step = prev.get(key(found)), cur = found;
-        while (step && step.room !== start) { cur = step.room; step = prev.get(key(cur)); }
+        let step = prev.get(key(found));
+        while (step && step.room !== start) step = prev.get(key(step.room));
         return step ? this.exitObjective(step.dir) : null;
     }
 
@@ -3768,8 +3768,7 @@ class QuestAnimationManager {
         }
         if (!found) return null;
         let step = prev.get(key(found));
-        let cur = found;
-        while (step && step.room !== start) { cur = step.room; step = prev.get(key(cur)); }
+        while (step && step.room !== start) step = prev.get(key(step.room));
         if (!step) return null;
         return this.exitObjective(step.dir);
     }
@@ -3839,13 +3838,13 @@ class QuestAnimationManager {
             return;
         }
         if (goal.room === room) { this.owGoal = goal; return; }
-        let step = prev.get(key(goal.room)), cur = goal.room;
-        while (step && step.room !== room) { cur = step.room; step = prev.get(key(cur)); }
+        let step = prev.get(key(goal.room));
+        while (step && step.room !== room) step = prev.get(key(step.room));
         this.owGoal = { kind: 'travel', dir: step.dir, final: goal };
     }
 
     overworldObjective() {
-        const h = this.hero, room = this.room, W = this.world;
+        const h = this.hero, room = this.room;
         if (!this.owGoal) this.planOverworld();
         const g = this.owGoal;
         if (!g) return null;
@@ -3905,9 +3904,9 @@ class QuestAnimationManager {
                 q.push(nb);
             }
         }
-        let step = prev.get(key(start)), cur = start;
+        let step = prev.get(key(start));
         if (!step) return null;
-        while (step && step.room !== room) { cur = step.room; step = prev.get(key(cur)); }
+        while (step && step.room !== room) step = prev.get(key(step.room));
         return step ? this.exitObjective(step.dir) : null;
     }
 
@@ -4303,7 +4302,6 @@ class QuestAnimationManager {
             ctx.drawImage(s.fromCanvas, ox + sx, oy + sy);
             ctx.drawImage(s.toCanvas, ox + sx + D.dx * RW, oy + sy + D.dy * RH);
             // Hero slides along with the screens
-            const h = this.hero;
             const hx = s.hx0 + (s.hx1 + D.dx * RW - s.hx0) * u + sx;
             const hy = s.hy0 + (s.hy1 + D.dy * RH - s.hy0) * u + sy;
             ctx.save();

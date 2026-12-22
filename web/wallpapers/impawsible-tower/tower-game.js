@@ -397,7 +397,7 @@ const TowerGame = (() => {
 
         // ---- Hazards -------------------------------------------------------------------
         spawn(dt) {
-            const d = this.diff, V = T.VILLAINS[this.villainKey], L = this.level, rate = d.spawn * this.hazardRate;
+            const d = this.diff, V = T.VILLAINS[this.villainKey], rate = d.spawn * this.hazardRate;
             if ((this.timers.villain -= dt * rate) <= 0 && this.villain.mode === 'perch') {
                 this.timers.villain = V.every * (0.7 + this.r() * 0.6);
                 const kind = weighted(this.r, V.spawn);

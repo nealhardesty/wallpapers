@@ -249,7 +249,7 @@ class IceLanternsAnimationManager {
         const now = this.host.now(), t = now.getTime(), cfg = this.config;
         if (this.manual) { if ((t - this.manual.at) / 1000 > this.manual.lasts) this.manual = null; else return this.manual; }
         if (cfg.midnight === 'off') return null;
-        let at = null, hush = IceLogic.MIDNIGHT.hush, lasts = cfg.midnight === 'year' ? IceLogic.MIDNIGHT.numeralsFor : 120;
+        let at, hush = IceLogic.MIDNIGHT.hush, lasts = cfg.midnight === 'year' ? IceLogic.MIDNIGHT.numeralsFor : 120;
         const midnightOf = (date, next) => { const d = new Date(date.getFullYear(), date.getMonth(), date.getDate()); if (next) d.setDate(d.getDate() + 1); return d.getTime(); };
         if (cfg.midnightWhen === 'demo') {
             const P = Math.max(60, (cfg.demoMinutes || 3) * 60) * 1000, first = this.boot + 30e3, n = Math.floor((t - first + 20e3) / P);

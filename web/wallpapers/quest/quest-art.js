@@ -1803,8 +1803,8 @@ const QuestArt = (() => {
                 { name: 'Red Holstein', pal: { f: '#fcfcfc', F: '#d8d8e4', m: '#f8a8b8', n: '#a85868', e: '#140c1c', h: '#f0e0c0', d: '#3c3434', y: '#fcc800', p: '#f8a8b8', q: '#a83c28', t: '#a83c28' } },
                 { name: 'Jersey', pal: { f: '#c88850', F: '#a86838', q: '#b07440', m: '#5c4c48', n: '#2c1c1c', e: '#140c1c', h: '#f0e0c0', d: '#3c3434', y: '#fcc800', p: '#e8a8a0', t: '#5c3418' } },
                 { name: 'Highland', pal: { f: '#d87830', F: '#b05818', q: '#c86820', m: '#c89878', n: '#7c4c3c', e: '#140c1c', h: '#f8f0d8', d: '#3c3434', y: '#fcc800', p: '#e8a890', t: '#a84c10' } },
-                { name: 'Strawberry Milk', pal: { f: '#fcfcfc', F: '#d8d8e4', m: '#f8a8b8', n: '#a85868', e: '#140c1c', h: '#f0e0c0', d: '#3c3434', y: '#fcc800', p: '#f8a8b8', f: '#f8b8c8', F: '#e090a8', q: '#fcfcfc', m: '#f87898', t: '#fcfcfc' } },
-                { name: 'Chocolate Milk', pal: { f: '#fcfcfc', F: '#d8d8e4', m: '#f8a8b8', n: '#a85868', e: '#140c1c', h: '#f0e0c0', d: '#3c3434', y: '#fcc800', p: '#f8a8b8', f: '#7c4c2c', F: '#5c3418', q: '#fcf0e0', m: '#e8a8a0', t: '#fcf0e0' } },
+                { name: 'Strawberry Milk', pal: { f: '#f8b8c8', F: '#e090a8', m: '#f87898', n: '#a85868', e: '#140c1c', h: '#f0e0c0', d: '#3c3434', y: '#fcc800', p: '#f8a8b8', q: '#fcfcfc', t: '#fcfcfc' } },
+                { name: 'Chocolate Milk', pal: { f: '#7c4c2c', F: '#5c3418', m: '#e8a8a0', n: '#a85868', e: '#140c1c', h: '#f0e0c0', d: '#3c3434', y: '#fcc800', p: '#f8a8b8', q: '#fcf0e0', t: '#fcf0e0' } },
                 { name: 'Lavender Alpine', pal: { f: '#fcfcfc', F: '#d8d8e4', m: '#f8a8b8', n: '#a85868', e: '#140c1c', h: '#f0e0c0', d: '#3c3434', y: '#fcc800', p: '#f8a8b8', q: '#a878d8', t: '#a878d8' } }
             ],
             quips: ['Moo.', 'MOOO!', '*chews cud*', 'Grass!', 'Udderly fantastic.', 'Holy cow!', 'Moo-velous!', '*bell clonks*']

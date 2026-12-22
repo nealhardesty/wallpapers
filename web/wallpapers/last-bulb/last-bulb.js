@@ -385,7 +385,7 @@ class LastBulbAnimationManager {
 
     physics(h) {
         const L = this.L, t = this.tail, l = this.last;
-        let F = 0, Ft = 0;
+        let Ft = 0;
         if (this.gust) {
             const gu = this.gust;
             gu.t += h;
@@ -394,7 +394,7 @@ class LastBulbAnimationManager {
         const pulse = u => Math.exp(-(((u - 0.6) / 0.45) ** 2));
         for (const b of this.bulbs) {
             const along = b.u;
-            F = this.gust ? this.gust.dir * this.gust.strength * 3.2 * b.k * pulse(this.gust.t - along * 1.2) : 0;
+            const F = this.gust ? this.gust.dir * this.gust.strength * 3.2 * b.k * pulse(this.gust.t - along * 1.2) : 0;
             b.om += (-55 * b.th - 1.8 * b.om + F) * h;
             b.th += b.om * h;
         }

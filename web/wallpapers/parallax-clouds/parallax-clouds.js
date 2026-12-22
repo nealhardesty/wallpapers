@@ -172,7 +172,6 @@ class ParallaxCloudsAnimationManager {
 
     // Generate pixelated cloud shape
     generateCloudPixels(size, type) {
-        const gridSize = Math.max(4, Math.floor(size / this.config.pixelSize));
         const pixels = [];
 
         // Different cloud shapes

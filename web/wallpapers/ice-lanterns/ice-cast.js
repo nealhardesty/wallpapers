@@ -21,7 +21,7 @@
 class IceCast {
     constructor(m) {
         this.m = m;
-        const T = this.T = m.scene, L = this.L = m.L, cam = this.cam = m.cam;
+        this.T = m.scene; this.L = m.L; this.cam = m.cam;
         this.skaters = []; this.sled = null; this.puffs = [];
         this.random = WP.seededRandom(m.host.params?.seed ? 4242 : Math.floor(Math.random() * 1e9));
         this.sprites();
@@ -227,7 +227,6 @@ class IceCast {
 
     // ---- Per frame: moving ---------------------------------------------------------------------
     update(dt) {
-        const m = this.m;
         this.populate(dt, false);
         for (const s of this.skaters) if (!s.follows) this.steer(s, dt);
         for (const s of this.skaters) if (s.spin) this.spin(s, dt);
@@ -266,7 +265,7 @@ class IceCast {
             pace *= Math.max(0.4, Math.min(1, r / 8));
             if (r < 2.5) { s.mode = 'free'; s.goto = null; target = null; }
         }
-        let want = s.a;
+        let want;
         if (target) want = Math.atan2(target.d - s.d, target.x - s.x);
         else if (s.mode === 'rink') {
             // Laps: the heading that circles at this spot (Village's pond skating), steered toward, not taken.
@@ -611,7 +610,7 @@ class IceCast {
     }
 
     draw(ctx, t) {
-        const m = this.m, cam = this.cam, L = this.L, fx = m.fx, dark = m.light.dark, refl = fx.reflections;
+        const m = this.m, cam = this.cam, fx = m.fx, dark = m.light.dark, refl = fx.reflections;
         // Lantern states: their group's level, their flicker.
         for (const o of this.lanternOcc) {
             const g = o.l.group, lv = g ? g.level : 0, ph = o.l.phase * 50;

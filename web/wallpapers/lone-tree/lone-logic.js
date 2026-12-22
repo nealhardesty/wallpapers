@@ -199,8 +199,8 @@ const LoneLogic = (() => {
     // firs (each with its layer), the footprints, glints in the pool and the
     // far ridges. Deterministic.
     function layout(seed, cam, o = {}) {
-        const R = rng(seed * 2654435761 + 1), T = cam.tree, k = cam.k;
-        const W = cam.W, H = cam.H;
+        const R = rng(seed * 2654435761 + 1), T = cam.tree;
+        const W = cam.W;
         const firs = [];
         const clearing = 10 + R() * 2;
         // Firs on the middle slope: woods thick toward the crest and out to

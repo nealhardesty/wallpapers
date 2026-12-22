@@ -391,7 +391,7 @@ const IceLogic = (() => {
         const k = o.k ?? 1, B = BODY, side = i => i === 0 ? 1 : -1;
         const legLen = (B.thigh + B.shin) * k, ankleH = B.ankle * k;
         const feet = [null, null], onIce = [true, true], blade = [null, null];
-        let px = 0, py, pz = 0, lean = 0.06, yaw = 0, swing = 0;
+        let px = 0, py, pz, lean, yaw = 0, swing = 0;
         if (kind === 'skate') {
             const u = (ph * 2) % 1, half = ph % 1 < 0.5 ? 0 : 1, pushLeg = half === 0 ? 1 : 0, glide = 1 - pushLeg;
             for (const i of [0, 1]) {

@@ -306,7 +306,7 @@ class IcePatrolAnimationManager {
         }
 
         IceLogic.weatherStep(this.weather, dt, c.weather, Math.random, c.snowOften);
-        const air = this.air = IceLogic.air(this.weather.level);
+        this.air = IceLogic.air(this.weather.level);
 
         // The wind: along the drifts, gusting harder as the snow thickens.
         const gust = 5 + 16 * this.weather.level + 3 * Math.sin(this.seconds / 6.3), bearing = ICE_WIND + 0.25 * Math.sin(this.seconds / 23);

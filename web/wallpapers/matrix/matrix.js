@@ -345,7 +345,7 @@ class MatrixAnimationManager {
 
     // A CRT's lines: a baked stripe pattern, drawn once over the frame.
     drawScanlines() {
-        const { ctx, dpr, W, H } = this;
+        const { ctx, dpr } = this;
         if (!this.scan || this.scan.dpr !== dpr) {
             const c = document.createElement('canvas');
             c.width = 4; c.height = Math.max(2, Math.round(3 * dpr));
