@@ -1,6 +1,6 @@
 ## 6. Android live wallpaper (`android/`)
 
-### 6.1 Rendering strategy: VirtualDisplay (Spike A0, Phase 6)
+### 6.1 Rendering strategy: VirtualDisplay
 
 A `WallpaperService.Engine` hands us a bare `Surface`. A WebView is a View and
 does not draw onto a bare surface by itself. The candidates were:
@@ -12,10 +12,9 @@ does not draw onto a bare surface by itself. The candidates were:
    `lockHardwareCanvas()` from the page's rAF: a copy per frame.
 3. Native ports of a few wallpapers. Last resort.
 
-**Result: strategy 1 works**, and it's what ships (`LiveWallpaper.kt`).
-Tried on the API 37 emulator (Medium Phone, software GPU), the wallpaper
-picker's preview showed Halloween animating, with the page reporting
-ready and its frame stats over DevTools. What the spike found:
+**Strategy 1 works**, and it's what ships (`LiveWallpaper.kt`). It was
+proven on the API 37 emulator (software GPU). What that found, and phones
+since:
 - **The Presentation's window must be made hardware accelerated
   explicitly** (`FLAG_HARDWARE_ACCELERATED`): a window created from a
   service isn't, and the WebView then runs its JS but draws nothing (all
@@ -35,7 +34,7 @@ ready and its frame stats over DevTools. What the spike found:
   record the table there. Strategy 2 stays the fallback if a device's
   VirtualDisplay misbehaves.
 
-### 6.2 App shape (built in Phase 6)
+### 6.2 App shape
 
 - Kotlin, single module, AGP 9 (which compiles Kotlin itself), Gradle
   wrapper pinned with its SHA-256. Application ID
@@ -69,12 +68,21 @@ ready and its frame stats over DevTools. What the spike found:
     `tools/bing.mjs` writes, cached for an hour. The web code has no
     Android case.
   - `Bridge.kt`: `window.WallpapersApp`: `setAccent(color)`,
-    `canSetWallpaper()`, `setWallpaper()`, `vibrate(patternJson)` (Flip
-    Clock's buzzes, §10.54; `Haptics.kt`).
+    `canSetWallpaper()`, `setWallpaper()`, `canLocate()`, `locate()` (Use my
+    location, §10.1), `needsLocalNetwork()`, `askLocalNetwork()` (Jellyfin,
+    §10.21) and `vibrate(patternJson)` (Flip Clock's buzzes, §10.54;
+    `Haptics.kt`, two seconds at most). Setting the wallpaper, location and
+    the local network work only on the settings screen: nothing asks for a
+    permission from the background.
+  - `MediaProxy.kt`: Jellyfin's video and pictures (§10.21). WebView blocks
+    http media on our https page even with mixed content allowed (fetches get
+    through), so the page asks our origin and the app streams it from the
+    server: GETs of Jellyfin's media and image paths only.
   - `Power.kt`: the sticky battery intent, power-save changes and the
     thermal listener (API 29+), as the JSON `WP.power()` takes.
-- Permissions: `INTERNET` only (Bing); later `ACCESS_COARSE_LOCATION`
-  (§10.1), `ACCESS_LOCAL_NETWORK` (§10.21) and `VIBRATE` (§10.54).
+- Permissions: `INTERNET` (the online wallpapers), `ACCESS_COARSE_LOCATION`
+  (§10.1), `ACCESS_LOCAL_NETWORK` (§10.21, Android 17) and `VIBRATE`
+  (§10.54). Cleartext http is allowed, for a home Jellyfin server.
 - Performance and power follow §4.8: hidden pauses; Auto with a Medium
   ceiling at 30 fps; battery, saver and heat lower it; the picker preview
   gets High.
@@ -91,19 +99,18 @@ changes through `storage` events (the player listens for `wp:current`,
 in step). The panel adds **Set as wallpaper** there, which opens the
 system picker on our component. No native settings UI.
 
-### 6.4 Android-only extras (built)
+### 6.4 Android-only extras
 
-- `onOffsetsChanged` → `WP.scroll(x)` → `onScroll(x)`: starfield,
-  mountains and parallax-clouds pan their layers by depth as you swipe
-  between home screens.
+- `onOffsetsChanged` → `WP.scroll(x)` → `onScroll(x)`: wallpapers with
+  depth layers (starfield, mountains, parallax-clouds and others) pan them
+  as you swipe between home screens.
 - `onComputeColors()` gives the current wallpaper's accent as the primary
-  colour, so Material You follows the wallpaper.
+  colour, so Material You follows the wallpaper (Android 8.1 on).
 
-### 6.5 Mobile readiness (done in Phase 6)
+### 6.5 Mobile readiness
 
-Time-based stepping and pointer events everywhere they were missing, and
-tiers in every wallpaper: §4.8, "Techniques" and "Per-wallpaper plan, as
-built". Neko's sprites are drawn in code (Phase 4).
+Every wallpaper steps by time, takes pointer events and has quality tiers:
+§4.8.
 
 ### 6.6 Distribution
 
@@ -112,6 +119,9 @@ release key once, outside the repo (`~/.wallpapers-release.jks`); CI
 signs with it from four secrets (`WALLPAPERS_KEYSTORE_BASE64`,
 `_PASSWORD`, `WALLPAPERS_KEY_ALIAS`, `WALLPAPERS_KEY_PASSWORD`). Pushing a
 tag `vX.Y.Z` that matches `web/manifest.json`'s version runs `make ci`,
-builds the signed APK and the extension zip, and publishes both on a
-GitHub Release. Every CI run also uploads the debug APK as an artifact.
+builds the signed APK and the extension zip, and publishes them on a GitHub
+Release with the Mac (§10.55) and Windows (§10.25) zips. Without the keystore
+secret it ships the debug APK instead, with a warning: that one sideloads
+but can't update over a build signed with another key. Every CI run but the
+nightly one also uploads the debug APK as an artifact.
 
