@@ -845,5 +845,5 @@ const CabinAnimals = (() => {
         }
     }
 
-    return { KINDS, EXTENT, HOURS, ALBEDO, VISITS, POUNCE, nextVisit, pickKind, make, step, pose, sprite, drawPrint, colours, squirrelFeet, extent };
+    return { KINDS, EXTENT, HOURS, ALBEDO, nextVisit, pickKind, make, step, pose, sprite, drawPrint, colours, squirrelFeet, extent };
 })();

@@ -569,5 +569,5 @@ const FlipArt = (() => {
         g.drawImage(art, Math.round((w - art.width) / 2), Math.round((h - art.height) / 2));
     }
 
-    return { THEMES, FACE_THEME, NIGHT, palette, mix, alpha, lum, fontFor, PIXEL, pixelText, pixelDraw, round, canvas, card, glyph, ASPECT, iconRows, moonRows, line, labelOf, SEGS, SEG14 };
+    return { NIGHT, palette, mix, alpha, fontFor, PIXEL, pixelText, pixelDraw, round, canvas, card, glyph, ASPECT, line, labelOf, SEG14 };
 })();

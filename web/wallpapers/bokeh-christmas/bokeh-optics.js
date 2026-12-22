@@ -359,7 +359,7 @@
     }
 
     root.BokehOptics = {
-        SENSOR_DIAG, SHAPES, BLADES, BUCKETS, BUCKET_MAX, EYE_STEPS, EYE_ANGLES,
+        SHAPES, BUCKETS, BUCKET_MAX, EYE_STEPS,
         focalPx, coc, cocPx, discRadius, side, energy,
         aperture, area, catsEye, eyeLevel, falloff,
         bucket, fringe, profile, onionRings, rgb, mix,

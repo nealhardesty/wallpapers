@@ -396,5 +396,5 @@ const BokehLogic = (() => {
     // The countdown's pulse: each second a flash, decaying; at the end, all up.
     const countdownLevel = left => left <= 0 ? 1 : 0.18 + 0.82 * Math.exp(-((1 - (left % 1)) % 1) * 5);
 
-    return { PALETTES, PICKABLE, STAR, CANDLE, colours, frame, KINDS, NAMES, scene, resample, rand01, PATTERNS, CYCLE, COMBINATION_SECONDS, level, patternFor, moving, candle, filament, glow, ALMOST, PULL, pull, almost, almostWait, focusAt, occasion, countdownLevel };
+    return { PALETTES, PICKABLE, STAR, CANDLE, colours, frame, KINDS, NAMES, scene, resample, PATTERNS, CYCLE, COMBINATION_SECONDS, level, patternFor, moving, candle, filament, glow, ALMOST, PULL, pull, almost, almostWait, focusAt, occasion, countdownLevel };
 })();

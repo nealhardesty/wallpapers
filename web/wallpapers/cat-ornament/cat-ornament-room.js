@@ -622,5 +622,5 @@ const CatRoom = (() => {
         return c;
     }
 
-    return { PALETTES, ORNAMENTS, TREES, layout, background, tree, charlie, ornament, bulb, star, bow, presents, glow, hex };
+    return { PALETTES, ORNAMENTS, layout, background, tree, charlie, ornament, bulb, star, bow, presents, glow, hex };
 })();

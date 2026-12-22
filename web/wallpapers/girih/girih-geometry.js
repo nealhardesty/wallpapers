@@ -194,5 +194,5 @@
         return true;
     }
 
-    root.Girih = { TILINGS, IDS, polygon, patch, hankin, build, area, isSimple, segmentsCross };
+    root.Girih = { TILINGS, IDS, polygon, patch, hankin, build, area, isSimple };
 })(globalThis);

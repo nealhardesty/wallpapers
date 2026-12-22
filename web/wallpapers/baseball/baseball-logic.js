@@ -625,5 +625,5 @@ const BaseballLogic = (() => {
         return game;
     }
 
-    return { POS, SPOTS, BASES, PITCHES, clamp, gauss, bump, find, edgeAt, wallHeight, bearingOf, inPlay, flight, ballAt, defence, reach, startGame, pitch, playOut, stamina, feetPerSecond };
+    return { POS, BASES, PITCHES, clamp, gauss, bump, find, edgeAt, wallHeight, bearingOf, inPlay, flight, ballAt, defence, reach, startGame, pitch, playOut };
 })();

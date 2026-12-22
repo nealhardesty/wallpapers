@@ -315,5 +315,5 @@ const HumbugPens = (() => {
         return pen;
     }
 
-    return { canvas, rgb, css, mul, mix, HOURS, Pen, PaperPen, STYLES, open, live, halo, brush, nearest };
+    return { canvas, rgb, css, mul, mix, HOURS, Pen, STYLES, open, live, halo, brush, nearest };
 })();

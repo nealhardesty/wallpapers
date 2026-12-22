@@ -692,5 +692,5 @@ const VillageArt = (() => {
         P.run();
     }
 
-    return { compose, fir, lantern, fine, star, SNOW, LAMP, WINDOW };
+    return { compose, fir, lantern, fine, star, SNOW, WINDOW };
 })();

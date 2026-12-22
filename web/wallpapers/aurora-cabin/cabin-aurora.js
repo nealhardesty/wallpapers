@@ -146,5 +146,5 @@ void main() {
         destroy() { this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.ok = false; }
     }
 
-    return { Renderer, profileCanvas };
+    return { Renderer };
 })();

@@ -497,7 +497,7 @@ const FlipLogic = (() => {
     return {
         use12, words, fuzzy, roman, number, face,
         dateText, dateCards, isoWeek, dayOfYear, moon, season, easter, countdown,
-        sunTimes, nightAmount, night, window: window_, minuteOf, orbit, drift,
+        sunTimes, nightAmount, night, window: window_, orbit, drift,
         quiet, chime, hapticPattern, timer, clockText, clockGroups,
         grim, plain, shorten, wikiHeadlines, hnHeadlines, interleave, wikiUrl,
         weatherLine,

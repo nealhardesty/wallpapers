@@ -271,5 +271,5 @@ const FrostArt = (() => {
         return { c, s };
     }
 
-    return { LIGHTS, FRAMES, room, frame, disc, soft, glint, crystal, rgb, mix, css };
+    return { LIGHTS, room, frame, disc, soft, glint, crystal, rgb, mix, css };
 })();

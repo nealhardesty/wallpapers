@@ -12,7 +12,7 @@
 // No brand's name, mark or figure is drawn or named here: bricks with studs
 // on, and a round-headed toy figure.
 
-const HumbugBricks = (() => {
+(() => {
     const L = HumbugLogic, P = HumbugPens, { clamp, TAU, hash } = L;
     const LENS = [1, 2, 2, 3, 4, 4, 6, 2];
 
@@ -150,6 +150,4 @@ const HumbugBricks = (() => {
     }
 
     P.STYLES.bricks = { id: 'bricks', Pen: BrickPen, params: { bricks: true, bright: 0.55, wob: 0, liveWob: 0, edge: 0, grad: 0, pool: 0.4, poolBlend: 'color-dodge', glow: 0.7, face: true, font: '"Arial Black", "Helvetica Neue", Arial, sans-serif', weight: '900', snow: 'studs' } };
-
-    return { BrickPen, LENS };
 })();

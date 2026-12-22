@@ -754,7 +754,7 @@ const HumbugArt = (() => {
     }
 
     const EXTRA = {};
-    return { snowCap, icicles, bow, wreath, garland, string, bulb, fir, star, present, presents, lantern, barrel, goods, flame, window, building, lot, lotPad, litRects, windowRect, lamp, lampPost, ground, GROUND_TILE, hills, mountains, fore, FORE_TILE, foreTile, snowman, bin, GOODS,
-        LOTS, EXTRA, stall, drift, wallFace, roof, door, trimLine, chimney, timbers, shopWindow,
-        LIT, HOT, AMBER, SNOW, FIR, RED, GOLD, IRON, WOOD, CREAM, HOLLY, GLASS, SHADE, FIRD };
+    return { snowCap, icicles, bow, wreath, garland, string, bulb, fir, star, present, presents, lantern, barrel, goods, flame, window, building, lot, lotPad, litRects, lamp, lampPost, ground, GROUND_TILE, hills, mountains, fore, FORE_TILE, foreTile, snowman, bin, GOODS,
+        LOTS, EXTRA, stall, drift, wallFace, roof, door, trimLine, chimney, shopWindow,
+        LIT, HOT, AMBER, SNOW, FIR, RED, GOLD, IRON, WOOD, CREAM, HOLLY, GLASS };
 })();
