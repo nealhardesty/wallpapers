@@ -2052,7 +2052,7 @@ merged; each §10 section ends with what was built. Shared pieces that came
 with it: `host.now()` (8.0), `host.gestures()` for taps and drags, the
 `location` capability (§10.1), the catalog's `offline` and `needs`, the
 manager's `onPause`/`onResume`, per-wallpaper smoke checks in
-`STAGE_CHECKS` (in `tools/smoke.mjs`, run with `node tools/smoke.mjs <id>`),
+`tools/smoke/checks/<id>.mjs` (run with `node tools/smoke.mjs <id>`),
 and the `make bench` target, which until now existed only in the docs.
 Still for the owner: touch, swipes and location on a real phone.
 Every task follows "Building a new wallpaper" in `AGENTS.md`, and is done
@@ -6918,7 +6918,7 @@ one bake (smoke-checked).
   pond; the plates' encodings; a stroke's run; the other looks' palettes
   and studs; the calendar, the windows' hours and the skaters' steering
   (from the first village's tests, with the code).
-- **Stage** (`tools/smoke.mjs`, 6): a picture by frame 12 that finishes
+- **Stage** (`tools/smoke/checks/christmas-village.mjs`, 6): a picture by frame 12 that finishes
   painting, every part of the town in it, and **a lamp lit alone raises
   its patch of snow by more than 15%, warmer, with nothing painted
   again**; one bake for noon, dusk and night, the windows' hours,
@@ -7344,7 +7344,7 @@ invented, and everything is drawn in code.
   nobody climbs to a place, back onto the track below); the year's figure
   for four years; the calendar, the schedule's five modes and the fireworks'
   shells.
-- **Stage** (`tools/smoke.mjs`, 5): a picture by frame 12 with torches
+- **Stage** (`tools/smoke/checks/torchlight.mjs`, 5): a picture by frame 12 with torches
   already on the mountain at dusk, a finished painting, and the snow by the
   leading torch more than 12% brighter and warmer with the torches' light
   than without it, with nothing painted again; a whole descent fast-forwarded
@@ -8046,7 +8046,7 @@ boil a little (the pen is reseeded five times a second).
   all 32 goods; skylines without a step; lamps the same however they are
   asked for; no paint, bulb or parcel that is pink (the owner, §10.41),
   in the tables or anywhere in the five scripts.
-- **Stage** (`tools/smoke.mjs`, 7): a street and its company on the first
+- **Stage** (`tools/smoke/checks/humbug-lane.mjs`, 7): a street and its company on the first
   frames, the brush finishing, a metre a second with each layer at its
   own pace, and a street still there a kilometre on with what is behind
   forgotten; the four looks from the same lots, each its own picture;
@@ -8861,7 +8861,7 @@ kept, and a bear joined them later; squirrels were not.
     stand by the tree and the walk on, at 10, 30 and 120 fps;
   - the bear standing (head up, forepaws off the snow, flat soles, bones
     their lengths) and coming down.
-- **Smoke** (`STAGE_CHECKS`):
+- **Smoke** (`tools/smoke/checks/lone-tree.mjs`):
   - a lit painting on frame one, and the brushwork finishes;
   - the pool warmer and brighter than the snow in shadow;
   - a tap on the bank racks the focus there and blurs the tree, and a tap on
@@ -9263,7 +9263,7 @@ game's own is `TowerLogic.TITLE`.
   December tree; taking over and the autoplay's return; the chonker, the
   coon, Peaceful and the laser; and that the autoplay gets bonked, has near
   misses and gets distracted, but mostly gets there.
-- **Smoke** (`STAGE_CHECKS`): alive on frame one; the autoplay climbs every
+- **Smoke** (`tools/smoke/checks/impawsible-tower.mjs`): alive on frame one; the autoplay climbs every
   floor and clears the stage, on a level every hero can finish; fifteen
   minutes of autoplay come to about one friend a room, never more than two
   in one, the trail never past six; the on-screen controller (on and off
@@ -9576,7 +9576,7 @@ day and night by the real hour and seasons by the calendar.
   every chunk proved); pace; taking over and the stroll's return; friends
   rare and capped; nine lives and the restart; Peaceful, density 0, the
   laser and the bell; B.
-- **Smoke** (`STAGE_CHECKS`): alive on frame one, strolling on for 150 s over
+- **Smoke** (`tools/smoke/checks/nine-lives-run.mjs`): alive on frame one, strolling on for 150 s over
   chunks every hero can cross; a transition between biomes; a key takes over
   and the stroll resumes; the controller comes with its setting, a press
   moves the hero and the ground stays above it on a phone; a jump key held
@@ -9931,7 +9931,7 @@ spruce where a lantern's pool meets the moonlit blue.
   together and hold the stride, pushes and glides alternate, no flip
   between facing left and right within 1.5 s, a coast to a stand, a
   turnaround at least a circle wide; no hue comes out of `unpink` pink.
-- **Smoke** (`STAGE_CHECKS`): an evening lit on frame one, skaters out, one
+- **Smoke** (`tools/smoke/checks/ice-lanterns.mjs`): an evening lit on frame one, skaters out, one
   bake; the bright warm pixels candlelight with no rose among them;
   scratches; a tap puts a lantern out and lights it again, a tap on the ice
   sends someone; nothing saved. By day dark; at dusk the lamplighter lights
@@ -11164,7 +11164,7 @@ Each is useful beyond Windows and testable in a browser with URL parameters.
    16 fps. A 15 fps cap would pace to ~10.7. Owner's pick (2026-11-04): ceiling Low and
    **no extra fps cap**, since RDP's own reduced-motion already paces it.)*
 6. **Tests:** unit tests for the params and the policy; a smoke
-   `STAGE_CHECKS` entry proving `insets` reaches `host.insets` and
+   check (`tools/smoke/player.mjs`) proving `insets` reaches `host.insets` and
    `display=` keeps two choices apart.
 7. *(Built in W3: `WP.cornerButtons`.)* **No corner buttons on `windows` and
    `windows-saver`** (as on `android`). W3 sends real pointer moves into the

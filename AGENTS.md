@@ -127,9 +127,11 @@ SPEC.md §4 has the full contract. The short version:
      the network, writes storage outside `wp:<id>:*`, or would save anything
      on a fresh run. It also drives your panel: every control must render,
      and a change must reach the running wallpaper.
-   - Prove the wallpaper's own promises with an entry in `STAGE_CHECKS` in
-     `tools/smoke.mjs` (`node tools/smoke.mjs <id>` runs it) and, for pure
-     logic, a `tools/<id>.test.mjs`.
+   - Prove the wallpaper's own promises with checks in
+     `tools/smoke/checks/<id>.mjs` (`node tools/smoke.mjs <id>` runs them; copy
+     the format from an existing one; helpers are in `tools/smoke/harness.mjs`,
+     made-up network answers in `fixtures.mjs` beside it) and, for pure logic, a
+     `tools/<id>.test.mjs`.
    - Look at `dist/smoke/<id>.png`.
    - Try `web/index.html?w=<id>&panel=open`, `?w=<id>&tier=low` and
      `?w=<id>&host=android`.
