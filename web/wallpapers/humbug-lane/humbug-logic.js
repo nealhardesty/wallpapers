@@ -135,49 +135,17 @@ const HumbugLogic = (() => {
         };
     }
 
-    // One building, whole: its walls, roof, every window, the door, what it is
-    // trimmed with, where a cat could sit and what light it throws on the snow.
-    function building(r, kind, o = {}) {
-        const cheer = o.cheer ?? 1, far = !!o.far;
-        const b = { kind, windows: [], chimneys: [], perches: [], lights: [], props: [] };
-        const mat = kind === 'works' ? r.pick(['brick', 'brick', 'stone']) : kind === 'pub' ? r.pick(['timber', 'brick', 'stucco', 'timber']) : r.pick(['brick', 'brick', 'stucco', 'stucco', 'stone', 'timber', 'board']);
-        b.wall = { mat, col: r.pick(WALLS[mat]), trim: r.pick(['#e9e2d0', '#e9e2d0', '#d8cfb8', '#c9c2b0']) };
-        const bays = kind === 'works' ? r.int(5, 8) : kind === 'pub' ? r.int(3, 4) : kind === 'shop' ? r.int(2, 3) : r.int(2, 4);
-        const bayW = kind === 'works' ? r.range(2.5, 3) : kind === 'pub' ? r.range(2.9, 3.4) : kind === 'shop' ? r.range(2.9, 3.6) : r.range(2.3, 2.9);
-        b.w = bays * bayW + 0.6;
-        const floors = kind === 'works' ? r.int(3, 4) : kind === 'pub' ? r.int(2, 3) : r.pick([2, 2, 3, 3, 3, 4]);
-        const ground = kind === 'shop' || kind === 'pub' ? 3.7 : kind === 'works' ? 4.2 : r.range(3.2, 3.5), upper = kind === 'works' ? 3.4 : r.range(2.85, 3.15);
-        b.floors = [];
-        for (let f = 0, y = 0; f < floors; f++) { const h = f === 0 ? ground : upper; b.floors.push({ y, h }); y += h; b.h = y; }
-        b.h += 0.35;
-        // The roof.
-        const rk = kind === 'works' ? r.pick(['parapet', 'saw', 'gable']) : mat === 'timber' ? r.pick(['tudor', 'tudor', 'gable']) : r.pick(['eaves', 'eaves', 'eaves', 'gable', 'mansard', 'parapet']);
-        const rh = rk === 'parapet' ? 0.7 : rk === 'saw' ? 2 : rk === 'eaves' ? r.range(2.2, 3) : rk === 'mansard' ? r.range(2.6, 3) : Math.min(5.2, b.w * r.range(0.36, 0.5));
-        b.roof = { kind: rk, h: rh, col: r.pick(ROOFS), dormers: rk === 'eaves' || rk === 'mansard' ? r.int(0, Math.min(3, bays)) : 0 };
-        b.top = b.h + rh;
-        b.trim = trimmings(r, cheer, kind);
-        const T = b.trim;
-        // The door: a bay of its own on the ground floor.
-        const doorBay = kind === 'pub' ? Math.floor(bays / 2) : kind === 'works' ? r.int(1, bays - 2) : r.pick([0, bays - 1, 0]);
-        const bx = i => 0.3 + bayW * (i + 0.5);
-        const dw = kind === 'works' ? 2.2 : kind === 'pub' ? 1.5 : 1.1, dh = kind === 'works' ? 3.1 : 2.25;
-        b.door = { x: bx(doorBay) - dw / 2, w: dw, h: dh, col: kind === 'works' ? '#4a3626' : r.pick(DOORS), kind: kind === 'works' ? 'double' : kind === 'pub' ? 'glazed' : r.pick(['panel', 'panel', 'arch']),
-            wreath: T.doorWreath, lantern: T.lantern, steps: kind === 'house' ? r.int(1, 2) : 0, bay: doorBay };
-        if (T.lantern) b.lights.push({ x: b.door.x + b.door.w + 0.35, y: dh - 0.1, r: 3.2, k: 0.7 });
-        b.perches.push({ x: b.door.x + b.door.w / 2, y: b.door.steps * 0.18, kind: 'step' });
-        // A shop's or a pub's front, under a board with its name.
-        if (kind === 'shop' || kind === 'pub') {
-            const type = kind === 'pub' ? 'pub' : (o.shop || r.pick(Object.keys(SHOPS)));
-            const paint = r.pick(PAINTS);
-            b.shop = { type, paint, name: kind === 'pub' ? r.pick(PUBS) : r.pick(SHOPS[type].names), word: kind === 'pub' ? 'ALES & PIES' : SHOPS[type].word,
-                awning: kind === 'shop' && r.chance(0.55) ? r.pick(AWNINGS) : null, fasciaY: ground - 0.75, fasciaH: 0.62 };
-            if (kind === 'pub') b.sign = { x: r.chance(0.5) ? 0.2 : b.w - 0.2, y: ground + 1.4, side: 0 };
-            b.sign && (b.sign.side = b.sign.x < b.w / 2 ? -1 : 1);
-        } else if (kind === 'works') {
-            b.name = o.name || r.pick(WORKS);
-            b.counting = b.name === 'COUNTING HOUSE';
-        }
-        // Windows, floor by floor.
+    // How many bays (across) and how wide each, and the door, by kind.
+    const SIZES = {
+        house: { bays: [2, 4], bayW: [2.3, 2.9], door: [1.1, 2.25] },
+        shop: { bays: [2, 3], bayW: [2.9, 3.6], door: [1.1, 2.25] },
+        pub: { bays: [3, 4], bayW: [2.9, 3.4], door: [1.5, 2.25] },
+        works: { bays: [5, 8], bayW: [2.5, 3], door: [2.2, 3.1] },
+    };
+
+    // Windows, floor by floor, then the roof's; `bx` is the middle of a bay.
+    function addWindows(r, b, kind, { bays, bayW, bx, doorBay, ground }) {
+        const T = b.trim, floors = b.floors.length, { kind: rk, h: rh } = b.roof;
         for (let f = 0; f < floors; f++) {
             const fl = b.floors[f];
             for (let i = 0; i < bays; i++) {
@@ -216,7 +184,10 @@ const HumbugLogic = (() => {
         }
         // The counting house keeps one candle, and no more.
         if (b.counting) { for (const w of b.windows) w.lit = false; const w = b.windows[r.int(0, Math.min(bays - 2, b.windows.length - 1))]; w.lit = true; w.candle = true; w.mean = true; }
-        // Chimneys: every one smokes a little.
+    }
+    // Chimneys: every one smokes a little.
+    function addChimneys(r, b, kind) {
+        const { kind: rk, h: rh } = b.roof;
         const stacks = kind === 'works' ? 0 : r.int(1, 2);
         for (let c = 0; c < stacks; c++) {
             const x = c === 0 ? r.range(0.5, b.w * 0.3) : r.range(b.w * 0.65, b.w - 1.3), cw = r.range(0.75, 1.05);
@@ -227,14 +198,61 @@ const HumbugLogic = (() => {
             b.stack = { x: r.chance(0.5) ? r.range(1, 2.5) : b.w - r.range(2.6, 4), w: 1.7, h: b.top + r.range(6, 10) };
             b.chimneys.push({ x: b.stack.x + 0.25, w: 1.2, y: b.stack.h - 0.4, h: 0.4, pots: 0, smoke: true, big: true, hidden: true });
         }
-        b.top = Math.max(b.top, ...b.chimneys.map(c => c.y + c.h + 0.5));
-        // By the door: little firs in tubs, lit, and what has been left on the step.
-        if (!far) {
-            if (T.trees && kind !== 'works') for (const s of [-1, 1]) { const x = b.door.x + b.door.w / 2 + s * (b.door.w / 2 + 0.55); if (x > 0.3 && x < b.w - 0.3) b.props.push({ kind: 'tub', x, h: r.range(1.3, 1.8), bulbs: T.bulbs }); }
-            if (kind === 'pub') { b.props.push({ kind: 'barrels', x: b.sign.side < 0 ? b.w - 1.2 : 1.2 }); b.perches.push({ x: b.sign.side < 0 ? b.w - 1.2 : 1.2, y: 0.95, kind: 'barrel' }); }
-            if (kind === 'shop' && r.chance(0.35)) b.props.push({ kind: 'crates', x: r.chance(0.5) ? 0.9 : b.w - 0.9, goods: b.shop.type });
-            if (kind === 'house' && r.chance(0.22 * cheer)) b.props.push({ kind: 'parcels', x: b.door.x + b.door.w / 2 + r.range(-0.3, 0.3), n: r.int(2, 4) });
+    }
+    // By the door: little firs in tubs, lit, and what has been left on the step.
+    function leaveByTheDoor(r, b, kind, cheer) {
+        const T = b.trim;
+        if (T.trees && kind !== 'works') for (const s of [-1, 1]) { const x = b.door.x + b.door.w / 2 + s * (b.door.w / 2 + 0.55); if (x > 0.3 && x < b.w - 0.3) b.props.push({ kind: 'tub', x, h: r.range(1.3, 1.8), bulbs: T.bulbs }); }
+        if (kind === 'pub') { b.props.push({ kind: 'barrels', x: b.sign.side < 0 ? b.w - 1.2 : 1.2 }); b.perches.push({ x: b.sign.side < 0 ? b.w - 1.2 : 1.2, y: 0.95, kind: 'barrel' }); }
+        if (kind === 'shop' && r.chance(0.35)) b.props.push({ kind: 'crates', x: r.chance(0.5) ? 0.9 : b.w - 0.9, goods: b.shop.type });
+        if (kind === 'house' && r.chance(0.22 * cheer)) b.props.push({ kind: 'parcels', x: b.door.x + b.door.w / 2 + r.range(-0.3, 0.3), n: r.int(2, 4) });
+    }
+
+    // One building, whole: its walls, roof, every window, the door, what it is
+    // trimmed with, where a cat could sit and what light it throws on the snow.
+    function building(r, kind, o = {}) {
+        const cheer = o.cheer ?? 1, size = SIZES[kind];
+        const b = { kind, windows: [], chimneys: [], perches: [], lights: [], props: [] };
+        const mat = kind === 'works' ? r.pick(['brick', 'brick', 'stone']) : kind === 'pub' ? r.pick(['timber', 'brick', 'stucco', 'timber']) : r.pick(['brick', 'brick', 'stucco', 'stucco', 'stone', 'timber', 'board']);
+        b.wall = { mat, col: r.pick(WALLS[mat]), trim: r.pick(['#e9e2d0', '#e9e2d0', '#d8cfb8', '#c9c2b0']) };
+        const bays = r.int(...size.bays), bayW = r.range(...size.bayW);
+        b.w = bays * bayW + 0.6;
+        const floors = kind === 'works' ? r.int(3, 4) : kind === 'pub' ? r.int(2, 3) : r.pick([2, 2, 3, 3, 3, 4]);
+        const ground = kind === 'shop' || kind === 'pub' ? 3.7 : kind === 'works' ? 4.2 : r.range(3.2, 3.5), upper = kind === 'works' ? 3.4 : r.range(2.85, 3.15);
+        b.floors = [];
+        for (let f = 0, y = 0; f < floors; f++) { const h = f === 0 ? ground : upper; b.floors.push({ y, h }); y += h; b.h = y; }
+        b.h += 0.35;
+        // The roof.
+        const rk = kind === 'works' ? r.pick(['parapet', 'saw', 'gable']) : mat === 'timber' ? r.pick(['tudor', 'tudor', 'gable']) : r.pick(['eaves', 'eaves', 'eaves', 'gable', 'mansard', 'parapet']);
+        const rh = rk === 'parapet' ? 0.7 : rk === 'saw' ? 2 : rk === 'eaves' ? r.range(2.2, 3) : rk === 'mansard' ? r.range(2.6, 3) : Math.min(5.2, b.w * r.range(0.36, 0.5));
+        b.roof = { kind: rk, h: rh, col: r.pick(ROOFS), dormers: rk === 'eaves' || rk === 'mansard' ? r.int(0, Math.min(3, bays)) : 0 };
+        b.top = b.h + rh;
+        b.trim = trimmings(r, cheer, kind);
+        const T = b.trim;
+        // The door: a bay of its own on the ground floor.
+        const doorBay = kind === 'pub' ? Math.floor(bays / 2) : kind === 'works' ? r.int(1, bays - 2) : r.pick([0, bays - 1, 0]);
+        const bx = i => 0.3 + bayW * (i + 0.5);
+        const [dw, dh] = size.door;
+        b.door = { x: bx(doorBay) - dw / 2, w: dw, h: dh, col: kind === 'works' ? '#4a3626' : r.pick(DOORS), kind: kind === 'works' ? 'double' : kind === 'pub' ? 'glazed' : r.pick(['panel', 'panel', 'arch']),
+            wreath: T.doorWreath, lantern: T.lantern, steps: kind === 'house' ? r.int(1, 2) : 0, bay: doorBay };
+        if (T.lantern) b.lights.push({ x: b.door.x + b.door.w + 0.35, y: dh - 0.1, r: 3.2, k: 0.7 });
+        b.perches.push({ x: b.door.x + b.door.w / 2, y: b.door.steps * 0.18, kind: 'step' });
+        // A shop's or a pub's front, under a board with its name.
+        if (kind === 'shop' || kind === 'pub') {
+            const type = kind === 'pub' ? 'pub' : (o.shop || r.pick(Object.keys(SHOPS)));
+            const paint = r.pick(PAINTS);
+            b.shop = { type, paint, name: kind === 'pub' ? r.pick(PUBS) : r.pick(SHOPS[type].names), word: kind === 'pub' ? 'ALES & PIES' : SHOPS[type].word,
+                awning: kind === 'shop' && r.chance(0.55) ? r.pick(AWNINGS) : null, fasciaY: ground - 0.75, fasciaH: 0.62 };
+            if (kind === 'pub') b.sign = { x: r.chance(0.5) ? 0.2 : b.w - 0.2, y: ground + 1.4, side: 0 };
+            b.sign && (b.sign.side = b.sign.x < b.w / 2 ? -1 : 1);
+        } else if (kind === 'works') {
+            b.name = o.name || r.pick(WORKS);
+            b.counting = b.name === 'COUNTING HOUSE';
         }
+        addWindows(r, b, kind, { bays, bayW, bx, doorBay, ground });
+        addChimneys(r, b, kind);
+        b.top = Math.max(b.top, ...b.chimneys.map(c => c.y + c.h + 0.5));
+        if (!o.far) leaveByTheDoor(r, b, kind, cheer);
         b.perches.push({ x: r.range(1, b.w - 1), y: rk === 'gable' || rk === 'tudor' ? b.h : b.h + (rk === 'parapet' ? rh : 0.1), kind: 'eave' });
         return b;
     }

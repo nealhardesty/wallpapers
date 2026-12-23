@@ -125,26 +125,21 @@ const SkyIslandLand = (() => {
     const MARGIN = 16;
     // The strata of the underside, top to bottom, each a few pixels thick.
     const STRATA = ['soil', 'soil2', 'terracotta', 'rust', 'sand', 'ochre', 'moss', 'charcoal', 'rust', 'terracotta', 'slate', 'charcoal', 'ochre', 'deep', 'charcoal', 'deep'];
-    // The terrain as one bake: { c, ox, oy } where island (x, y) is drawn at
-    // (x + ox, y + oy) on the canvas.
-    function terrain(I, season, o = {}) {
-        const G = A.GROUND[season], W = A.WATER, R = A.ROCK;
-        const top = -(I.crag.h + 8), bottomMost = Math.max(...I.bottom) + 6;
-        const ox = MARGIN, oy = -top;
-        const cw = I.w + MARGIN * 2, ch = bottomMost - top;
-        const c = canvas(cw, ch), g = c.getContext('2d');
-        const px = (x, y, col) => dot(g, x + ox, y + oy, col);
-        const snow = season === 'winter', frozen = !!o.frozen;
-        const grassAt = (x, y, t) => { const k = h(x, y); return k > 0.93 ? G.light : k > 0.8 ? G.grass3 : k > 0.55 ? G.grass2 : G.grass; };
-        const rockAt = (x, y, band) => { const name = STRATA[band % STRATA.length]; let col = R[name] || R.mid; const k = h(x * 3, y); if (k > 0.9) col = A.shade(col, 0.18); else if (k < 0.08) col = A.shade(col, -0.25); return col; };
-        // ---- The tiers, lowest first, each over the one below ----
+    // The parts of the terrain below, in the order terrain() lays them down.
+    // `px` sets one pixel in island coordinates, `G` is the season's ground.
+
+    const grassAt = (G, x, y) => { const k = h(x, y); return k > 0.93 ? G.light : k > 0.8 ? G.grass3 : k > 0.55 ? G.grass2 : G.grass; };
+    const rockAt = (x, y, band) => { const name = STRATA[band % STRATA.length]; let col = A.ROCK[name] || A.ROCK.mid; const k = h(x * 3, y); if (k > 0.9) col = A.shade(col, 0.18); else if (k < 0.08) col = A.shade(col, -0.25); return col; };
+    // The tiers, lowest first, each over the one below.
+    function paintTiers(I, { px, G, snow }) {
+        const R = A.ROCK;
         for (let k = I.tiers.length - 1; k >= 0; k--) {
             const t = I.tiers[k], up = I.tiers[k - 1];
             for (let x = t.x0; x <= t.x1; x++) {
                 const yb = t.back[x], yf = t.front[x];
                 const covered = up && x >= up.x0 && x <= up.x1;
                 for (let y = yb; y <= yf; y++) {
-                    let col = grassAt(x, y);
+                    let col = grassAt(G, x, y);
                     if (covered && y - yb < 3) col = y - yb === 0 ? G.dark : (h(x, y) > 0.5 ? G.dark : G.grass3);       // the cliff's shadow
                     if (y === yf) col = G.light;
                     if (y === yb && !covered) col = G.grass3;
@@ -170,7 +165,10 @@ const SkyIslandLand = (() => {
                 }
             }
         }
-        // ---- The underside: strata to a jagged point ----
+    }
+    // The underside: strata to a jagged point.
+    function paintUnderside(I, { px, G }) {
+        const R = A.ROCK;
         const t2 = I.tiers[2];
         const wob = L.noise1(I.seed + 77, 14);
         const bandH = Math.max(5, Math.round(I.underH / 22));
@@ -190,17 +188,22 @@ const SkyIslandLand = (() => {
                 px(x, y, col);
             }
         }
-        // The cave mouth, dark with a lit rim.
+    }
+    // The cave mouth, dark with a lit rim, and the crystals.
+    function paintCave(I, { px }) {
         if (I.cave) {
             const cv = I.cave;
             for (let y = -4; y <= 4; y++) for (let x = -7; x <= 7; x++) if (x * x / 49 + y * y / 16 <= 1) px(cv.x + x, cv.y + y, y > 2 ? '#1a1418' : y > -2 && Math.abs(x) < 5 ? '#120e12' : '#241c20');
-            for (let x = -7; x <= 7; x++) if (x * x / 49 <= 1) px(cv.x + x, cv.y - 4 - (Math.abs(x) < 4 ? 1 : 0), R.deep);
+            for (let x = -7; x <= 7; x++) if (x * x / 49 <= 1) px(cv.x + x, cv.y - 4 - (Math.abs(x) < 4 ? 1 : 0), A.ROCK.deep);
         }
         for (const cr of I.crystals) {
             const col = cr.hue === 'cyan' ? A.P.cyan : '#b080f0', dark = A.shade(col, -0.4);
             px(cr.x, cr.y, col); px(cr.x - 1, cr.y + 1, dark); px(cr.x, cr.y + 1, col); px(cr.x + 1, cr.y + 1, dark); px(cr.x, cr.y + 2, dark); px(cr.x + 1, cr.y + 2, col); px(cr.x, cr.y + 3, dark); px(cr.x + 1, cr.y + 3, dark);
         }
-        // ---- The crag at the back of the top ----
+    }
+    // The crag at the back of the top.
+    function paintCrag(I, { px, G, snow }) {
+        const R = A.ROCK;
         const cg = I.crag;
         for (let y = -cg.h; y <= 2; y++) for (let x = -Math.round(cg.w / 2); x <= Math.round(cg.w / 2); x++) {
             const u = x / (cg.w / 2);
@@ -213,7 +216,9 @@ const SkyIslandLand = (() => {
             if (-y === Math.floor(cg.h * peak)) col = R.deep;
             px(cg.x + x, cg.y + y, col);
         }
-        // ---- Streets: winding packed earth; the square's paving ----
+    }
+    // Streets: winding packed earth.
+    function paintStreets(I, { px, G }) {
         const street = (x, y, k) => { if (x < 0 || x > I.w) return; const tier = I.tiers[k]; if (tier.back[x] === undefined || y <= tier.back[x] || y >= tier.front[x]) return; px(x, y, h(x, y) > 0.75 ? G.path2 : h(x, y) < 0.06 ? G.stone : G.path); };
         for (const s of I.streets) {
             for (let x = s.l; x <= s.r; x++) {
@@ -225,6 +230,9 @@ const SkyIslandLand = (() => {
         // Lanes: from the stairs' feet up to the streets, and to the dock.
         for (const st of I.stairs) { const to = I.streets.find(s => s.tier === st.tier + 1); for (let y = st.bottom + 1; y < to.y; y++) for (let dx = -1; dx <= 1; dx++) street(st.x + dx, y, st.tier + 1); const from = I.streets.find(s => s.tier === st.tier && (st.tier === 0 || s === I.streets[2])); for (let y = from.y; y < st.top; y++) for (let dx = -1; dx <= 1; dx++) street(st.x + dx, y, st.tier); }
         for (let y = Math.min(I.streets[3].y, I.dock.y); y <= Math.max(I.streets[3].y, I.dock.y); y++) for (let dx = -1; dx <= 0; dx++) street(I.dock.shoreX - I.dir * 2 + dx, y, 2);
+    }
+    // The square's paving.
+    function paintSquare(I, { px }) {
         const sq = I.square;
         for (let y = sq.y - 7; y <= sq.y + 8; y++) for (let x = sq.x - 16; x <= sq.x + 16; x++) {
             const t = I.tiers[1]; if (t.back[x] === undefined || y <= t.back[x] + 1 || y >= t.front[x]) continue;
@@ -232,28 +240,33 @@ const SkyIslandLand = (() => {
             const bx = Math.floor((x + (Math.floor(y / 2) % 2) * 2) / 4), by = Math.floor(y / 2);
             px(x, y, (x + (by % 2) * 2) % 4 === 0 || y % 2 === 0 ? A.P.stone2 : h(bx, by) > 0.7 ? A.P.stone3 : A.P.stone);
         }
-        // ---- Fields: a fence, rows of crop ----
-        for (const f of I.fields) {
-            const crop = { wheat: ['#e8c050', '#c89a30', '#f0d870'], cabbage: ['#8ad06a', '#5fa84c', '#b0e890'], pumpkin: ['#f08a2a', '#5fa84c', '#ffb050'], carrot: ['#7ac860', '#4f9a3c', '#9ae080'], flowers: ['#f08ab0', '#f0c040', '#f8f8f8'] }[f.crop];
-            for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) {
-                const soilRow = (y - f.y) % 3 === 2;
-                let col;
-                if (snow) col = (x + y) % 2 ? A.P.snow : A.P.snow2;
-                else if (season === 'winter' || soilRow) col = h(x, y) > 0.5 ? '#9a7a5a' : '#8a6a4a';
-                else if (f.crop === 'wheat') col = (y - f.y) % 3 === 0 ? (x % 2 ? crop[2] : crop[0]) : (x % 2 ? crop[0] : crop[1]);
-                else if (f.crop === 'cabbage' || f.crop === 'pumpkin') { const cx = (x - f.x) % 4, cy = (y - f.y) % 3; col = cx === 1 && cy === 0 ? crop[2] : (cx === 1 || cx === 2) && cy <= 1 ? (cx === 2 && cy === 1 ? crop[1] : crop[0]) : '#8a6a4a'; }
-                else col = (x - f.x) % 3 === 1 ? ((y - f.y) % 3 === 0 ? crop[0] : crop[1]) : '#8a6a4a';
-                px(x, y, col);
-            }
-            for (let x = f.x - 1; x <= f.x + f.w; x++) { const post = (x - f.x + 1) % 5 === 0; px(x, f.y - 1, post ? A.P.wood2 : A.P.wood3); px(x, f.y + f.h, post ? A.P.wood2 : A.P.wood3); if (post) { px(x, f.y - 2, A.P.wood); px(x, f.y + f.h - 1, A.P.wood); px(x, f.y + f.h + 1, A.P.wood2); } }
-            for (let y = f.y; y < f.y + f.h; y++) if (y % 2) { px(f.x - 1, y, A.P.wood); px(f.x + f.w, y, A.P.wood); }
+    }
+    // A field: a fence, rows of crop.
+    function paintField(f, { px, snow }) {
+        const crop = { wheat: ['#e8c050', '#c89a30', '#f0d870'], cabbage: ['#8ad06a', '#5fa84c', '#b0e890'], pumpkin: ['#f08a2a', '#5fa84c', '#ffb050'], carrot: ['#7ac860', '#4f9a3c', '#9ae080'], flowers: ['#f08ab0', '#f0c040', '#f8f8f8'] }[f.crop];
+        for (let y = f.y; y < f.y + f.h; y++) for (let x = f.x; x < f.x + f.w; x++) {
+            const soilRow = (y - f.y) % 3 === 2;
+            let col;
+            if (snow) col = (x + y) % 2 ? A.P.snow : A.P.snow2;
+            else if (soilRow) col = h(x, y) > 0.5 ? '#9a7a5a' : '#8a6a4a';
+            else if (f.crop === 'wheat') col = (y - f.y) % 3 === 0 ? (x % 2 ? crop[2] : crop[0]) : (x % 2 ? crop[0] : crop[1]);
+            else if (f.crop === 'cabbage' || f.crop === 'pumpkin') { const cx = (x - f.x) % 4, cy = (y - f.y) % 3; col = cx === 1 && cy === 0 ? crop[2] : (cx === 1 || cx === 2) && cy <= 1 ? (cx === 2 && cy === 1 ? crop[1] : crop[0]) : '#8a6a4a'; }
+            else col = (x - f.x) % 3 === 1 ? ((y - f.y) % 3 === 0 ? crop[0] : crop[1]) : '#8a6a4a';
+            px(x, y, col);
         }
-        // ---- Flowers: spring and summer in colour, autumn seed heads, none under snow ----
-        if (!snow) for (const fl of I.flowers) {
+        for (let x = f.x - 1; x <= f.x + f.w; x++) { const post = (x - f.x + 1) % 5 === 0; px(x, f.y - 1, post ? A.P.wood2 : A.P.wood3); px(x, f.y + f.h, post ? A.P.wood2 : A.P.wood3); if (post) { px(x, f.y - 2, A.P.wood); px(x, f.y + f.h - 1, A.P.wood); px(x, f.y + f.h + 1, A.P.wood2); } }
+        for (let y = f.y; y < f.y + f.h; y++) if (y % 2) { px(f.x - 1, y, A.P.wood); px(f.x + f.w, y, A.P.wood); }
+    }
+    // Flowers: spring and summer in colour, autumn seed heads, none under snow.
+    function paintFlowers(I, { px, season, G }) {
+        for (const fl of I.flowers) {
             const col = season === 'autumn' ? (fl.k > 0.5 ? '#c8a850' : '#a8905a') : ['#f08ab0', '#f0c040', '#f8f8f8', '#9a8ae0', '#f0602a', '#ffffff'][Math.floor(fl.k * 6)];
             px(fl.x, fl.y, col); if (fl.k > 0.4) px(fl.x + 1, fl.y - 1, col === '#ffffff' ? '#f08ab0' : A.shade(col, 0.3)); px(fl.x, fl.y + 1, G.dark);
         }
-        // ---- Water: the spring, the pond, the lake, each clipped to its tier, banked in sand ----
+    }
+    // Water: the spring, the pond, the lake, each clipped to its tier, banked in sand.
+    function paintWaters(I, { px, G, frozen }) {
+        const W = A.WATER, cg = I.crag;
         const water = (wb, tier) => {
             const t = I.tiers[tier];
             for (let y = wb.y - wb.ry - 1; y <= wb.y + wb.ry + 1; y++) for (let x = wb.x - wb.rx - 1; x <= wb.x + wb.rx + 1; x++) {
@@ -275,11 +288,33 @@ const SkyIslandLand = (() => {
         // Lily pads on the lake, reeds at the back.
         if (!frozen) for (let i = 0; i < 5; i++) { const x = I.lake.x + Math.round((h(i, 3) - 0.5) * I.lake.rx * 1.2), y = I.lake.y + Math.round((h(i, 4) - 0.2) * I.lake.ry * 1.1); px(x, y, '#5fb84c'); px(x + 1, y, '#4a9a3c'); px(x, y + 1, '#4a9a3c'); if (i % 2) px(x + 1, y - 1, '#f08ab0'); }
         for (let i = 0; i < 6; i++) { const x = I.lake.x - I.dir * Math.round(I.lake.rx * (0.55 + h(i, 8) * 0.4)), y = I.lake.y - Math.round(I.lake.ry * 0.3) + Math.round(h(i, 9) * I.lake.ry * 0.8); for (let k = 0; k < 4; k++) px(x + (k % 2 ? 1 : 0), y - k, k === 3 ? '#8a6a3a' : '#6a9a3a'); }
-        // ---- The dock: planks out over the water, posts at the tip ----
-        const dk = I.dock;
+    }
+    // The dock: planks out over the water, posts at the tip.
+    function paintDock(dk, { px }) {
         for (let i = 0; i <= dk.len; i++) { const x = dk.shoreX + dk.dir * i; for (let dy = -1; dy <= 1; dy++) px(x, dk.y + dy, i % 4 === 3 ? A.P.wood2 : dy === 1 ? A.P.wood2 : A.P.wood3); }
         for (const i of [0, dk.len]) { const x = dk.shoreX + dk.dir * i; px(x, dk.y + 2, A.P.wood2); px(x, dk.y + 3, A.P.wood2); px(x, dk.y - 2, A.P.wood); }
-        // ---- The bridge over the pond, the stairs down the cliffs ----
+    }
+
+    // The terrain as one bake: { c, ox, oy } where island (x, y) is drawn at
+    // (x + ox, y + oy) on the canvas.
+    function terrain(I, season, o = {}) {
+        const top = -(I.crag.h + 8), bottomMost = Math.max(...I.bottom) + 6;
+        const ox = MARGIN, oy = -top;
+        const cw = I.w + MARGIN * 2, ch = bottomMost - top;
+        const c = canvas(cw, ch), g = c.getContext('2d');
+        const px = (x, y, col) => dot(g, x + ox, y + oy, col);
+        const d = { px, season, G: A.GROUND[season], snow: season === 'winter', frozen: !!o.frozen };
+        paintTiers(I, d);
+        paintUnderside(I, d);
+        paintCave(I, d);
+        paintCrag(I, d);
+        paintStreets(I, d);
+        paintSquare(I, d);
+        for (const field of I.fields) paintField(field, d);
+        if (!d.snow) paintFlowers(I, d);
+        paintWaters(I, d);
+        paintDock(I.dock, d);
+        // The bridge over the pond, the stairs down the cliffs.
         const br = A.bridge(I.bridge.hw * 2 + 1);
         g.drawImage(br.c, I.bridge.x - br.ax + ox, I.bridge.y - 4 + oy);
         for (const st of I.stairs) { const s = A.stairs(st.bottom - st.top); g.drawImage(s.c, st.x - s.ax + ox, st.top + oy); }

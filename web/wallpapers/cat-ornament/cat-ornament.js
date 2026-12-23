@@ -733,6 +733,7 @@ class CatOrnamentCat {
         this.blinkIn = 2 + Math.random() * 4;
         this.blink = 0;
         this.face = { open: 1, look: [0, 0], pupil: 0.35 };
+        this.act = {};              // this frame's pose, eyes, ears and tail, as the task wants them (see update())
         this.zs = [];
         this.dark = 0;
         this.under = false;
@@ -834,200 +835,217 @@ class CatOrnamentCat {
 
     // ---- Each frame -------------------------------------------------------------------
 
+    // Each task says what it wants of the pose and the face in `act`; settle() eases them there.
     update(dt) {
-        const m = this.m, L = m.layout, task = this.task, T = this.cat.traits;
+        const m = this.m, task = this.task, act = this.act, face = this.face;
         task.t += dt;
         this.breath += dt * (task.kind === 'sleep' ? 1.6 : 2.4);
         this.under = task.kind === 'lurk' || task.kind === 'climb' || task.kind === 'rear';
-        let pose = 'sit', moving = false;
-        const face = this.face;
+        act.pose = 'sit'; act.moving = false;
+        act.pupil = 0.35; act.open = 1; act.look = [0, 0]; act.swishRate = 1.2; act.swishAmp = 0.15; act.ears = 0; act.dark = 0;
         face.mouth = null; face.lids = null; face.wide = false; face.blush = 0;
-        let pupil = 0.35, open = 1, look = [0, 0], swishRate = 1.2, swishAmp = 0.15, ears = 0;
         this.paw += ((task.paw || 0) - this.paw) * Math.min(1, dt * 14);
         task.paw = 0;
-        let targetDark = 0;
         // Walking toward something, whatever the task.
-        if (task.walking && task.target) {
-            const dx = task.target.x - this.x, dy = task.target.y - this.y, dist = Math.hypot(dx, dy * 1.4);
-            const step = this.speed * dt * (m.host.reducedMotion ? 0.6 : 1);
-            if (dist <= step + 0.5) {
-                this.x = task.target.x; this.y = task.target.y; task.walking = false;
-                if (task.kind === 'zoom') { if (--task.laps > 0) this.nextLap(); else { this.begin('sit', { dur: 4 }); this.face.wide = true; } return this.finishPose(dt, 'sit', false); }
-                if (task.kind === 'chase') { /* keep following the dot */ }
-                else if (task.then) { const { then, thenOpts } = task; this.begin(then, thenOpts); return this.finishPose(dt, 'sit', false); }
-            } else {
-                this.x += dx / dist * step; this.y += dy / dist * step / 1.4;
-                this.dir = dx < 0 ? -1 : 1;
-                this.gait += dt * (task.run ? 17 : 7.5);
-                moving = true;
-                pose = 'stand';
-                if (task.kind === 'zoom') { face.wide = true; ears = 0.5; pupil = 0.95; }
-            }
-        }
+        if (task.walking && task.target && this.walk(dt, task, act)) return this.finishPose(dt, 'sit', false);
         switch (task.kind) {
-            case 'approach': case 'wander': case 'box': if (!moving) pose = 'sit'; break;
-            case 'lurk':
-                pose = 'loaf'; targetDark = 0.85; this.dir = m.side; look = [0, -0.2];
-                pupil = 0.9; face.glow = 1;
-                if (this.cat.face === 'grin') face.mouth = 'grin';
-                if (task.t > task.dur && this.lead) this.afterStare();
-                else if (task.t > task.dur) this.done();
-                break;
-            case 'stare': {
-                pose = 'sit'; this.dir = -m.side;
-                const orn = m.ornamentAt();
-                look = this.lookAt(orn); pupil = Math.min(1, 0.4 + task.t / 20); swishRate = 2.6; swishAmp = 0.35; ears = -0.25;
-                this.tiltTo(orn);
-                if (this.cat.face === 'grin') face.mouth = 'grin';
-                if (this.cat.id === 'persian') face.lids = 'judge';
-                if (task.t > 25 && task.said < 1) { task.said = 1; m.say(`${this.name} is still staring at the ornament.`); }
-                if (task.t > 55 && task.said < 2) { task.said = 2; m.say('This has been going on for some time.'); }
-                if (task.t > task.dur) this.afterStare();
-                break;
-            }
-            case 'bat': {
-                pose = 'sit'; this.dir = -m.side;
-                const orn = m.ornamentAt();
-                look = task.eye ? [0, 0.1] : this.lookAt(orn); pupil = 0.85; ears = -0.3; swishRate = 3; swishAmp = 0.4;
-                if (task.eye) { face.lids = 'scheme'; face.mouth = 'smirk'; }
-                this.tiltTo(orn);
-                // Wind up, swat, recover; Ras sometimes pushes slowly, looking at you.
-                const period = task.eye ? 2.8 : 1.1, ph = (task.t % period) / period;
-                const reach = task.eye ? (ph < 0.85 ? ph / 0.85 : 1 - (ph - 0.85) / 0.15) : ph < 0.35 ? 0 : ph < 0.55 ? (ph - 0.35) / 0.2 : Math.max(0, 1 - (ph - 0.55) / 0.3);
-                task.paw = reach;
-                this.pawAim = this.reachFor(orn);
-                this.claws = reach > 0.7;
-                const hitAt = task.eye ? 0.84 : 0.52;
-                if (ph >= hitAt && task.lastHit !== Math.floor(task.t / period)) {
-                    task.lastHit = Math.floor(task.t / period);
-                    const pawW = this.world(this.pawAim);
-                    if (Math.hypot(pawW.x - orn.x, pawW.y - orn.y) < 40 * this.u * this.cat.size) {
-                        const knock = task.knock && task.i === task.count - 1;
-                        const indy = knock && this.name === 'Indiana Jones';
-                        // Indiana Jones knocks it the wrong way, and it comes rolling after him.
-                        m.hit(indy ? m.side : -m.side, task.eye ? 0.8 : 0.4 + Math.random() * 0.6, knock);
-                        if (indy) { m.say('Indiana Jones and the Ornament of Doom.', 5); if (m.pendulum.free) m.pendulum.free.vx = m.side * 260 * this.u; this.begin('zoom'); this.task.laps = 1; this.task.target = { x: m.side < 0 ? 50 * this.u : L.W - 50 * this.u, y: this.y }; break; }
-                        if (knock) m.say(`The ornament is on the floor. ${this.name} is very pleased.`);
-                    }
-                    task.i++;
-                }
-                if (task.i >= task.count && ph > 0.9) {
-                    task.paw = 0;
-                    if (!m.pendulum.hung && Math.random() < 0.5 + T.play * 0.4) this.begin('chase', { ornament: true });
-                    else this.begin('stare', { long: false });
-                }
-                break;
-            }
-            case 'rear': {
-                pose = 'rear'; this.dir = -m.side; look = [0, -1]; pupil = 0.9; ears = -0.3;
+            case 'approach': case 'wander': case 'box': break;
+            case 'lurk': this.lurk(task, act); break;
+            case 'stare': this.stare(task, act); break;
+            case 'bat': this.bat(task, act); break;
+            case 'rear':
+                act.pose = 'rear'; this.dir = -m.side; act.look = [0, -1]; act.pupil = 0.9; act.ears = -0.3;
                 if (task.t > task.dur) this.begin('climb', { force: task.force });
                 break;
-            }
-            case 'climb': {
-                // Up into the boughs; the tree sways more with every scramble.
-                pose = 'rear'; this.dir = -m.side; moving = true; this.gait += dt * 10; pupil = 1; face.wide = true;
-                const art = m.treeArt, k = Math.min(1, task.t / task.dur);
-                const lx = m.side * art.w * (0.42 - 0.3 * k), ly = -art.h * (0.05 + 0.32 * k);
-                const p = m.treePoint(lx, ly);
-                this.x = p.x; this.y = p.y + 30 * this.u * this.cat.size;
-                if (Math.random() < dt * 3) m.push(m.side * (0.25 + 0.4 * this.cat.size * this.cat.chunk) * (Math.random() < 0.5 ? 1 : 0.6));
-                if (task.t > task.dur) {
-                    const topples = m.config.topple && !m.host.reducedMotion && (task.force ? CatOrnamentLogic.climbTopples(this.cat, () => 0) : CatOrnamentLogic.climbTopples(this.cat, Math.random));
-                    if (topples) m.topple(m.side);
-                    this.leap(topples);
-                }
+            case 'climb': this.climb(dt, task, act); break;
+            case 'jump': this.jump(task, act); break;
+            case 'innocent': act.look = [0, 0.15]; act.pupil = 0.55; face.mouth = this.cat.face === 'grin' ? 'grin' : 'w'; act.open = 0.95; break;
+            case 'chase': this.chase(dt, task, act); break;
+            case 'sleep': act.pose = 'curl'; act.open = 0; act.swishAmp = 0.04; act.swishRate = 0.5; this.snore(dt / 2.2); break;
+            case 'inbox': act.pose = 'loaf'; act.open = task.t % 30 < 20 ? 0 : 0.6; if (act.open === 0) this.snore(dt / 2.5); this.dir = -1; break;
+            case 'loaf': act.pose = 'loaf'; act.open = 0.55; face.lids = 'sleepy'; break;
+            case 'lounge': act.pose = 'belly'; act.open = 0.5; face.lids = 'sleepy'; face.mouth = 'smile'; act.swishAmp = 0.08; break;
+            case 'blink': this.slowBlink(dt, task, act); break;
+            case 'groom': task.paw = 0.55 + Math.sin(task.t * 6) * 0.25; this.pawAim = [this.pose.N[0] + 2, this.pose.N[1] + 10]; act.open = 0.3; this.tiltBy(-0.25); break;
+            case 'watch': this.watch(act); break;
+            case 'startle':
+                act.pose = 'stand'; face.wide = true; act.pupil = 1; act.ears = 0.9; this.puff = Math.max(this.puff, 1 - task.t / task.dur);
+                this.y = Math.min(this.y, m.layout.floor.y1);
+                if (task.t > task.dur) { this.puff = 0; this.lead ? this.begin('innocent') : this.begin('watch', { dur: 8 }); }
                 break;
-            }
-            case 'jump': {
-                // A leap clear, landing on the floor.
-                const j = task, k = Math.min(1, task.t / j.dur);
-                this.x = j.from.x + (j.to.x - j.from.x) * k;
-                this.y = j.from.y + (j.to.y - j.from.y) * k - Math.sin(k * Math.PI) * 60 * this.u;
-                pose = k < 0.5 ? 'stand' : 'crouch'; this.dir = j.to.x < j.from.x ? -1 : 1; face.wide = true; pupil = 1; ears = 0.6;
-                if (k >= 1) { this.airborne = false; this.begin(j.innocent ? 'innocent' : 'sit', { dur: 5 }); }
-                break;
-            }
-            case 'innocent': pose = 'sit'; look = [0, 0.15]; pupil = 0.55; face.mouth = this.cat.face === 'grin' ? 'grin' : 'w'; open = 0.95; break;
-            case 'chase': {
-                // The laser dot, or the ornament rolling about.
-                const target = task.ornament ? (m.pendulum.free || null) : m.laser;
-                if (!target) { this.lead ? this.begin('stare') : this.begin('sit', { dur: 5 }); break; }
-                const dx = target.x - this.x, dy = (task.ornament ? target.floor : target.y) - this.y, dist = Math.hypot(dx, dy);
-                pupil = 1; ears = -0.4; face.wide = true;
-                if (dist > 30 * this.u) {
-                    const step = this.speed * dt;
-                    this.x += dx / dist * Math.min(step, dist); this.y += dy / dist * Math.min(step, dist) * 0.8;
-                    this.dir = dx < 0 ? -1 : 1; this.gait += dt * 16; moving = true; pose = 'crouch';
-                } else {
-                    pose = 'crouch'; this.dir = dx < 0 ? -1 : 1;
-                    task.pounce = (task.pounce || 0) + dt;
-                    if (task.pounce > 0.7) {
-                        task.pounce = 0;
-                        if (task.ornament) m.hit(this.dir, 0.5 + Math.random() * 0.5);
-                        else if (m.laser) { m.laser.x += (Math.random() - 0.5) * 160 * this.u; m.laser.x = Math.max(20, Math.min(L.W - 20, m.laser.x)); }
-                        task.paw = 1; this.pawAim = [40, -4]; this.claws = true;
-                    }
-                }
-                if (task.t > (task.ornament ? 9 : 14)) this.lead ? this.begin('stare') : this.done();
-                break;
-            }
-            case 'sleep': pose = 'curl'; open = 0; swishAmp = 0.04; swishRate = 0.5;
-                if (Math.random() < dt / 2.2) this.zs.push({ t: 0, x: Math.random() * 4 });
-                if (task.t > task.dur) this.done();
-                break;
-            case 'inbox': pose = 'loaf'; open = task.t % 30 < 20 ? 0 : 0.6; if (open === 0 && Math.random() < dt / 2.5) this.zs.push({ t: 0, x: Math.random() * 4 });
-                this.dir = -1; if (task.t > task.dur) this.done(); break;
-            case 'loaf': pose = 'loaf'; open = 0.55; face.lids = 'sleepy'; if (task.t > task.dur) this.done(); break;
-            case 'lounge': pose = 'belly'; open = 0.5; face.lids = 'sleepy'; face.mouth = 'smile'; swishAmp = 0.08;
-                if (task.t > task.dur) this.done(); break;
-            case 'blink': {
-                pose = 'sit'; look = [0, 0.15]; face.mouth = 'smile';
-                const ph = task.t % 4;
-                open = ph < 2.6 ? 1 : ph < 3.2 ? 1 - (ph - 2.6) / 0.6 : ph < 3.5 ? 0 : (ph - 3.5) / 0.5;
-                if (this.cat.traits.love > 0.8) { face.blush = 1; if (ph > 3.2 && ph - dt <= 3.2) m.hearts.push({ x: this.headWorld().x, y: this.headWorld().y - 20 * this.u, t: 0, p: Math.random() * 6 }); }
-                if (this.cat.face === 'love' && ph >= 3.2 && ph < 3.5) face.lids = 'happy';
-                if (task.t > task.dur) this.done();
-                break;
-            }
-            case 'groom': pose = 'sit'; task.paw = 0.55 + Math.sin(task.t * 6) * 0.25; this.pawAim = [this.pose.N[0] + 2, this.pose.N[1] + 10]; open = 0.3; this.tiltBy(-0.25);
-                if (task.t > task.dur) this.done(); break;
-            case 'watch': {
-                pose = 'sit';
-                const lead = m.cats[m.lead];
-                const focus = lead && lead !== this ? (lead.task.kind === 'lurk' ? m.ornamentAt() : { x: lead.x, y: lead.y - 40 * this.u }) : m.ornamentAt();
-                this.dir = focus.x < this.x ? -1 : 1; look = this.lookAt(focus); this.tiltTo(focus);
-                if (task.t > task.dur) this.done(); break;
-            }
-            case 'startle': pose = 'stand'; face.wide = true; pupil = 1; ears = 0.9; this.puff = Math.max(this.puff, 1 - task.t / task.dur);
-                this.y = Math.min(this.y, L.floor.y1);
-                if (task.t > task.dur) { this.puff = 0; this.lead ? this.begin('innocent') : this.begin('watch', { dur: 8 }); } break;
-            case 'sit': default:
-                if (!moving) pose = 'sit';
-                if (task.t > (task.dur || 5)) this.done();
+            default: if (task.t > (task.dur || 5)) this.done();
         }
+        if (task.t > task.dur && CatOrnamentCat.RESTS.includes(task.kind)) this.done();
         if (!this.lead && task.kind !== 'chase' && task.kind !== 'zoom' && Math.random() < dt / 6) this.dir = Math.random() < 0.5 ? -1 : 1;
+        this.settle(dt, task, act);
+        this.finishPose(dt, act.pose, act.moving);
+    }
+
+    // The tasks that simply last a while, and then it's on to the next.
+    static RESTS = ['sleep', 'inbox', 'loaf', 'lounge', 'blink', 'groom', 'watch'];
+
+    // One step toward the task's target. True if arriving there began the next task.
+    walk(dt, task, act) {
+        const dx = task.target.x - this.x, dy = task.target.y - this.y, dist = Math.hypot(dx, dy * 1.4);
+        const step = this.speed * dt * (this.m.host.reducedMotion ? 0.6 : 1);
+        if (dist > step + 0.5) {
+            this.x += dx / dist * step; this.y += dy / dist * step / 1.4;
+            this.dir = dx < 0 ? -1 : 1;
+            this.gait += dt * (task.run ? 17 : 7.5);
+            act.moving = true;
+            act.pose = 'stand';
+            if (task.kind === 'zoom') { this.face.wide = true; act.ears = 0.5; act.pupil = 0.95; }
+            return false;
+        }
+        this.x = task.target.x; this.y = task.target.y; task.walking = false;
+        if (task.kind === 'zoom') { if (--task.laps > 0) this.nextLap(); else { this.begin('sit', { dur: 4 }); this.face.wide = true; } return true; }
+        if (task.kind === 'chase' || !task.then) return false;     // a chase keeps following the dot
+        this.begin(task.then, task.thenOpts);
+        return true;
+    }
+
+    lurk(task, act) {
+        act.pose = 'loaf'; act.dark = 0.85; this.dir = this.m.side; act.look = [0, -0.2];
+        act.pupil = 0.9; this.face.glow = 1;
+        if (this.cat.face === 'grin') this.face.mouth = 'grin';
+        if (task.t > task.dur && this.lead) this.afterStare();
+        else if (task.t > task.dur) this.done();
+    }
+
+    stare(task, act) {
+        const m = this.m, orn = m.ornamentAt();
+        act.pose = 'sit'; this.dir = -m.side;
+        act.look = this.lookAt(orn); act.pupil = Math.min(1, 0.4 + task.t / 20); act.swishRate = 2.6; act.swishAmp = 0.35; act.ears = -0.25;
+        this.tiltTo(orn);
+        if (this.cat.face === 'grin') this.face.mouth = 'grin';
+        if (this.cat.id === 'persian') this.face.lids = 'judge';
+        if (task.t > 25 && task.said < 1) { task.said = 1; m.say(`${this.name} is still staring at the ornament.`); }
+        if (task.t > 55 && task.said < 2) { task.said = 2; m.say('This has been going on for some time.'); }
+        if (task.t > task.dur) this.afterStare();
+    }
+
+    bat(task, act) {
+        const m = this.m, orn = m.ornamentAt();
+        act.pose = 'sit'; this.dir = -m.side;
+        act.look = task.eye ? [0, 0.1] : this.lookAt(orn); act.pupil = 0.85; act.ears = -0.3; act.swishRate = 3; act.swishAmp = 0.4;
+        if (task.eye) { this.face.lids = 'scheme'; this.face.mouth = 'smirk'; }
+        this.tiltTo(orn);
+        // Wind up, swat, recover; Ras sometimes pushes slowly, looking at you.
+        const period = task.eye ? 2.8 : 1.1, ph = (task.t % period) / period;
+        const reach = task.eye ? (ph < 0.85 ? ph / 0.85 : 1 - (ph - 0.85) / 0.15) : ph < 0.35 ? 0 : ph < 0.55 ? (ph - 0.35) / 0.2 : Math.max(0, 1 - (ph - 0.55) / 0.3);
+        task.paw = reach;
+        this.pawAim = this.reachFor(orn);
+        this.claws = reach > 0.7;
+        const hitAt = task.eye ? 0.84 : 0.52;
+        if (ph >= hitAt && task.lastHit !== Math.floor(task.t / period)) {
+            task.lastHit = Math.floor(task.t / period);
+            const pawW = this.world(this.pawAim);
+            if (Math.hypot(pawW.x - orn.x, pawW.y - orn.y) < 40 * this.u * this.cat.size) {
+                const knock = task.knock && task.i === task.count - 1;
+                const indy = knock && this.name === 'Indiana Jones';
+                // Indiana Jones knocks it the wrong way, and it comes rolling after him.
+                m.hit(indy ? m.side : -m.side, task.eye ? 0.8 : 0.4 + Math.random() * 0.6, knock);
+                if (indy) { m.say('Indiana Jones and the Ornament of Doom.', 5); if (m.pendulum.free) m.pendulum.free.vx = m.side * 260 * this.u; this.begin('zoom'); this.task.laps = 1; this.task.target = { x: m.side < 0 ? 50 * this.u : m.layout.W - 50 * this.u, y: this.y }; return; }
+                if (knock) m.say(`The ornament is on the floor. ${this.name} is very pleased.`);
+            }
+            task.i++;
+        }
+        if (task.i >= task.count && ph > 0.9) {
+            task.paw = 0;
+            if (!m.pendulum.hung && Math.random() < 0.5 + this.cat.traits.play * 0.4) this.begin('chase', { ornament: true });
+            else this.begin('stare', { long: false });
+        }
+    }
+
+    climb(dt, task, act) {
+        // Up into the boughs; the tree sways more with every scramble.
+        const m = this.m;
+        act.pose = 'rear'; this.dir = -m.side; act.moving = true; this.gait += dt * 10; act.pupil = 1; this.face.wide = true;
+        const art = m.treeArt, k = Math.min(1, task.t / task.dur);
+        const lx = m.side * art.w * (0.42 - 0.3 * k), ly = -art.h * (0.05 + 0.32 * k);
+        const p = m.treePoint(lx, ly);
+        this.x = p.x; this.y = p.y + 30 * this.u * this.cat.size;
+        if (Math.random() < dt * 3) m.push(m.side * (0.25 + 0.4 * this.cat.size * this.cat.chunk) * (Math.random() < 0.5 ? 1 : 0.6));
+        if (task.t > task.dur) {
+            const topples = m.config.topple && !m.host.reducedMotion && (task.force ? CatOrnamentLogic.climbTopples(this.cat, () => 0) : CatOrnamentLogic.climbTopples(this.cat, Math.random));
+            if (topples) m.topple(m.side);
+            this.leap(topples);
+        }
+    }
+
+    jump(j, act) {
+        // A leap clear, landing on the floor.
+        const k = Math.min(1, j.t / j.dur);
+        this.x = j.from.x + (j.to.x - j.from.x) * k;
+        this.y = j.from.y + (j.to.y - j.from.y) * k - Math.sin(k * Math.PI) * 60 * this.u;
+        act.pose = k < 0.5 ? 'stand' : 'crouch'; this.dir = j.to.x < j.from.x ? -1 : 1; this.face.wide = true; act.pupil = 1; act.ears = 0.6;
+        if (k >= 1) { this.airborne = false; this.begin(j.innocent ? 'innocent' : 'sit', { dur: 5 }); }
+    }
+
+    chase(dt, task, act) {
+        // The laser dot, or the ornament rolling about.
+        const m = this.m, target = task.ornament ? (m.pendulum.free || null) : m.laser;
+        if (!target) { this.lead ? this.begin('stare') : this.begin('sit', { dur: 5 }); return; }
+        const dx = target.x - this.x, dy = (task.ornament ? target.floor : target.y) - this.y, dist = Math.hypot(dx, dy);
+        act.pupil = 1; act.ears = -0.4; this.face.wide = true;
+        if (dist > 30 * this.u) {
+            const step = this.speed * dt;
+            this.x += dx / dist * Math.min(step, dist); this.y += dy / dist * Math.min(step, dist) * 0.8;
+            this.dir = dx < 0 ? -1 : 1; this.gait += dt * 16; act.moving = true; act.pose = 'crouch';
+        } else {
+            act.pose = 'crouch'; this.dir = dx < 0 ? -1 : 1;
+            task.pounce = (task.pounce || 0) + dt;
+            if (task.pounce > 0.7) {
+                task.pounce = 0;
+                if (task.ornament) m.hit(this.dir, 0.5 + Math.random() * 0.5);
+                else if (m.laser) { m.laser.x += (Math.random() - 0.5) * 160 * this.u; m.laser.x = Math.max(20, Math.min(m.layout.W - 20, m.laser.x)); }
+                task.paw = 1; this.pawAim = [40, -4]; this.claws = true;
+            }
+        }
+        if (task.t > (task.ornament ? 9 : 14)) this.lead ? this.begin('stare') : this.done();
+    }
+
+    slowBlink(dt, task, act) {
+        act.pose = 'sit'; act.look = [0, 0.15]; this.face.mouth = 'smile';
+        const ph = task.t % 4;
+        act.open = ph < 2.6 ? 1 : ph < 3.2 ? 1 - (ph - 2.6) / 0.6 : ph < 3.5 ? 0 : (ph - 3.5) / 0.5;
+        if (this.cat.traits.love > 0.8) { this.face.blush = 1; if (ph > 3.2 && ph - dt <= 3.2) this.m.hearts.push({ x: this.headWorld().x, y: this.headWorld().y - 20 * this.u, t: 0, p: Math.random() * 6 }); }
+        if (this.cat.face === 'love' && ph >= 3.2 && ph < 3.5) this.face.lids = 'happy';
+    }
+
+    watch(act) {
+        act.pose = 'sit';
+        const m = this.m, lead = m.cats[m.lead];
+        const focus = lead && lead !== this ? (lead.task.kind === 'lurk' ? m.ornamentAt() : { x: lead.x, y: lead.y - 40 * this.u }) : m.ornamentAt();
+        this.dir = focus.x < this.x ? -1 : 1; act.look = this.lookAt(focus); this.tiltTo(focus);
+    }
+
+    snore(chance) { if (Math.random() < chance) this.zs.push({ t: 0, x: Math.random() * 4 }); }
+
+    // The face, the tail and the shadow it's in, eased to what the task wants.
+    settle(dt, task, act) {
+        const face = this.face;
         // The face's resting expression, by temperament, unless the task set one.
         if (!face.mouth) face.mouth = { grin: 'grin', love: 'smile', curious: 'w', scheme: 'smirk', sweet: 'smile', wild: 'open', play: 'open', judge: 'frown' }[this.cat.face];
         if (!face.lids && this.cat.face === 'scheme' && task.kind !== 'blink') face.lids = 'scheme';
         if (!face.lids && this.cat.face === 'judge') face.lids = 'judge';
         if (this.cat.face === 'love' && task.kind === 'sit' && !face.lids) face.lids = 'happy';
         if (this.cat.face === 'wild' && !face.lids) face.wide = true;
-        face.ears = ears;
-        face.pupil += (pupil - (face.pupil ?? 0.35)) * Math.min(1, dt * 2);
-        face.open += (open - face.open) * Math.min(1, dt * 6);
-        face.look = look;
+        face.ears = act.ears;
+        face.pupil += (act.pupil - (face.pupil ?? 0.35)) * Math.min(1, dt * 2);
+        face.open += (act.open - face.open) * Math.min(1, dt * 6);
+        face.look = act.look;
         // Blinks.
         this.blinkIn -= dt;
         if (this.blinkIn < 0) { this.blink = Math.min(1, this.blink + dt * 12); if (this.blinkIn < -0.18) { this.blinkIn = 2.5 + Math.random() * 5; } }
         else this.blink = Math.max(0, this.blink - dt * 10);
         face.blink = this.blink;
-        face.glow = (face.glow || 0) * (targetDark > 0 ? 1 : 0);
-        this.dark += (targetDark - this.dark) * Math.min(1, dt * 3);
-        this.swishPhase = (this.swishPhase || 0) + dt * swishRate;
-        this.swish = Math.sin(this.swishPhase) * swishAmp + (task.kind === 'stare' ? Math.sin(this.swishPhase * 3.3) * 0.12 : 0);
+        face.glow = (face.glow || 0) * (act.dark > 0 ? 1 : 0);
+        this.dark += (act.dark - this.dark) * Math.min(1, dt * 3);
+        this.swishPhase = (this.swishPhase || 0) + dt * act.swishRate;
+        this.swish = Math.sin(this.swishPhase) * act.swishAmp + (task.kind === 'stare' ? Math.sin(this.swishPhase * 3.3) * 0.12 : 0);
         for (const z of this.zs) z.t += dt;
         this.zs = this.zs.filter(z => z.t < 3);
-        this.finishPose(dt, pose, moving);
     }
 
     finishPose(dt, pose, moving) {

@@ -724,29 +724,46 @@ class AuroraCabinAnimationManager {
     }
 
     draw(dt, house, deco, act) {
-        const g = this.ctx, dpr = this.dpr, sc = this.scene, cam = sc.cam, W = this.W, H = this.H, look = CabinArt.LOOKS[sc.look];
-        const panL = this.pan('land');
+        const g = this.ctx;
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
         g.globalCompositeOperation = 'copy'; g.drawImage(this.skyC, 0, 0);
-        // The aurora over the sky, and in the ice upside down.
-        if (this.aurAct > 0.01) {
-            g.globalCompositeOperation = 'lighter';
-            const ps = this.pan('sky') * dpr, hY = cam.hY * dpr;
-            g.drawImage(this.aur, ps, 0, W * dpr, hY);
-            if (sc.lakeTop < cam.H) {
-                g.save(); g.beginPath(); g.rect(0, sc.lakeTop * dpr, W * dpr, (H - sc.lakeTop) * dpr); g.clip();
-                g.globalAlpha = 0.5; g.translate(0, hY * 2); g.scale(1, -1);
-                g.drawImage(this.aur, ps, 0, W * dpr, hY);
-                g.restore();
-            }
-        }
+        if (this.aurAct > 0.01) this.layAurora(g);
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
         g.drawImage(this.landC, 0, 0);
         // Reindeer by the lake, then the lights, the smoke and the near visitors.
         this.drawPrints(g, true);
         for (const a of this.animals) if (a.kind === 'reindeer' && !a.done) this.drawAnimal(g, a, act, house);
         g.globalCompositeOperation = 'lighter';
-        // The windows' glow in the air round them, flickering with the fire.
+        this.drawLamps(g, house, deco);
+        if (deco > 0.01) this.drawBulbs(g, deco, dt);
+        this.drawSmoke(g, house, act);
+        g.globalAlpha = 1;
+        // The near visitors and their prints, then the drift in front of them.
+        this.drawPrints(g, false);
+        for (const a of this.animals) if (a.kind !== 'reindeer' && !a.done) this.drawAnimal(g, a, act, house);
+        g.drawImage(this.nearC, 0, 0);
+        if (!this.host.reducedMotion) this.drawGlints(g);
+        if (this.fade) { g.globalAlpha = 1 - CabinLogic.smooth(this.fade.t / this.fade.dur); g.drawImage(this.fade.from, 0, 0); g.globalAlpha = 1; }
+        this.drawFlakes(g);
+    }
+
+    // The aurora over the sky, and in the ice upside down.
+    layAurora(g) {
+        const { dpr, W, H, scene: sc } = this, cam = sc.cam;
+        g.globalCompositeOperation = 'lighter';
+        const ps = this.pan('sky') * dpr, hY = cam.hY * dpr;
+        g.drawImage(this.aur, ps, 0, W * dpr, hY);
+        if (sc.lakeTop < cam.H) {
+            g.save(); g.beginPath(); g.rect(0, sc.lakeTop * dpr, W * dpr, (H - sc.lakeTop) * dpr); g.clip();
+            g.globalAlpha = 0.5; g.translate(0, hY * 2); g.scale(1, -1);
+            g.drawImage(this.aur, ps, 0, W * dpr, hY);
+            g.restore();
+        }
+    }
+
+    // The windows' glow in the air round them, flickering with the fire.
+    drawLamps(g, house, deco) {
+        const { dpr, scene: sc } = this, panL = this.pan('land');
         const fire = 0.92 + 0.05 * Math.sin(this.t * 7.3) + 0.03 * Math.sin(this.t * 17.1 + 1);
         if (house > 0.01) for (const w of this.windows) {
             const r = (w.box[2] - w.box[0]) * 1.6;
@@ -765,26 +782,32 @@ class AuroraCabinAnimationManager {
             g.globalAlpha = Math.min(1, deco * 0.3 * fl);
             g.drawImage(this.lampGlow, (this.lantern.px[0] + panL - r * 4) * dpr, (this.lantern.px[1] - r * 4) * dpr, r * 8 * dpr, r * 8 * dpr);
         }
-        // The string lights and the lit spruce's bulbs.
-        if (deco > 0.01) {
-            const pattern = this.host.reducedMotion && this.config.pattern !== 'steady' ? 'slow-fade' : this.config.pattern;
-            const eve = sc.festive === 'eve' || sc.festive === 'day';
-            for (const b of this.bulbs) {
-                b.f = CabinLogic.filament(b.f, b.star ? 1 : CabinLogic.twinkle(pattern, this.t, b), dt);
-                const lit = this.litOf(b) * b.f * deco;
-                if (lit < 0.01) continue;
-                const colour = this.colourOf(b), hr = (b.star ? 9 : 5) * (b.set === 'tree' ? 1 : 0.85), x = b.sx + panL, y = b.sy;
-                const hidden = b.front !== undefined && b.front < -0.2 ? 0.35 : 1;
-                g.globalAlpha = Math.min(1, lit * hidden);
-                g.drawImage(this.halos.get(colour), (x - hr) * dpr, (y - hr) * dpr, hr * 2 * dpr, hr * 2 * dpr);
-                if (b.star) {
-                    const fr = (eve ? 26 : 16) * Math.max(0.6, H / 900);
-                    g.globalAlpha = Math.min(1, (eve ? 0.9 : 0.5) * lit * (0.9 + 0.1 * Math.sin(this.t * 1.3)));
-                    g.drawImage(this.flare, (x - fr) * dpr, (y - fr) * dpr, fr * 2 * dpr, fr * 2 * dpr);
-                }
+    }
+
+    // The string lights and the lit spruce's bulbs.
+    drawBulbs(g, deco, dt) {
+        const { dpr, H, scene: sc } = this, panL = this.pan('land');
+        const pattern = this.host.reducedMotion && this.config.pattern !== 'steady' ? 'slow-fade' : this.config.pattern;
+        const eve = sc.festive === 'eve' || sc.festive === 'day';
+        for (const b of this.bulbs) {
+            b.f = CabinLogic.filament(b.f, b.star ? 1 : CabinLogic.twinkle(pattern, this.t, b), dt);
+            const lit = this.litOf(b) * b.f * deco;
+            if (lit < 0.01) continue;
+            const colour = this.colourOf(b), hr = (b.star ? 9 : 5) * (b.set === 'tree' ? 1 : 0.85), x = b.sx + panL, y = b.sy;
+            const hidden = b.front !== undefined && b.front < -0.2 ? 0.35 : 1;
+            g.globalAlpha = Math.min(1, lit * hidden);
+            g.drawImage(this.halos.get(colour), (x - hr) * dpr, (y - hr) * dpr, hr * 2 * dpr, hr * 2 * dpr);
+            if (b.star) {
+                const fr = (eve ? 26 : 16) * Math.max(0.6, H / 900);
+                g.globalAlpha = Math.min(1, (eve ? 0.9 : 0.5) * lit * (0.9 + 0.1 * Math.sin(this.t * 1.3)));
+                g.drawImage(this.flare, (x - fr) * dpr, (y - fr) * dpr, fr * 2 * dpr, fr * 2 * dpr);
             }
         }
-        // Sparks from the chimney.
+    }
+
+    // Sparks from the chimney, and its smoke.
+    drawSmoke(g, house, act) {
+        const { dpr, W, scene: sc } = this, panL = this.pan('land');
         const ch = this.chimney, cs = ch.s;
         for (const s of this.sparks) {
             const a = 1 - s.age / s.life, x = ch.px[0] + panL + s.x * cs, y = ch.px[1] - s.y * cs, r = Math.max(1.2, cs * 0.05);
@@ -810,26 +833,26 @@ class AuroraCabinAnimationManager {
             }
             g.globalCompositeOperation = 'source-over';
         }
-        g.globalAlpha = 1;
-        // The near visitors and their prints, then the drift in front of them.
-        this.drawPrints(g, false);
-        for (const a of this.animals) if (a.kind !== 'reindeer' && !a.done) this.drawAnimal(g, a, act, house);
-        g.drawImage(this.nearC, 0, 0);
-        // Glints in the near snow, each a brief sparkle now and then.
-        if (!this.host.reducedMotion) {
-            g.globalCompositeOperation = 'lighter';
-            const k = sc.look === 'day' ? 0.45 : 0.8, pn = this.pan('near');
-            for (const p of this.glints) {
-                const v = Math.sin(this.t * p.rate + p.ph); if (v < 0.93) continue;
-                const a = Math.pow((v - 0.93) / 0.07, 2) * k, r = p.r * 2.2;
-                g.globalAlpha = a; g.drawImage(this.flakeSprite, (p.x + pn - r) * dpr, (p.y - r) * dpr, r * 2 * dpr, r * 2 * dpr);
-            }
-            g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+
+    // Glints in the near snow, each a brief sparkle now and then.
+    drawGlints(g) {
+        const { dpr, scene: sc } = this;
+        g.globalCompositeOperation = 'lighter';
+        const k = sc.look === 'day' ? 0.45 : 0.8, pn = this.pan('near');
+        for (const p of this.glints) {
+            const v = Math.sin(this.t * p.rate + p.ph); if (v < 0.93) continue;
+            const a = Math.pow((v - 0.93) / 0.07, 2) * k, r = p.r * 2.2;
+            g.globalAlpha = a; g.drawImage(this.flakeSprite, (p.x + pn - r) * dpr, (p.y - r) * dpr, r * 2 * dpr, r * 2 * dpr);
         }
-        if (this.fade) { g.globalAlpha = 1 - CabinLogic.smooth(this.fade.t / this.fade.dur); g.drawImage(this.fade.from, 0, 0); g.globalAlpha = 1; }
-        // Falling snow, the near flakes big and soft.
+        g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
+
+    // Falling snow, the near flakes big and soft.
+    drawFlakes(g) {
+        const { dpr, W, H, scene: sc } = this;
         g.globalCompositeOperation = sc.look === 'day' ? 'source-over' : 'screen';
-        const fa = look.flakeA;
+        const fa = CabinArt.LOOKS[sc.look].flakeA;
         // By day the flakes are a little bigger and opaque at the core, with a
         // grey rim, so they read on the bright sky and the bright snow alike,
         // drawn a little long as the eye sees them falling; the nearest are

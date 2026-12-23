@@ -502,76 +502,96 @@ class VillageCast {
     }
 
     updateAnimals(dt) {
-        const cam = this.cam, m = this.m, clamp = VillageLogic.clamp;
         let gone = false;
         for (let i = this.animals.length - 1; i >= 0; i--) {
             const a = this.animals[i];
             a.t -= dt;
             if (a.far) { a.px = a.G.x + a.gx * a.G.rx; a.py = a.G.y + a.gy * a.G.ry; }
-            if (a.kind === 'cat') {
-                if (a.state === 'walk') {             // off down the lanes to another of its places
-                    const n = this.L.nodes[a.path[0]], last = a.path.length === 1, to = !n ? null : last ? this.seat(n, a.side) : [n.x + a.side * 0.5, n.z + cam.dz(0.3) * a.side];
-                    if (!to || this.stride(a, to[0], to[1], dt)) { a.path.shift(); if (!a.path.length) { a.state = 'sit'; a.t = this.rr(6, 25); if (n) a.at = n.name; } }
-                } else if (a.state === 'sit' && a.t <= 0) {
-                    const to = a.roam && this.random() < 0.5 ? this.pick(this.places) : null, path = to && to.name !== a.at ? this.route(a.at, to.name) : [];
-                    if (path.length > 1) { a.path = path.slice(1); a.state = 'walk'; } else { a.state = 'sleep'; a.t = this.rr(40, 150); }
-                } else if (a.state === 'sleep') {
-                    if (a.roam && a.t <= 0) { a.state = 'sit'; a.t = this.rr(3, 9); }
-                    if (this.random() < dt * 0.04) this.note(cam.sx(a.x, a.z) + 8 * cam.u, cam.sy(a.z) - a.y * cam.sc(a.z) - 0.5 * cam.sc(a.z) * a.k, 'z');
-                }
-            } else if (a.kind === 'squirrel') {
-                if (a.hop) {                          // on its way: a run along the rail, or a bound over the snow
-                    const h = a.hop, u = Math.min(1, h.u += dt / h.T);
-                    a.x = h.x0 + (h.x1 - h.x0) * u; a.z = h.z0 + (h.z1 - h.z0) * u; a.y = h.y0 + (h.y1 - h.y0) * u + Math.abs(Math.sin(u * Math.PI * h.n)) * h.lift;
-                    if (Math.abs(h.x1 - h.x0) > 0.05) a.dir = h.x1 > h.x0 ? 1 : -1;
-                    if (u >= 1) { a.hop = null; if (!a.hops.length) { a.state = 'sit'; a.t = this.rr(1.5, 8); } }
-                } else if (a.hops.length) {
-                    const p = a.hops.shift(), d = Math.hypot(p.x - a.x, (p.z - a.z) * cam.zm, p.y - a.y);
-                    a.hop = { x0: a.x, z0: a.z, y0: a.y, x1: p.x, z1: p.z, y1: p.y, u: 0, T: Math.max(0.14, d / 3.4), n: p.n ?? Math.max(1, Math.round(d / 0.7)), lift: p.lift ?? 0.12 }; a.state = 'run';
-                } else if (a.t <= 0) this.scamper(a);
-            } else if (a.kind === 'bear') {
-                if (a.cub) {                          // keeps up, in bursts
-                    const d = a.mum.gx - a.dir * a.lag - a.gx, far = Math.abs(d) > 0.13;
-                    a.moving = Math.abs(d) > 0.02;
-                    if (a.moving) { a.gx += Math.sign(d) * Math.min(Math.abs(d), (far ? 0.2 : 0.07) * dt); a.phase += dt * (far ? 14 : 7); }
-                    a.sniff += ((a.moving ? 0 : 1) - a.sniff) * Math.min(1, dt * 2);
-                } else {
-                    a.moving = a.state === 'walk';
-                    if (a.moving) { a.gx += a.dir * 0.075 * dt; a.phase += dt * 5.5; if (a.t <= 0 && a.stops > 0 && Math.abs(a.gx) < 0.62) { a.stops--; a.state = this.random() < 0.5 ? 'stand' : 'sniff'; a.t = this.rr(2.5, 5); } }
-                    else if (a.t <= 0) { a.state = 'walk'; a.t = this.rr(4, 9); }
-                    a.up += ((a.state === 'stand' ? 1 : 0) - a.up) * Math.min(1, dt * 3.5); a.sniff += ((a.state === 'sniff' ? 1 : 0) - a.sniff) * Math.min(1, dt * 2.5);
-                    if (a.gx * a.dir > 1.14) { a.done = true; for (const c of this.animals) if (c.mum === a) c.done = true; gone = true; }
-                }
-                a.fade = clamp((1.1 - Math.abs(a.gx)) / 0.16);
-            }
-            else if (a.kind === 'cardinal') {
-                a.gone = m.light.dark > 0.7;
-                if (a.state === 'perch') { a.hop = Math.max(0, a.hop - dt * 5); if (a.t <= 0) { a.t = this.rr(1.5, 6); a.hop = 1; if (this.random() < 0.4) a.dir = -a.dir; } }
-                else if (a.state === 'fly') { a.t += dt * 2; const k = a.t / 14; a.x = a.home.x + Math.sin(k * 6.2832) * 5; a.y = a.home.y + Math.sin(k * 3.1416) * 3.2; a.dir = Math.cos(k * 6.2832) >= 0 ? 1 : -1; if (k >= 1) { a.state = 'perch'; a.x = a.home.x; a.y = a.home.y; a.t = 3; } }
-            } else if (a.kind === 'rabbit') {
-                a.up = Math.max(0, a.up - dt);
-                if (a.state === 'hop') { a.x += a.dir * 1.6 * dt; if (a.t <= 0) { a.state = 'sit'; a.t = this.rr(3, 12); } }
-                else if (a.t <= 0) { if (this.random() < 0.5) { a.state = 'hop'; a.t = 0.5; if (Math.abs(a.x - this.T.spots.rabbits.x) > 0.9) a.dir = a.x > this.T.spots.rabbits.x ? -1 : 1; else if (this.random() < 0.5) a.dir = -a.dir; } else { a.up = this.rr(1, 3); a.t = this.rr(3, 9); } }
-            } else if (a.kind === 'deer' && a.far) {
-                // In the glade: grazing and looking up; startled, off into the trees, and back when it is quiet.
-                if (a.state === 'flee') { a.gx += a.dir * 0.55 * dt; a.phase += dt * 15; if (Math.abs(a.gx) > 1.14) { a.state = 'away'; a.t = this.rr(12, 30); } }
-                else if (a.state === 'away') { if (a.t <= 0) { a.state = 'back'; a.dir = -a.dir; } }
-                else if (a.state === 'back') { a.gx += a.dir * 0.08 * dt; a.phase += dt * 6; if ((a.home - a.gx) * a.dir <= 0) { a.gx = a.home; a.state = 'watch'; a.t = this.rr(2, 6); } }
-                else { a.head += ((a.state === 'graze' ? 1 : 0) - a.head) * Math.min(1, dt * 2); if (a.t <= 0) { a.state = a.state === 'graze' ? 'watch' : 'graze'; a.t = this.rr(2.5, 9); if (this.random() < 0.25) a.dir = -a.dir; } }
-                a.fade = clamp((1.12 - Math.abs(a.gx)) / 0.14);
-            } else if (a.kind === 'deer') {
-                if (a.state === 'go') { a.x += a.dir * (a.fast ? 5.5 : 1.3) * dt; a.phase = (a.phase || 0) + dt * (a.fast ? 14 : 6); if (Math.abs(a.x) > cam.half(a.z) + 3) this.animals.splice(i, 1); }
-                else { a.head += ((a.state === 'graze' ? 1 : 0) - a.head) * Math.min(1, dt * 2); if (a.t <= 0) { a.state = a.state === 'graze' ? 'watch' : 'graze'; a.t = this.rr(2.5, 9); } }
-            } else if (a.kind === 'fox') {
-                const p = a.path[0];
-                a.fast = Math.max(0, (a.fast || 0) - dt);
-                if (!p) { this.animals.splice(i, 1); continue; }
-                if (a.wait > 0) { a.wait -= dt; continue; }
-                a.v = a.fast ? 6 : 2.4; a.k = 1;
-                if (this.stride(a, p.x, p.z, dt)) { a.path.shift(); if (a.path.length === 2) a.wait = this.rr(2.5, 5); }
+            switch (a.kind) {
+                case 'cat': this.catStep(a, dt); break;
+                case 'squirrel': this.squirrelStep(a, dt); break;
+                case 'bear': this.bearStep(a, dt); gone ||= a.done; break;
+                case 'cardinal': this.cardinalStep(a, dt); break;
+                case 'rabbit': this.rabbitStep(a, dt); break;
+                case 'deer': if (a.far) this.gladeDeerStep(a, dt); else if (this.deerStep(a, dt)) this.animals.splice(i, 1); break;
+                case 'fox': if (this.foxStep(a, dt)) this.animals.splice(i, 1); break;
             }
         }
         if (gone) this.animals = this.animals.filter(a => !a.done);
+    }
+    catStep(a, dt) {
+        const cam = this.cam;
+        if (a.state === 'walk') {             // off down the lanes to another of its places
+            const n = this.L.nodes[a.path[0]], last = a.path.length === 1, to = !n ? null : last ? this.seat(n, a.side) : [n.x + a.side * 0.5, n.z + cam.dz(0.3) * a.side];
+            if (!to || this.stride(a, to[0], to[1], dt)) { a.path.shift(); if (!a.path.length) { a.state = 'sit'; a.t = this.rr(6, 25); if (n) a.at = n.name; } }
+        } else if (a.state === 'sit' && a.t <= 0) {
+            const to = a.roam && this.random() < 0.5 ? this.pick(this.places) : null, path = to && to.name !== a.at ? this.route(a.at, to.name) : [];
+            if (path.length > 1) { a.path = path.slice(1); a.state = 'walk'; } else { a.state = 'sleep'; a.t = this.rr(40, 150); }
+        } else if (a.state === 'sleep') {
+            if (a.roam && a.t <= 0) { a.state = 'sit'; a.t = this.rr(3, 9); }
+            if (this.random() < dt * 0.04) this.note(cam.sx(a.x, a.z) + 8 * cam.u, cam.sy(a.z) - a.y * cam.sc(a.z) - 0.5 * cam.sc(a.z) * a.k, 'z');
+        }
+    }
+    squirrelStep(a, dt) {
+        if (a.hop) {                          // on its way: a run along the rail, or a bound over the snow
+            const h = a.hop, u = Math.min(1, h.u += dt / h.T);
+            a.x = h.x0 + (h.x1 - h.x0) * u; a.z = h.z0 + (h.z1 - h.z0) * u; a.y = h.y0 + (h.y1 - h.y0) * u + Math.abs(Math.sin(u * Math.PI * h.n)) * h.lift;
+            if (Math.abs(h.x1 - h.x0) > 0.05) a.dir = h.x1 > h.x0 ? 1 : -1;
+            if (u >= 1) { a.hop = null; if (!a.hops.length) { a.state = 'sit'; a.t = this.rr(1.5, 8); } }
+        } else if (a.hops.length) {
+            const p = a.hops.shift(), d = Math.hypot(p.x - a.x, (p.z - a.z) * this.cam.zm, p.y - a.y);
+            a.hop = { x0: a.x, z0: a.z, y0: a.y, x1: p.x, z1: p.z, y1: p.y, u: 0, T: Math.max(0.14, d / 3.4), n: p.n ?? Math.max(1, Math.round(d / 0.7)), lift: p.lift ?? 0.12 }; a.state = 'run';
+        } else if (a.t <= 0) this.scamper(a);
+    }
+    // A bear, or a cub after her; the family is `done` once she is across.
+    bearStep(a, dt) {
+        if (a.cub) {                          // keeps up, in bursts
+            const d = a.mum.gx - a.dir * a.lag - a.gx, far = Math.abs(d) > 0.13;
+            a.moving = Math.abs(d) > 0.02;
+            if (a.moving) { a.gx += Math.sign(d) * Math.min(Math.abs(d), (far ? 0.2 : 0.07) * dt); a.phase += dt * (far ? 14 : 7); }
+            a.sniff += ((a.moving ? 0 : 1) - a.sniff) * Math.min(1, dt * 2);
+        } else {
+            a.moving = a.state === 'walk';
+            if (a.moving) { a.gx += a.dir * 0.075 * dt; a.phase += dt * 5.5; if (a.t <= 0 && a.stops > 0 && Math.abs(a.gx) < 0.62) { a.stops--; a.state = this.random() < 0.5 ? 'stand' : 'sniff'; a.t = this.rr(2.5, 5); } }
+            else if (a.t <= 0) { a.state = 'walk'; a.t = this.rr(4, 9); }
+            a.up += ((a.state === 'stand' ? 1 : 0) - a.up) * Math.min(1, dt * 3.5); a.sniff += ((a.state === 'sniff' ? 1 : 0) - a.sniff) * Math.min(1, dt * 2.5);
+            if (a.gx * a.dir > 1.14) { a.done = true; for (const c of this.animals) if (c.mum === a) c.done = true; }
+        }
+        a.fade = VillageLogic.clamp((1.1 - Math.abs(a.gx)) / 0.16);
+    }
+    cardinalStep(a, dt) {
+        a.gone = this.m.light.dark > 0.7;
+        if (a.state === 'perch') { a.hop = Math.max(0, a.hop - dt * 5); if (a.t <= 0) { a.t = this.rr(1.5, 6); a.hop = 1; if (this.random() < 0.4) a.dir = -a.dir; } }
+        else if (a.state === 'fly') { a.t += dt * 2; const k = a.t / 14; a.x = a.home.x + Math.sin(k * 6.2832) * 5; a.y = a.home.y + Math.sin(k * 3.1416) * 3.2; a.dir = Math.cos(k * 6.2832) >= 0 ? 1 : -1; if (k >= 1) { a.state = 'perch'; a.x = a.home.x; a.y = a.home.y; a.t = 3; } }
+    }
+    rabbitStep(a, dt) {
+        a.up = Math.max(0, a.up - dt);
+        if (a.state === 'hop') { a.x += a.dir * 1.6 * dt; if (a.t <= 0) { a.state = 'sit'; a.t = this.rr(3, 12); } }
+        else if (a.t <= 0) { if (this.random() < 0.5) { a.state = 'hop'; a.t = 0.5; if (Math.abs(a.x - this.T.spots.rabbits.x) > 0.9) a.dir = a.x > this.T.spots.rabbits.x ? -1 : 1; else if (this.random() < 0.5) a.dir = -a.dir; } else { a.up = this.rr(1, 3); a.t = this.rr(3, 9); } }
+    }
+    // In the glade: grazing and looking up; startled, off into the trees, and back when it is quiet.
+    gladeDeerStep(a, dt) {
+        if (a.state === 'flee') { a.gx += a.dir * 0.55 * dt; a.phase += dt * 15; if (Math.abs(a.gx) > 1.14) { a.state = 'away'; a.t = this.rr(12, 30); } }
+        else if (a.state === 'away') { if (a.t <= 0) { a.state = 'back'; a.dir = -a.dir; } }
+        else if (a.state === 'back') { a.gx += a.dir * 0.08 * dt; a.phase += dt * 6; if ((a.home - a.gx) * a.dir <= 0) { a.gx = a.home; a.state = 'watch'; a.t = this.rr(2, 6); } }
+        else { a.head += ((a.state === 'graze' ? 1 : 0) - a.head) * Math.min(1, dt * 2); if (a.t <= 0) { a.state = a.state === 'graze' ? 'watch' : 'graze'; a.t = this.rr(2.5, 9); if (this.random() < 0.25) a.dir = -a.dir; } }
+        a.fade = VillageLogic.clamp((1.12 - Math.abs(a.gx)) / 0.14);
+    }
+    // By the lanes: true when it has gone.
+    deerStep(a, dt) {
+        if (a.state === 'go') { a.x += a.dir * (a.fast ? 5.5 : 1.3) * dt; a.phase = (a.phase || 0) + dt * (a.fast ? 14 : 6); return Math.abs(a.x) > this.cam.half(a.z) + 3; }
+        a.head += ((a.state === 'graze' ? 1 : 0) - a.head) * Math.min(1, dt * 2);
+        if (a.t <= 0) { a.state = a.state === 'graze' ? 'watch' : 'graze'; a.t = this.rr(2.5, 9); }
+        return false;
+    }
+    foxStep(a, dt) {
+        const p = a.path[0];
+        a.fast = Math.max(0, (a.fast || 0) - dt);
+        if (!p) return true;
+        if (a.wait > 0) { a.wait -= dt; return false; }
+        a.v = a.fast ? 6 : 2.4; a.k = 1;
+        if (this.stride(a, p.x, p.z, dt)) { a.path.shift(); if (a.path.length === 2) a.wait = this.rr(2.5, 5); }
+        return false;
     }
 
     // ---- Per frame: drawing ---------------------------------------------------------------
@@ -623,8 +643,9 @@ class VillageCast {
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(px, py, r, 0, 6.2832); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
     }
 
-    draw(ctx) {
-        const { m, cam, T } = this, dt = 1 / 60, dark = m.light.dark, size = m.config.peopleSize || 1;
+    // Everyone and everything that moves, farthest first.
+    gather(dark) {
+        const { m, cam, T } = this, dt = 1 / 60;
         const list = [];
         for (const s of this.skaters) list.push(s);
         for (const w of this.walkers) list.push(w);
@@ -645,6 +666,10 @@ class VillageCast {
         if (T.spots.fire) list.push({ kind: 'fire', x: T.spots.fire.x, z: T.spots.fire.z - 0.005 });
         if (T.spots.snowman) list.push({ kind: 'face', x: T.spots.snowman.x, z: T.spots.snowman.z - 0.005 });
         list.sort((a, b) => b.z - a.z);
+        return list;
+    }
+    draw(ctx) {
+        const { m, cam } = this, dt = 1 / 60, dark = m.light.dark, size = m.config.peopleSize || 1, list = this.gather(dark);
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (const a of list) {
             const fixed = a.kind === 'train' || a.kind === 'wheel' || a.kind === 'fire' || a.kind === 'face', s0 = a.far ? a.s : cam.sc(a.z);
@@ -653,70 +678,88 @@ class VillageCast {
             if (!fixed) { if (!a.L) { a.L = [1, 1, 1, 0]; a.lt = 0; } this.relight(a, dt, a.kind === 'horse' ? 1.3 : 1); }
             const alpha = a.fade ?? 1;
             if (alpha <= 0) continue;
-            let box = [px - 1.1 * s, py - 2.3 * s - (a.y || 0) * s, 2.2 * s, 2.5 * s + (a.y || 0) * s];
             ctx.globalAlpha = alpha;
-            if (a.kind === 'skater' || a.kind === 'walker' || a.kind === 'caroller' || a.kind === 'lighter') {
-                // On the ice, the ice shows them; on snow, a shadow.
-                if (a.kind === 'skater') { ctx.save(); ctx.globalAlpha = alpha * 0.2; ctx.translate(px, py + 0.04 * s); ctx.scale(s * a.dir, s * 0.85); this.person(ctx, a, true); ctx.restore(); ctx.globalAlpha = alpha; }
-                else { ctx.fillStyle = `rgba(36,44,92,${0.2 * alpha})`; ctx.beginPath(); ctx.ellipse(px + 0.12 * s, py + 0.03 * s, 0.42 * s, 0.1 * s, 0, 0, 6.2832); ctx.fill(); }
-                if (a.lantern && dark > 0.2 && !a.far) this.pool(ctx, a.x + a.dir * 0.5, a.z, 5.5, [1, 0.72, 0.34], 0.9);
-                ctx.save(); ctx.translate(px, py - (a.kind === 'skater' ? Math.sin(Math.min(1, a.hop) * Math.PI) * 0.5 * s : 0)); ctx.scale(s * a.dir, -s);
-                this.inked(ctx, s, () => this.person(ctx, a, false));
-                ctx.restore();
-                if (a.lantern && dark > 0.12) this.glow(ctx, px + a.dir * 0.52 * s, py - 1.5 * s, (a.far ? 2.2 : 0.9) * s, [1, 0.8, 0.45], 0.75 * dark * alpha);
-                if (a.dog) { const dx = px - a.dir * 1.0 * s; ctx.save(); ctx.translate(dx, py); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.dog(ctx, a, a.dog.coat)); ctx.restore(); ctx.strokeStyle = this.tone(a, [0.2, 0.16, 0.14]); ctx.lineWidth = Math.max(0.6, 0.02 * s); ctx.beginPath(); ctx.moveTo(px - a.dir * 0.3 * s, py - 0.95 * s); ctx.lineTo(dx + a.dir * 0.36 * s, py - 0.5 * s); ctx.stroke(); box = [px - 1.7 * s, box[1], 3.4 * s, box[3]]; }
-                if (a.kind === 'lighter') box = [px - 1.2 * s, py - 3.9 * s, 2.6 * s, 4.1 * s];
-                if (a.tree && a.wait <= 0) {        // a tree from the farm, going home
-                    const tx = px - a.dir * 0.5 * s, ty = py - 0.12 * s;
-                    ctx.fillStyle = this.tone(a, [0.14, 0.3, 0.22]); ctx.beginPath(); ctx.moveTo(tx, ty - 0.3 * s); ctx.lineTo(tx - a.dir * 2.1 * s, ty); ctx.lineTo(tx, ty + 0.3 * s); ctx.closePath(); ctx.fill();
-                    box = [px - 2.8 * s, box[1], 5.6 * s, box[3]];
-                }
-            } else if (a.kind === 'sledder') {
-                const ly = py - a.y * s0, col = this.tone(a, a.sled);
-                ctx.fillStyle = `rgba(36,44,92,${0.2 * alpha})`; ctx.beginPath(); ctx.ellipse(px, ly + 0.03 * s, 0.5 * s, 0.1 * s, a.tilt, 0, 6.2832); ctx.fill();
-                // Ridden down the slope, leaning with it; or pulled behind on a string, going up.
-                ctx.save(); ctx.translate(px, ly); ctx.rotate(a.down ? a.tilt : a.tilt * 0.4);
-                const at = a.down ? 0 : 1.05 * s;
-                ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 0.1 * s); ctx.beginPath(); ctx.moveTo(at - 0.55 * s, -0.07 * s); ctx.lineTo(at + 0.5 * s, -0.07 * s); ctx.quadraticCurveTo(at + 0.66 * s, -0.08 * s, at + 0.62 * s, -0.24 * s); ctx.stroke();
-                if (!a.down) { ctx.strokeStyle = this.tone(a, [0.2, 0.16, 0.14]); ctx.lineWidth = Math.max(0.6, 0.025 * s); ctx.beginPath(); ctx.moveTo(at - 0.5 * s, -0.1 * s); ctx.lineTo(-0.2 * s, -0.86 * s); ctx.stroke(); }
-                ctx.translate(0, a.down ? -0.09 * s : 0); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.person(ctx, a, false));
-                ctx.restore();
-                box = [px - 1.9 * s, ly - 2.4 * s, 3.8 * s, 2.9 * s];
-            } else if (a.kind === 'horse') {
-                if (dark > 0.2) this.pool(ctx, a.x + a.dir * 2.2, a.z, 7, [1, 0.74, 0.36], 0.85);
-                ctx.fillStyle = 'rgba(36,44,92,0.2)'; ctx.beginPath(); ctx.ellipse(px - a.dir * 1.6 * s, py + 0.03 * s, 3.2 * s, 0.16 * s, 0, 0, 6.2832); ctx.fill();
-                ctx.save(); ctx.translate(px, py); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.horseAndSleigh(ctx, a)); ctx.restore();
-                if (dark > 0.12) this.glow(ctx, px - a.dir * 2.25 * s, py - 1.25 * s, 0.8 * s, [1, 0.8, 0.45], 0.8 * dark);
-                box = [px - 5.2 * s, py - 2.6 * s, 10.4 * s, 2.8 * s];
-            } else if (a.kind === 'train') {
-                let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
-                for (const p of a.parts) {
-                    const ps = cam.sc(p.z), cx = cam.sx(p.x, p.z), cy = cam.sy(p.z);
-                    if (p.kind === 'car') {
-                        if (p.car.kind === 'engine' && dark > 0.2) this.pool(ctx, p.x - Math.sin(p.a) * 2.8, p.z + Math.cos(p.a) * 2.8 / cam.zm, 4.5, [1, 0.8, 0.45], 0.8);
-                        this.inked(ctx, 1, () => this.car(ctx, p));
-                        if (a.near) this.restore(ctx, p.z, cx - 2.3 * ps, cy - 2.2 * ps, 4.6 * ps, 2.7 * ps);         // in front of the tree there is seldom anything nearer still
-                        x0 = Math.min(x0, cx - 2.3 * ps); x1 = Math.max(x1, cx + 2.3 * ps); y0 = Math.min(y0, cy - 2.2 * ps); y1 = Math.max(y1, cy + 0.5 * ps);
-                    } else {
-                        const t = p.age / p.life, r = (0.2 + 0.55 * t) * ps;
-                        ctx.globalAlpha = (1 - t) * 0.6; ctx.fillStyle = this.tone(p, [0.93, 0.94, 0.98], 0.9); ctx.beginPath(); ctx.arc(cx, cy - p.y * ps, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
-                        x0 = Math.min(x0, cx - r); x1 = Math.max(x1, cx + r); y0 = Math.min(y0, cy - p.y * ps - r); y1 = Math.max(y1, cy - p.y * ps + r);
-                    }
-                }
-                if (a.near) continue;
-                box = [x0, y0, x1 - x0, y1 - y0];
-            } else if (a.kind === 'wheel') { box = this.wheel(ctx, M, a); }
-            else if (a.kind === 'fire') { this.fire(ctx, T.spots.fire); continue; }
-            else if (a.kind === 'face') { this.face(ctx, T.spots.snowman); continue; }
-            else {
-                const up = (a.y || 0) * s0;
-                ctx.save(); ctx.translate(px, py - up); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this[a.kind](ctx, a)); ctx.restore();
-                box = a.kind === 'deer' || a.kind === 'bear' ? [px - 1.4 * s, py - 2.5 * s, 2.8 * s, 2.6 * s] : [px - 0.8 * s, py - up - 0.9 * s, 1.6 * s, 1.0 * s];
-            }
+            const box = this.drawOne(ctx, a, px, py, s, s0, dark, alpha);
+            if (!box) continue;
             ctx.globalAlpha = 1;
             this.restore(ctx, a.z, box[0], box[1], box[2], box[3]);
         }
         ctx.globalAlpha = 1;
+    }
+    // One of them, at (px, py) and `s` pixels to the metre. Returns the box it is in, for what is nearer to be put back over it; or null.
+    drawOne(ctx, a, px, py, s, s0, dark, alpha) {
+        const spots = this.T.spots;
+        switch (a.kind) {
+            case 'skater': case 'walker': case 'caroller': case 'lighter': return this.drawFigure(ctx, a, px, py, s, dark, alpha);
+            case 'sledder': return this.drawSledder(ctx, a, px, py, s, s0, alpha);
+            case 'horse': return this.drawSleigh(ctx, a, px, py, s, dark);
+            case 'train': return this.drawTrain(ctx, a, dark);
+            case 'wheel': return this.wheel(ctx, spots.mill, a);
+            case 'fire': this.fire(ctx, spots.fire); return null;
+            case 'face': this.face(ctx, spots.snowman); return null;
+            default: return this.drawAnimal(ctx, a, px, py, s, s0);
+        }
+    }
+    drawFigure(ctx, a, px, py, s, dark, alpha) {
+        let box = [px - 1.1 * s, py - 2.3 * s - (a.y || 0) * s, 2.2 * s, 2.5 * s + (a.y || 0) * s];
+        // On the ice, the ice shows them; on snow, a shadow.
+        if (a.kind === 'skater') { ctx.save(); ctx.globalAlpha = alpha * 0.2; ctx.translate(px, py + 0.04 * s); ctx.scale(s * a.dir, s * 0.85); this.person(ctx, a, true); ctx.restore(); ctx.globalAlpha = alpha; }
+        else { ctx.fillStyle = `rgba(36,44,92,${0.2 * alpha})`; ctx.beginPath(); ctx.ellipse(px + 0.12 * s, py + 0.03 * s, 0.42 * s, 0.1 * s, 0, 0, 6.2832); ctx.fill(); }
+        if (a.lantern && dark > 0.2 && !a.far) this.pool(ctx, a.x + a.dir * 0.5, a.z, 5.5, [1, 0.72, 0.34], 0.9);
+        ctx.save(); ctx.translate(px, py - (a.kind === 'skater' ? Math.sin(Math.min(1, a.hop) * Math.PI) * 0.5 * s : 0)); ctx.scale(s * a.dir, -s);
+        this.inked(ctx, s, () => this.person(ctx, a, false));
+        ctx.restore();
+        if (a.lantern && dark > 0.12) this.glow(ctx, px + a.dir * 0.52 * s, py - 1.5 * s, (a.far ? 2.2 : 0.9) * s, [1, 0.8, 0.45], 0.75 * dark * alpha);
+        if (a.dog) { const dx = px - a.dir * 1.0 * s; ctx.save(); ctx.translate(dx, py); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.dog(ctx, a, a.dog.coat)); ctx.restore(); ctx.strokeStyle = this.tone(a, [0.2, 0.16, 0.14]); ctx.lineWidth = Math.max(0.6, 0.02 * s); ctx.beginPath(); ctx.moveTo(px - a.dir * 0.3 * s, py - 0.95 * s); ctx.lineTo(dx + a.dir * 0.36 * s, py - 0.5 * s); ctx.stroke(); box = [px - 1.7 * s, box[1], 3.4 * s, box[3]]; }
+        if (a.kind === 'lighter') box = [px - 1.2 * s, py - 3.9 * s, 2.6 * s, 4.1 * s];
+        if (a.tree && a.wait <= 0) {        // a tree from the farm, going home
+            const tx = px - a.dir * 0.5 * s, ty = py - 0.12 * s;
+            ctx.fillStyle = this.tone(a, [0.14, 0.3, 0.22]); ctx.beginPath(); ctx.moveTo(tx, ty - 0.3 * s); ctx.lineTo(tx - a.dir * 2.1 * s, ty); ctx.lineTo(tx, ty + 0.3 * s); ctx.closePath(); ctx.fill();
+            box = [px - 2.8 * s, box[1], 5.6 * s, box[3]];
+        }
+        return box;
+    }
+    drawSledder(ctx, a, px, py, s, s0, alpha) {
+        const ly = py - a.y * s0, col = this.tone(a, a.sled);
+        ctx.fillStyle = `rgba(36,44,92,${0.2 * alpha})`; ctx.beginPath(); ctx.ellipse(px, ly + 0.03 * s, 0.5 * s, 0.1 * s, a.tilt, 0, 6.2832); ctx.fill();
+        // Ridden down the slope, leaning with it; or pulled behind on a string, going up.
+        ctx.save(); ctx.translate(px, ly); ctx.rotate(a.down ? a.tilt : a.tilt * 0.4);
+        const at = a.down ? 0 : 1.05 * s;
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, 0.1 * s); ctx.beginPath(); ctx.moveTo(at - 0.55 * s, -0.07 * s); ctx.lineTo(at + 0.5 * s, -0.07 * s); ctx.quadraticCurveTo(at + 0.66 * s, -0.08 * s, at + 0.62 * s, -0.24 * s); ctx.stroke();
+        if (!a.down) { ctx.strokeStyle = this.tone(a, [0.2, 0.16, 0.14]); ctx.lineWidth = Math.max(0.6, 0.025 * s); ctx.beginPath(); ctx.moveTo(at - 0.5 * s, -0.1 * s); ctx.lineTo(-0.2 * s, -0.86 * s); ctx.stroke(); }
+        ctx.translate(0, a.down ? -0.09 * s : 0); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.person(ctx, a, false));
+        ctx.restore();
+        return [px - 1.9 * s, ly - 2.4 * s, 3.8 * s, 2.9 * s];
+    }
+    drawSleigh(ctx, a, px, py, s, dark) {
+        if (dark > 0.2) this.pool(ctx, a.x + a.dir * 2.2, a.z, 7, [1, 0.74, 0.36], 0.85);
+        ctx.fillStyle = 'rgba(36,44,92,0.2)'; ctx.beginPath(); ctx.ellipse(px - a.dir * 1.6 * s, py + 0.03 * s, 3.2 * s, 0.16 * s, 0, 0, 6.2832); ctx.fill();
+        ctx.save(); ctx.translate(px, py); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this.horseAndSleigh(ctx, a)); ctx.restore();
+        if (dark > 0.12) this.glow(ctx, px - a.dir * 2.25 * s, py - 1.25 * s, 0.8 * s, [1, 0.8, 0.45], 0.8 * dark);
+        return [px - 5.2 * s, py - 2.6 * s, 10.4 * s, 2.8 * s];
+    }
+    drawTrain(ctx, a, dark) {
+        const cam = this.cam;
+        let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (const p of a.parts) {
+            const ps = cam.sc(p.z), cx = cam.sx(p.x, p.z), cy = cam.sy(p.z);
+            if (p.kind === 'car') {
+                if (p.car.kind === 'engine' && dark > 0.2) this.pool(ctx, p.x - Math.sin(p.a) * 2.8, p.z + Math.cos(p.a) * 2.8 / cam.zm, 4.5, [1, 0.8, 0.45], 0.8);
+                this.inked(ctx, 1, () => this.car(ctx, p));
+                if (a.near) this.restore(ctx, p.z, cx - 2.3 * ps, cy - 2.2 * ps, 4.6 * ps, 2.7 * ps);         // in front of the tree there is seldom anything nearer still
+                x0 = Math.min(x0, cx - 2.3 * ps); x1 = Math.max(x1, cx + 2.3 * ps); y0 = Math.min(y0, cy - 2.2 * ps); y1 = Math.max(y1, cy + 0.5 * ps);
+            } else {
+                const t = p.age / p.life, r = (0.2 + 0.55 * t) * ps;
+                ctx.globalAlpha = (1 - t) * 0.6; ctx.fillStyle = this.tone(p, [0.93, 0.94, 0.98], 0.9); ctx.beginPath(); ctx.arc(cx, cy - p.y * ps, r, 0, 6.2832); ctx.fill(); ctx.globalAlpha = 1;
+                x0 = Math.min(x0, cx - r); x1 = Math.max(x1, cx + r); y0 = Math.min(y0, cy - p.y * ps - r); y1 = Math.max(y1, cy - p.y * ps + r);
+            }
+        }
+        return a.near ? null : [x0, y0, x1 - x0, y1 - y0];
+    }
+    drawAnimal(ctx, a, px, py, s, s0) {
+        const up = (a.y || 0) * s0;
+        ctx.save(); ctx.translate(px, py - up); ctx.scale(s * a.dir, -s); this.inked(ctx, s, () => this[a.kind](ctx, a)); ctx.restore();
+        return a.kind === 'deer' || a.kind === 'bear' ? [px - 1.4 * s, py - 2.5 * s, 2.8 * s, 2.6 * s] : [px - 0.8 * s, py - up - 0.9 * s, 1.6 * s, 1.0 * s];
     }
 
     // Over the smoke: sparks, songs, and whatever crosses the sky.

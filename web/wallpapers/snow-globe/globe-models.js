@@ -392,10 +392,72 @@ const SnowGlobeModels = (() => {
         stall1: { wall: [128, 86, 52], roof: [48, 84, 62], door: [86, 52, 32], trim: [70, 44, 28], stall: true, awning: '#2a764c' },
     };
 
+    // ---- Houses, shops and the church -----------------------------------------------------------
+    // What each has beyond the walls and roof of houseParts(). `b` is partsKit()'s, and K the kind's measures.
+    function steeple({ Kt, glows, caps, limb, tri, box }, { w, d, h, roof: rh, spire }, style) {
+        const R = Kt.R;
+        const tw = w * 0.36, th = h + rh + spire * 0.32, tz = d / 2 + tw * 0.15, tc = [0, 0, tz - tw / 2];
+        const tex = Kt.tex(`tower:${Kt.lights}`, tw * R, th * R, (g, W, Hh) => {
+            g.fillStyle = css(style.wall); g.fillRect(0, 0, W, Hh); mottle(g, 0, 0, W, Hh, [shade(style.wall, 0.88), lerp(style.wall, [255, 255, 255], 0.2)], 18, R * 0.02, rng(5), 0.4);
+            g.fillStyle = css(Kt.lights ? [255, 206, 130] : DARKWIN); g.beginPath(); g.moveTo(W * 0.3, Hh * 0.28); g.lineTo(W * 0.3, Hh * 0.14); g.arc(W / 2, Hh * 0.14, W * 0.2, Math.PI, 0); g.lineTo(W * 0.7, Hh * 0.28); g.closePath(); g.fill();
+            g.fillStyle = css([80, 60, 50]); g.fillRect(W * 0.47, Hh * 0.08, W * 0.06, Hh * 0.2);
+            g.fillStyle = css(style.trim); g.fillRect(0, Hh * 0.32, W, Hh * 0.025);
+            g.fillStyle = css([110, 40, 40]); g.beginPath(); g.moveTo(W * 0.28, Hh); g.lineTo(W * 0.28, Hh * 0.84); g.arc(W / 2, Hh * 0.84, W * 0.22, Math.PI, 0); g.lineTo(W * 0.72, Hh); g.closePath(); g.fill();
+            for (let i = 0; i < 6; i++) blob(g, W * (i / 5), Hh - R * 0.01, W * 0.12, R * 0.016, SNOW);
+        });
+        box(tc, [tw, th, tw], { all: tex });
+        const sh = spire * 0.68, top = th, apex = [0, top + sh, tz - tw / 2], hc = tw * 0.52;
+        const corners = [[-hc, top, tz - tw / 2 + hc], [hc, top, tz - tw / 2 + hc], [hc, top, tz - tw / 2 - hc], [-hc, top, tz - tw / 2 - hc]];
+        for (let k = 0; k < 4; k++) tri([corners[k], corners[(k + 1) % 4], apex], [80, 72, 80], { two: false, c: add(apex, [0, -sh * 0.6, 0]) });
+        limb(add(apex, [0, -0.005, 0]), add(apex, [0, 0.06, 0]), 0.006, [226, 190, 90]); limb(add(apex, [-0.02, 0.04, 0]), add(apex, [0.02, 0.04, 0]), 0.005, [226, 190, 90]);
+        glows.push({ at: [0, th * 0.8, tz + 0.006], n: [0, 0, 1], r: tw * 0.32, col: [255, 200, 120] });
+        caps.push({ at: apex, w: 0.012, h: 0.008 });
+    }
+    // Curled-up golden/stone cat napping snugly on the snowy roof beside the chimney!
+    function bakeryCat({ ell, limb, line, dot, tri }, { w, d, h, roof: rh }) {
+        const ry = h + rh * 0.92;
+        ell([-w * 0.14, ry + 0.01, d * 0.14], [0.068, 0.045, 0.056], [218, 152, 82]);
+        ell([-w * 0.06, ry + 0.036, d * 0.17], [0.036, 0.032, 0.034], [228, 162, 92]);
+        for (const e of [-1, 1]) tri([[-w * 0.06 + e * 0.02, ry + 0.058, d * 0.17], [-w * 0.06 + e * 0.032, ry + 0.088, d * 0.17], [-w * 0.06 + e * 0.005, ry + 0.064, d * 0.17]], [222, 150, 84]);
+        line([[-w * 0.21, ry + 0.01, d * 0.12], [-w * 0.22, ry + 0.03, d * 0.22], [-w * 0.14, ry + 0.02, d * 0.23]], 0.014, 0.009, [202, 134, 68]);
+        // Cute bakery hanging cat sign out front
+        limb([w * 0.36, h * 0.78, d / 2], [w * 0.36, h * 0.78, d / 2 + 0.07], 0.004, [42, 38, 44], { hi: false });
+        dot([w * 0.36, h * 0.73, d / 2 + 0.055], 0.024, [238, 196, 108]);
+    }
+    function chimney({ out, sw }, { w, d, h, roof: rh }, house, kind, variant) {
+        const cw = w * 0.13, x = w * 0.24, z = -d * 0.18, ybase = h + rh * (1 - (x + cw / 2) / (w / 2)) - 0.01, ch = h + rh * 1.18 - ybase;
+        house.chimney = P.box([x, ybase, z], [cw, ch, cw], { all: sw(kind === 'gingerhouse' ? [150, 84, 40] : [130, 76, 58], kind === 'gingerhouse' ? 'plain' : 'stone'), top: sw([60, 40, 36]) }, { snow: sw(SNOW, 'snow') });
+        if (kind !== 'house' || variant) out.smoke = [x, ybase + ch, z];
+    }
+    function candies({ ell, dot }, { w, d, h, roof: rh }) {
+        const candy = [[230, 50, 60], [60, 170, 90], [250, 200, 60], [90, 120, 230], [240, 120, 190]], ov = w * 0.07, yE = h - ov * rh / (w / 2);
+        for (let i = 0; i < 7; i++) { const z = -d / 2 - ov + (d + ov * 2) * (i + 0.5) / 7; ell([0, h + rh + 0.012, z], [0.016, 0.014, 0.016], candy[i % 5]); }
+        for (const e of [-1, 1]) for (let i = 0; i < 5; i++) { const z = -d / 2 + d * (i + 0.5) / 5; dot([e * (w / 2 + ov * 0.9), yE - 0.004, z], 0.008, candy[(i + (e > 0 ? 2 : 0)) % 5]); }
+    }
+    function building(b, kind, variant, styleKey) {
+        const { Kt, out, parts, glows, caps } = b, K = KINDS[kind], style = HOUSES[styleKey], { w, d, h } = K;
+        const { house, glows: gl } = houseParts(Kt, styleKey, K, style);
+        parts.push(house);
+        for (const q of gl) glows.push({ ...q });
+        if (kind === 'church') steeple(b, K, style);
+        if (kind === 'catbakery') bakeryCat(b, K);
+        if (kind === 'cottage' || kind === 'house' || kind === 'gingerhouse' || kind === 'catbakery') chimney(b, K, house, kind, variant);
+        if (kind === 'gingerhouse') candies(b, K);
+        if (kind === 'stall') {
+            // Festoon warm bulbs along stall eave
+            for (let i = 0; i < 4; i++) {
+                const bx = -w * 0.36 + i * w * 0.24;
+                glows.push({ at: [bx, h * 0.96, d / 2 + 0.015], n: [0, 0, 1], r: 0.032, col: [255, 214, 130], bulb: true });
+            }
+        }
+        caps.push({ at: [0, h + K.roof, 0], w: 0, h: 0, roof: true });
+        return out;
+    }
+
     // ---- Build any model kind -----------------------------------------------------------------
-    function build(kind, variant, Kt, art) {
-        const K = KINDS[kind], R = Kt.R, parts = [], glows = [], caps = [];
-        const out = { parts, glows, caps, smoke: null };
+    // A model in the making, `out`, and what adds each sort of part to it, in the kit's paints.
+    function partsKit(Kt) {
+        const parts = [], glows = [], caps = [], out = { parts, glows, caps, smoke: null };
         const ball = (col, key) => Kt.ball(col, key);
         const ell = (c, r, col, o) => { const p = P.ell(c, r, col, o); p.img = ball(col); parts.push(p); return p; };
         const limb = (a, b, w, col, o = {}) => { const p = P.limb(a, b, w, col, o); p.css = rgb(col); if (o.hi !== false) p.hi = rgb(lerp(col, [255, 240, 220], 0.35), 0.9); parts.push(p); return p; };
@@ -404,64 +466,12 @@ const SnowGlobeModels = (() => {
         const tri = (pts, col, o) => { const p = P.poly(pts, col, o); parts.push(p); return p; };
         const box = (c, size, faces, o) => { const p = P.box(c, size, faces, o); parts.push(p); return p; };
         const sw = (col, k) => Kt.swatch(col, k);
-
+        return { Kt, out, parts, glows, caps, ball, ell, limb, line, dot, tri, box, sw };
+    }
+    function build(kind, variant, Kt, art) {
+        const K = KINDS[kind], R = Kt.R, b = partsKit(Kt), { out, parts, glows, caps, ball, ell, limb, line, dot, tri, box, sw } = b;
         const styleKey = kind === 'house' ? `house${variant % 2}` : kind === 'stall' ? `stall${variant % 2}` : kind;
-        const style = HOUSES[styleKey];
-        if (K.box && style) {
-            const { house, glows: gl } = houseParts(Kt, styleKey, K, style);
-            parts.push(house);
-            for (const q of gl) glows.push({ ...q });
-            const w = K.w, d = K.d, h = K.h, rh = K.roof;
-            if (kind === 'church') {
-                const tw = w * 0.36, th = h + rh + K.spire * 0.32, tz = d / 2 + tw * 0.15, tc = [0, 0, tz - tw / 2];
-                const tex = Kt.tex(`tower:${Kt.lights}`, tw * R, th * R, (g, W, Hh) => {
-                    g.fillStyle = css(style.wall); g.fillRect(0, 0, W, Hh); mottle(g, 0, 0, W, Hh, [shade(style.wall, 0.88), lerp(style.wall, [255, 255, 255], 0.2)], 18, R * 0.02, rng(5), 0.4);
-                    g.fillStyle = css(Kt.lights ? [255, 206, 130] : DARKWIN); g.beginPath(); g.moveTo(W * 0.3, Hh * 0.28); g.lineTo(W * 0.3, Hh * 0.14); g.arc(W / 2, Hh * 0.14, W * 0.2, Math.PI, 0); g.lineTo(W * 0.7, Hh * 0.28); g.closePath(); g.fill();
-                    g.fillStyle = css([80, 60, 50]); g.fillRect(W * 0.47, Hh * 0.08, W * 0.06, Hh * 0.2);
-                    g.fillStyle = css(style.trim); g.fillRect(0, Hh * 0.32, W, Hh * 0.025);
-                    g.fillStyle = css([110, 40, 40]); g.beginPath(); g.moveTo(W * 0.28, Hh); g.lineTo(W * 0.28, Hh * 0.84); g.arc(W / 2, Hh * 0.84, W * 0.22, Math.PI, 0); g.lineTo(W * 0.72, Hh); g.closePath(); g.fill();
-                    for (let i = 0; i < 6; i++) blob(g, W * (i / 5), Hh - R * 0.01, W * 0.12, R * 0.016, SNOW);
-                });
-                box(tc, [tw, th, tw], { all: tex });
-                const sh = K.spire * 0.68, top = th, apex = [0, top + sh, tz - tw / 2], hc = tw * 0.52;
-                const corners = [[-hc, top, tz - tw / 2 + hc], [hc, top, tz - tw / 2 + hc], [hc, top, tz - tw / 2 - hc], [-hc, top, tz - tw / 2 - hc]];
-                for (let k = 0; k < 4; k++) tri([corners[k], corners[(k + 1) % 4], apex], [80, 72, 80], { two: false, c: add(apex, [0, -sh * 0.6, 0]) });
-                limb(add(apex, [0, -0.005, 0]), add(apex, [0, 0.06, 0]), 0.006, [226, 190, 90]); limb(add(apex, [-0.02, 0.04, 0]), add(apex, [0.02, 0.04, 0]), 0.005, [226, 190, 90]);
-                glows.push({ at: [0, th * 0.8, tz + 0.006], n: [0, 0, 1], r: tw * 0.32, col: [255, 200, 120] });
-                caps.push({ at: apex, w: 0.012, h: 0.008 });
-            }
-            if (kind === 'catbakery') {
-                // Curled-up golden/stone cat napping snugly on the snowy roof beside the chimney!
-                const ry = h + rh * 0.92;
-                ell([-w * 0.14, ry + 0.01, d * 0.14], [0.068, 0.045, 0.056], [218, 152, 82]);
-                ell([-w * 0.06, ry + 0.036, d * 0.17], [0.036, 0.032, 0.034], [228, 162, 92]);
-                for (const e of [-1, 1]) tri([[-w * 0.06 + e * 0.02, ry + 0.058, d * 0.17], [-w * 0.06 + e * 0.032, ry + 0.088, d * 0.17], [-w * 0.06 + e * 0.005, ry + 0.064, d * 0.17]], [222, 150, 84]);
-                line([[-w * 0.21, ry + 0.01, d * 0.12], [-w * 0.22, ry + 0.03, d * 0.22], [-w * 0.14, ry + 0.02, d * 0.23]], 0.014, 0.009, [202, 134, 68]);
-                // Cute bakery hanging cat sign out front
-                limb([w * 0.36, h * 0.78, d / 2], [w * 0.36, h * 0.78, d / 2 + 0.07], 0.004, [42, 38, 44], { hi: false });
-                dot([w * 0.36, h * 0.73, d / 2 + 0.055], 0.024, [238, 196, 108]);
-            }
-            if (kind === 'cottage' || kind === 'house' || kind === 'gingerhouse' || kind === 'catbakery') {
-                const cw = w * 0.13, x = w * 0.24, z = -d * 0.18, ybase = h + rh * (1 - (x + cw / 2) / (w / 2)) - 0.01, ch = h + rh * 1.18 - ybase;
-                house.chimney = P.box([x, ybase, z], [cw, ch, cw], { all: sw(kind === 'gingerhouse' ? [150, 84, 40] : [130, 76, 58], kind === 'gingerhouse' ? 'plain' : 'stone'), top: sw([60, 40, 36]) }, { snow: sw(SNOW, 'snow') });
-                if (kind !== 'house' || variant) out.smoke = [x, ybase + ch, z];
-            }
-            if (kind === 'gingerhouse') {
-                const candy = [[230, 50, 60], [60, 170, 90], [250, 200, 60], [90, 120, 230], [240, 120, 190]], ov = w * 0.07, yE = h - ov * rh / (w / 2);
-                for (let i = 0; i < 7; i++) { const z = -d / 2 - ov + (d + ov * 2) * (i + 0.5) / 7; ell([0, h + rh + 0.012, z], [0.016, 0.014, 0.016], candy[i % 5]); }
-                for (const e of [-1, 1]) for (let i = 0; i < 5; i++) { const z = -d / 2 + d * (i + 0.5) / 5; dot([e * (w / 2 + ov * 0.9), yE - 0.004, z], 0.008, candy[(i + (e > 0 ? 2 : 0)) % 5]); }
-            }
-            if (kind === 'stall') {
-                // Festoon warm bulbs along stall eave
-                for (let i = 0; i < 4; i++) {
-                    const bx = -w * 0.36 + i * w * 0.24;
-                    glows.push({ at: [bx, h * 0.96, d / 2 + 0.015], n: [0, 0, 1], r: 0.032, col: [255, 214, 130], bulb: true });
-                }
-            }
-            caps.push({ at: [0, h + rh, 0], w: 0, h: 0, roof: true });
-            return out;
-        }
-
+        if (K.box && HOUSES[styleKey]) return building(b, kind, variant, styleKey);
         switch (kind) {
             // ---- 1. ALPINE VIADUCT & MIDNIGHT EXPRESS -----------------------------------------
             case 'viaduct': {

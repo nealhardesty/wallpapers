@@ -198,64 +198,74 @@ const HumbugArt = (() => {
 
     // ---- Windows --------------------------------------------------------------------
     // lit: is the light on behind it. glow: bake its halo (static mode).
-    function window(g, b, w, lit, glow, far) {
-        const { x, y, h } = w, ww = w.w, trim = b.wall.trim, r = L.rng(hash(b.seed || 1, w.i * 13 + 5));
-        g.seed && g.seed(w.i + 1);
-        const E = { emit: true }, glass = lit ? (w.mean ? '#8a6a3a' : LIT) : GLASS;
-        if (w.kind === 'round') {
-            g.dot(x + ww / 2, y + h / 2, ww * 0.62, trim, {}); g.dot(x + ww / 2, y + h / 2, ww * 0.5, glass, lit ? E : {});
-            if (!far) { g.line([[x, y + h / 2], [x + ww, y + h / 2]], 0.05, trim, { edge: false }); g.line([[x + ww / 2, y + h / 2 - ww / 2], [x + ww / 2, y + h / 2 + ww / 2]], 0.05, trim, { edge: false }); }
-        } else if (w.kind === 'arch' || w.kind === 'stained' || w.kind === 'belfry') {
-            const a = [], n = 8, top = y + h - ww / 2;
-            for (let i = 0; i <= n; i++) { const t = i / n * Math.PI; a.push([x + ww / 2 + Math.cos(t) * ww / 2, top + Math.sin(t) * ww / 2]); }
-            const out = [[x + ww + 0.1, y - 0.1], ...a.map(p => [x + ww / 2 + (p[0] - x - ww / 2) * 1.14, top + (p[1] - top) * 1.14]), [x - 0.1, y - 0.1]];
-            g.poly(out, trim, {});
-            if (w.kind === 'belfry') {
-                g.poly([[x + ww, y], ...a, [x, y]], lit ? '#c8903a' : '#141a2c', lit ? E : {});
-                for (let i = 1; i < 5; i++) g.rect(x, y + h * i / 6, ww, 0.09, trim, { edge: false });
-            } else if (w.kind === 'stained') {
-                g.poly([[x + ww, y], ...a, [x, y]], lit ? LIT : GLASS, lit ? E : {});
-                const cols = [['#d83a2a', '#2a6ad8', '#e0a020'], ['#2aa06a', '#d83a2a', '#3a8ad8'], ['#e0a020', '#2aa06a', '#d83a2a']][w.hue % 3];
-                if (lit) for (let j = 0; j < 5; j++) for (let i = 0; i < 2; i++) { const py = y + 0.15 + j * (h - ww * 0.3) / 5, hh = (h - ww * 0.3) / 5 - 0.08; if (py + hh < top + ww * 0.2) g.rect(x + 0.1 + i * (ww / 2 - 0.05), py, ww / 2 - 0.15, hh, cols[(i + j) % 3], { emit: true, edge: false, l: 1.1 }); }
-                g.line([[x + ww / 2, y], [x + ww / 2, y + h]], 0.07, trim, { edge: false });
-            } else {
-                g.poly([[x + ww, y], ...a, [x, y]], glass, lit ? E : {});
-                if (!far) { g.line([[x + ww / 2, y], [x + ww / 2, y + h]], 0.06, trim, { edge: false }); for (let i = 1; i < 3; i++) g.line([[x, y + (h - ww / 2) * i / 2.2], [x + ww, y + (h - ww / 2) * i / 2.2]], 0.05, trim, { edge: false }); }
-            }
-            if (lit && w.candle) flame(g, x + ww / 2, y + 0.3, 0.09);
-            if (!far) snowCap(g, x - 0.1, y - 0.1, ww + 0.2, 0.12);
-        } else if (w.kind === 'dormer') {
-            g.poly([[x - 0.18, y - 0.1], [x + ww + 0.18, y - 0.1], [x + ww + 0.18, y + h], [x + ww / 2, y + h + 0.55], [x - 0.18, y + h]], b.wall.col, { l: 0.9 });
-            g.rect(x, y, ww, h, glass, lit ? E : {});
-            if (!far) { g.line([[x + ww / 2, y], [x + ww / 2, y + h]], 0.05, trim, { edge: false }); g.line([[x, y + h / 2], [x + ww, y + h / 2]], 0.05, trim, { edge: false }); }
-            g.poly([[x - 0.3, y + h - 0.02], [x + ww / 2, y + h + 0.66], [x + ww + 0.3, y + h - 0.02], [x + ww + 0.2, y + h + 0.1], [x + ww / 2, y + h + 0.86], [x - 0.2, y + h + 0.1]], SNOW, { mat: 'snow' });
-        } else if (w.kind === 'shop' || w.kind === 'bow') {
-            shopWindow(g, b, w, lit, r, far);
+    // Windows by their shape: each at w.x, w.y, lit or not.
+    const E = { emit: true }, paneOf = (w, lit) => lit ? (w.mean ? '#8a6a3a' : LIT) : GLASS;
+    function roundWindow(g, b, w, lit, r, far) {
+        const { x, y, h } = w, ww = w.w, trim = b.wall.trim, glass = paneOf(w, lit);
+        g.dot(x + ww / 2, y + h / 2, ww * 0.62, trim, {}); g.dot(x + ww / 2, y + h / 2, ww * 0.5, glass, lit ? E : {});
+        if (!far) { g.line([[x, y + h / 2], [x + ww, y + h / 2]], 0.05, trim, { edge: false }); g.line([[x + ww / 2, y + h / 2 - ww / 2], [x + ww / 2, y + h / 2 + ww / 2]], 0.05, trim, { edge: false }); }
+    }
+    // Round-topped: a works', a church's stained glass, a belfry's louvres.
+    function archWindow(g, b, w, lit, r, far) {
+        const { x, y, h } = w, ww = w.w, trim = b.wall.trim, glass = paneOf(w, lit);
+        const a = [], n = 8, top = y + h - ww / 2;
+        for (let i = 0; i <= n; i++) { const t = i / n * Math.PI; a.push([x + ww / 2 + Math.cos(t) * ww / 2, top + Math.sin(t) * ww / 2]); }
+        const out = [[x + ww + 0.1, y - 0.1], ...a.map(p => [x + ww / 2 + (p[0] - x - ww / 2) * 1.14, top + (p[1] - top) * 1.14]), [x - 0.1, y - 0.1]];
+        g.poly(out, trim, {});
+        if (w.kind === 'belfry') {
+            g.poly([[x + ww, y], ...a, [x, y]], lit ? '#c8903a' : '#141a2c', lit ? E : {});
+            for (let i = 1; i < 5; i++) g.rect(x, y + h * i / 6, ww, 0.09, trim, { edge: false });
+        } else if (w.kind === 'stained') {
+            g.poly([[x + ww, y], ...a, [x, y]], lit ? LIT : GLASS, lit ? E : {});
+            const cols = [['#d83a2a', '#2a6ad8', '#e0a020'], ['#2aa06a', '#d83a2a', '#3a8ad8'], ['#e0a020', '#2aa06a', '#d83a2a']][w.hue % 3];
+            if (lit) for (let j = 0; j < 5; j++) for (let i = 0; i < 2; i++) { const py = y + 0.15 + j * (h - ww * 0.3) / 5, hh = (h - ww * 0.3) / 5 - 0.08; if (py + hh < top + ww * 0.2) g.rect(x + 0.1 + i * (ww / 2 - 0.05), py, ww / 2 - 0.15, hh, cols[(i + j) % 3], { emit: true, edge: false, l: 1.1 }); }
+            g.line([[x + ww / 2, y], [x + ww / 2, y + h]], 0.07, trim, { edge: false });
         } else {
-            // A sash window: stone round it, two lights, the snow on its sill.
-            g.rect(x - 0.12, y - 0.14, ww + 0.24, h + 0.3, trim, {});
-            g.rect(x, y, ww, h, glass, lit ? E : {});
-            if (lit && !w.mean) g.ell(x + ww / 2, y + h * 0.42, ww * 0.4, h * 0.36, HOT, { emit: true, edge: false, a: 0.5 });
-            if (lit && !far) {
-                if (w.curtain === 1) { g.poly([[x, y + h], [x + ww * 0.42, y + h], [x + ww * 0.12, y + h * 0.35], [x, y + h * 0.3]], '#b0563a', { emit: true, edge: false, l: 1.05 }); g.poly([[x + ww, y + h], [x + ww * 0.58, y + h], [x + ww * 0.88, y + h * 0.35], [x + ww, y + h * 0.3]], '#b0563a', { emit: true, edge: false, l: 1.05 }); }
-                if (w.curtain === 2) g.rect(x, y + h * 0.62, ww, h * 0.38, '#e8d8a8', { emit: true, edge: false });
-                if (w.tree) { const tx = x + ww * 0.5; g.poly([[tx - ww * 0.36, y + 0.12], [tx + ww * 0.36, y + 0.12], [tx, y + h * 0.9]], '#2a6a3a', { emit: true, edge: false }); const cols = L.BULBS.classic; for (let i = 0; i < 8; i++) { const f = (i + 0.5) / 8; g.dot(tx + (r() - 0.5) * ww * 0.6 * (1 - f), y + 0.18 + f * h * 0.66, 0.05, cols[i % 4], { emit: true, edge: false, l: 1.2 }); } star(g, tx, y + h * 0.9, 0.1); }
-                if (w.cat) { const cx = x + ww * 0.5; g.ell(cx, y + 0.2, 0.2, 0.2, '#2a1e1c', { emit: true, edge: false }); g.dot(cx + 0.02, y + 0.46, 0.12, '#2a1e1c', { emit: true, edge: false }); g.poly([[cx - 0.08, y + 0.52], [cx - 0.05, y + 0.66], [cx, y + 0.55]], '#2a1e1c', { emit: true, edge: false, wob: 0 }); g.poly([[cx + 0.04, y + 0.55], [cx + 0.09, y + 0.66], [cx + 0.12, y + 0.52]], '#2a1e1c', { emit: true, edge: false, wob: 0 }); }
-                if (w.candle) flame(g, x + ww * (w.tree || w.cat ? 0.84 : 0.5), y + 0.22, 0.075);
-            }
-            if (!far) { g.line([[x, y + h * 0.5], [x + ww, y + h * 0.5]], 0.07, trim, { edge: false, wob: 0 }); g.line([[x + ww / 2, y], [x + ww / 2, y + h]], 0.045, trim, { edge: false, wob: 0 }); }
-            if (!lit && !far) g.line([[x + ww * 0.12, y + h * 0.62], [x + ww * 0.34, y + h * 0.9]], 0.05, '#5a6a9a', { edge: false, a: 0.5 });
-            if (!far) snowCap(g, x - 0.14, y - 0.14, ww + 0.28, 0.13, w.i);
-            if (w.box && !far) { g.rect(x - 0.1, y - 0.42, ww + 0.2, 0.26, '#4a3020', { mat: 'wood' }); for (let i = 0; i < 5; i++) g.dot(x + ww * (i + 0.5) / 5, y - 0.12, 0.13, i % 2 ? HOLLY : FIR, { edge: false, mat: 'leaf' }); for (let i = 0; i < 4; i++) g.dot(x + ww * (i + 0.8) / 5, y - 0.1, 0.045, RED, { edge: false, l: 1.2 }); }
-            if (w.strung && !far) { string(g, x - 0.16, y + h + 0.2, x + ww + 0.16, y + h + 0.2, 0.06, b.trim.bulbs); string(g, x - 0.17, y + h + 0.2, x - 0.17, y - 0.1, 0, b.trim.bulbs); string(g, x + ww + 0.17, y + h + 0.2, x + ww + 0.17, y - 0.1, 0, b.trim.bulbs); }
-            if (w.wreath) wreath(g, x + ww / 2, y + h * 0.5, far ? 0.2 : 0.3, r, far);
+            g.poly([[x + ww, y], ...a, [x, y]], glass, lit ? E : {});
+            if (!far) { g.line([[x + ww / 2, y], [x + ww / 2, y + h]], 0.06, trim, { edge: false }); for (let i = 1; i < 3; i++) g.line([[x, y + (h - ww / 2) * i / 2.2], [x + ww, y + (h - ww / 2) * i / 2.2]], 0.05, trim, { edge: false }); }
         }
+        if (lit && w.candle) flame(g, x + ww / 2, y + 0.3, 0.09);
+        if (!far) snowCap(g, x - 0.1, y - 0.1, ww + 0.2, 0.12);
+    }
+    function dormer(g, b, w, lit, r, far) {
+        const { x, y, h } = w, ww = w.w, trim = b.wall.trim, glass = paneOf(w, lit);
+        g.poly([[x - 0.18, y - 0.1], [x + ww + 0.18, y - 0.1], [x + ww + 0.18, y + h], [x + ww / 2, y + h + 0.55], [x - 0.18, y + h]], b.wall.col, { l: 0.9 });
+        g.rect(x, y, ww, h, glass, lit ? E : {});
+        if (!far) { g.line([[x + ww / 2, y], [x + ww / 2, y + h]], 0.05, trim, { edge: false }); g.line([[x, y + h / 2], [x + ww, y + h / 2]], 0.05, trim, { edge: false }); }
+        g.poly([[x - 0.3, y + h - 0.02], [x + ww / 2, y + h + 0.66], [x + ww + 0.3, y + h - 0.02], [x + ww + 0.2, y + h + 0.1], [x + ww / 2, y + h + 0.86], [x - 0.2, y + h + 0.1]], SNOW, { mat: 'snow' });
+    }
+    // A sash window: stone round it, two lights, the snow on its sill.
+    function sash(g, b, w, lit, r, far) {
+        const { x, y, h } = w, ww = w.w, trim = b.wall.trim, glass = paneOf(w, lit);
+        g.rect(x - 0.12, y - 0.14, ww + 0.24, h + 0.3, trim, {});
+        g.rect(x, y, ww, h, glass, lit ? E : {});
+        if (lit && !w.mean) g.ell(x + ww / 2, y + h * 0.42, ww * 0.4, h * 0.36, HOT, { emit: true, edge: false, a: 0.5 });
+        if (lit && !far) {
+            if (w.curtain === 1) { g.poly([[x, y + h], [x + ww * 0.42, y + h], [x + ww * 0.12, y + h * 0.35], [x, y + h * 0.3]], '#b0563a', { emit: true, edge: false, l: 1.05 }); g.poly([[x + ww, y + h], [x + ww * 0.58, y + h], [x + ww * 0.88, y + h * 0.35], [x + ww, y + h * 0.3]], '#b0563a', { emit: true, edge: false, l: 1.05 }); }
+            if (w.curtain === 2) g.rect(x, y + h * 0.62, ww, h * 0.38, '#e8d8a8', { emit: true, edge: false });
+            if (w.tree) { const tx = x + ww * 0.5; g.poly([[tx - ww * 0.36, y + 0.12], [tx + ww * 0.36, y + 0.12], [tx, y + h * 0.9]], '#2a6a3a', { emit: true, edge: false }); const cols = L.BULBS.classic; for (let i = 0; i < 8; i++) { const f = (i + 0.5) / 8; g.dot(tx + (r() - 0.5) * ww * 0.6 * (1 - f), y + 0.18 + f * h * 0.66, 0.05, cols[i % 4], { emit: true, edge: false, l: 1.2 }); } star(g, tx, y + h * 0.9, 0.1); }
+            if (w.cat) { const cx = x + ww * 0.5; g.ell(cx, y + 0.2, 0.2, 0.2, '#2a1e1c', { emit: true, edge: false }); g.dot(cx + 0.02, y + 0.46, 0.12, '#2a1e1c', { emit: true, edge: false }); g.poly([[cx - 0.08, y + 0.52], [cx - 0.05, y + 0.66], [cx, y + 0.55]], '#2a1e1c', { emit: true, edge: false, wob: 0 }); g.poly([[cx + 0.04, y + 0.55], [cx + 0.09, y + 0.66], [cx + 0.12, y + 0.52]], '#2a1e1c', { emit: true, edge: false, wob: 0 }); }
+            if (w.candle) flame(g, x + ww * (w.tree || w.cat ? 0.84 : 0.5), y + 0.22, 0.075);
+        }
+        if (!far) { g.line([[x, y + h * 0.5], [x + ww, y + h * 0.5]], 0.07, trim, { edge: false, wob: 0 }); g.line([[x + ww / 2, y], [x + ww / 2, y + h]], 0.045, trim, { edge: false, wob: 0 }); }
+        if (!lit && !far) g.line([[x + ww * 0.12, y + h * 0.62], [x + ww * 0.34, y + h * 0.9]], 0.05, '#5a6a9a', { edge: false, a: 0.5 });
+        if (!far) snowCap(g, x - 0.14, y - 0.14, ww + 0.28, 0.13, w.i);
+        if (w.box && !far) { g.rect(x - 0.1, y - 0.42, ww + 0.2, 0.26, '#4a3020', { mat: 'wood' }); for (let i = 0; i < 5; i++) g.dot(x + ww * (i + 0.5) / 5, y - 0.12, 0.13, i % 2 ? HOLLY : FIR, { edge: false, mat: 'leaf' }); for (let i = 0; i < 4; i++) g.dot(x + ww * (i + 0.8) / 5, y - 0.1, 0.045, RED, { edge: false, l: 1.2 }); }
+        if (w.strung && !far) { string(g, x - 0.16, y + h + 0.2, x + ww + 0.16, y + h + 0.2, 0.06, b.trim.bulbs); string(g, x - 0.17, y + h + 0.2, x - 0.17, y - 0.1, 0, b.trim.bulbs); string(g, x + ww + 0.17, y + h + 0.2, x + ww + 0.17, y - 0.1, 0, b.trim.bulbs); }
+        if (w.wreath) wreath(g, x + ww / 2, y + h * 0.5, far ? 0.2 : 0.3, r, far);
+    }
+    const WINDOWS = { round: roundWindow, arch: archWindow, stained: archWindow, belfry: archWindow, dormer };
+    function window(g, b, w, lit, glow, far) {
+        const { x, y, h } = w, ww = w.w, r = L.rng(hash(b.seed || 1, w.i * 13 + 5));
+        g.seed && g.seed(w.i + 1);
+        if (w.kind === 'shop' || w.kind === 'bow') shopWindow(g, b, w, lit, r, far);
+        else (WINDOWS[w.kind] || sash)(g, b, w, lit, r, far);
         if (lit && glow) { g.glow(x + ww / 2, y + h / 2, Math.max(ww, h) * (w.kind === 'shop' || w.kind === 'bow' ? 1.1 : 1.35), w.kind === 'stained' ? '#ffc890' : '#ffc070', w.mean ? 0.25 : 0.6); g.pool(x + ww / 2, y + h * 0.4, Math.max(ww, h) * 1.3, w.mean ? 0.15 : 0.45); }
         g.seed && g.seed(0);
     }
     // A shop's window, dressed; or a tavern's, small panes and whoever is inside.
     function shopWindow(g, b, w, lit, r, far) {
-        const { x, y, h } = w, ww = w.w, paint = b.shop.paint, E = { emit: true };
+        const { x, y, h } = w, ww = w.w, paint = b.shop.paint;
         g.rect(x - 0.14, y - 0.5, ww + 0.28, 0.5, paint, { mat: 'wood' });                          // the stall riser
         if (!far) g.rect(x + 0.1, y - 0.4, ww - 0.2, 0.28, paint, { l: 1.25, mat: 'wood' });
         g.rect(x - 0.14, y, ww + 0.28, h + 0.1, paint, { mat: 'wood' });
@@ -373,15 +383,44 @@ const HumbugArt = (() => {
     }
 
     // ---- A building --------------------------------------------------------------------
+    function factoryStack(g, b) {
+        const s = b.stack;
+        g.poly([[s.x, 0], [s.x + s.w, 0], [s.x + s.w - 0.25, s.h], [s.x + 0.25, s.h]], b.wall.col, { mat: 'wall', l: 0.9 });
+        for (const f of [0.55, 0.8, 0.97]) g.rect(s.x + 0.1, s.h * f, s.w - 0.2, 0.25, b.wall.col, { l: 0.72, edge: false });
+        snowCap(g, s.x + 0.2, s.h, s.w - 0.4, 0.2);
+        if (g.rec) g.rec.smokes.push([s.x + s.w / 2, s.h + 0.3, 1]);
+    }
+    // A shop's or a pub's front: the board with its name, the awning, the sign.
+    function shopfront(g, b, r, far, mode) {
+        const w = b.w, T = b.trim, S = b.shop, y = S.fasciaY;
+        g.rect(0.08, y, w - 0.16, S.fasciaH, S.paint, { mat: 'wood' });
+        g.rect(0, y + S.fasciaH, w, 0.14, S.paint, { l: 1.35 });
+        g.text(S.name, w / 2, y + 0.15, 0.44, GOLD, { maxW: w - 0.8, emit: true });
+        snowCap(g, 0, y + S.fasciaH + 0.14, w, 0.13, 2);
+        for (const px of [0.05, w - 0.33]) g.rect(px, 0, 0.28, y, S.paint, { mat: 'wood', l: 0.92 });
+        if (S.awning && !far) {
+            const [c1, c2] = S.awning, ay = y - 0.05, d = 1.0, n = Math.round((w - 0.6) / 0.42);
+            for (let i = 0; i < n; i++) { const x0 = 0.3 + (w - 0.6) * i / n, x1 = 0.3 + (w - 0.6) * (i + 1) / n; g.poly([[x0, ay], [x1, ay], [x1, ay - d * 0.62], [(x0 + x1) / 2, ay - d * 0.78], [x0, ay - d * 0.62]], i % 2 ? c1 : c2, { mat: 'cloth', edge: i % 2 ? undefined : false }); }
+            snowCap(g, 0.3, ay - 0.04, w - 0.6, 0.12, 4);
+        }
+        if (b.sign && !far) hanging(g, b, r);
+        if (T.banner && !far) { const by = b.floors[1].y + 0.12; g.rect(w * 0.14, by, w * 0.72, 0.5, '#f1ead6', { mat: 'cloth' }); g.text('MERRY CHRISTMAS', w / 2, by + 0.13, 0.3, RED, { maxW: w * 0.64 }); }
+        if (EXTRA[S.type] && !far) EXTRA[S.type](g, b, r, mode);          // what a shop of its sort has outside (humbug-places.js)
+    }
+    // Garlands, lights, a star, icicles.
+    function trimHouse(g, b, r, far) {
+        const w = b.w, T = b.trim, gab = b.roof.kind === 'gable' || b.roof.kind === 'tudor';
+        const eave = gab ? null : b.h - 0.14;
+        if (eave !== null && (T.garland || T.lights)) trimLine(g, b, 0.1, w - 0.1, eave, far);
+        if (gab && T.lights) { const k = b.roof.h; string(g, 0, b.h - 0.05, w / 2, b.h + k - 0.1, 0.12, T.bulbs, far); string(g, w / 2, b.h + k - 0.1, w, b.h - 0.05, 0.12, T.bulbs, far); }
+        if (b.shop && (T.garland || T.lights) && !b.shop.awning) trimLine(g, b, 0.2, w - 0.2, b.shop.fasciaY - 0.04, far);
+        if (T.swag && !far && !b.shop) { const d = b.door, y = (d.steps || 0) * 0.18 + d.h + (d.kind === 'arch' ? d.w / 2 + 0.2 : 0.3); garland(g, d.x - 0.3, y, d.x + d.w + 0.3, y, 0.12, far); garland(g, d.x - 0.28, y, d.x - 0.3, y - 1.4, 0, far); garland(g, d.x + d.w + 0.28, y, d.x + d.w + 0.3, y - 1.4, 0, far); }
+        if (T.star && gab) { star(g, w / 2, b.h + b.roof.h * 0.62, 0.42); g.glow(w / 2, b.h + b.roof.h * 0.62, 1.6, '#ffe9a0', 0.8); }
+        if (T.icicles && !far && eave !== null) icicles(g, -0.2, b.h - 0.1, w + 0.4, r);
+    }
     function building(g, b, mode) {
         const far = g.far, r = L.rng(b.seed || 1), w = b.w, T = b.trim, lit = mode === 'lit', isLit = win => mode === 'static' ? win.lit : lit;
-        if (b.stack) {
-            const s = b.stack;
-            g.poly([[s.x, 0], [s.x + s.w, 0], [s.x + s.w - 0.25, s.h], [s.x + 0.25, s.h]], b.wall.col, { mat: 'wall', l: 0.9 });
-            for (const f of [0.55, 0.8, 0.97]) g.rect(s.x + 0.1, s.h * f, s.w - 0.2, 0.25, b.wall.col, { l: 0.72, edge: false });
-            snowCap(g, s.x + 0.2, s.h, s.w - 0.4, 0.2);
-            if (g.rec) g.rec.smokes.push([s.x + s.w / 2, s.h + 0.3, 1]);
-        }
+        if (b.stack) factoryStack(g, b);
         const gab = b.roof.kind === 'gable' || b.roof.kind === 'tudor';
         if (!gab) for (const c of b.chimneys) chimney(g, c, b, far);
         wallFace(g, 0, 0, w, b.h, b.wall, r, far);
@@ -394,31 +433,9 @@ const HumbugArt = (() => {
         // A works says what it makes, in letters a storey high.
         if (b.name) { const y = b.floors[b.floors.length - 1].y - 0.62; g.rect(0.4, y, w - 0.8, 0.82, '#e9e2d0', { l: 0.92 }); g.text(b.name, w / 2, y + 0.2, 0.56, '#2a2420', { maxW: w - 1.4 }); if (T.garland) garland(g, 0.4, y + 0.82, w - 0.4, y + 0.82, 0.3, far); }
         for (const win of b.windows) window(g, b, win, isLit(win), mode === 'static', far);
-        if (b.shop) {
-            const S = b.shop, y = S.fasciaY;
-            g.rect(0.08, y, w - 0.16, S.fasciaH, S.paint, { mat: 'wood' });
-            g.rect(0, y + S.fasciaH, w, 0.14, S.paint, { l: 1.35 });
-            g.text(S.name, w / 2, y + 0.15, 0.44, GOLD, { maxW: w - 0.8, emit: true });
-            snowCap(g, 0, y + S.fasciaH + 0.14, w, 0.13, 2);
-            for (const px of [0.05, w - 0.33]) g.rect(px, 0, 0.28, y, S.paint, { mat: 'wood', l: 0.92 });
-            if (S.awning && !far) {
-                const [c1, c2] = S.awning, ay = y - 0.05, d = 1.0, n = Math.round((w - 0.6) / 0.42);
-                for (let i = 0; i < n; i++) { const x0 = 0.3 + (w - 0.6) * i / n, x1 = 0.3 + (w - 0.6) * (i + 1) / n; if (x1 < b.door.x - 0.1 || x0 > b.door.x + b.door.w + 0.1 || true) { g.poly([[x0, ay], [x1, ay], [x1, ay - d * 0.62], [(x0 + x1) / 2, ay - d * 0.78], [x0, ay - d * 0.62]], i % 2 ? c1 : c2, { mat: 'cloth', edge: i % 2 ? undefined : false }); } }
-                snowCap(g, 0.3, ay - 0.04, w - 0.6, 0.12, 4);
-            }
-            if (b.sign && !far) hanging(g, b, r);
-            if (T.banner && !far) { const by = b.floors[1].y + 0.12; g.rect(w * 0.14, by, w * 0.72, 0.5, '#f1ead6', { mat: 'cloth' }); g.text('MERRY CHRISTMAS', w / 2, by + 0.13, 0.3, RED, { maxW: w * 0.64 }); }
-            if (EXTRA[S.type] && !far) EXTRA[S.type](g, b, r, mode);          // what a shop of its sort has outside (humbug-places.js)
-        }
+        if (b.shop) shopfront(g, b, r, far, mode);
         door(g, b.door, b, r, far, mode === 'static' || lit);
-        // Trimmings.
-        const eave = gab ? null : b.h - 0.14;
-        if (eave !== null && (T.garland || T.lights)) trimLine(g, b, 0.1, w - 0.1, eave, far);
-        if (gab && T.lights) { const k = b.roof.h; string(g, 0, b.h - 0.05, w / 2, b.h + k - 0.1, 0.12, T.bulbs, far); string(g, w / 2, b.h + k - 0.1, w, b.h - 0.05, 0.12, T.bulbs, far); }
-        if (b.shop && (T.garland || T.lights) && !b.shop.awning) trimLine(g, b, 0.2, w - 0.2, b.shop.fasciaY - 0.04, far);
-        if (T.swag && !far && !b.shop) { const d = b.door, y = (d.steps || 0) * 0.18 + d.h + (d.kind === 'arch' ? d.w / 2 + 0.2 : 0.3); garland(g, d.x - 0.3, y, d.x + d.w + 0.3, y, 0.12, far); garland(g, d.x - 0.28, y, d.x - 0.3, y - 1.4, 0, far); garland(g, d.x + d.w + 0.28, y, d.x + d.w + 0.3, y - 1.4, 0, far); }
-        if (T.star && gab) { star(g, w / 2, b.h + b.roof.h * 0.62, 0.42); g.glow(w / 2, b.h + b.roof.h * 0.62, 1.6, '#ffe9a0', 0.8); }
-        if (T.icicles && !far && eave !== null) icicles(g, -0.2, b.h - 0.1, w + 0.4, r);
+        trimHouse(g, b, r, far);
         // Lamplight on the wall, from the door's lantern.
         for (const s of b.lights) if (s.k < 1) g.pool(s.x, s.y, s.r * 0.7, 0.7);
         if (far) return;
