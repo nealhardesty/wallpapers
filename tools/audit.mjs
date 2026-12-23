@@ -17,7 +17,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const MAX_BYTES = 1024 * 1024;
+const MAX_BYTES = 1024 * 1024;
 
 // URLs in web/ must point at one of these hosts. Everything else ships
 // offline. Keys are path prefixes; '' applies everywhere in web/.
@@ -26,7 +26,7 @@ export const URL_ALLOW = {
     'web/manifest.json': ['api.open-meteo.com', 'www.bing.com', 'celestrak.org', 'geocoding-api.open-meteo.com', 'github.com', 'marine-api.open-meteo.com', 'stream.wikimedia.org', 'api.wikimedia.org', 'hacker-news.firebaseio.com'],   // host_permissions; homepage_url
     'web/core/location.js': ['geocoding-api.open-meteo.com'],
     'web/wallpapers/satellites/': ['celestrak.org', 'geocoding-api.open-meteo.com'],
-    'web/wallpapers/bing/': ['www.bing.com', 'bing.com', 'corsproxy.io', 'api.allorigins.win', 'cors-anywhere.herokuapp.com'],
+    'web/wallpapers/bing/': ['www.bing.com', 'corsproxy.io', 'api.allorigins.win', 'cors-anywhere.herokuapp.com'],
     'web/wallpapers/lighthouse/': ['marine-api.open-meteo.com'],
     'web/wallpapers/wiki-pond/': ['stream.wikimedia.org'],
     'web/wallpapers/weather/': ['api.open-meteo.com', 'geocoding-api.open-meteo.com'],
@@ -130,7 +130,7 @@ export function auditBuffer(path, buf, options = {}) {
     return findings;
 }
 
-export function loadDenylist(file) {
+function loadDenylist(file) {
     if (!file || !existsSync(file)) return [];
     return readFileSync(file, 'utf8').split(/\r?\n/).map(t => t.trim()).filter(t => t.length >= 3 && !t.startsWith('#'));
 }

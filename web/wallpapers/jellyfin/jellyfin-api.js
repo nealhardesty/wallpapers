@@ -136,7 +136,7 @@ class JellyfinApi {
         return this.request(`/Videos/${encodeURIComponent(item.Id)}/${encodeURIComponent(source.Id)}/Subtitles/${index}/0/Stream.vtt`, { raw: true });
     }
 
-    // Reporting (off by default; SPEC Open questions): Playing, Progress, Stopped.
+    // Reporting (off by default; SPEC §10.21): Playing, Progress, Stopped.
     report(kind, { item, source, session, seconds, paused = false }) {
         const path = kind === 'start' ? '/Sessions/Playing' : kind === 'progress' ? '/Sessions/Playing/Progress' : '/Sessions/Playing/Stopped';
         return this.request(path, { method: 'POST', timeout: 6000, body: { ItemId: item.Id, MediaSourceId: source.Id, PlaySessionId: session,

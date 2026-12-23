@@ -31,7 +31,7 @@
     const LETTERS = size => `700 ${size.toFixed(1)}px Impact, Haettenschweiler, "Arial Narrow", "Helvetica Neue", sans-serif`;
 
     // A tiny seeded random, so the lot is the same on every repaint.
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded } = JellyfinFrames;
     const hash = text => { let h = 2166136261; for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) % 2147483646) + 1; };
     const ease = q => 1 - (1 - q) ** 2;
 
@@ -176,7 +176,7 @@
         const twinkle = stars.filter(s => s.r > 1.05 && !inside(s, face)).slice(0, 12);
         const moon = portrait ? { x: w * 0.8, y: h * 0.065, r: Math.min(w, h) * 0.045 } : { x: board.x + board.w * 0.55, y: h * 0.13, r: Math.min(w, h) * 0.04 };
 
-        const L = { portrait, floor, horizon, depth, screen, face, board, crown, inner, frame, bulbs, frontW, sb, sbooth, vpx, aisle, back, front, booth, beam, start, stars, twinkle, moon };
+        const L = { portrait, floor, horizon, depth, screen, face, board, crown, inner, frame, bulbs, frontW, sb, vpx, aisle, back, front, booth, beam, start, stars, twinkle, moon };
         if (on) radio(L, w, h - env.insets.bottom, dash);
         return L;
     }

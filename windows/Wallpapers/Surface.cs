@@ -1,6 +1,4 @@
-using System.Drawing;
 using System.Text.Json;
-using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 
 namespace Wallpapers;

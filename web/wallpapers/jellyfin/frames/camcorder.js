@@ -94,7 +94,7 @@
         return lines.length;
     }
 
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded } = JellyfinFrames;
     const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
     // The date and time, thirty years back: the tape you'd find in a drawer.
@@ -677,7 +677,7 @@
         tube(ctx, s, { lines: 0.14, vignette: 0.55, glare: 0.08 });
     }
 
-    let vhs = { track: null, pausedAt: null, playUntil: 0, wasPlaying: false, idle: null };
+    let vhs = { track: null, playUntil: 0, wasPlaying: false, idle: null };
 
     // A wobble on the video while the tracking finds itself.
     function wobble(video) {

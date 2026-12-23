@@ -9,36 +9,12 @@
 // is a growing list of them. A ground vertex is 28 bytes: position, how far
 // across and along the run it is, its normal, and what it is made of.
 
-class SkiSoup {
+class SkiSoup extends MeshSoup {
     constructor(cap = 256) {
-        this.cap = cap;
-        this.n = 0;
-        this.buf = new ArrayBuffer(cap * 24);
-        this.F = new Float32Array(this.buf);
-        this.B = new Uint8Array(this.buf);
-        this.slots = new Uint8Array(cap);
-        this.col = [255, 255, 255];
-        this.slot = 0;
+        super(cap);
         this.tint = 0;
-        this.e = [0, 0, 0, 0];
-        this.m = null;
     }
 
-    need(k) {
-        if (this.n + k <= this.cap) return;
-        while (this.n + k > this.cap) this.cap *= 2;
-        const B = this.B, S = this.slots;
-        this.buf = new ArrayBuffer(this.cap * 24);
-        this.F = new Float32Array(this.buf);
-        this.B = new Uint8Array(this.buf);
-        this.B.set(B.subarray(0, this.n * 24));
-        this.slots = new Uint8Array(this.cap);
-        this.slots.set(S.subarray(0, this.n));
-    }
-
-    clear() { this.n = 0; return this; }
-    // Shapes added from here on go through this 3×4 matrix (null: none).
-    at(m) { this.m = m; return this; }
     // What the next shapes are painted with: a colour, which of a stamp's
     // tints recolours it (0: none), and whether an instance's tint does.
     paint(col, slot = 0, tint = 0) { this.col = col; this.slot = slot; this.tint = tint; return this; }
@@ -68,24 +44,6 @@ class SkiSoup {
         this.v(p[0], p[1], p[2], n[0], n[1], n[2], ao);
     }
 
-    // Flat faces. Points are [x, y, z]; give the normal, or it is worked out (facing up).
-    tri(a, b, c, n = null, ao = [1, 1, 1]) {
-        if (!n) {
-            const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-            n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-            const l = (Math.hypot(n[0], n[1], n[2]) || 1) * (n[1] < -0.01 ? -1 : 1);
-            n = [n[0] / l, n[1] / l, n[2] / l];
-        }
-        this.v(a[0], a[1], a[2], n[0], n[1], n[2], ao[0]);
-        this.v(b[0], b[1], b[2], n[0], n[1], n[2], ao[1]);
-        this.v(c[0], c[1], c[2], n[0], n[1], n[2], ao[2]);
-        return this;
-    }
-    quad(a, b, c, d, n = null, ao = [1, 1, 1, 1]) {
-        this.tri(a, b, c, n, [ao[0], ao[1], ao[2]]);
-        this.tri(a, c, d, n, [ao[0], ao[2], ao[3]]);
-        return this;
-    }
     // A box about (cx, cy, cz) with half-sizes; `foot` shades its lower edge, `top` paints its lid another colour.
     box(cx, cy, cz, hx, hy, hz, foot = 0.8, top = null) {
         const x0 = cx - hx, x1 = cx + hx, y0 = cy - hy, y1 = cy + hy, z0 = cz - hz, z1 = cz + hz, f = [foot, foot, 1, 1];
@@ -159,30 +117,6 @@ class SkiSoup {
         this.n += t.n;
         return this;
     }
-}
-
-// A stack of 3×4 matrices, changed in place: no garbage while a figure is posed.
-class SkiStack {
-    constructor() { this.items = Array.from({ length: 12 }, () => new Float64Array(12)); this.depth = 0; this.top = this.items[0]; this.reset(0, 0, 0, 0, 1); }
-    reset(x, y, z, yaw = 0, s = 1) {
-        const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s;
-        this.depth = 0;
-        this.top = this.items[0];
-        this.top.set([c, 0, n, x, 0, s, 0, y, -n, 0, c, z]);
-        return this;
-    }
-    push() { const next = this.items[++this.depth]; next.set(this.top); this.top = next; return this; }
-    pop() { this.top = this.items[--this.depth]; return this; }
-    move(x, y, z) { const m = this.top; m[3] += m[0] * x + m[1] * y + m[2] * z; m[7] += m[4] * x + m[5] * y + m[6] * z; m[11] += m[8] * x + m[9] * y + m[10] * z; return this; }
-    spin(a, b, angle) {
-        const m = this.top, c = Math.cos(angle), s = Math.sin(angle);
-        for (let r = 0; r < 12; r += 4) { const p = m[r + a], q = m[r + b]; m[r + a] = p * c + q * s; m[r + b] = q * c - p * s; }
-        return this;
-    }
-    rx(angle) { return this.spin(1, 2, angle); }     // nods: +y towards +z
-    ry(angle) { return this.spin(2, 0, angle); }     // turns: +z towards +x
-    rz(angle) { return this.spin(0, 1, angle); }     // tips: +x towards +y
-    size(x, y = x, z = x) { const m = this.top; for (let r = 0; r < 12; r += 4) { m[r] *= x; m[r + 1] *= y; m[r + 2] *= z; } return this; }
 }
 
 const SkiModels = (() => {
@@ -437,7 +371,7 @@ const SkiModels = (() => {
         // of the way the nose points; -1 riding switch); how far they are down in the snow, and whether on their knees (they stopped on
         // the toe edge, facing up the hill) or sat back behind the heel edge.
         const riding = board && !p.sit, toes = p.sw ? -1 : 1, seat = !ground || !riding ? 0 : fall ? Math.max(sit, lie) : smooth(0.6, 1, stop), kneel = riding && !fall ? smooth(0.2, 0.6, toes * Math.sin(sk)) : 0;
-        let roll = 0, nod = 0, open = 0;
+        let roll = 0, nod = 0, open;
         // Legs: how far the thigh comes forward and the shin goes back, each from upright.
         let th = mix(0.45, 1.05, p.crouch || 0) + 0.4 * (p.tuck || 0), ps = mix(0.36, 0.66, p.crouch || 0) + 0.16 * (p.tuck || 0);
         th = mix(th, 0.2, stop); ps = mix(ps, 0.14, stop);

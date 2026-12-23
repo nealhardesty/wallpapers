@@ -1,5 +1,5 @@
 // Murmuration: the flock and the evening, as pure logic with no DOM, so the
-// unit tests can fly thousands of birds in Node (tools/murmuration.test.mjs).
+// unit tests can fly thousands of birds in Node (tools/tests/murmuration.test.mjs).
 // murmuration.js draws it.
 //
 // Each starling steers by its seven nearest neighbours, however far away
@@ -486,7 +486,7 @@ class MurmurationEvening {
     // turning about the vertical (yaw) and its long axis (roll), so the
     // sheet of birds is seen now face-on, now edge-on.
     target() {
-        const t = this.time, [s0, s1, s2, s3, s4, s5] = this.seed, W = this.width, H = this.horizon, u = this.unit;
+        const t = this.time, [s0, s1, s2, s3, s4, s5] = this.seed, W = this.width, H = this.horizon;
         const portrait = H > W;
         const yaw = 1.1 * Math.sin(t * 0.05 + s4) + 0.35 * Math.sin(t * 0.13 + s1);
         const roll = 0.8 + 0.85 * Math.sin(t * 0.1 + s5);

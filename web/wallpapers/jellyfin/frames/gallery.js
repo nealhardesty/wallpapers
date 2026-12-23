@@ -24,14 +24,8 @@
     const CHANGE_MS = 1500, DIM_MS = 800, LIFT_MS = 600;
     const MOTE_MS = 100;
 
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const sprite = (w, h, draw) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.ceil(w));
-        canvas.height = Math.max(1, Math.ceil(h));
-        draw(canvas.getContext('2d'));
-        return canvas;
-    };
+    const { seeded } = JellyfinFrames;
+    const sprite = (w, h, draw) => JellyfinFrames.bake(w, h, 1, draw);
 
     function layout(w, h, aspect, env) {
         const floor = h - env.insets.bottom - Math.max(10, h * 0.035);

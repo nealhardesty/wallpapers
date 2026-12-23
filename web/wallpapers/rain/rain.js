@@ -45,10 +45,6 @@ class RainAnimationManager {
         return this.canvas.height - barHeight;
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     async init() {
         this.createCanvas();
         this.windSystem = new RainWindSystem(this.config);
@@ -197,7 +193,6 @@ class RainAnimationManager {
 
         for (let i = this.raindrops.length - 1; i >= 0; i--) {
             const drop = this.raindrops[i];
-            const layer = RAIN_LAYERS[drop.layer];
 
             // Nearer rain is pushed further sideways by the same gust
             drop.vx = windForce * 60 * (0.55 + drop.layer * 0.32);
@@ -500,13 +495,6 @@ class RainAnimationManager {
         this.drawLightning();
 
         this.animationId = requestAnimationFrame((time) => this.animate(time));
-    }
-
-    destroy() {
-        this.stop();
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-        }
     }
 }
 

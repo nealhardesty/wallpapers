@@ -4,7 +4,7 @@ import WebKit
 /// A still of the wallpaper for each display. A window at desktop level
 /// doesn't show on the lock screen or login window, which draw the desktop
 /// *picture*, so on request we render the live wallpaper to a PNG and make
-/// it the real desktop picture (SPEC §10.21).
+/// it the real desktop picture (SPEC §10.55).
 @MainActor
 enum Still {
     static var folder: URL {

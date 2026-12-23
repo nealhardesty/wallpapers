@@ -76,7 +76,7 @@ class WorldClockBoard {
     }
 
     layout(infos) {
-        const app = this.app, { safe, k, dpr } = app;
+        const app = this.app, { safe, k } = app;
         const aw = (safe.right - safe.left) * 0.94, ah = (safe.bottom - safe.top) * 0.9, rows = Math.max(1, infos.length);
         let columns, tw, narrow;
         for (narrow = 0; narrow < 3; narrow++) {
@@ -102,7 +102,7 @@ class WorldClockBoard {
             columns.forEach((c, ci) => { for (let i = 0; i < c.len; i++) row.push({ x: colX[ci] + i * (tw + gap), y: firstRow + r * (th + rg) }); });
             cells.push(row);
         }
-        this.plan = { columns, tw, th, gap, cg, rg, pad, x0, y0, width, height, cells, colX, rows: infos.length, narrow };
+        this.plan = { columns, tw, th, rg, pad, x0, y0, width, height, cells, colX, rows: infos.length, narrow };
         this.plan.key = this.key(infos, narrow);
         this.tiles.clear();
         this.drawBoard();
@@ -115,7 +115,7 @@ class WorldClockBoard {
     // The board itself: its panel, the title, the column heads, and every
     // tile empty.
     drawBoard() {
-        const app = this.app, { W, H, dpr, k } = app, p = this.plan;
+        const app = this.app, { W, H, dpr } = app, p = this.plan;
         this.bg = WorldClockArt.canvas(W * dpr, H * dpr);
         const g = this.bg.getContext('2d');
         g.setTransform(dpr, 0, 0, dpr, 0, 0);

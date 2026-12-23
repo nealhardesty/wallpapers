@@ -1,5 +1,5 @@
 // Satellites' sky maths, with no DOM, so the unit tests run it in a Node vm
-// (tools/satellites.test.mjs):
+// (tools/tests/satellites.test.mjs):
 //
 //   - SGP4 for near-Earth orbits (period under 225 minutes), written from
 //     Hoots & Roehrich, Spacetrack Report #3 (1980), as revised by Vallado,

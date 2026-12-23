@@ -33,15 +33,7 @@ class ReadingCast {
         this.librarian = null; this.owl = null; this.mouseA = null; this.birdA = null;
         this.chime = 0; this.strikesLeft = 0; this.jingle = 0; this.lastHour = null;
         this.random = WP.seededRandom(m.host.params?.seed ? 4321 : Math.floor(Math.random() * 1e9));
-        this.scratch = VillagePlates.canvas(8, 8); this.sc = this.scratch.getContext('2d');
-        this.cells = this.T.masks.map(mask => {
-            if (!mask) return null;
-            const c = VillagePlates.canvas(48, 27).getContext('2d', { willReadFrequently: true });
-            c.drawImage(mask, 0, 0, 48, 27);
-            const d = c.getImageData(0, 0, 48, 27).data, out = new Uint8Array(48 * 27);
-            for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3] > 8 ? 1 : 0;
-            return out;
-        });
+        this.T.findCells();
         this.build();
         this.settle();
         for (let i = 0; i < 30; i++) this.populate(2, true);
@@ -208,7 +200,7 @@ class ReadingCast {
     // ---- Each frame -------------------------------------------------------------------
 
     update(dt) {
-        const m = this.m, cfg = this.cfg, R = ReadingLogic.ROOM;
+        const m = this.m, cfg = this.cfg;
         this.populate(dt, false);
         this.jingle = Math.max(0, this.jingle - dt);
         // The clock strikes the hour.
@@ -272,7 +264,7 @@ class ReadingCast {
     }
     // The cat on the gallery rail and her book: a look, a paw, a push; it falls, lies there a while, and floats back up to her.
     shelfCat(c, dt) {
-        const b = c.book, R = ReadingLogic.ROOM;
+        const b = c.book;
         b.t -= dt;
         if (b.state === 'rail') { c.pose = b.t < 3 ? 'paw' : 'sit'; c.state = 'rest'; b.x = c.x; b.y = c.y; b.z = c.z + 0.32 * (c.dir < 0 ? -1 : 1) * 0 - 0.32; b.rot = 0; if (b.t <= 0) { b.state = 'fall'; b.vy = 0; b.vx = -c.side * 0.4; b.spin = this.rr(4, 8) * (this.random() < 0.5 ? -1 : 1); this.note(c, this.pick(['…', '!', 'mrrp'])); } }
         else if (b.state === 'fall') { b.vy -= 9.8 * dt; b.y += b.vy * dt; b.x += b.vx * dt; b.rot += b.spin * dt; c.pose = 'look'; if (b.y <= 0.03) { b.y = 0.03; b.state = 'floor'; b.t = this.rr(14, 30); b.rot = this.rr(-0.4, 0.4); for (let i = 0; i < 8; i++) this.puffs.push({ x: b.x, y: 0.05, z: b.z, vx: this.rr(-0.6, 0.6), vy: this.rr(0.2, 0.7), age: 0, life: this.rr(0.8, 1.6) }); } }
@@ -427,7 +419,7 @@ class ReadingCast {
         const m = this.m, l = m.light, z = this.cam.z(Math.max(1, a.z));
         this.T.lightAt(l, a.x, z, (a.y || 0) + up, a.L);
         // In a patch of sun: golden.
-        if (m.beams && !m.beamNight && (a.y || 0) < 0.2 && ReadingLogic.sunAt(m.beams, a.x, a.z) === 0) { const c = m.beamColour(); if (c) for (let j = 0; j < 3; j++) a.L[j] = Math.min(1.7, a.L[j] + c[j] * 0.55); a.sunny = true; } else a.sunny = false;
+        if (m.beams && !m.beamNight && (a.y || 0) < 0.2 && ReadingLogic.sunAt(m.beams, a.x, a.z) === 0) { const c = m.beamColour(); if (c) for (let j = 0; j < 3; j++) a.L[j] = Math.min(1.7, a.L[j] + c[j] * 0.55); }
         a.air = (1 - Math.exp(-(z - 1) / 26)) * 0.9;
         a.haze = l.haze0;
         a.tints = null;
@@ -440,22 +432,7 @@ class ReadingCast {
     tint(a, key, c, k = 1) { const t = (a.tints ||= {}); return t[key] ||= this.tone(a, c, k); }
 
     // Put the lit picture back over whatever is nearer than D metres, in a box (CSS px).
-    restore(ctx, D, x, y, w, h) {
-        const T = this.T, k = VillageLogic.bandOf(this.cam.z(D), this.cam.bands), mask = k >= 0 ? T.masks[k] : null;
-        if (!mask) return;
-        const m = this.m, W = m.W, H = m.H;
-        x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(W - x, Math.ceil(w)); h = Math.min(H - y, Math.ceil(h));
-        if (w < 2 || h < 2) return;
-        const cells = this.cells[k], c0 = Math.floor(x / W * 48), c1 = Math.min(47, Math.floor((x + w) / W * 48)), r0 = Math.floor(y / H * 27), r1 = Math.min(26, Math.floor((y + h) / H * 27));
-        let any = false;
-        for (let r = r0; r <= r1 && !any; r++) for (let c = c0; c <= c1; c++) if (cells[r * 48 + c]) { any = true; break; }
-        if (!any) return;
-        const ps = T.ps, dpr = m.dpr, sw = Math.ceil(w * dpr), sh = Math.ceil(h * dpr), s = this.scratch, g = this.sc;
-        if (s.width < sw || s.height < sh) { s.width = Math.max(s.width, sw); s.height = Math.max(s.height, sh); }
-        g.globalCompositeOperation = 'copy'; g.drawImage(T.lit, x * ps, y * ps, w * ps, h * ps, 0, 0, sw, sh);
-        g.globalCompositeOperation = 'destination-in'; g.drawImage(mask, x * ps / 2, y * ps / 2, w * ps / 2, h * ps / 2, 0, 0, sw, sh);
-        ctx.drawImage(s, 0, 0, sw, sh, x, y, w, h);
-    }
+    restore(ctx, D, x, y, w, h) { this.T.restore(ctx, VillageLogic.bandOf(this.cam.z(D), this.cam.bands), x, y, w, h, this.m.dpr); }
     glow(ctx, px, py, r, colour, a) {
         if (r < 0.5 || a < 0.01) return;
         const gr = ctx.createRadialGradient(px, py, 0, px, py, r);
@@ -466,7 +443,7 @@ class ReadingCast {
     // ---- Drawing ---------------------------------------------------------------------------
 
     draw(ctx) {
-        const m = this.m, cam = this.cam, dt = 1 / 60, list = [];
+        const cam = this.cam, dt = 1 / 60, list = [];
         for (const c of this.cats) list.push(c);
         for (const s of this.students) list.push(s);
         for (const b of this.browsers) list.push(b);

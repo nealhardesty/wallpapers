@@ -206,10 +206,6 @@ class NekoAnimationManager {
         this.config = WP.settings.load();
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     async init() {
         this.createCanvas();
         this.shadow = NekoSprites.shadow();
@@ -261,9 +257,8 @@ class NekoAnimationManager {
         // Pointer events, so a finger works as well as a mouse. Stamped on
         // the next frame: asleep, the clock only catches up then.
         const follow = (e) => { this.pointer = { x: e.clientX, y: e.clientY, at: this.time, fresh: true }; };
-        this.listeners = [['pointermove', follow], ['pointerdown', follow]];
-        for (const [type, fn] of this.listeners) document.addEventListener(type, fn);
-        this.stopGestures = this.host.gestures({ tap: (x, y) => this.config.yarn && this.toss(x, y) });
+        for (const type of ['pointermove', 'pointerdown']) document.addEventListener(type, follow);
+        this.host.gestures({ tap: (x, y) => this.config.yarn && this.toss(x, y) });
     }
 
     // The family, gathered round the middle of the screen, each with its
@@ -809,15 +804,5 @@ class NekoAnimationManager {
         if (this.idling) this.host.idleUntil(resting);
 
         this.animationId = requestAnimationFrame(time => this.animate(time));
-    }
-
-    destroy() {
-        this.stop();
-        for (const [type, fn] of this.listeners || []) document.removeEventListener(type, fn);
-        this.stopGestures?.();
-        window.removeEventListener('resize', this.onResize);
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-        }
     }
 }

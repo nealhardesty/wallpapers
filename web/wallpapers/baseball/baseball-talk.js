@@ -91,5 +91,5 @@ const BaseballTalk = (() => {
     const note = (item, info, n = 0) => (NOTES[item.type] ? fill(NOTES[item.type][Math.abs(n) % NOTES[item.type].length], info) : '');
     const say = (key, info = {}, n = 0) => fill(choose(key, n), info);
 
-    return { WHERE, BAG, LINES, NOTES, call, shout, note, say, ordinal, plural };
+    return { WHERE, LINES, NOTES, call, shout, note, say, ordinal };
 })();

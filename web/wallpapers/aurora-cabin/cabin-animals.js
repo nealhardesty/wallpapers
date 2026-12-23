@@ -2,8 +2,7 @@
 // metres seen from the side, on Lone Tree's IK gaits (lone-animals.js) where
 // one fits, so a foot bearing weight stays where it was put:
 //
-//   - reindeer: a small herd in single file along the ridge, against the
-//     aurora; a deer's four-beat walk on a reindeer's proportions (a.K),
+//   - reindeer: a small herd in single file by the lake; a deer's four-beat walk on a reindeer's proportions (a.K),
 //     antlered, the leader stopping to look about and to dig for lichen,
 //     the rest keeping their spacing behind it;
 //   - a red fox: Lone Tree's trot, and the mousing pounce: it listens, head
@@ -16,7 +15,7 @@
 //     ahead of the fore, in fours), a sit on its haunches to nibble, the tail
 //     curled up over its back.
 //
-// The plans and poses are pure (tools/aurora-cabin-animals.test.mjs runs
+// The plans and poses are pure (tools/tests/aurora-cabin-animals.test.mjs runs
 // them in a Node vm); sprite() paints a pose with the scene's light.
 
 const CabinAnimals = (() => {
@@ -256,7 +255,7 @@ const CabinAnimals = (() => {
     function squirrelFeet(p) {
         const S = SQUIRREL, st = S.stride;
         const F = (() => {
-            const [a, b] = S.fore;
+            const b = S.fore[1];
             if (p < b) return [S.F0 - st * p, 0];
             const u = (p - b) / (1 - b);
             return [mix(S.F0 - st * b, S.F0, smooth(u)), 0.035 * Math.sin(Math.PI * u)];
@@ -439,7 +438,7 @@ const CabinAnimals = (() => {
     const ALBEDO = {
         reindeer: { coat: [0.3, 0.26, 0.22], far: [0.2, 0.17, 0.15], dark: [0.08, 0.07, 0.065], mane: [0.84, 0.82, 0.77], belly: [0.66, 0.63, 0.58], antler: [0.5, 0.43, 0.34], legs: [0.2, 0.16, 0.13] },
         fox: { coat: [0.62, 0.3, 0.13], dark: [0.07, 0.06, 0.06], belly: [0.9, 0.88, 0.84], white: [0.9, 0.9, 0.88], inner: [0.72, 0.68, 0.6] },
-        raccoon: { coat: [0.4, 0.38, 0.35], far: [0.25, 0.24, 0.22], dark: [0.055, 0.05, 0.05], white: [0.86, 0.85, 0.81], belly: [0.52, 0.5, 0.46], ring: [0.1, 0.09, 0.085], buff: [0.58, 0.5, 0.39], tip: [0.6, 0.57, 0.52] },
+        raccoon: { coat: [0.4, 0.38, 0.35], far: [0.25, 0.24, 0.22], dark: [0.055, 0.05, 0.05], white: [0.86, 0.85, 0.81], belly: [0.52, 0.5, 0.46], ring: [0.1, 0.09, 0.085], tip: [0.6, 0.57, 0.52] },
         squirrel: { coat: [0.56, 0.27, 0.11], far: [0.36, 0.18, 0.08], belly: [0.9, 0.88, 0.83], dark: [0.09, 0.06, 0.05], tail: [0.5, 0.24, 0.1], tuft: [0.42, 0.2, 0.09], fringe: [0.72, 0.44, 0.22] },
     };
     // The colours a coat takes in the scene's light.
@@ -845,5 +844,5 @@ const CabinAnimals = (() => {
         }
     }
 
-    return { KINDS, EXTENT, HOURS, ALBEDO, VISITS, POUNCE, nextVisit, pickKind, make, step, pose, sprite, drawPrint, colours, squirrelFeet, extent };
+    return { KINDS, EXTENT, HOURS, ALBEDO, nextVisit, pickKind, make, step, pose, sprite, drawPrint, colours, squirrelFeet, extent };
 })();

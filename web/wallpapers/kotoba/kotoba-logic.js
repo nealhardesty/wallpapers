@@ -1,7 +1,7 @@
 // Kotoba's rules, with no drawing and no dice of their own (SPEC §10.46):
 // kana to romaji, the cards each deck holds, what each face of a card says,
 // how long it stays, and which card comes next. Unit tested in
-// tools/kotoba.test.mjs.
+// tools/tests/kotoba.test.mjs.
 const KotobaLogic = (() => {
     // ---- Kana to romaji --------------------------------------------------------
     // Hepburn. Everything is derived from the kana, so a card's romaji can
@@ -377,7 +377,7 @@ const KotobaLogic = (() => {
     const latinFont = config => (LATIN_FONTS[config.latinFont] || LATIN_FONTS.rounded)[1];
 
     return {
-        romaji, word, tokens, display, toHiragana, toKatakana, isKana, SETS, kanaCards, LEVELS, DECKS, levelsWanted, parse, parseKanji,
-        buildDecks, faces, holds, reading, isVerb, shuffle, scheduler, JP_FONTS, LATIN_FONTS, cleanFontName, jpFont, latinFont,
+        romaji, word, tokens, display, isKana, SETS, kanaCards, LEVELS, DECKS, levelsWanted, parse,
+        buildDecks, faces, holds, reading, shuffle, scheduler, JP_FONTS, LATIN_FONTS, cleanFontName, jpFont, latinFont,
     };
 })();

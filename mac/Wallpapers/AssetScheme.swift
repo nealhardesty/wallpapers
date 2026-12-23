@@ -66,7 +66,7 @@ final class AssetScheme: NSObject, WKURLSchemeHandler {
 }
 
 /// Bing's last eight images of the day, in the shape tools/bing.mjs writes,
-/// kept for an hour. The only network the app itself uses.
+/// kept for an hour.
 final class BingArchive {
     private static let archive = URL(string: "https://www.bing.com/HPImageArchive.aspx?format=js&idx=0&n=8&mkt=en-US")!
     private var cached: (at: Date, body: Data)?

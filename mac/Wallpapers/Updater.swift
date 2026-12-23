@@ -29,8 +29,7 @@ final class Updater {
     let running = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
     private let api = Updater.apiURL(Bundle.main.object(forInfoDictionaryKey: "WPHomepage") as? String)
     private let key = Updater.publicKey(Bundle.main.object(forInfoDictionaryKey: "WPUpdateKey") as? String)
-    /// Tests point it at a scratch folder.
-    var folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Wallpapers/Updates")
+    private let folder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Wallpapers/Updates")
     private var timer: Timer?
 
     /// This build can check: a homepage, a key, and not `make mac-dev` (WP_WEB_ROOT).
@@ -206,20 +205,16 @@ final class Updater {
         guard info?["CFBundleIdentifier"] as? String == identifier, info?["CFBundleShortVersionString"] as? String == version else {
             throw Failure("the \(version) download holds something else")
         }
-        try checkSignature(app, team: team(of: nil))
+        try checkSignature(app, team: runningTeam())
         return app
     }
 
-    /// The Developer ID team of a bundle (nil: this running app), or nil for an ad-hoc signature.
-    nonisolated static func team(of bundle: URL?) -> String? {
+    /// The Developer ID team this running app is signed by, or nil for an ad-hoc signature.
+    nonisolated static func runningTeam() -> String? {
+        var running: SecCode?
         var code: SecStaticCode?
-        if let bundle {
-            guard SecStaticCodeCreateWithPath(bundle as CFURL, [], &code) == errSecSuccess else { return nil }
-        } else {
-            var running: SecCode?
-            guard SecCodeCopySelf([], &running) == errSecSuccess, let running,
-                  SecCodeCopyStaticCode(running, [], &code) == errSecSuccess else { return nil }
-        }
+        guard SecCodeCopySelf([], &running) == errSecSuccess, let running,
+              SecCodeCopyStaticCode(running, [], &code) == errSecSuccess else { return nil }
         var info: CFDictionary?
         guard let code, SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess else { return nil }
         return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String

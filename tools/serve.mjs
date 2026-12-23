@@ -38,7 +38,7 @@ const lanAddresses = () => Object.values(networkInterfaces()).flat()
 // A self-signed certificate for localhost and this machine's LAN addresses,
 // made once with openssl and kept in .cert/ (gitignored). Browsers warn
 // once; accept it, or trust .cert/cert.pem locally.
-export function ensureCert({ force = false } = {}) {
+function ensureCert({ force = false } = {}) {
     const key = join(CERT_DIR, 'key.pem'), cert = join(CERT_DIR, 'cert.pem');
     if (!force && existsSync(key) && existsSync(cert)) return { key, cert };
     mkdirSync(CERT_DIR, { recursive: true });

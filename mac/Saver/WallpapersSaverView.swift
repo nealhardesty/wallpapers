@@ -1,7 +1,7 @@
 import ScreenSaver
 import WebKit
 
-/// The Wallpapers screen saver (SPEC §10.21, M2). Apple's `legacyScreenSaver`
+/// The Wallpapers screen saver (SPEC §10.55, M2). Apple's `legacyScreenSaver`
 /// host loads this view once per display. It runs the same web/ the app does,
 /// seeded from the settings the app mirrors (`SaverConfig`), and looks after
 /// itself: the host has bugs that blank or stall web content, so a watchdog

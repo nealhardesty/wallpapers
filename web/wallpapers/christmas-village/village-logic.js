@@ -2,7 +2,7 @@
 // the hour does to the light, where everything is put for a screen of a
 // given shape, the calendar (whether it's Christmas Eve, and how far off),
 // when each window is lit, and how a skater keeps to the ice. No DOM in
-// here, so tools/christmas-village.test.mjs can run it in Node. The sun and
+// here, so tools/tests/christmas-village.test.mjs can run it in Node. The sun and
 // moon come from harvest-sky.js.
 
 const VillageLogic = (() => {
@@ -145,13 +145,13 @@ const VillageLogic = (() => {
             // the store over it, the meetinghouse up the middle, houses up
             // the right of the valley and the farm up the left.
             L.pond = on('pond') ? { wob: 2.5, line: [[1.79, 0, 2], [1.74, 0, 9], [1.6, 0, 13.4], [1.42, 0, 14.2], [1.28, 0, 13], [1.19, 0, 8], [1.16, 0, 1.5]], rink: { x: 0, rx: 11.5, z0: 1.21, z1: 1.71 } } : null;
-            let store = null, home = null, church = null, school = null;
+            let store = null, home = null, church = null;
             if (village) {
                 home = shop(20.5, ROW + 0.02, 'colonial');
                 store = on('store') ? add('store', -20.5, ROW, { w: 10, side: 1 }) : house(-20.5, ROW, 'colonial');
                 if (on('church')) church = add('church', 2, 3.5, {});
                 shop(22, 3.78, 'cape'); shop(-16.5, 3.92, 'colonial');
-                if (on('school')) school = add('school', -34, 3.75, { w: 9, side: 1 }); else house(-34, 3.75, 'saltbox');
+                if (on('school')) add('school', -34, 3.75, { w: 9, side: 1 }); else house(-34, 3.75, 'saltbox');
                 for (const [x, z, style] of [[37, 3.95, 'colonial'], [16, 5.0, 'cape'], [46, 4.9, 'saltbox'], [-6, 5.15, 'colonial'], [33, 6.1, 'cape'], [-4, 6.4, 'cottage'], [56, 6.2, 'farmhouse'], [14, 7.3, 'saltbox'], [42, 7.5, 'cottage'], [66, 7.6, 'cape']]) house(x, z, style);
                 if (on('townTree')) add('grandTree', 6, 2.06, { h: 16 * size });
                 if (on('lamps')) L.lamps.push({ x: -11.5, z: 2.4 }, { x: 13.5, z: 2.4 }, { x: -8.8, z: 1.77 }, { x: 8.5, z: 1.77 });

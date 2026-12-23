@@ -7,22 +7,19 @@
 //   node tools/world-atlas.mjs              download the GeoJSON
 //   node tools/world-atlas.mjs <folder>     or read copies of it from a folder
 //
-// Lines are simplified (Douglas–Peucker, TOLERANCE degrees) and stored like
-// world-land.js: tenths of a degree, the first point, then each step. The
-// same input always gives the same file, byte for byte.
-import { readFileSync, writeFileSync } from 'node:fs';
+// Lines are simplified and stored like world-land.js (natural-earth.mjs):
+// tenths of a degree, the first point, then each step. The same input always
+// gives the same file, byte for byte.
+import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { encode, load as source, quantize, SCALE, simplify } from './natural-earth.mjs';
 
-// A release tag, not master, so a regeneration gives the same file.
-const BASE = 'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson';
 const FILES = {
     borders: 'ne_50m_admin_0_boundary_lines_land.geojson',
     provinces: 'ne_10m_admin_1_states_provinces_lines.geojson',
     places: 'ne_10m_populated_places_simple.geojson',
 };
 const OUT = join(resolve(import.meta.dirname, '..'), 'web/wallpapers/world-clock/world-atlas.js');
-const TOLERANCE = 0.05;     // degrees, as for the land
-const SCALE = 10;           // tenths of a degree
 // Whose states and provinces, and how fine: Natural Earth's MIN_ZOOM for a
 // line, at most (its first-level divisions, not counties), or a feature
 // class (Britain's nations and English regions).
@@ -33,46 +30,14 @@ const PROVINCES = {
 const BIG = 3e6;            // every city at least this big, besides each country's largest
 
 const folder = process.argv[2];
-const load = async name => {
-    if (folder) return JSON.parse(readFileSync(join(folder, FILES[name]), 'utf8'));
-    const url = `${BASE}/${FILES[name]}`, response = await fetch(url);
-    if (!response.ok) throw new Error(`world-atlas: ${url} answered ${response.status}`);
-    return response.json();
-};
-
-// Perpendicular distance from p to the segment a–b, in degrees on the flat map.
-function distance(p, a, b) {
-    const dx = b[0] - a[0], dy = b[1] - a[1], length = dx * dx + dy * dy;
-    const t = length ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length)) : 0;
-    return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
-}
-
-function simplify(points, from, to, keep) {
-    let worst = 0, at = -1;
-    for (let i = from + 1; i < to; i++) {
-        const d = distance(points[i], points[from], points[to]);
-        if (d > worst) { worst = d; at = i; }
-    }
-    if (worst > TOLERANCE) {
-        keep[at] = true;
-        simplify(points, from, at, keep);
-        simplify(points, at, to, keep);
-    }
-}
+const load = name => source(FILES[name], folder && join(folder, FILES[name]));
 
 // An open line, its ends kept; encoded, or null when it's shorter than the grid.
 function encodeLine(line) {
     const keep = line.map((_, i) => i === 0 || i === line.length - 1);
     simplify(line, 0, line.length - 1, keep);
-    const q = [];
-    for (const [lon, lat] of line.filter((_, i) => keep[i])) {
-        const p = [Math.round(lon * SCALE), Math.round(lat * SCALE)], last = q[q.length - 1];
-        if (!last || last[0] !== p[0] || last[1] !== p[1]) q.push(p);
-    }
-    if (q.length < 2) return null;
-    const out = [...q[0]];
-    for (let i = 1; i < q.length; i++) out.push(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]);
-    return `[${out.map(n => String(n + 0)).join(',')}]`;    // + 0: never "-0"
+    const q = quantize(line.filter((_, i) => keep[i]));
+    return q.length < 2 ? null : encode(q);
 }
 
 const lines = feature => {

@@ -157,10 +157,6 @@ class FishTankAnimationManager {
         this.setupPopulations();
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     // -----------------------------------------------------------------------
     // Water themes. `fog` is what distant fish and plants are mixed toward,
     // which is the single biggest contributor to the sense of depth.
@@ -168,35 +164,30 @@ class FishTankAnimationManager {
     setupWaterThemes() {
         this.waterThemes = {
             planted: {
-                name: '🌿 Planted Tank',
                 top: '#1d5e6b', mid: '#0f3d4c', deep: '#07202b',
                 fog: '#134351', light: '#bff0ff', ray: '#9fe8ff',
                 gravel: ['#4a4038', '#5d5044', '#6b5d4e', '#3b332c', '#7a6b58'],
                 glass: '#0a1c24'
             },
             tropical: {
-                name: '🐠 Tropical Blue',
                 top: '#1a6fa8', mid: '#0d4576', deep: '#04203f',
                 fog: '#155f95', light: '#d6f4ff', ray: '#bde8ff',
                 gravel: ['#cdbfa4', '#ddd0b6', '#b9a98c', '#e6dcc6', '#a89878'],
                 glass: '#07182b'
             },
             blackwater: {
-                name: '🪵 Blackwater',
                 top: '#4a3a22', mid: '#2c2113', deep: '#150f08',
                 fog: '#3a2c19', light: '#ffe6b0', ray: '#ffd894',
                 gravel: ['#2e2519', '#3d3223', '#4a3d2b', '#241c12', '#564630'],
                 glass: '#120c06'
             },
             reef: {
-                name: '🪸 Reef Lit',
                 top: '#1b4fa0', mid: '#123a7d', deep: '#06183c',
                 fog: '#1a4a90', light: '#e4f1ff', ray: '#cfe4ff',
                 gravel: ['#e8e4d8', '#f2efe6', '#d6d0c0', '#fbf8f1', '#c4bcaa'],
                 glass: '#050f24'
             },
             moonlit: {
-                name: '🌙 Moonlit',
                 top: '#16303f', mid: '#0c1d2b', deep: '#050c14',
                 fog: '#122a3a', light: '#a9c8e8', ray: '#8fb4dc',
                 gravel: ['#3a3d42', '#474b51', '#54585f', '#2d3035', '#61666e'],
@@ -336,27 +327,22 @@ class FishTankAnimationManager {
     setupPopulations() {
         this.populations = {
             community: {
-                name: '🐟 Community',
                 min: { angel: 2, pleco: 1, cory: 3 },
                 weights: { neon: 6, rasbora: 4, cory: 2, angel: 0.6, pleco: 0.2, guppy: 1 }
             },
             nano: {
-                name: '🐠 Nano School',
                 min: { cory: 2 },
                 weights: { neon: 8, rasbora: 5, guppy: 2, cory: 1 }
             },
             showpiece: {
-                name: '👑 Betta Showpiece',
                 min: { betta: 1, cory: 3 },
                 weights: { neon: 6, cory: 2, rasbora: 2 }
             },
             goldfish: {
-                name: '🟠 Goldfish',
                 min: { goldfish: 3, pleco: 1 },
                 weights: { goldfish: 5, pleco: 0.3 }
             },
             mixed: {
-                name: '🎲 Everything',
                 min: { angel: 1, betta: 1, pleco: 1, goldfish: 1, cory: 2 },
                 weights: { neon: 5, rasbora: 4, guppy: 2, cory: 2, angel: 1, goldfish: 1, betta: 0.4, pleco: 0.3 }
             }
@@ -921,7 +907,6 @@ class FishTankAnimationManager {
             g.addColorStop(1, ftMix(ftMix(lit, wt.light, 0.30), wt.fog, fog * 0.5));
             p.gradient = g;
             p.gradientCtx = ctx;
-            p.leafFill = ftMix(ftMix(dark, lit, 0.55), wt.fog, fog * 0.7);
             p.veinStroke = ftRgba(wt.light, 0.10 * (1 - fog));
         }
         ctx.fillStyle = p.gradient;
@@ -2912,22 +2897,5 @@ class FishTankAnimationManager {
         ctx.lineWidth = Math.max(0.6, s.size * 0.09);
         ctx.stroke();
         ctx.restore();
-    }
-
-    // -----------------------------------------------------------------------
-    // Configuration UI
-    // -----------------------------------------------------------------------
-
-    defaults() {
-        return WP.settings.defaults();
-    }
-
-    destroy() {
-        this.stop();
-        if (this._onResize) window.removeEventListener('resize', this._onResize);
-        if (this.canvas && this.canvas.parentNode) {
-            this.canvas.parentNode.removeChild(this.canvas);
-        }
-        this.canvas = null;
     }
 }

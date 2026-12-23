@@ -58,9 +58,8 @@ class GirihAnimationManager {
         this.running = false;
         // For the smoke test and the HUD: full repaints of the pattern, and
         // frames this manager drew (SPEC §9 8.2: one redraw per morph step).
-        this.stats = { redraws: 0, frames: 0, tileDraws: 0 };
+        this.stats = { redraws: 0, frames: 0 };
         this.sheenLevel = this.sheenWanted();
-        this.tilingIndex = 0;
     }
 
     // ---- Life cycle ----------------------------------------------------------
@@ -532,7 +531,6 @@ class GirihAnimationManager {
     }
 
     drawTile(ctx, t, tile, o, squash, clear = false) {
-        this.stats.tileDraws++;
         const pal = this.palette();
         const s = t.size, x = t.ox + tile.i * s, y = t.oy + tile.j * s;
         ctx.save();

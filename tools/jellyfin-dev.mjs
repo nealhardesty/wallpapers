@@ -10,7 +10,7 @@
 // Shows libraries with internet metadata off (the titles are made up, and
 // shouldn't be looked up), a "Wallpaper Mix" playlist, and one favourite.
 // It listens on localhost only; JELLYFIN_HOST=0.0.0.0 puts it on your
-// network, for a phone (README, "Trying it on a phone").
+// network, for a phone (README, "Jellyfin without a server").
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -23,7 +23,7 @@ const PORT = process.env.JELLYFIN_PORT || '8096';
 const BIND = process.env.JELLYFIN_HOST || '127.0.0.1';
 const SERVER = `http://localhost:${PORT}`;
 // The dev server's own account. It only exists inside .jellyfin/.
-export const DEV_USER = { name: 'wallpapers', password: 'wallpapers' };
+const DEV_USER = { name: 'wallpapers', password: 'wallpapers' };
 const AUTH = 'MediaBrowser Client="Wallpapers dev", Device="make jellyfin-dev", DeviceId="jellyfin-dev", Version="1"';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));

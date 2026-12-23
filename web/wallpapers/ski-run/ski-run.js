@@ -1,7 +1,7 @@
 // Fresh Tracks (SPEC §10.39): a ski run that never ends. A lead rider and
 // their friends down a mountain stitched from groomed pistes, powder, glades,
-// a half-pipe, a park, rollers, a frozen lake, a cliff, a gully, a cat track
-// and a hut; strangers, a ski school and a chairlift; tracks, spray, long
+// a half-pipe, a park, rollers, a frozen lake, a cliff, a gully, a cat
+// track, a hut and a grand lodge; strangers, a ski school and a chairlift; tracks, spray, long
 // shadows, snow that comes and goes; a floodlit run at night.
 //
 //   ski-logic.js    the mountain, the riders, the camera, sky and weather (pure)
@@ -57,7 +57,7 @@ class SkiRunAnimationManager {
         this.braking = 0;
         this.hinted = false;
         this.input = { steer: 0, tuck: 0, brake: 0, jump: false };
-        this.stack = new SkiStack();
+        this.stack = new MatrixStack();
         this.moving = new SkiSoup(16384);
         this.puffs = new SkiSprites(1400);
         this.glows = new SkiSprites(160);
@@ -520,7 +520,7 @@ class SkiRunAnimationManager {
 
     // ---- Drawing -------------------------------------------------------------------------------
     draw() {
-        const c = this.config, W = this.world, C = W.course, cam = this.cam, scene = this.scene, air = this.air, lead = W.riders[0];
+        const c = this.config, W = this.world, cam = this.cam, scene = this.scene, air = this.air, lead = W.riders[0];
         const sky = SkiLogic.bodies(this.day), light = SkiLogic.light(sky.sunEl, air.overcast), night = 1 - light.day;
         const aspect = this.width / this.height, still = this.host.reducedMotion;
         let tanY = cam.tan / c.zoom;

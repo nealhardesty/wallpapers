@@ -1103,11 +1103,11 @@ class IceCockpit {
     scanStep(s) {
         const f = s.flight, map = this.radar, low = this.host.quality.tier === 'low', n = low ? 80 : 144;
         const cell = s.config.radarRange * 2.7 / n, i = Math.floor(f.x / cell) - n / 2, j = Math.floor(f.z / cell) - n / 2;
-        let sc = this.scan;
+        const sc = this.scan;
         if (!sc || sc.cell !== cell || sc.glow !== s.config.glow || map.width !== n || Math.abs(i - sc.i) >= n || Math.abs(j - sc.j) >= n) {
             map.width = map.height = n;
             this.inks = null;
-            sc = this.scan = { cell, i, j, row: 0, glow: s.config.glow, interval: s.config.radarRange / 50 };
+            this.scan = { cell, i, j, row: 0, glow: s.config.glow, interval: s.config.radarRange / 50 };
             this.scanCells(s, 0, n, 0, n);
             return;
         }

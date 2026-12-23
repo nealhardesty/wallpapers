@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Wallpapers;
 
 /// The app's log: log.txt in the data folder (the screen saver's: saver-log.txt), rolling at 1 MB (SPEC §10.25.4).

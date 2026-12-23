@@ -24,14 +24,8 @@
     // The cabinet, in screen heights (rail: in screen widths).
     const K = { cap: 0.05, marquee: 0.34, bezel: 0.1, rail: 0.05, deck: 0.2, face: 0.13, kick: 0.07 };
 
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const sprite = (w, h, draw) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.ceil(w));
-        canvas.height = Math.max(1, Math.ceil(h));
-        draw(canvas.getContext('2d'));
-        return canvas;
-    };
+    const { seeded } = JellyfinFrames;
+    const sprite = (w, h, draw) => JellyfinFrames.bake(w, h, 1, draw);
 
     // ---- A 5×7 pixel font ----------------------------------------------------------------
     // Each glyph is seven rows of five bits, one base-32 digit per row.

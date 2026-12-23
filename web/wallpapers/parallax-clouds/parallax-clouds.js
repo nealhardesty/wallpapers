@@ -19,10 +19,6 @@ class ParallaxCloudsAnimationManager {
         this.setupColorThemes();
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     setupColorThemes() {
         this.colorThemes = {
             classic_mario: {
@@ -171,8 +167,7 @@ class ParallaxCloudsAnimationManager {
     }
 
     // Generate pixelated cloud shape
-    generateCloudPixels(size, type) {
-        const gridSize = Math.max(4, Math.floor(size / this.config.pixelSize));
+    generateCloudPixels(type) {
         const pixels = [];
 
         // Different cloud shapes
@@ -232,7 +227,7 @@ class ParallaxCloudsAnimationManager {
         const colorIndex = Math.floor(layer.depth * cloudColors.length);
         const color = cloudColors[Math.min(colorIndex, cloudColors.length - 1)];
 
-        const pixels = this.generateCloudPixels(cloud.size, cloud.type);
+        const pixels = this.generateCloudPixels(cloud.type);
 
         this.ctx.save();
         this.ctx.globalAlpha = layer.alpha;
@@ -356,12 +351,5 @@ class ParallaxCloudsAnimationManager {
         }
 
         this.animationId = requestAnimationFrame(time => this.animate(time));
-    }
-
-    destroy() {
-        this.stop();
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-        }
     }
 }

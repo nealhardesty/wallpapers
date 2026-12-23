@@ -327,7 +327,7 @@ class SmallChristmasAnimationManager {
     }
 
     draw() {
-        const g = this.ctx, P = this.P, t = this.time, c = this.config;
+        const g = this.ctx, P = this.P, t = this.time;
         g.drawImage(this.bg.c, 0, 0);
         // Stars: most hold, a few twinkle.
         const tick = Math.floor(t * 3);

@@ -2,7 +2,7 @@
 // Im-paw-sible Tower (SPEC §10.49): a single-screen climbing game in a
 // giant house, in the spirit of Pixel Quest. A villain has run off with the
 // treats and climbed to the top of something tall; a hero climbs after it,
-// collecting treats, and every treat brings a friend to the trail behind.
+// collecting treats, and every full bowl brings a friend to the trail behind.
 // It plays itself; arrows or WASD and Space, a tap and a drag, or Pixel
 // Quest's on-screen controller take over at once, and the autoplay comes
 // back after ten quiet seconds. Enter or the controller's button pauses.
@@ -152,7 +152,7 @@ class ImpawsibleTowerAnimationManager {
         if (changed(['hero', 'heroVariant', 'villain', 'room', 'levels', 'xmasTree'])) this.newGame(true);
     }
 
-    // ---- The on-screen controller (Pixel Quest's, quest/quest-touch.js) ------------------------
+    // ---- The on-screen controller (Pixel Quest's, shared/quest-touch.js) ------------------------
     // The pad walks and climbs (up only climbs where there's something to
     // climb; down drops through a shelf); the big button jumps; the paw
     // gives the hero back to the autoplay; pause and settings sit above.
@@ -787,5 +787,3 @@ class ImpawsibleTowerAnimationManager {
         return { phase: G.phase, room: G.room, stage: G.stageNo, villain: G.villainKey, hero: G.heroKey, friends: G.friends.length, treats: G.stats.treats, clears: G.stats.clears, manual: G.manual.active, paused: this.paused, touch: !!this.touch, bowl: G.bowl, lives: G.lives, heroX: G.hero.x, heroY: G.hero.y, W: this.W, H: this.playH, s: this.s, floors: G.level.F, towers: G.level.towers.length };
     }
 }
-
-if (typeof module !== 'undefined') module.exports = ImpawsibleTowerAnimationManager;

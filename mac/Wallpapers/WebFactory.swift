@@ -12,17 +12,15 @@ enum WebFactory {
     /// Answers Connect's local-network question (Jellyfin; LocalNetwork.swift).
     static var localNetwork: LocalNetwork?
 
-    /// `quiet` marks the first-run hint as already shown: a wallpaper that
-    /// says "Press , for settings" is wrong on a desktop that ignores keys.
-    static func make(frame: CGRect, quiet: Bool, delegate: WebDelegate) -> WKWebView {
+    /// Marks the first-run hint as already shown: a wallpaper that says
+    /// "Press , for settings" is wrong on a desktop that ignores keys.
+    static func make(frame: CGRect, delegate: WebDelegate) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore
         config.setURLSchemeHandler(scheme, forURLScheme: AssetScheme.scheme)
-        if quiet {
-            config.userContentController.addUserScript(WKUserScript(
-                source: "try { localStorage.setItem('wp:hinted', 'true'); } catch (e) {}",
-                injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        }
+        config.userContentController.addUserScript(WKUserScript(
+            source: "try { localStorage.setItem('wp:hinted', 'true'); } catch (e) {}",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if let sync {
             config.userContentController.add(sync, name: SaverSync.handlerName)
             config.userContentController.addUserScript(WKUserScript(

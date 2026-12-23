@@ -15,7 +15,7 @@
 // The time of day comes from host.now(), so ?date=…T12:00 and T00:00 show
 // noon and midnight.
 
-// ---- Pure helpers (no DOM): unit tested in tools/stained-glass.test.mjs -----
+// ---- Pure helpers (no DOM): unit tested in tools/tests/stained-glass.test.mjs -----
 
 (function (root) {
     'use strict';
@@ -839,13 +839,13 @@ class StainedGlassAnimationManager {
         if (!this.shafts.length) return;
         const all = this.shafts.flatMap(s => s.hull);
         const box = { x0: Math.max(0, Math.min(...all.map(p => p[0]))), x1: Math.min(this.W, Math.max(...all.map(p => p[0]))), y0: Math.max(0, Math.min(...all.map(p => p[1]))), y1: Math.min(this.H, Math.max(...all.map(p => p[1]))) };
-        const n = 40, cells = new Float32Array(n * n), tints = new Array(n * n).fill(null);
+        const n = 40, cells = new Float32Array(n * n);
         const within = (hull, x, y) => hull.every((a, i) => { const b = hull[(i + 1) % hull.length]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0; });
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
             const x = box.x0 + (i + 0.5) / n * (box.x1 - box.x0), y = box.y0 + (j + 0.5) / n * (box.y1 - box.y0);
-            for (const s of this.shafts) if (within(s.hull, x, y)) { cells[j * n + i] += s.alpha; tints[j * n + i] = s.rgb; }
+            for (const s of this.shafts) if (within(s.hull, x, y)) cells[j * n + i] += s.alpha;
         }
-        this.lightMap = { box, n, cells, tints };
+        this.lightMap = { box, n, cells };
     }
 
     lightAt(x, y) {

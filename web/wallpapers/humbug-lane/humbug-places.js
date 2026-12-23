@@ -15,7 +15,7 @@
 
 const HumbugPlaces = (() => {
     const L = HumbugLogic, A = HumbugArt, { TAU, clamp, lerp } = L, G = L.GROUND;
-    const { LIT, HOT, AMBER, SNOW, FIR, RED, GOLD, IRON, WOOD, CREAM, HOLLY, GLASS } = A;
+    const { LIT, HOT, AMBER, SNOW, RED, GOLD, IRON, WOOD, CREAM, HOLLY, GLASS } = A;
     const BRASS = '#d8b048', STONE = '#b8b2a4', DARK = '#1c1f24', COPPER = '#5a8a7a', ICE = '#cfe6ff';
 
     // ---- Small things -----------------------------------------------------------------
@@ -615,12 +615,12 @@ const HumbugPlaces = (() => {
 
     // ---- Who lives there ----------------------------------------------------------------
     const POP = {
-        musichall(cast, s) { for (let i = 0; i < s.queue; i++) { const e = HumbugCast.draw.newPerson(cast.r, i % 3 === 2 ? 'lady' : 'walker'); Object.assign(e, { x: s.x + s.canopy.x0 + 0.8 + i * 0.8, z: G.pave1 - 0.05, dir: i % 2 ? -1 : 1, moving: false, idle: true, lot: s.i, carry: null }); if (!e.skirt) e.hat = 'top'; cast.ents.push(e); } },
+        musichall(cast, s) { for (let i = 0; i < s.queue; i++) { const e = HumbugCast.draw.newPerson(cast.r, i % 3 === 2 ? 'lady' : 'walker'); Object.assign(e, { x: s.x + s.canopy.x0 + 0.8 + i * 0.8, z: G.pave1 - 0.05, dir: i % 2 ? -1 : 1, moving: false, lot: s.i, carry: null }); if (!e.skirt) e.hat = 'top'; cast.ents.push(e); } },
         firestation(cast, s) { if (!s.dalmatian || !(cast.m.config.dogs > 0)) return; cast.ents.push({ kind: 'dog', sit: true, x: s.x + s.w / 2 + 0.2, z: G.base, y: 0, dir: -1, size: 1.05, coat: { c: '#efeae0', ear: '#1c1816', spots: true }, collar: '#b3261e', seed: cast.r.int(1, 1e6), phase: 0, moving: false, v: 0, h: 0.7, lot: s.i }); },
-        orphanage(cast, s) { for (let i = 0; i < s.kids; i++) { const e = HumbugCast.draw.newPerson(cast.r, 'child'); Object.assign(e, { x: s.x + 1.6 + i * 1.3, z: G.pave1 - 0.06, dir: i % 2 ? -1 : 1, moving: false, idle: true, hop: true, lot: s.i, carry: null }); cast.ents.push(e); } },
-        almshouses(cast, s) { for (let i = 0; i < s.elders; i++) { const hm = s.homes[(i * 2 + 1) % s.homes.length], e = HumbugCast.draw.newPerson(cast.r, 'walker'); Object.assign(e, { x: s.x + hm.x + 1.25, z: G.base, y: 0, dir: hm.side ? -1 : 1, moving: false, idle: true, lot: s.i, carry: 'lantern', size: 0.92, long: true, v: 0 }); if (!e.skirt) e.hat = 'bowler'; cast.ents.push(e); } },
-        market(cast, s) { for (let i = 0; i < s.shoppers; i++) { const e = HumbugCast.draw.newPerson(cast.r, 'walker'); Object.assign(e, { x: s.x + s.w * (i + 0.5) / s.shoppers + cast.r.range(-0.5, 0.5), z: G.base, y: 0, dir: cast.r.chance(0.5) ? 1 : -1, moving: false, idle: true, lot: s.i }); cast.ents.push(e); } },
-        library(cast, s) { const e = HumbugCast.draw.newPerson(cast.r, 'walker'); Object.assign(e, { x: s.x + s.w * 0.3, z: G.base, y: 0.6, dir: 1, moving: false, idle: true, lot: s.i, carry: 'book' }); cast.ents.push(e); },
+        orphanage(cast, s) { for (let i = 0; i < s.kids; i++) { const e = HumbugCast.draw.newPerson(cast.r, 'child'); Object.assign(e, { x: s.x + 1.6 + i * 1.3, z: G.pave1 - 0.06, dir: i % 2 ? -1 : 1, moving: false, hop: true, lot: s.i, carry: null }); cast.ents.push(e); } },
+        almshouses(cast, s) { for (let i = 0; i < s.elders; i++) { const hm = s.homes[(i * 2 + 1) % s.homes.length], e = HumbugCast.draw.newPerson(cast.r, 'walker'); Object.assign(e, { x: s.x + hm.x + 1.25, z: G.base, y: 0, dir: hm.side ? -1 : 1, moving: false, lot: s.i, carry: 'lantern', size: 0.92, long: true, v: 0 }); if (!e.skirt) e.hat = 'bowler'; cast.ents.push(e); } },
+        market(cast, s) { for (let i = 0; i < s.shoppers; i++) { const e = HumbugCast.draw.newPerson(cast.r, 'walker'); Object.assign(e, { x: s.x + s.w * (i + 0.5) / s.shoppers + cast.r.range(-0.5, 0.5), z: G.base, y: 0, dir: cast.r.chance(0.5) ? 1 : -1, moving: false, lot: s.i }); cast.ents.push(e); } },
+        library(cast, s) { const e = HumbugCast.draw.newPerson(cast.r, 'walker'); Object.assign(e, { x: s.x + s.w * 0.3, z: G.base, y: 0.6, dir: 1, moving: false, lot: s.i, carry: 'book' }); cast.ents.push(e); },
     };
 
     // ---- What a tap does --------------------------------------------------------------

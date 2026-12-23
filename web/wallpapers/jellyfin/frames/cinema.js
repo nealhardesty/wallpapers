@@ -28,19 +28,8 @@
     const CHASE_MS = 350, DUST_MS = 100;
     const TYPE = '"American Typewriter", "Courier Prime", "Courier New", Courier, monospace';
 
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded, clamp01, bake } = JellyfinFrames;
     const ease = q => (q < 0.5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2);
-    const clamp01 = q => Math.max(0, Math.min(1, q));
-
-    function bake(w, h, dpr, draw) {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.ceil(w * dpr));
-        canvas.height = Math.max(1, Math.ceil(h * dpr));
-        const c = canvas.getContext('2d');
-        c.scale(dpr, dpr);
-        draw(c);
-        return canvas;
-    }
 
     const glows = new Map();
     function glow(rgb) {

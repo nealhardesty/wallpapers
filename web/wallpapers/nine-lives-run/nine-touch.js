@@ -1,7 +1,7 @@
 // ============================================================================
 // Nine Lives Run: the on-screen controller (SPEC §10.50)
 //
-// Pixel Quest's shared controller (quest/quest-touch.js, QuestTouch), with a
+// Pixel Quest's shared controller (shared/quest-touch.js, QuestTouch), with a
 // platformer's buttons: the pad walks (up jumps, held higher; down goes into a mouse
 // hole or a chute); the big button jumps (held, higher); the wind runs (a tap on, a tap
 // off); the paw gives the hero back to the stroll; pause and settings sit
@@ -76,5 +76,3 @@ class NineTouch {
         if (this.ctl) { this.ctl.destroy(); this.ctl = null; }
     }
 }
-
-if (typeof module !== 'undefined') module.exports = NineTouch;

@@ -4,35 +4,9 @@
 // sines; every frame they are stamped, already placed from the camera, into
 // one soup the renderer draws in a single call.
 
-// A stack of 3×4 matrices, changed in place: no garbage while it animates.
-class WayStack {
-    constructor() { this.items = Array.from({ length: 12 }, () => new Float64Array(12)); this.depth = 0; this.top = this.items[0]; this.reset(0, 0, 0, 0, 1); }
-    reset(x, y, z, yaw, s = 1) {
-        const c = Math.cos(yaw) * s, n = Math.sin(yaw) * s;
-        this.depth = 0;
-        this.top = this.items[0];
-        this.top.set([c, 0, n, x, 0, s, 0, y, -n, 0, c, z]);
-        return this;
-    }
-    push() { const next = this.items[++this.depth]; next.set(this.top); this.top = next; return this; }
-    pop() { this.top = this.items[--this.depth]; return this; }
-    move(x, y, z) { const m = this.top; m[3] += m[0] * x + m[1] * y + m[2] * z; m[7] += m[4] * x + m[5] * y + m[6] * z; m[11] += m[8] * x + m[9] * y + m[10] * z; return this; }
-    // Turn about one of its own axes: a and b are the two columns that mix.
-    spin(a, b, angle) {
-        const m = this.top, c = Math.cos(angle), s = Math.sin(angle);
-        for (let r = 0; r < 12; r += 4) { const p = m[r + a], q = m[r + b]; m[r + a] = p * c + q * s; m[r + b] = q * c - p * s; }
-        return this;
-    }
-    rx(angle) { return this.spin(1, 2, angle); }
-    ry(angle) { return this.spin(2, 0, angle); }
-    rz(angle) { return this.spin(0, 1, angle); }
-    size(x, y = x, z = x) { const m = this.top; for (let r = 0; r < 12; r += 4) { m[r] *= x; m[r + 1] *= y; m[r + 2] *= z; } return this; }
-}
-
 const WayActors = (() => {
     const L = WayLogic, M = WayModels, C = M.C, TAU = Math.PI * 2;
     const part = (key, make) => M.model('actor:' + key, make);
-    const limb = (key, len, r0, r1, slot, col = C.white) => part(key, s => s.paint(col, slot).fx(0).prism(5, 0, -len, 0, r1, 0, r0, { foot: 0.85 }));
 
     // ---- People ------------------------------------------------------------------------------
     // Slots: 1 tunic, 2 legs, 3 cloak or apron, 4 skin, 6 hair, 7 hat.
@@ -387,5 +361,5 @@ const WayActors = (() => {
         s.fx(0);
     });
 
-    return { WayStack, P, LOOKS, SKIN, HAIR, BEASTS, BIRDS, CLOTH, lightAt, person, townsfolk, beast, bird, wagon, airship, balloon };
+    return { P, LOOKS, SKIN, HAIR, BEASTS, BIRDS, CLOTH, lightAt, person, townsfolk, beast, bird, wagon, airship, balloon };
 })();

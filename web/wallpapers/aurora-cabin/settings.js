@@ -21,6 +21,6 @@ WP.schema('aurora-cabin', [
     { key: 'snow', label: 'Snow', type: 'range', min: 0, max: 1, step: 0.05, scale: 100, unit: '%', digits: 0, help: 'S for a flurry.' },
     { key: 'wind', label: 'Wind', type: 'range', min: 0, max: 1, step: 0.05, scale: 100, unit: '%', digits: 0, help: 'The smoke and the snow drift with it.' },
     { group: '🦌 Visitors' },
-    { key: 'animals', label: 'Animals', type: 'select', options: [['often', '🦌 Often'], ['rare', '🌙 Rarely'], ['off', '🚫 Off']], help: 'Reindeer along the ridge against the aurora, a fox mousing in the snow, a raccoon at the porch after dark, a red squirrel by day. R calls the reindeer.' },
+    { key: 'animals', label: 'Animals', type: 'select', options: [['often', '🦌 Often'], ['rare', '🌙 Rarely'], ['off', '🚫 Off']], help: 'Reindeer crossing by the lake, a fox mousing in the snow, a raccoon at the porch after dark, a red squirrel by day. R calls the reindeer.' },
     { key: 'touch', label: 'Touch', type: 'toggle', help: 'Tap the sky for a surge, the cabin for its lamps, the chimney for another log, the lit spruce for its twinkle. Off ignores touch.' },
 ]);

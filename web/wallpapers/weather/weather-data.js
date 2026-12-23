@@ -1,5 +1,5 @@
 // Weather's data rules, with no DOM and no network, so the unit tests run it
-// in a Node vm (tools/weather.test.mjs): the Open-Meteo request, validation
+// in a Node vm (tools/tests/weather.test.mjs): the Open-Meteo request, validation
 // of what comes back, WMO codes, the sky's phase and a made-up forecast.
 //
 // Times: Open-Meteo (timezone=auto) gives the place's wall clock as ISO

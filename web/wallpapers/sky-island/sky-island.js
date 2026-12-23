@@ -480,18 +480,37 @@ class SkyIslandAnimationManager {
         this.boatX = I.boat.x + Math.sin(this.time * 0.07) * I.boat.rx;
         // Eggs get found at Easter.
         if (this.eggs.length) for (const p of this.folk.people) if (p.kid && !p.inside) { const i = this.eggs.findIndex(e => Math.abs(e.x - p.x) < 4 && Math.abs(e.y - p.y) < 4); if (i >= 0) { this.eggs.splice(i, 1); p.bubble = 'bang'; p.bubbleT = 1.5; } }
-        // Holiday skies: fireworks, a sleigh, hearts.
+        this.holidayStep(dt);
+        // The magic under the island: a crackle now and then, an arc to a passing fragment.
+        this.arc = this.arc && this.arc.t < 0.35 ? { ...this.arc, t: this.arc.t + dt } : null;
+        if (!this.arc && rand.chance(dt * 0.25)) { const f = this.fragmentAt(rand.int(0, I.fragments.length - 1)); if (f.front) this.arc = { from: rand.pick(I.cracks), to: f, t: 0, k: rand() * 9 }; }
+    }
+
+    // Holiday skies: fireworks, a sleigh, hearts, confetti.
+    holidayStep(dt) {
+        const I = this.I, rand = this.rand;
         const id = this.holiday?.plain ? null : this.holidayId;
         if ((id === 'newyear' && (this.hour >= 18 || this.hour < 1)) || (id === 'july4' && this.holiday.day && this.dark > 0.6) || (id === 'party' && this.dark > 0.6)) { if (rand.chance(dt * (id === 'newyear' && this.holiday.day && this.hour < 1 ? 1.5 : 0.35))) this.launchRocket(); }
-        this.rockets = this.rockets.filter(r => { r.t += dt; if (!r.burst) { r.x += r.vx * dt; r.y += r.vy * dt; r.vy += 20 * dt; if (r.vy > -5) { r.burst = true; r.t = 0; r.bits = []; for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, s = 16 + rand() * 12; r.bits.push({ x: r.x, y: r.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s }); } } return true; } for (const b of r.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 9 * dt; b.vx *= 0.98; } return r.t < 1.6; });
+        this.rockets = this.rockets.filter(r => this.rocketStep(r, dt));
         if (id === 'christmas' && this.holiday.eve && this.dark > 0.6 && !this.sleigh && rand.chance(dt * 0.01)) this.sleigh = { x: -30, y: this.iy * 0.4, dir: 1, t: 0 };
         if (this.sleigh) { this.sleigh.x += 22 * dt; this.sleigh.t += dt; if (this.sleigh.x > this.bw + 40) this.sleigh = null; }
         if (id === 'valentines' && rand.chance(dt * 0.5)) { const h = rand.pick(I.houses), art = this.houseArt(h); if (art.chimney) this.sparks.push({ heart: true, x: h.x + art.chimney.x, y: h.base - art.h + 1 + art.chimney.y, vx: (rand() - 0.5) * 2, vy: -5, t: 0, life: 4 }); }
         if (id === 'party' && this.dark < 0.9 && rand.chance(dt * 6)) this.confetti.push({ x: I.square.x + (rand() - 0.5) * 30, y: I.square.y - 26 - rand() * 10, vx: (rand() - 0.5) * 4, vy: 4 + rand() * 4, c: rand.pick(['#f08ab0', '#f0c040', '#3ab6c0', '#9a7ae0']), t: 0, floor: I.square.y + (rand() - 0.5) * 8 });
         this.confetti = this.confetti.filter(p => { p.t += dt; p.x += (p.vx + Math.sin(p.t * 5) * 3) * dt; p.y += p.vy * dt; return p.y < p.floor && p.t < 8; });
-        // The magic under the island: a crackle now and then, an arc to a passing fragment.
-        this.arc = this.arc && this.arc.t < 0.35 ? { ...this.arc, t: this.arc.t + dt } : null;
-        if (!this.arc && rand.chance(dt * 0.25)) { const f = this.fragmentAt(rand.int(0, I.fragments.length - 1)); if (f.front) this.arc = { from: rand.pick(I.cracks), to: f, t: 0, k: rand() * 9 }; }
+    }
+    // One firework: up until it slows, then thirty bits falling. False once it's spent.
+    rocketStep(r, dt) {
+        r.t += dt;
+        if (!r.burst) {
+            r.x += r.vx * dt; r.y += r.vy * dt; r.vy += 20 * dt;
+            if (r.vy > -5) {
+                r.burst = true; r.t = 0; r.bits = [];
+                for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, s = 16 + this.rand() * 12; r.bits.push({ x: r.x, y: r.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s }); }
+            }
+            return true;
+        }
+        for (const b of r.bits) { b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 9 * dt; b.vx *= 0.98; }
+        return r.t < 1.6;
     }
 
     particles(dt) {
@@ -566,7 +585,7 @@ class SkyIslandAnimationManager {
     }
 
     draw() {
-        const g = this.ctx, I = this.I, lt = this.light, t = this.time, bw = this.bw, bh = this.bh;
+        const g = this.ctx, I = this.I, lt = this.light, t = this.time, bw = this.bw;
         const far = Math.round(this.scroll * bw * 0.08), near = Math.round(this.scroll * bw * 0.25);
         // The sky, stars, the sun and the moon.
         g.drawImage(this.skyArt, 0, 0);
@@ -620,7 +639,7 @@ class SkyIslandAnimationManager {
     // The ground far below (hazed for the distance, its towns lit at night)
     // and the two layers of the sea of cloud, rolling past.
     drawBelow(which) {
-        const g = this.ctx, lt = this.light, bw = this.bw, W = bw * 2, y = this.seaY - 10;
+        const g = this.ctx, bw = this.bw, W = bw * 2, y = this.seaY - 10;
         const wrap = (c, speed, yy) => { const off = Math.round((this.travel * speed) % W); g.drawImage(c, -off, yy); g.drawImage(c, W - off, yy); };
         if (which === 'back') {
             if (this.groundArt) {
@@ -710,19 +729,7 @@ class SkyIslandAnimationManager {
             const hi = k < this.bandBounds.length ? this.bandBounds[k] : Infinity;
             for (; i < list.length && list[i].y <= hi; i++) list[i].draw(g);
         });
-        // Bunting between the roofs of neighbouring houses.
-        if (this.bunting) {
-            const rows = [...new Set(I.houses.map(h => h.row))];
-            for (const row of rows) {
-                const hs = I.houses.filter(h => h.row === row).sort((a, b) => a.x - b.x);
-                for (let i = 0; i + 1 < hs.length; i++) {
-                    const a = hs[i], b = hs[i + 1], aa = this.houseArt(a), ba = this.houseArt(b);
-                    const x0 = a.x + a.w - 1, y0 = a.base - aa.h + 1 + aa.eaves, x1 = b.x, y1 = b.base - ba.h + 1 + ba.eaves;
-                    if (x1 - x0 > 50 || x1 - x0 < 4) continue;
-                    for (let x = x0; x <= x1; x += 2) { const k = (x - x0) / (x1 - x0); const y = Math.round(y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * 4); g.fillStyle = this.bunting[Math.floor(x / 2) % this.bunting.length]; g.fillRect(x, y, 1, 2); g.fillStyle = '#3a3a3a'; g.fillRect(x + 1, y, 1, 1); }
-                }
-            }
-        }
+        if (this.bunting) this.drawBunting(g);
         // The waterfalls, smoke, leaves, confetti.
         this.falls.forEach((frames, k) => { const f = frames[Math.floor(t * 10) % 4], fl = I.falls[k]; g.drawImage(f.c, fl.x - f.ax, fl.top + 1); });
         for (const p of this.puffs) { const r = p.t < 0.8 ? 0 : p.t < 1.8 ? 1 : 2, x = Math.round(p.x), y = Math.round(p.y); g.fillStyle = p.t < 1.8 ? A.P.smoke : A.P.smokeDim; if (r === 0) g.fillRect(x, y, 1, 1); else if (r === 1) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } else { g.fillRect(x - 1, y - 1, 3, 3); g.fillRect(x - 2, y, 5, 1); } }
@@ -731,29 +738,50 @@ class SkyIslandAnimationManager {
         g.restore();
         // The hour's wash over everything on the island.
         if (lt.wash[3] > 0.005) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(${lt.wash.slice(0, 3).map(Math.round).join(',')},${lt.wash[3].toFixed(3)})`; g.fillRect(0, 0, this.scratch.width, this.scratch.height); g.globalCompositeOperation = 'source-over'; }
-        // What shines after dark: windows and lamps (one baked layer, redone
-        // when the lit set changes), crystals, the cave, lights, fireflies, sparks; the magic, always.
         g.save(); g.translate(ox, oy);
-        const dark = this.dark;
         this.drawMagic(g);
-        if (dark > 0.3) {
-            const late = this.hour >= 23 || this.hour < 5;
-            const key = `${late}|${this.config.lights}|${this.dayKey}|${JSON.stringify(this.lightOverride)}`;
-            if (key !== this.glowKey) this.bakeGlows(key);
-            g.globalAlpha = Math.min(1, (dark - 0.3) * 2);
-            g.drawImage(this.glowLayer, -ox, -oy);
-            g.globalAlpha = 1;
-            for (const cr of I.crystals) { const gl = this.glows.crystal[cr.hue]; g.globalAlpha = dark * (0.6 + 0.4 * Math.sin(t * 2 + cr.x)); g.drawImage(gl.c, cr.x - gl.ax, cr.y + 1 - gl.ax); g.globalAlpha = 1; }
-            if (I.lighthouse) { const k = Math.floor(t * 1.5) % 4; if (k < 2) { const lx = I.lighthouse.x, ly = I.lighthouse.base - this.lighthouseArt.h + 4; const d = k === 0 ? -1 : 1; g.fillStyle = `rgba(255,233,160,${(0.9 * dark).toFixed(2)})`; for (let i = 1; i < 26; i++) { g.globalAlpha = (1 - i / 26) * dark * 0.6; g.fillRect(lx + d * i, ly - Math.round(i * 0.15) - 1, 1, 2 + Math.round(i * 0.3)); } g.globalAlpha = 1; } }
-            for (const b of this.bugs) { if (Math.sin(b.t * 3 + b.k) > 0.2) { g.fillStyle = '#d8ff70'; g.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); } }
-            // The watch's lantern casts a little pool.
-            for (const p of this.folk.people) if (!p.inside && this.folk.toolFor(p) === A.TOOLS.lantern) { const gl = this.glows.lamp; g.globalAlpha = 0.7 * dark; g.drawImage(gl.c, Math.round(p.x) + (p.dir < 0 ? -5 : 5) - gl.ax, Math.round(p.y) - 5 - gl.ax); g.globalAlpha = 1; }
-        }
+        if (this.dark > 0.3) this.drawNightLights(g, ox, oy);
+        this.drawSparkle(g);
+        g.restore();
+    }
+
+    // What shines after dark: windows and lamps (one baked layer, redone
+    // when the lit set changes), crystals, the lighthouse, fireflies.
+    drawNightLights(g, ox, oy) {
+        const I = this.I, A = SkyIslandArt, t = this.time, dark = this.dark;
+        const late = this.hour >= 23 || this.hour < 5;
+        const key = `${late}|${this.config.lights}|${this.dayKey}|${JSON.stringify(this.lightOverride)}`;
+        if (key !== this.glowKey) this.bakeGlows(key);
+        g.globalAlpha = Math.min(1, (dark - 0.3) * 2);
+        g.drawImage(this.glowLayer, -ox, -oy);
+        g.globalAlpha = 1;
+        for (const cr of I.crystals) { const gl = this.glows.crystal[cr.hue]; g.globalAlpha = dark * (0.6 + 0.4 * Math.sin(t * 2 + cr.x)); g.drawImage(gl.c, cr.x - gl.ax, cr.y + 1 - gl.ax); g.globalAlpha = 1; }
+        if (I.lighthouse) { const k = Math.floor(t * 1.5) % 4; if (k < 2) { const lx = I.lighthouse.x, ly = I.lighthouse.base - this.lighthouseArt.h + 4; const d = k === 0 ? -1 : 1; g.fillStyle = `rgba(255,233,160,${(0.9 * dark).toFixed(2)})`; for (let i = 1; i < 26; i++) { g.globalAlpha = (1 - i / 26) * dark * 0.6; g.fillRect(lx + d * i, ly - Math.round(i * 0.15) - 1, 1, 2 + Math.round(i * 0.3)); } g.globalAlpha = 1; } }
+        for (const b of this.bugs) { if (Math.sin(b.t * 3 + b.k) > 0.2) { g.fillStyle = '#d8ff70'; g.fillRect(Math.round(b.x), Math.round(b.y), 1, 1); } }
+        // The watch's lantern casts a little pool.
+        for (const p of this.folk.people) if (!p.inside && this.folk.toolFor(p) === A.TOOLS.lantern) { const gl = this.glows.lamp; g.globalAlpha = 0.7 * dark; g.drawImage(gl.c, Math.round(p.x) + (p.dir < 0 ? -5 : 5) - gl.ax, Math.round(p.y) - 5 - gl.ax); g.globalAlpha = 1; }
+    }
+    // What shines at any hour, or from dusk: the dragon's cave, sparks, the holiday's lights.
+    drawSparkle(g) {
+        const I = this.I, t = this.time, dark = this.dark;
         if (I.cave && this.wild.dragon.state !== 'asleep') { const gl = this.glows.ember; g.globalAlpha = 0.5 + 0.3 * Math.sin(t * 6); g.drawImage(gl.c, I.cave.x - gl.ax, I.cave.y + 1 - gl.ax); g.globalAlpha = 1; }
         for (const s of this.sparks) { g.fillStyle = s.heart ? '#f05a8a' : (Math.floor(s.t * 20) % 2 ? '#ffd060' : '#ff7a2a'); if (s.heart) { g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); g.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 1, 1, 1); g.fillRect(Math.round(s.x) + 1, Math.round(s.y) - 1, 1, 1); } else g.fillRect(Math.round(s.x), Math.round(s.y), 1, 1); }
         if (this.lights.length && dark > 0.2) { const cols = ['#ff5a5a', '#ffd040', '#50d070', '#50a0ff', '#ff80d0']; for (const l of this.lights) { const on = Math.floor(t * 2 + l.k) % 3 !== 0; g.fillStyle = on ? cols[l.k] : '#3a3a3a'; g.fillRect(l.x, l.y + 1, 1, 1); } }
         if (this.squareTree && dark > 0.2) { const cols = ['#ff5a5a', '#ffd040', '#50d070', '#50a0ff']; const s = this.squareTree, x0 = I.square.x - s.ax, y0 = I.square.y - 2 - s.h + 1; s.lights.forEach((l, i) => { if (Math.floor(t * 3 + i) % 4 !== 0) { g.fillStyle = cols[i % 4]; g.fillRect(x0 + l.x, y0 + l.y, 1, 1); } }); }
-        g.restore();
+    }
+    // Bunting between the roofs of neighbouring houses.
+    drawBunting(g) {
+        const I = this.I;
+        const rows = [...new Set(I.houses.map(h => h.row))];
+        for (const row of rows) {
+            const hs = I.houses.filter(h => h.row === row).sort((a, b) => a.x - b.x);
+            for (let i = 0; i + 1 < hs.length; i++) {
+                const a = hs[i], b = hs[i + 1], aa = this.houseArt(a), ba = this.houseArt(b);
+                const x0 = a.x + a.w - 1, y0 = a.base - aa.h + 1 + aa.eaves, x1 = b.x, y1 = b.base - ba.h + 1 + ba.eaves;
+                if (x1 - x0 > 50 || x1 - x0 < 4) continue;
+                for (let x = x0; x <= x1; x += 2) { const k = (x - x0) / (x1 - x0); const y = Math.round(y0 + (y1 - y0) * k + Math.sin(k * Math.PI) * 4); g.fillStyle = this.bunting[Math.floor(x / 2) % this.bunting.length]; g.fillRect(x, y, 1, 2); g.fillStyle = '#3a3a3a'; g.fillRect(x + 1, y, 1, 1); }
+            }
+        }
     }
 
     // Roots trailing from under the island and vines down the cliffs, in

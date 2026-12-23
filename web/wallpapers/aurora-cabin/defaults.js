@@ -17,7 +17,7 @@ WP.defaults('aurora-cabin', {
     snow: 0.35,             // how much is falling
     wind: 0.3,              // how hard it blows (the smoke and the snow)
     moon: true,             // the moon in its phase
-    animals: 'often',       // often, rare, off: reindeer on the ridge, a fox, a raccoon, a red squirrel
+    animals: 'often',       // often, rare, off: reindeer by the lake, a fox, a raccoon, a red squirrel
     festive: true,          // Christmas Eve and Day: candles in every window, the star, presents, tracks on the roof
     touch: true,            // taps: the sky, the windows, the chimney, the tree
 });

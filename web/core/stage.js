@@ -9,10 +9,10 @@
 //   stage → player  ready {id}, key {key, held}, rebuild, saved {value}, corner {near},
 //                   hold {at, ms, released}   (a corner hold filling, ended, let go)
 //                   toast {text, ms}, error {message}, panel {feed}
-//                   quality {quality, rung, of}, stats {fps, ms, label, rung, of, tier}
+//                   stats {fps, ms, label, rung, of, tier}
 //                   luma {value}, pointer {x, y}   (for the clock overlay, SPEC §4.9)
 //   player → stage  apply {config}, key {key, shift}, mode, power {policy},
-//                   scroll {x}, pause, resume, action {name, inputs},
+//                   scroll {x}, action {name, inputs},
 //                   sample {x, y, w, h}, track {on}
 
 (function (WP) {
@@ -200,9 +200,8 @@
             if (params.thumb) return;
             const kept = WP.diffSettings(own(), config);
             write(`wp:${id}`, kept);
-            if (WP.stage.manager?.applySettings) tell({ type: 'saved', value: kept === null || kept === undefined ? null : JSON.stringify(kept) });
+            if (WP.stage.manager?.applySettings) tell({ type: 'saved', value: kept && JSON.stringify(kept) });
         },
-        reset: () => write(`wp:${id}`, null),
     };
 
     // ---- Quality ------------------------------------------------------------
@@ -222,7 +221,6 @@
         fps = quality.fps;
         setDpr(quality);
         if (!previous) return;
-        tell({ type: 'quality', quality, rung: governor?.rung ?? null, of: governor?.rungs.length ?? null });
         if (previous.dpr !== quality.dpr || previous.renderScale !== quality.renderScale) window.dispatchEvent(new Event('resize'));
         WP.stage.manager?.onQuality?.(quality);
         wake();
@@ -407,8 +405,6 @@
         const message = event.data;
         if (message.wp === 'apply') apply(message.config);
         else if (message.wp === 'key') wallpaperKey(message.key, message.shift);
-        else if (message.wp === 'pause') WP.stage.pause();
-        else if (message.wp === 'resume') WP.stage.resume();
         else if (message.wp === 'mode') plan();
         else if (message.wp === 'scroll') WP.stage.manager?.onScroll?.(message.x);
         else if (message.wp === 'action') WP.stage.manager?.onAction?.(message.name, message.inputs || {});

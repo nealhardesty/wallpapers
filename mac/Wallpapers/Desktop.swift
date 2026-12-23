@@ -22,7 +22,7 @@ final class DesktopScreen {
         self.web = web
         window = DesktopWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
         // Just above Apple's wallpaper picture and below Finder's icon window
-        // (SPEC §10.21, spike M0.1), so the icons and widgets are in front.
+        // (SPEC §10.55, spike M0.1), so the icons and widgets are in front.
         window.level = Desktop.level
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         window.ignoresMouseEvents = true
@@ -84,7 +84,7 @@ final class Desktop: NSObject {
                 next.append(existing)
                 continue
             }
-            let web = WebFactory.make(frame: CGRect(origin: .zero, size: screen.frame.size), quiet: true, delegate: delegate)
+            let web = WebFactory.make(frame: CGRect(origin: .zero, size: screen.frame.size), delegate: delegate)
             let view = DesktopScreen(screen: screen, displayID: id, web: web)
             var query = ["host": "mac"]
             if let pinned { query["w"] = pinned }
@@ -176,7 +176,7 @@ final class Desktop: NSObject {
             const doc = frame && frame.contentDocument;
             if (!doc) return;
             const target = doc.elementFromPoint(\(x), \(y)) || doc.body;
-            for (const type of \(types.map { "'\($0)'" }.joined(separator: ", ").wrapped)) {
+            for (const type of [\(types.map { "'\($0)'" }.joined(separator: ", "))]) {
                 const init = { clientX: \(x), clientY: \(y), screenX: \(x), screenY: \(y), buttons: \(buttons), button: 0,
                     bubbles: true, cancelable: true, view: frame.contentWindow, pointerId: 1, pointerType: 'mouse', isPrimary: true };
                 target.dispatchEvent(type.startsWith('pointer') ? new PointerEvent(type, init) : new MouseEvent(type, init));
@@ -200,9 +200,4 @@ final class Desktop: NSObject {
         }
         return false
     }
-}
-
-private extension String {
-    /// `'a', 'b'` → `['a', 'b']`.
-    var wrapped: String { "[\(self)]" }
 }

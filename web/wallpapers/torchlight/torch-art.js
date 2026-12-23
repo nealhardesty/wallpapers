@@ -12,10 +12,10 @@
 const TorchArt = (() => {
     const { clamp, CLS } = VillageLogic;
     const { MAT, TAU, poly, ell } = VillagePlates;
-    const { fir, lantern, fine, star, SNOW, LAMP, WINDOW } = VillageArt;
+    const { fir, lantern, fine, SNOW, WINDOW } = VillageArt;
     const farFoot = (cam, z) => cam.hor + cam.f / z;
     const lerp = (a, b, t) => a + (b - a) * t;
-    const TIMBER = [0.34, 0.22, 0.15], TIMBER2 = [0.42, 0.28, 0.18], PLASTER = [0.93, 0.90, 0.83], SHINGLE = [0.30, 0.24, 0.24];
+    const TIMBER = [0.34, 0.22, 0.15], TIMBER2 = [0.42, 0.28, 0.18], PLASTER = [0.93, 0.90, 0.83];
 
     // ---- A massif, cell by cell -------------------------------------------------------
     // A mountain is too big and too varied to be filled a shape at a time, so
@@ -60,7 +60,7 @@ const TorchArt = (() => {
             plate.drawImage(cv, X0, Y0, gw * cs, gh * cs); plate.restore();
         };
         lay(P.alb, A, true); lay(P.geo, G, false); lay(P.mat, Mt, false);
-        return { gw, gh, cs, X0, Y0, D, sky, at: (x, y) => { const i = Math.floor((x - X0) / cs), j = Math.floor((y - Y0) / cs); return i < 0 || j < 0 || i >= gw || j >= gh ? -1 : j * gw + i; } };
+        return { at: (x, y) => { const i = Math.floor((x - X0) / cs), j = Math.floor((y - Y0) / cs); return i < 0 || j < 0 || i >= gw || j >= gh ? -1 : j * gw + i; } };
     }
     // Which way a cell faces, from how the relief leans across it.
     const facing = (g, t) => g > t ? CLS.SIDEL : g < -t ? CLS.SIDER : CLS.UP;
@@ -210,7 +210,6 @@ const TorchArt = (() => {
         }
         g.restore();
         // The trees one by one: along the forest's edges, in the glades, along the runs and up to the tree line.
-        let trees = 0;
         for (let y = top + 0.2 * FH; y < M.footY; y += 4.2 * u) for (let x = box[0]; x < box[2]; x += 4.4 * u) {
             const px = x + P.rr(0, 4.4) * u, py = y + P.rr(0, 4.2) * u, q = R.at(px, py);
             if (q < 0 || py < M.skyAt(px) + 6 * u || pd[q] < 1.05 || cut[q]) continue;
@@ -220,10 +219,8 @@ const TorchArt = (() => {
             P.set({ cls: CLS.UP, foot: hazeOf(py), m: MAT.FIR, size: 2, ang: Math.PI / 2, haze: 0 });
             P.fill(P.vary(snowy ? [0.3, 0.38, 0.45] : [0.12, 0.2, 0.22], 0.16), gg => poly(gg, [[px - r * 0.55, py + r * 0.6], [px, py - r * 2.1], [px + r * 0.55, py + r * 0.6]]));
             if (snowy) { P.set({ cls: CLS.TOP, m: MAT.ROOF }); P.fill([0.88, 0.9, 0.99], gg => poly(gg, [[px - r * 0.24, py - r * 0.9], [px, py - r * 2.1], [px + r * 0.24, py - r * 0.9]])); }
-            trees++;
         }
         P.spots.slope = [x0, top, x1, foot];
-        P.spots.mountainTrees = trees;
     }
 
     // The summit station, where the torches are lit: a long low restaurant with

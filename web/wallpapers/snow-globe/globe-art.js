@@ -182,92 +182,75 @@ const SnowGlobeArt = (() => {
         return c;
     }
 
-    function room(L, ps, o) {
-        const mood = MOODS[o.mood] || MOODS.night;
-        const W = L.W * ps, H = L.H * ps, c = canvas(W, H), g = c.getContext('2d'), R = rng(o.seed * 17 + 3), win = L.win, side = o.side;
-        g.scale(ps, ps);
-        const kind = o.room || 'sill', back = L.back, cand = L.candle;
-        const wallCol = kind === 'mantel' ? [88, 44, 42] : kind === 'desk' ? [48, 56, 54] : [68, 54, 52];
-        g.fillStyle = css(shade(wallCol, 0.65)); g.fillRect(0, 0, L.W, back + 2);
-        mottle(g, 0, 0, L.W, back, [shade(wallCol, 0.82), shade(wallCol, 0.56), lerp(wallCol, [120, 90, 70], 0.28)], 260, L.R * 0.3, R, 0.3);
-        if (kind === 'mantel') {
-            g.save(); g.globalAlpha = 0.18;
-            for (let x = 0; x < L.W; x += L.R * 0.5) { g.fillStyle = css([150, 96, 70]); g.fillRect(x, 0, L.R * 0.08, back); for (let y = L.R * 0.2; y < back; y += L.R * 0.45) blob(g, x + L.R * 0.25, y, L.R * 0.06, L.R * 0.1, [170, 120, 80]); }
+    // The parts of the room, back to front. `r` is what room() is working with: its canvas,
+    // layout, options and dice, and `crisp`, what is drawn sharp over the soft picture.
+    function windowFrame(r) {
+        const { g, c, L, o, R, kind, mood, side } = r, { win, back } = L;
+        const fw = Math.max(6, L.R * 0.082), cols = win.w > win.h * 1.3 ? 3 : 2, rows = 2;
+        const frame = [232, 222, 206];
+        g.fillStyle = css(shade(frame, 0.52)); g.fillRect(win.x - fw * 1.6, win.y - fw * 1.6, win.w + fw * 3.2, win.h + fw * 2.6);
+        g.fillStyle = css(shade(frame, 0.78)); g.fillRect(win.x - fw, win.y - fw, win.w + fw * 2, win.h + fw * 1.6);
+        light(g, win.x - fw * 1.6, win.y - fw * 1.6, win.x + win.w + fw * 1.6, win.y + win.h + fw, side, { warm: 0.42, dark: 0.35 });
+        const pw = (win.w - fw * (cols - 1)) / cols, ph = (win.h - fw * (rows - 1)) / rows;
+        c.panes = [];
+        for (let j = 0; j < rows; j++) for (let q = 0; q < cols; q++) c.panes.push({ x: win.x + q * (pw + fw), y: win.y + j * (ph + fw), w: pw, h: ph });
+        g.save(); g.globalCompositeOperation = 'destination-out';
+        for (const p of c.panes) g.fillRect(p.x, p.y, p.w, p.h);
+        g.restore();
+        for (const p of c.panes) {
+            for (const [fx, fy] of [[p.x, p.y + p.h], [p.x + p.w, p.y + p.h], [p.x, p.y], [p.x + p.w, p.y]]) {
+                const fr = Math.min(p.w, p.h) * (fy > p.y + 1 ? 0.48 : 0.28), gr = g.createRadialGradient(fx, fy, 0, fx, fy, fr);
+                gr.addColorStop(0, `rgba(224,236,252,${mood.frost})`); gr.addColorStop(0.5, `rgba(210,226,250,${mood.frost * 0.32})`); gr.addColorStop(1, 'rgba(210,226,250,0)');
+                g.fillStyle = gr; g.fillRect(p.x, p.y, p.w, p.h);
+            }
+            for (let i = 0; i < 24; i++) { const x = p.x + R() * p.w, y = p.y + p.h * (0.7 + R() * 0.3); g.strokeStyle = `rgba(232,242,255,${mood.frost * 0.45})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 12, y - R() * 14); g.stroke(); }
+        }
+        if (o.treeLights) {
+            const cols2 = [[255, 90, 70], [255, 200, 90], [90, 200, 120], [110, 150, 255], [255, 140, 200]];
+            g.save(); g.globalAlpha = 0.42;
+            for (let i = 0; i < 18; i++) {
+                const p = c.panes[Math.floor(R() * c.panes.length)], x = p.x + R() * p.w, y = p.y + p.h * (0.45 + R() * 0.5), rr = L.R * (0.025 + R() * 0.03);
+                g.drawImage(glow(rr * 2, cols2[i % 5], 0.5), x - rr * 2, y - rr * 2);
+            }
             g.restore();
         }
-        const crisp = [];
-        if (kind === 'desk') shelves(g, L, win, L.R, crisp);
-        if (o.candle) {
-            const gr = g.createRadialGradient(cand.x, cand.y - cand.h, 0, cand.x, cand.y - cand.h, L.R * 4.2);
-            gr.addColorStop(0, css(WARM, 0.6)); gr.addColorStop(0.35, css(WARM, 0.22)); gr.addColorStop(1, css(WARM, 0));
-            g.fillStyle = gr; g.fillRect(0, 0, L.W, back);
+        const gy = t => win.y - fw * 0.5 + Math.sin(t * Math.PI * 3) * fw * 1.2 + Math.abs(Math.sin(t * Math.PI * 3)) * fw * 0.8;
+        for (let i = 0; i < 70; i++) {
+            const t = i / 69, x = win.x - fw + t * (win.w + fw * 2), y = gy(t);
+            blob(g, x, y, fw * 1.1, fw * 0.6, [28 + R() * 20, 68 + R() * 30, 44], 0.95, R() * TAU);
+            if (i % 5 === 0) blob(g, x, y + fw * 0.4, fw * 0.28, fw * 0.28, [204, 40, 42]);
         }
-        const vg = g.createLinearGradient(0, 0, 0, back);
-        vg.addColorStop(0, 'rgba(6,4,14,0.62)'); vg.addColorStop(1, 'rgba(6,4,14,0)');
-        g.fillStyle = vg; g.fillRect(0, 0, L.W, back);
-
-        if (kind !== 'mantel') {
-            const fw = Math.max(6, L.R * 0.082), cols = win.w > win.h * 1.3 ? 3 : 2, rows = 2;
-            const frame = [232, 222, 206];
-            g.fillStyle = css(shade(frame, 0.52)); g.fillRect(win.x - fw * 1.6, win.y - fw * 1.6, win.w + fw * 3.2, win.h + fw * 2.6);
-            g.fillStyle = css(shade(frame, 0.78)); g.fillRect(win.x - fw, win.y - fw, win.w + fw * 2, win.h + fw * 1.6);
-            light(g, win.x - fw * 1.6, win.y - fw * 1.6, win.x + win.w + fw * 1.6, win.y + win.h + fw, side, { warm: 0.42, dark: 0.35 });
-            const pw = (win.w - fw * (cols - 1)) / cols, ph = (win.h - fw * (rows - 1)) / rows;
-            c.panes = [];
-            for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) c.panes.push({ x: win.x + q * (pw + fw), y: win.y + r * (ph + fw), w: pw, h: ph });
-            g.save(); g.globalCompositeOperation = 'destination-out';
-            for (const p of c.panes) g.fillRect(p.x, p.y, p.w, p.h);
-            g.restore();
-            for (const p of c.panes) {
-                for (const [fx, fy] of [[p.x, p.y + p.h], [p.x + p.w, p.y + p.h], [p.x, p.y], [p.x + p.w, p.y]]) {
-                    const fr = Math.min(p.w, p.h) * (fy > p.y + 1 ? 0.48 : 0.28), gr = g.createRadialGradient(fx, fy, 0, fx, fy, fr);
-                    gr.addColorStop(0, `rgba(224,236,252,${mood.frost})`); gr.addColorStop(0.5, `rgba(210,226,250,${mood.frost * 0.32})`); gr.addColorStop(1, 'rgba(210,226,250,0)');
-                    g.fillStyle = gr; g.fillRect(p.x, p.y, p.w, p.h);
-                }
-                for (let i = 0; i < 24; i++) { const x = p.x + R() * p.w, y = p.y + p.h * (0.7 + R() * 0.3); g.strokeStyle = `rgba(232,242,255,${mood.frost * 0.45})`; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 12, y - R() * 14); g.stroke(); }
-            }
-            if (o.treeLights) {
-                const cols2 = [[255, 90, 70], [255, 200, 90], [90, 200, 120], [110, 150, 255], [255, 140, 200]];
-                g.save(); g.globalAlpha = 0.42;
-                for (let i = 0; i < 18; i++) {
-                    const p = c.panes[Math.floor(R() * c.panes.length)], x = p.x + R() * p.w, y = p.y + p.h * (0.45 + R() * 0.5), r = L.R * (0.025 + R() * 0.03);
-                    g.drawImage(glow(r * 2, cols2[i % 5], 0.5), x - r * 2, y - r * 2);
-                }
-                g.restore();
-            }
-            const gy = t => win.y - fw * 0.5 + Math.sin(t * Math.PI * 3) * fw * 1.2 + Math.abs(Math.sin(t * Math.PI * 3)) * fw * 0.8;
-            for (let i = 0; i < 70; i++) {
-                const t = i / 69, x = win.x - fw + t * (win.w + fw * 2), y = gy(t);
-                blob(g, x, y, fw * 1.1, fw * 0.6, [28 + R() * 20, 68 + R() * 30, 44], 0.95, R() * TAU);
-                if (i % 5 === 0) blob(g, x, y + fw * 0.4, fw * 0.28, fw * 0.28, [204, 40, 42]);
-            }
-            if (o.windowLights) {
-                const wire = [], swag = (x0, y0, x1, y1, n, sag) => { for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; wire.push([x + sag * Math.sin(t * Math.PI) * (y1 !== y0 ? 1 : 0), y + sag * Math.sin(t * Math.PI) * (y1 === y0 ? 1 : 0)]); } };
-                const xl = win.x - fw * 1.2, xr = win.x + win.w + fw * 1.2, yb = win.y + win.h - fw;
-                for (let k = 0; k < 4; k++) swag(xl, yb - (yb - win.y) * k / 4, xl, yb - (yb - win.y) * (k + 1) / 4, 6, -fw * 0.9);
-                for (let i = 0; i <= 40; i++) { const t = i / 40; wire.push([win.x - fw + t * (win.w + fw * 2), gy(t) + fw * 0.7]); }
-                for (let k = 0; k < 4; k++) swag(xr, win.y + (yb - win.y) * k / 4, xr, win.y + (yb - win.y) * (k + 1) / 4, 6, fw * 0.9);
-                c.bulbs = wire.filter((_, i) => i % 2 === 0).map(([x, y], i) => ({ x, y: y + fw * 0.25, i }));
-                crisp.push(gg => { gg.strokeStyle = 'rgba(20,40,26,0.9)'; gg.lineWidth = Math.max(1, fw * 0.12); gg.beginPath(); wire.forEach(([x, y], i) => i ? gg.lineTo(x, y) : gg.moveTo(x, y)); gg.stroke(); });
-            }
-            for (const s of [-1, 1]) {
-                const x0 = s < 0 ? win.x - fw * 1.6 - L.R * 0.55 : win.x + win.w + fw * 1.6 - L.R * 0.1, cw = L.R * 0.65, col = kind === 'desk' ? [44, 66, 56] : [104, 28, 34];
-                const gr = g.createLinearGradient(x0, 0, x0 + cw, 0);
-                for (let k = 0; k <= 6; k++) gr.addColorStop(k / 6, css(shade(col, 0.52 + 0.48 * Math.abs(Math.sin(k * 1.7)))));
-                g.fillStyle = gr; g.fillRect(x0, L.top, cw, back - L.top);
-                light(g, x0, L.top, x0 + cw, back, side, { warm: 0.32, dark: 0.34 });
-            }
-        } else {
-            const fw = L.R * 2.1, fh = L.R * 1.38, fx = L.cx - fw / 2, fy = L.top + (back - L.top) * 0.1;
-            g.fillStyle = css([150, 112, 50]); g.fillRect(fx - L.R * 0.1, fy - L.R * 0.1, fw + L.R * 0.2, fh + L.R * 0.2);
-            light(g, fx - L.R * 0.1, fy - L.R * 0.1, fx + fw + L.R * 0.1, fy + fh + L.R * 0.1, side, { warm: 0.5 });
-            const gr = g.createLinearGradient(0, fy, 0, fy + fh); gr.addColorStop(0, '#2b3550'); gr.addColorStop(0.6, '#6a7590'); gr.addColorStop(1, '#c8ccd8');
-            g.fillStyle = gr; g.fillRect(fx, fy, fw, fh);
-            for (let i = 0; i < 14; i++) { const x = fx + R() * fw, y = fy + fh * (0.55 + R() * 0.3), s = fh * 0.08; g.fillStyle = css([40, 56, 60]); poly(g, [x, y - s * 2, x - s * 0.6, y, x + s * 0.6, y]); g.fill(); }
+        if (o.windowLights) windowBulbs(r, fw, gy);
+        for (const s of [-1, 1]) {
+            const x0 = s < 0 ? win.x - fw * 1.6 - L.R * 0.55 : win.x + win.w + fw * 1.6 - L.R * 0.1, cw = L.R * 0.65, col = kind === 'desk' ? [44, 66, 56] : [104, 28, 34];
+            const gr = g.createLinearGradient(x0, 0, x0 + cw, 0);
+            for (let k = 0; k <= 6; k++) gr.addColorStop(k / 6, css(shade(col, 0.52 + 0.48 * Math.abs(Math.sin(k * 1.7)))));
+            g.fillStyle = gr; g.fillRect(x0, L.top, cw, back - L.top);
+            light(g, x0, L.top, x0 + cw, back, side, { warm: 0.32, dark: 0.34 });
         }
-
-        // Rich darker walnut/stone tabletop surface so the glowing globe and warm lights pop dramatically!
-        const top = back, bot = L.H;
+    }
+    // A string of lights up one side, along the garland and down the other.
+    function windowBulbs({ c, L: { win }, crisp }, fw, gy) {
+        const wire = [], swag = (x0, y0, x1, y1, n, sag) => { for (let i = 0; i <= n; i++) { const t = i / n, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t; wire.push([x + sag * Math.sin(t * Math.PI) * (y1 !== y0 ? 1 : 0), y + sag * Math.sin(t * Math.PI) * (y1 === y0 ? 1 : 0)]); } };
+        const xl = win.x - fw * 1.2, xr = win.x + win.w + fw * 1.2, yb = win.y + win.h - fw;
+        for (let k = 0; k < 4; k++) swag(xl, yb - (yb - win.y) * k / 4, xl, yb - (yb - win.y) * (k + 1) / 4, 6, -fw * 0.9);
+        for (let i = 0; i <= 40; i++) { const t = i / 40; wire.push([win.x - fw + t * (win.w + fw * 2), gy(t) + fw * 0.7]); }
+        for (let k = 0; k < 4; k++) swag(xr, win.y + (yb - win.y) * k / 4, xr, win.y + (yb - win.y) * (k + 1) / 4, 6, fw * 0.9);
+        c.bulbs = wire.filter((_, i) => i % 2 === 0).map(([x, y], i) => ({ x, y: y + fw * 0.25, i }));
+        crisp.push(gg => { gg.strokeStyle = 'rgba(20,40,26,0.9)'; gg.lineWidth = Math.max(1, fw * 0.12); gg.beginPath(); wire.forEach(([x, y], i) => i ? gg.lineTo(x, y) : gg.moveTo(x, y)); gg.stroke(); });
+    }
+    function mantelPicture({ g, L, R, side }) {
+        const { back } = L;
+        const fw = L.R * 2.1, fh = L.R * 1.38, fx = L.cx - fw / 2, fy = L.top + (back - L.top) * 0.1;
+        g.fillStyle = css([150, 112, 50]); g.fillRect(fx - L.R * 0.1, fy - L.R * 0.1, fw + L.R * 0.2, fh + L.R * 0.2);
+        light(g, fx - L.R * 0.1, fy - L.R * 0.1, fx + fw + L.R * 0.1, fy + fh + L.R * 0.1, side, { warm: 0.5 });
+        const gr = g.createLinearGradient(0, fy, 0, fy + fh); gr.addColorStop(0, '#2b3550'); gr.addColorStop(0.6, '#6a7590'); gr.addColorStop(1, '#c8ccd8');
+        g.fillStyle = gr; g.fillRect(fx, fy, fw, fh);
+        for (let i = 0; i < 14; i++) { const x = fx + R() * fw, y = fy + fh * (0.55 + R() * 0.3), s = fh * 0.08; g.fillStyle = css([40, 56, 60]); poly(g, [x, y - s * 2, x - s * 0.6, y, x + s * 0.6, y]); g.fill(); }
+    }
+    // Rich darker walnut/stone tabletop surface so the glowing globe and warm lights pop dramatically!
+    function tabletop({ g, c, L, o, R, kind }) {
+        const top = L.back, bot = L.H;
         const surf = kind === 'desk' ? [76, 46, 30] : kind === 'mantel' ? [128, 116, 106] : [118, 92, 72];
         const sg = g.createLinearGradient(0, top, 0, bot);
         sg.addColorStop(0, css(shade(surf, 0.52))); sg.addColorStop(0.32, css(shade(surf, 0.84))); sg.addColorStop(0.78, css(shade(surf, 0.58))); sg.addColorStop(1, css(shade(surf, 0.32)));
@@ -286,6 +269,91 @@ const SnowGlobeArt = (() => {
             for (let i = 0; i < 80; i++) { const t = i / 79, x = t * L.W, y = edge + Math.abs(Math.sin(t * Math.PI * 5)) * L.R * 0.16; blob(g, x, y, L.R * 0.09, L.R * 0.055, [28 + R() * 20, 74 + R() * 30, 48], 0.95, R() * TAU); if (i % 6 === 0) blob(g, x, y + L.R * 0.04, L.R * 0.028, L.R * 0.028, [210, 40, 40]); }
             if (o.windowLights) c.bulbs = Array.from({ length: 36 }, (_, i) => { const t = (i + 0.5) / 36; return { x: t * L.W, y: edge + Math.abs(Math.sin(t * Math.PI * 5)) * L.R * 0.16 + L.R * 0.045, i }; });
         }
+    }
+    // Cozy tabletop props: pine sprigs by the base, antique brass key, and a steaming stoneware cocoa mug!
+    function props({ g, c, L, side }) {
+        // Pine sprig tucked near the globe's base
+        const px = L.base.x + side * L.base.w * 0.52, py = L.foot + L.R * 0.04;
+        for (let k = 0; k < 10; k++) {
+            const a = (side > 0 ? 0.2 : Math.PI - 0.2) + (k - 5) * 0.12;
+            blob(g, px + Math.cos(a) * L.R * (0.06 + k * 0.022), py + Math.sin(a) * L.R * 0.04, L.R * 0.05, L.R * 0.02, [28, 68 + k * 2, 44], 0.9, a);
+        }
+        blob(g, px + side * L.R * 0.1, py + L.R * 0.01, L.R * 0.022, L.R * 0.022, [204, 38, 44]);
+        blob(g, px + side * L.R * 0.15, py + L.R * 0.03, L.R * 0.019, L.R * 0.019, [186, 32, 38]);
+        // Steaming mug of hot cocoa!
+        if (L.mug?.show) {
+            const M = L.mug, mh = M.h, mw = mh * 0.92, mx = M.x, my = M.y;
+            // Handle
+            g.strokeStyle = css([148, 52, 54]); g.lineWidth = Math.max(3, mw * 0.11);
+            g.beginPath(); g.arc(mx + M.side * mw * 0.46, my - mh * 0.5, mh * 0.24, M.side > 0 ? -Math.PI * 0.45 : Math.PI * 0.55, M.side > 0 ? Math.PI * 0.45 : Math.PI * 1.45); g.stroke();
+            // Mug cylinder
+            g.fillStyle = css([164, 58, 58]);
+            g.beginPath(); g.moveTo(mx - mw / 2, my - mh); g.lineTo(mx - mw * 0.46, my - mh * 0.06);
+            g.ellipse(mx, my - mh * 0.06, mw * 0.46, mh * 0.12, 0, Math.PI, 0, true);
+            g.lineTo(mx + mw / 2, my - mh); g.closePath(); g.fill();
+            // Cream stoneware stripe + snowflake motif
+            g.fillStyle = css([238, 228, 208], 0.85); g.fillRect(mx - mw * 0.48, my - mh * 0.65, mw * 0.96, mh * 0.18);
+            light(g, mx - mw * 0.55, my - mh, mx + mw * 0.55, my, -M.side, { warm: 0.45, dark: 0.45 });
+            // Mug rim & dark cocoa + two tiny marshmallows
+            blob(g, mx, my - mh, mw * 0.5, mh * 0.13, [238, 228, 212]);
+            blob(g, mx, my - mh, mw * 0.42, mh * 0.095, [64, 34, 22]);
+            blob(g, mx - mw * 0.1, my - mh - mh * 0.01, mw * 0.09, mh * 0.045, [252, 248, 242]);
+            blob(g, mx + mw * 0.12, my - mh + mh * 0.015, mw * 0.08, mh * 0.04, [246, 240, 232]);
+            c.mugSteam = { x: mx, y: my - mh - mh * 0.08, w: mw * 0.65 };
+        }
+    }
+    // Rich beeswax pillar candle in a glazed brass/ceramic dish so it stands out cleanly
+    function pillarCandle({ g, c, L: { candle: cand } }) {
+        const ch = cand.h, cw = ch * 0.34, x = cand.x, y = cand.y;
+        // Brass saucer dish underneath
+        blob(g, x, y + ch * 0.01, cw * 0.82, cw * 0.22, [136, 98, 44]);
+        blob(g, x, y - ch * 0.01, cw * 0.72, cw * 0.18, [198, 152, 74]);
+        // Beeswax pillar with melted drips
+        g.fillStyle = css([242, 224, 188]);
+        g.beginPath(); g.moveTo(x - cw / 2, y); g.lineTo(x - cw / 2, y - ch);
+        g.quadraticCurveTo(x - cw * 0.2, y - ch * 1.05, x, y - ch * 0.99);
+        g.quadraticCurveTo(x + cw * 0.2, y - ch * 1.05, x + cw / 2, y - ch);
+        g.lineTo(x + cw / 2, y); g.closePath(); g.fill();
+        // Melted wax beads running down
+        blob(g, x - cw * 0.28, y - ch * 0.82, cw * 0.08, ch * 0.14, [250, 236, 206], 0.9);
+        blob(g, x + cw * 0.22, y - ch * 0.87, cw * 0.07, ch * 0.1, [250, 236, 206], 0.85);
+        light(g, x - cw / 2, y - ch * 1.06, x + cw / 2, y, -cand.side, { warm: 0.45, dark: 0.38 });
+        const gr = g.createLinearGradient(0, y - ch, 0, y - ch * 0.62);
+        gr.addColorStop(0, 'rgba(255,196,108,0.72)'); gr.addColorStop(1, 'rgba(255,196,108,0)');
+        g.fillStyle = gr; g.fillRect(x - cw / 2, y - ch, cw, ch * 0.38);
+        g.strokeStyle = css([40, 28, 22]); g.lineWidth = Math.max(1, ch * 0.02); g.beginPath(); g.moveTo(x, y - ch); g.lineTo(x, y - ch * 1.08); g.stroke();
+        for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, hx = x + Math.cos(a) * cw * 0.78, hy = y - ch * 0.02 + Math.sin(a) * cw * 0.2; blob(g, hx, hy, cw * 0.2, cw * 0.09, [26, 76, 44], 1, a); if (i % 3 === 0) blob(g, hx, hy - cw * 0.05, cw * 0.055, cw * 0.055, [212, 34, 42]); }
+        c.flame = { x, y: y - ch * 1.08, h: ch * 0.24 };
+    }
+
+    function room(L, ps, o) {
+        const mood = MOODS[o.mood] || MOODS.night;
+        const W = L.W * ps, H = L.H * ps, c = canvas(W, H), g = c.getContext('2d'), R = rng(o.seed * 17 + 3), win = L.win, side = o.side;
+        g.scale(ps, ps);
+        const kind = o.room || 'sill', back = L.back, cand = L.candle;
+        const wallCol = kind === 'mantel' ? [88, 44, 42] : kind === 'desk' ? [48, 56, 54] : [68, 54, 52];
+        g.fillStyle = css(shade(wallCol, 0.65)); g.fillRect(0, 0, L.W, back + 2);
+        mottle(g, 0, 0, L.W, back, [shade(wallCol, 0.82), shade(wallCol, 0.56), lerp(wallCol, [120, 90, 70], 0.28)], 260, L.R * 0.3, R, 0.3);
+        if (kind === 'mantel') {
+            g.save(); g.globalAlpha = 0.18;
+            for (let x = 0; x < L.W; x += L.R * 0.5) { g.fillStyle = css([150, 96, 70]); g.fillRect(x, 0, L.R * 0.08, back); for (let y = L.R * 0.2; y < back; y += L.R * 0.45) blob(g, x + L.R * 0.25, y, L.R * 0.06, L.R * 0.1, [170, 120, 80]); }
+            g.restore();
+        }
+        const crisp = [], r = { g, c, L, o, R, kind, mood, side, crisp };
+        if (kind === 'desk') shelves(g, L, win, L.R, crisp);
+        if (o.candle) {
+            const gr = g.createRadialGradient(cand.x, cand.y - cand.h, 0, cand.x, cand.y - cand.h, L.R * 4.2);
+            gr.addColorStop(0, css(WARM, 0.6)); gr.addColorStop(0.35, css(WARM, 0.22)); gr.addColorStop(1, css(WARM, 0));
+            g.fillStyle = gr; g.fillRect(0, 0, L.W, back);
+        }
+        const vg = g.createLinearGradient(0, 0, 0, back);
+        vg.addColorStop(0, 'rgba(6,4,14,0.62)'); vg.addColorStop(1, 'rgba(6,4,14,0)');
+        g.fillStyle = vg; g.fillRect(0, 0, L.W, back);
+
+        if (kind === 'mantel') mantelPicture(r); else windowFrame(r);
+
+        const top = back;
+        tabletop(r);
 
         // Warm pool of candlelight + mood window sheen (and warm golden sunset beams!)
         if (o.candle) {
@@ -314,64 +382,10 @@ const SnowGlobeArt = (() => {
         if (o.props && L.mug?.show) shadow(L.mug.x - side * L.R * 0.08, L.mug.y + 2, L.mug.h * 0.68, L.mug.h * 0.16, 0.76);
         g.restore();
 
-        // Cozy tabletop props: pine sprigs by the base, antique brass key, and a steaming stoneware cocoa mug!
-        if (o.props) {
-            // Pine sprig tucked near the globe's base
-            const px = L.base.x + side * L.base.w * 0.52, py = L.foot + L.R * 0.04;
-            for (let k = 0; k < 10; k++) {
-                const a = (side > 0 ? 0.2 : Math.PI - 0.2) + (k - 5) * 0.12;
-                blob(g, px + Math.cos(a) * L.R * (0.06 + k * 0.022), py + Math.sin(a) * L.R * 0.04, L.R * 0.05, L.R * 0.02, [28, 68 + k * 2, 44], 0.9, a);
-            }
-            blob(g, px + side * L.R * 0.1, py + L.R * 0.01, L.R * 0.022, L.R * 0.022, [204, 38, 44]);
-            blob(g, px + side * L.R * 0.15, py + L.R * 0.03, L.R * 0.019, L.R * 0.019, [186, 32, 38]);
-            // Steaming mug of hot cocoa!
-            if (L.mug?.show) {
-                const M = L.mug, mh = M.h, mw = mh * 0.92, mx = M.x, my = M.y;
-                // Handle
-                g.strokeStyle = css([148, 52, 54]); g.lineWidth = Math.max(3, mw * 0.11);
-                g.beginPath(); g.arc(mx + M.side * mw * 0.46, my - mh * 0.5, mh * 0.24, M.side > 0 ? -Math.PI * 0.45 : Math.PI * 0.55, M.side > 0 ? Math.PI * 0.45 : Math.PI * 1.45); g.stroke();
-                // Mug cylinder
-                g.fillStyle = css([164, 58, 58]);
-                g.beginPath(); g.moveTo(mx - mw / 2, my - mh); g.lineTo(mx - mw * 0.46, my - mh * 0.06);
-                g.ellipse(mx, my - mh * 0.06, mw * 0.46, mh * 0.12, 0, Math.PI, 0, true);
-                g.lineTo(mx + mw / 2, my - mh); g.closePath(); g.fill();
-                // Cream stoneware stripe + snowflake motif
-                g.fillStyle = css([238, 228, 208], 0.85); g.fillRect(mx - mw * 0.48, my - mh * 0.65, mw * 0.96, mh * 0.18);
-                light(g, mx - mw * 0.55, my - mh, mx + mw * 0.55, my, -M.side, { warm: 0.45, dark: 0.45 });
-                // Mug rim & dark cocoa + two tiny marshmallows
-                blob(g, mx, my - mh, mw * 0.5, mh * 0.13, [238, 228, 212]);
-                blob(g, mx, my - mh, mw * 0.42, mh * 0.095, [64, 34, 22]);
-                blob(g, mx - mw * 0.1, my - mh - mh * 0.01, mw * 0.09, mh * 0.045, [252, 248, 242]);
-                blob(g, mx + mw * 0.12, my - mh + mh * 0.015, mw * 0.08, mh * 0.04, [246, 240, 232]);
-                c.mugSteam = { x: mx, y: my - mh - mh * 0.08, w: mw * 0.65 };
-            }
-        }
-
+        if (o.props) props(r);
         if (o.deskTree) deskTree(g, L, o, c, side);
 
-        // Rich beeswax pillar candle in a glazed brass/ceramic dish so it stands out cleanly
-        if (o.candle) {
-            const ch = cand.h, cw = ch * 0.34, x = cand.x, y = cand.y;
-            // Brass saucer dish underneath
-            blob(g, x, y + ch * 0.01, cw * 0.82, cw * 0.22, [136, 98, 44]);
-            blob(g, x, y - ch * 0.01, cw * 0.72, cw * 0.18, [198, 152, 74]);
-            // Beeswax pillar with melted drips
-            g.fillStyle = css([242, 224, 188]);
-            g.beginPath(); g.moveTo(x - cw / 2, y); g.lineTo(x - cw / 2, y - ch);
-            g.quadraticCurveTo(x - cw * 0.2, y - ch * 1.05, x, y - ch * 0.99);
-            g.quadraticCurveTo(x + cw * 0.2, y - ch * 1.05, x + cw / 2, y - ch);
-            g.lineTo(x + cw / 2, y); g.closePath(); g.fill();
-            // Melted wax beads running down
-            blob(g, x - cw * 0.28, y - ch * 0.82, cw * 0.08, ch * 0.14, [250, 236, 206], 0.9);
-            blob(g, x + cw * 0.22, y - ch * 0.87, cw * 0.07, ch * 0.1, [250, 236, 206], 0.85);
-            light(g, x - cw / 2, y - ch * 1.06, x + cw / 2, y, -cand.side, { warm: 0.45, dark: 0.38 });
-            const gr = g.createLinearGradient(0, y - ch, 0, y - ch * 0.62);
-            gr.addColorStop(0, 'rgba(255,196,108,0.72)'); gr.addColorStop(1, 'rgba(255,196,108,0)');
-            g.fillStyle = gr; g.fillRect(x - cw / 2, y - ch, cw, ch * 0.38);
-            g.strokeStyle = css([40, 28, 22]); g.lineWidth = Math.max(1, ch * 0.02); g.beginPath(); g.moveTo(x, y - ch); g.lineTo(x, y - ch * 1.08); g.stroke();
-            for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, hx = x + Math.cos(a) * cw * 0.78, hy = y - ch * 0.02 + Math.sin(a) * cw * 0.2; blob(g, hx, hy, cw * 0.2, cw * 0.09, [26, 76, 44], 1, a); if (i % 3 === 0) blob(g, hx, hy - cw * 0.05, cw * 0.055, cw * 0.055, [212, 34, 42]); }
-            c.flame = { x, y: y - ch * 1.08, h: ch * 0.24 };
-        }
+        if (o.candle) pillarCandle(r);
         c.crisp = gg => { gg.save(); gg.scale(ps, ps); for (const f of crisp) f(gg); gg.restore(); };
         return c;
     }
@@ -1148,9 +1162,48 @@ const SnowGlobeArt = (() => {
         return c;
     }
 
+    // A cat's tail along pts, [x, y, half-width] each, from the i0th: a furred ribbon, banded as the coat is.
+    // X and Y place them; h is the cat's height.
+    function tail(g, art, pts, i0, X, Y, h) {
+        const P = art.P, n = pts.length - 1, left = [], right = [];
+        for (let i = i0; i <= n; i++) {
+            const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], dx = X(b[0]) - X(a[0]), dy = Y(b[1]) - Y(a[1]), l = Math.hypot(dx, dy) || 1, r = pts[i][2] * h;
+            const x = X(pts[i][0]), y = Y(pts[i][1]);
+            left.push([x - dy / l * r, y + dx / l * r]); right.push([x + dy / l * r, y - dx / l * r]);
+        }
+        const tip = pts[n], tx = X(tip[0]), ty = Y(tip[1]), tr = tip[2] * h;
+        const path = new Path2D();
+        path.moveTo(left[0][0], left[0][1]);
+        for (const q of left) path.lineTo(q[0], q[1]);
+        for (let i = right.length - 1; i >= 0; i--) path.lineTo(right[i][0], right[i][1]);
+        path.closePath();
+        const cap = new Path2D(); cap.arc(tx, ty, tr, 0, Math.PI * 2);
+        const col = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+        g.fillStyle = col(P.base); g.fill(path); g.fill(cap);
+        g.save(); g.clip(path); g.lineCap = 'round';
+        const line = (off, w, style) => { g.strokeStyle = style; g.lineWidth = w; g.beginPath(); for (let i = i0; i <= n; i++) { const p = pts[i], x = X(p[0]), y = Y(p[1]) + off * p[2] * h; i === i0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); };
+        line(0.8, h * 0.035, 'rgba(10,8,18,0.34)');
+        line(-0.6, h * 0.02, `rgba(${P.light[0]},${P.light[1]},${P.light[2]},0.5)`);
+        const band = P.stripe || (P.mottle && P.mottle[0]) || P.patches, cols = [P.base, P.light, P.base, band || P.base];
+        for (let i = i0 + 1; i < n; i++) {
+            const a = pts[i - 1], b = pts[i + 1], dx = X(b[0]) - X(a[0]), dy = Y(b[1]) - Y(a[1]), l = Math.hypot(dx, dy) || 1, r = pts[i][2] * h, x = X(pts[i][0]), y = Y(pts[i][1]);
+            for (let k = 0; k < 3; k++) {
+                const q = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453, f = q - Math.floor(q), off = (f - 0.5) * 1.6 * r;
+                const stripe = band && (P.stripe ? i % 3 === 0 : f > 0.6);
+                g.strokeStyle = col(stripe ? band : cols[(i + k) % 3]); g.globalAlpha = stripe ? 0.55 : 0.38; g.lineWidth = r * (stripe ? 0.6 : 0.45);
+                g.beginPath(); g.moveTo(x - dy / l * off - dx / l * r, y + dx / l * off - dy / l * r); g.lineTo(x - dy / l * off + dx / l * r * 1.4, y + dx / l * off + dy / l * r * 1.4); g.stroke();
+            }
+        }
+        g.globalAlpha = 1;
+        g.restore();
+        if (P.white && P.bib) { g.fillStyle = col(P.white); g.beginPath(); g.arc(tx, ty, tr * 1.15, 0, Math.PI * 2); g.fill(); }
+        const fl = art.C.fluff || 0;
+        g.strokeStyle = `rgba(${P.base[0]},${P.base[1]},${P.base[2]},0.7)`; g.lineWidth = h * (0.006 + 0.006 * fl); g.lineJoin = 'round'; g.stroke(path);
+    }
+
     return {
         canvas, css, shade, lerp, blob, poly, mottle, light, glow, strokes, paint, weave,
-        outside, room, black, base, key, glass, glassRefl, caustic, behind, ground, thing, cat,
+        outside, room, black, base, key, glass, glassRefl, caustic, behind, ground, thing, cat, tail,
         flake, star, clump, sequin, glint, petal, moonFlake, emberFlake, fireflyFlake, note,
         WARM, COOL, SNOW, MOODS,
     };

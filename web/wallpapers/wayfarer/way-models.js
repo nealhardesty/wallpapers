@@ -9,18 +9,9 @@
 // snow). WaySoup is a growing list of them; a model is a soup in its own
 // metres, stamped into a square's soup with a turn, a size and its colours.
 
-class WaySoup {
+class WaySoup extends MeshSoup {
     constructor(cap = 384) {
-        this.cap = cap;
-        this.n = 0;
-        this.buf = new ArrayBuffer(cap * 24);
-        this.F = new Float32Array(this.buf);
-        this.B = new Uint8Array(this.buf);
-        this.slots = new Uint8Array(cap);
-        this.col = [255, 255, 255];
-        this.slot = 0;
-        this.e = [0, 0, 0, 0];
-        this.m = null;
+        super(cap);
         this.dye = null;
         this.shine = 0;
         this.coursed = false;
@@ -34,22 +25,6 @@ class WaySoup {
     // Stripes, patches, socks and bibs are all this. null switches it off.
     mark(dye) { this.dye = dye; return this; }
 
-    // Shapes added from here on go through this 3×4 matrix (null: none).
-    at(m) { this.m = m; return this; }
-
-    need(k) {
-        if (this.n + k <= this.cap) return;
-        while (this.n + k > this.cap) this.cap *= 2;
-        const B = this.B, S = this.slots;
-        this.buf = new ArrayBuffer(this.cap * 24);
-        this.F = new Float32Array(this.buf);
-        this.B = new Uint8Array(this.buf);
-        this.B.set(B.subarray(0, this.n * 24));
-        this.slots = new Uint8Array(this.cap);
-        this.slots.set(S.subarray(0, this.n));
-    }
-
-    clear() { this.n = 0; return this; }
     // What the next shapes are painted with: a colour, which of the stamp's tints recolours it, and the shader's extras.
     paint(col, slot = 0) { this.col = col; this.slot = slot; this.shine = col.shine || 0; return this; }
     fx(sway = 0, glow = 0, flutter = 0) { this.e = [sway, glow, flutter, 0]; return this; }
@@ -71,24 +46,6 @@ class WaySoup {
         this.slots[this.n++] = this.slot;
     }
 
-    // Flat faces. Points are [x, y, z]; counter-clockwise seen from outside, or give the normal.
-    tri(a, b, c, n = null, ao = [1, 1, 1]) {
-        if (!n) {
-            const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-            n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
-            const l = (Math.hypot(n[0], n[1], n[2]) || 1) * (n[1] < -0.01 ? -1 : 1);     // whichever way it was wound, it faces up
-            n = [n[0] / l, n[1] / l, n[2] / l];
-        }
-        this.v(a[0], a[1], a[2], n[0], n[1], n[2], ao[0]);
-        this.v(b[0], b[1], b[2], n[0], n[1], n[2], ao[1]);
-        this.v(c[0], c[1], c[2], n[0], n[1], n[2], ao[2]);
-        return this;
-    }
-    quad(a, b, c, d, n = null, ao = [1, 1, 1, 1]) {
-        this.tri(a, b, c, n, [ao[0], ao[1], ao[2]]);
-        this.tri(a, c, d, n, [ao[0], ao[2], ao[3]]);
-        return this;
-    }
     // A box about (cx, cy, cz) with half-sizes; `foot` darkens its lower edge.
     box(cx, cy, cz, hx, hy, hz, foot = 0.8, top = null) {
         const x0 = cx - hx, x1 = cx + hx, y0 = cy - hy, y1 = cy + hy, z0 = cz - hz, z1 = cz + hz, f = [foot, foot, 1, 1];
@@ -879,7 +836,7 @@ const WayModels = (() => {
         if (item.k === 'tower') tower(s, item);
         else if (item.k === 'gate') gate(s, item);
         else if (item.k === 'chapel') {
-            const h = house(s, { w: 7, dp: 11, floors: 1, roof: 2, v, endOn: true, stone: true, doorX: 0 });
+            const h = house(s, { w: 7, dp: 11, floors: 1, roof: 2, v, endOn: true, stone: true });
             out.glow = h.glow;
             (tower(s.at(move(0, 0, -7.6)), { h: 12, r: 2.1, roof: 2, v }), s.at(null));
         } else if (item.k === 'keep') {
@@ -891,7 +848,7 @@ const WayModels = (() => {
             for (const x of [-2.6, 2.6]) s.paint(bright(v), 0).fx(0, 0, 22).quad([x - 0.9, 14, 7.6], [x + 0.9, 14, 7.6], [x + 0.9, 27, 7.6], [x - 0.9, 27, 7.6], [0, 0, 1], [0.8, 0.8, 1, 1]);
             s.fx(0);
         } else if (item.k === 'spire') {
-            const h = house(s, { w: 10, dp: 20, floors: 2, roof: 2, v, endOn: true, stone: true, doorX: 0 });
+            const h = house(s, { w: 10, dp: 20, floors: 2, roof: 2, v, endOn: true, stone: true });
             out.glow = h.glow;
             s.paint(C.stone, 0).fx(0).box(0, 10, -12.5, 3.2, 11.5, 3.2, 0.6);
             s.paint(C.white, 5).prism(4, 0, 21.5, -12.5, 4.4, 47, 0, { turn: 0.785, flat: true, foot: 0.75 });
@@ -992,11 +949,177 @@ const WayModels = (() => {
         out[3] = furrow; out[4] = snow;
     }
 
+    const BIGS = new Set(['tower', 'gate', 'chapel', 'keep', 'spire', 'castle', 'mill', 'lighthouse', 'ruin', 'abbey', 'elder', 'citadel', 'ramp', 'cathedral', 'hall', 'markethall', 'cross', 'drawbridge']);
+
+    // What stands in a square: each adds one thing's shape to the soup of props, and its lights, its smoke and what lives there.
+    // A tree: a fine one by the road, a plain one further off, a shape on the horizon.
+    function addTree({ w, x0, z0, far, density, detail, band, props, lights, darken }, item, season) {
+        const lx = item.x - x0, lz = item.z - z0, v = item.v || 0, phase = Math.floor(v * 255);
+        if (density < 1 && rnd(v, 11) > density + (item.b === 'deepwood' ? -0.05 : item.b === 'grove' ? 0 : 0.15)) return;     // (the deep forest and the grove have trees to spare)
+        const cone = item.kind === 'fir', sc = item.s * (item.kind === 'shroom' ? 1.3 : 1.25);
+        TINT[1] = leafTint(item.kind, season, v);
+        TINT[2] = null;
+        TINT[3] = (BLOOM[item.kind] || BLOOM.apple)[season.t > 0.5 ? season.next : season.index];
+        const bare = item.kind === 'snag' || (season.snow > 0.5 && !cone && item.kind !== 'pine' && item.kind !== 'shroom' && item.kind !== 'glade');
+        if (far && bare) return;          // a bare tree is nothing at a distance
+        const woods = item.b === 'deepwood' || item.b === 'forest' || item.b === 'grove';
+        // (Where the trees stand thick, the fine ones are only those right by the road; the deep forest's fine work is its boughs.)
+        const close = !far && detail > 0 && item.b !== 'deepwood' && item.b !== 'grove' && Math.abs(w.lateral(item.x, item.z)) < (woods ? band * 0.5 : band);
+        const m = far ? farTree(cone || item.kind === 'poplar') : close ? WayDetail.tree(bare ? 'snag' : item.kind, Math.floor(v * 3), detail > 1) : tree(bare ? 'snag' : item.kind, Math.floor(v * 3), detail > 1 ? (woods ? 0.6 : 1) : 0);          // (in the thick of the woods, fewer leaves to a crown: there are more crowns)
+        props.stamp(m, place(lx, item.y - 0.1, lz, item.yaw, far ? sc * 1.3 : sc, far ? sc * 1.2 : sc * (0.9 + 0.3 * rnd(v, 5))), TINT, Math.max(season.snow, w.cold(item.z)) * 0.6, phase);
+        if (!far) { darken(item.x, item.z, 3.4 * sc, 0.34); if (item.kind === 'glade' || item.kind === 'shroom') lights.push([item.x, item.y + 3.5 * sc, item.z, 5, 0.3, 0.9, 0.8, 1]); }
+    }
+    // A bough out over the road, and its shade.
+    function addBough({ w, x0, z0, far, detail, props, darken }, item, season) {
+        const lx = item.x - x0, lz = item.z - z0, v = item.v || 0, phase = Math.floor(v * 255), snow = Math.max(season.snow, w.cold(item.z)) * 0.9;
+        TINT[1] = leafTint('oak', season, v); TINT[2] = TINT[3] = null;
+        const bare = season.snow > 0.5;
+        if (far && bare) return;
+        props.stamp(bough(far ? 'far' : bare ? 'bare' : detail > 1 ? 'fine' : 'lite', Math.floor(v * 3)), place(lx, item.y, lz, item.yaw, item.s, item.s * (0.94 + 0.14 * rnd(v, 5))), TINT, snow * 0.6, phase);
+        // Under it the road is in shade, with the light coming through between one bough's leaves and the next's.
+        if (!far && !bare) darken(item.x + Math.sin(item.yaw) * 5.4 * item.s, item.z + Math.cos(item.yaw) * 5.4 * item.s, 4.6, 0.3);
+    }
+    // A house, a hut or a barn: with its smoke, its windows' glow and its lantern.
+    function addHouse({ w, x0, z0, far, detail, band, props, temp, lights, smokes, darken }, item, season) {
+        const lx = item.x - x0, lz = item.z - z0, v = item.v || 0, phase = Math.floor(v * 255), snow = Math.max(season.snow, w.cold(item.z)) * 0.9;
+        temp.clear();
+        // Far off, and in the back rows of a grand city, a house is its shape, its roof and its lit windows; by the road it is trimmed.
+        const lite = far || (item.row >= 2 && !(detail > 1 && item.row < 4)) || (item.row === 1 && detail === 0);
+        const got = house(temp, lite ? { ...item, lite: true } : detail > 1 && Math.abs(item.d) < band + 4 ? { ...item, fine: true } : detail > 1 ? { ...item, rich: true } : item), m = place(lx, item.y - 0.25, lz, item.yaw);
+        TINT[1] = PLASTER[Math.floor(v * 4.99)]; TINT[2] = lerp3(C.timber, [120, 80, 56], rnd(v, 2)); TINT[3] = BRIGHT[Math.floor(rnd(v, 3) * 5.99)]; TINT[5] = lerp3(ROOFS[item.roof], [255, 255, 255], 0.1 * rnd(v, 4));
+        props.stamp(temp, m, TINT, snow, phase, 1);
+        
+        if (far) return;
+        darken(item.x, item.z, Math.max(item.w, item.dp) * 0.5 + 1.6, 0.5);
+        const to = p => [m[0] * p[0] + m[2] * p[2] + item.x, p[1] + item.y - 0.25, m[8] * p[0] + m[10] * p[2] + item.z];
+        if (got.smoke && rnd(v, 6) < 0.7) smokes.push(to(got.smoke));
+        // One glow for the front's windows, and the door's lantern if it has one.
+        const front = got.glow.filter(g => g[2] > 0);
+        if (front.length) lights.push([...to([0, 1.9, item.dp / 2 + 0.6]), 4.2 + item.w * 0.3, 1, 0.66, 0.3, 0]);
+        if (got.lamp) lights.push([...to(got.lamp), 2.6, 1, 0.7, 0.34, 1]);
+    }
+    // A stretch of a city's wall.
+    function addWall({ w, x0, z0, far, detail, props, temp }, item, season) {
+        const lx = item.x - x0, lz = item.z - z0, snow = Math.max(season.snow, w.cold(item.z)) * 0.9;
+        temp.clear();
+        const len = Math.hypot(item.x1 - item.x, item.z1 - item.z), y1 = w.ground(item.x1, item.z1);
+        wall(temp, len, 0, y1 - item.y, item.grand, far || detail === 0);
+        props.stamp(temp, place(lx, item.y, lz, Math.atan2(item.x1 - item.x, item.z1 - item.z)), null, snow);
+    }
+    // One of the great things: a castle, a cathedral, a mill, a lighthouse.
+    function addBig({ w, x0, z0, far, detail, props, temp, lights, smokes, spawns, beacons, darken }, item, season) {
+        const lx = item.x - x0, lz = item.z - z0, v = item.v || 0, phase = Math.floor(v * 255), snow = Math.max(season.snow, w.cold(item.z)) * 0.9;
+        temp.clear();
+        const got = big(temp, far || (detail === 0 && (item.grand || item.k === 'citadel' || item.k === 'cathedral' || item.k === 'hall')) ? { ...item, lite: true } : item), m = place(lx, item.k === 'drawbridge' ? w.bridge(item.z) ?? item.y : item.y - 0.2, lz, item.yaw);
+        TINT[1] = item.k === 'elder' ? leafTint('oak', season, v) : PLASTER[1]; TINT[2] = null; TINT[3] = BRIGHT[Math.floor(v * 5.99)]; TINT[5] = lerp3(ROOFS[item.roof ?? 2], [255, 255, 255], 0.08);
+        props.stamp(temp, m, TINT, snow, phase);
+        const to = p => [m[0] * p[0] + m[2] * p[2] + item.x, p[1] + item.y - 0.2, m[8] * p[0] + m[10] * p[2] + item.z];
+        // What a far square keeps of it after dark: a few lights to be seen a long way down the road.
+        for (const b of got.beacons || []) beacons.push([...to(b), b[3], b[4], b[5], b[6]]);
+        if (far) return;
+        darken(item.x, item.z, 7, 0.3);
+        for (const g of got.glow) lights.push([...to(g), 3.4, 1, 0.68, 0.32, item.k === 'elder' ? 1 : 0]);
+        if (got.smoke) smokes.push(to(got.smoke));
+        if (item.k === 'mill') spawns.push({ kind: 'sails', at: to([0, 9.6, 3.8]), yaw: item.yaw });
+        if (item.k === 'lighthouse') { spawns.push({ kind: 'beam', at: to([0, 19.2, 0]) }); lights.push([...to([0, 19.2, 0]), 9, 1, 0.9, 0.6, 1]); }
+    }
+    // The small and the fixed: plants, rocks, lamps, stalls, fences.
+    function addSmall({ w, x0, z0, density, detail, band, props, lights, spawns, darken }, item, season) {
+        const lx = item.x - x0, lz = item.z - z0, v = item.v || 0, phase = Math.floor(v * 255), snow = Math.max(season.snow, w.cold(item.z)) * 0.9;
+        let m = null, model3 = null, lit = 1;
+        TINT[1] = TINT[2] = TINT[3] = TINT[5] = null;
+        // Leaves on the ground are autumn's: there only while it lasts.
+        if (item.k === 'litter' && (season.index === 2 ? 1 - season.t : season.next === 2 ? season.t : 0) < 0.25) return;
+        if (item.k === 'bush' || item.k === 'tuft' || item.k === 'fern' || item.k === 'flower' || item.k === 'heather' || item.k === 'reed' || item.k === 'litter') {
+            if (item.b === 'grove' && item.k !== 'bush' && rnd(v, 15) < 0.35) return;          // (the grove's floor is thick with them: a third fewer costs nothing to the eye)
+            if ((density < 1 && rnd(v, 12) > density) || (season.snow > 0.5 && item.k !== 'bush' && item.k !== 'reed' && rnd(v, 14) < 0.6)) return;
+            const g = GRASS[item.b || 'meadow'], gc = lerp3(g[season.index], g[season.next], season.t);
+            TINT[1] = item.k === 'bush' ? leafTint('oak', season, v) : item.k === 'reed' ? [150, 170, 90] : season.snow > 0.5 ? [176, 160, 112] : [gc[0] * 0.92, gc[1] * 0.98, gc[2] * 0.9];
+            TINT[3] = item.k === 'litter' ? LEAF.oak[2][Math.floor(v * 2.999)] : item.k === 'heather' ? [150 + 30 * v, 92, 150] : BRIGHT[Math.floor(v * 5.99)];
+            model3 = detail > 0 && (item.k === 'bush' ? Math.abs(w.lateral(item.x, item.z)) < (item.b === 'deepwood' ? band * 0.3 : item.b === 'forest' || item.b === 'grove' ? band * 0.5 : band) : (item.k === 'tuft' || item.k === 'flower') && Math.abs(w.lateral(item.x, item.z)) < band / 2) ? WayDetail.small(item.k, Math.floor(v * 3)) : small(item.k, Math.floor(v * 3));
+            m = place(lx, item.y, lz, item.yaw, item.s * (item.k === 'reed' ? 1.5 : 1.05));
+        } else if (item.k === 'rock') { model3 = detail > 0 && !item.stack ? WayDetail.rock(Math.floor(v * 3)) : small('rock', Math.floor(v * 3)); m = place(lx, item.y, lz, item.yaw, item.s * 1.2, item.stack ? item.s * (1.6 + 1.2 * v) : item.s * 1.2); }
+        else if (item.k === 'lily') { model3 = small('lily', Math.floor(v * 3)); m = place(lx, item.y, lz, v * 6, 0.7 + 0.5 * v); }
+        else if (item.k === 'shroom') {
+            TINT[1] = leafTint('shroom', season, v); TINT[3] = BLOOM.shroom[0];
+            model3 = item.tree ? tree('shroom', Math.floor(v * 3)) : small('toadstool', Math.floor(v * 3)); m = place(lx, item.y, lz, v * 6, (item.s || 1) * (item.tree ? 1 : 0.11));
+            lit = item.glow ? 1 : 0;
+            if (item.glow && (item.tree || rnd(v, 13) < 0.3)) lights.push([item.x, item.y + (item.tree ? 16 : 0.5), item.z, item.tree ? 9 : 1.6, 0.4, 0.9, 0.75, 1]);
+        } else if (item.k === 'lamp') {
+            model3 = (detail > 0 && WayDetail.fixed('lamp')) || fixed('lamp'); m = place(lx, item.y, lz, item.yaw);
+            lights.push([item.x + Math.sin(item.yaw) * 0.5, item.y + 2.45, item.z + Math.cos(item.yaw) * 0.5, 2.4, 1, 0.72, 0.36, 2]);
+        } else if (item.k === 'bunting') { model3 = fixed('bunting'); const h = w.heading(item.z); m = mul(place(lx, item.y, lz, h), [item.span / 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]); }
+        else if (item.k === 'stall') { TINT[3] = BRIGHT[Math.floor(v * 5.99)]; model3 = (detail > 0 && WayDetail.fixed('stall', Math.floor(v * 4.99))) || fixed('stall', Math.floor(v * 4.99)); m = place(lx, item.y, lz, item.yaw); darken(item.x, item.z, 2.4, 0.35); }
+        else if (item.k === 'well' || item.k === 'fountain') { TINT[5] = ROOFS[1]; model3 = (detail > 0 && WayDetail.fixed(item.k)) || fixed(item.k); m = place(lx, item.y, lz, item.yaw); }
+        else if (item.k === 'boat') {
+            const level = w.water(item.x, item.z);
+            if (level < -1e8 || w.ground(item.x, item.z) > level - 0.3) return;
+            spawns.push({ ...item, kind: 'boat', y: level });
+            return;
+        } else if (item.k === 'jetty') { model3 = fixed('jetty'); m = place(lx, w.water(item.x, item.z) > -1e8 ? w.water(item.x, item.z) : item.y, lz, item.yaw + Math.PI); }
+        else if (item.k === 'bridge') { model3 = (detail > 0 && WayDetail.fixed('bridge')) || fixed('bridge'); m = place(lx, item.deck, lz, item.yaw); }
+        else if (item.k === 'camp') { model3 = fixed('camp'); m = place(lx, item.y, lz, item.yaw + (item.d > 0 ? 0 : Math.PI)); spawns.push({ ...item, kind: 'camp' }); }
+        else if (item.k === 'stone') { model3 = fixed('stone', Math.floor(v * 3)); m = item.flat ? mul(place(lx, item.y + 0.5, lz, item.yaw, 1.4), rotX(1.45)) : place(lx, item.y, lz, item.yaw, 1.6, item.h); }
+        else if (item.k === 'washing') { model3 = fixed('washing', Math.floor(v * 3)); m = mul(place(lx, item.y + (item.up || 0), lz, item.yaw), [item.span / 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]); }
+        else if (item.k === 'clutter' || item.k === 'planter' || item.k === 'board') { TINT[3] = BRIGHT[Math.floor(v * 5.99)]; TINT[5] = ROOFS[1]; model3 = fixed(item.k, Math.floor(v * 3)); m = place(lx, item.y, lz, item.yaw + (item.k === 'clutter' ? v * 0.6 - 0.3 : 0)); darken(item.x, item.z, 1.3, 0.35); }
+        else if (item.k === 'fence' || item.k === 'drywall' || item.k === 'sign' || item.k === 'milestone' || item.k === 'shrine' || item.k === 'logs' || item.k === 'bench' || item.k === 'cart' || item.k === 'cairn') {
+            model3 = (detail > 0 && WayDetail.fixed(item.k, Math.floor(v * 3))) || fixed(item.k, Math.floor(v * 3)); m = place(lx, item.y, lz, item.yaw, item.k === 'cairn' ? 1.5 : 1);
+            if (item.k === 'shrine') lights.push([item.x, item.y + 0.7, item.z, 1.5, 1, 0.7, 0.34, 1]);
+        }
+        // Small plants keep their colour in the pass; only winter whitens them.
+        const tiny = item.k === 'litter' || item.k === 'tuft' || item.k === 'fern' || item.k === 'flower' || item.k === 'heather' || item.k === 'reed' || item.k === 'bush';
+        if (model3) props.stamp(model3, m, TINT, item.k === 'bridge' ? 0 : tiny ? 0 : snow * 0.8, phase, lit);
+    }
+
+    // The ground: heights, slopes, painted colour, where the road runs. Its edge hangs down `skirt` metres.
+    function groundSoup({ w, x0, z0, G, step, heights, shade, size }, skirt) {
+        const ground = new WaySoup(G * G), season = w.season(z0 + size / 2), colour = [0, 0, 0, 0, 0];
+        const F = ground.F, B = ground.B;
+        for (let j = 0; j < G; j++) {
+            const jj = Math.min(Math.max(j, 1), G - 2), z = z0 + (jj - 1) * step, row = w.at(z);
+            for (let i = 0; i < G; i++) {
+                const ii = Math.min(Math.max(i, 1), G - 2), x = x0 + (ii - 1) * step, at = jj * G + ii, y = heights[at], edge = ii !== i || jj !== j;
+                const nx = heights[at - 1] - heights[at + 1], nz = heights[at - G] - heights[at + G], nl = Math.hypot(nx, 2 * step, nz);
+                groundColour(w, x, z, y, 2 * step / nl, row, season, colour);
+                const p = w.pave(x, z), o = (j * G + i) * 6, b = (j * G + i) * 24;
+                if (p.cobble > 0) { const inside = p.cobble * 0.55 * (1 - 0.85 * colour[4]); colour[0] = L.mix(colour[0], 150, inside); colour[1] = L.mix(colour[1], 132, inside); colour[2] = L.mix(colour[2], 104, inside); }
+                F[o] = x - x0; F[o + 1] = y - (edge ? skirt : 0); F[o + 2] = z - z0;
+                B[b + 12] = nx / nl * 127; B[b + 13] = 2 * step / nl * 127; B[b + 14] = nz / nl * 127; B[b + 15] = shade[at] * 127;
+                B[b + 16] = colour[0]; B[b + 17] = colour[1]; B[b + 18] = colour[2]; B[b + 19] = 255;
+                B[b + 20] = L.clamp(128 + p.margin * 10, 0, 255); B[b + 21] = p.cobble * 255; B[b + 22] = colour[3] * 255; B[b + 23] = colour[4] * 255;
+            }
+        }
+        ground.n = G * G;
+        return ground;
+    }
+    // Water, wherever the ground dips under it; null if it never does.
+    function waterSoup({ w, x0, z0, G, far, heights, size, cells }) {
+        let water = null;
+        const wc = far ? cells : cells / 2, ws = size / wc, WG = wc + 1, depth = new Float32Array(WG * WG), level = new Float32Array(WG * WG);
+        let any = false;
+        for (let j = 0; j < WG; j++) for (let i = 0; i < WG; i++) {
+            const x = x0 + i * ws, z = z0 + j * ws, l = w.water(x, z);
+            level[j * WG + i] = l;
+            depth[j * WG + i] = l > -1e8 ? l - heights[(j * (far ? 1 : 2) + 1) * G + i * (far ? 1 : 2) + 1] : -9;
+            if (depth[j * WG + i] > 0) any = true;
+        }
+        if (any) {
+            water = new WaySoup(256);
+            for (let j = 0; j < wc; j++) for (let i = 0; i < wc; i++) {
+                const k = [j * WG + i, j * WG + i + 1, (j + 1) * WG + i + 1, (j + 1) * WG + i];
+                if (Math.max(depth[k[0]], depth[k[1]], depth[k[2]], depth[k[3]]) < -0.2 || Math.min(level[k[0]], level[k[1]], level[k[2]], level[k[3]]) < -1e8) continue;
+                const l = Math.max(level[k[0]], level[k[1]], level[k[2]], level[k[3]]);
+                const corner = (q, di, dj) => { water.fx(L.clamp(128 + depth[q] * 40, 0, 255), 0, 0); water.v((i + di) * ws, l, (j + dj) * ws, 0, 1, 0); };
+                corner(k[0], 0, 0); corner(k[3], 0, 1); corner(k[2], 1, 1); corner(k[0], 0, 0); corner(k[2], 1, 1); corner(k[1], 1, 0);
+            }
+        }
+        return water;
+    }
+
     // Build the square at (cx, cz) × size metres, `cells` to a side. Far
     // squares are coarse and carry only the big things.
     // Returns { ground, props, water (soups), lights, smokes, spawns, low, high }.
     // detail: 0 the plain models; 1 the fine ones for what stands right by the road; 2 for a wider band.
-    const BIGS = new Set(['tower', 'gate', 'chapel', 'keep', 'spire', 'castle', 'mill', 'lighthouse', 'ruin', 'abbey', 'elder', 'citadel', 'ramp', 'cathedral', 'hall', 'markethall', 'cross', 'drawbridge']);
     function square(w, cx, cz, size, cells, far, density = 1, detail = 0) {
         const steps = squareSteps(w, cx, cz, size, cells, far, density, detail);
         for (;;) { const step = steps.next(); if (step.done) return step.value; }
@@ -1022,165 +1145,21 @@ const WayModels = (() => {
             for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(x0 + (i - 1) * step - x, z0 + (j - 1) * step - z); if (d < radius) shade[j * G + i] = Math.min(shade[j * G + i], 1 - by * (1 - d / radius)); }
         };
         yield;
+        const q = { w, x0, z0, G, step, size, cells, far, density, detail, band, heights, shade, props, temp, lights, smokes, spawns, beacons, darken };
         let done = 0;
         for (const item of items) {
             if (++done % 3 === 0) yield;
-            const lx = item.x - x0, lz = item.z - z0, season = w.season(item.z), v = item.v || 0, phase = Math.floor(v * 255);
-            if (item.k === 'tree') {
-                if (density < 1 && rnd(v, 11) > density + (item.b === 'deepwood' ? -0.05 : item.b === 'grove' ? 0 : 0.15)) continue;     // (the deep forest and the grove have trees to spare)
-                const cone = item.kind === 'fir', sc = item.s * (item.kind === 'shroom' ? 1.3 : 1.25);
-                TINT[1] = leafTint(item.kind, season, v);
-                TINT[2] = null;
-                TINT[3] = (BLOOM[item.kind] || BLOOM.apple)[season.t > 0.5 ? season.next : season.index];
-                const bare = item.kind === 'snag' || (season.snow > 0.5 && !cone && item.kind !== 'pine' && item.kind !== 'shroom' && item.kind !== 'glade');
-                if (far && bare) continue;          // a bare tree is nothing at a distance
-                const woods = item.b === 'deepwood' || item.b === 'forest' || item.b === 'grove';
-                // (Where the trees stand thick, the fine ones are only those right by the road; the deep forest's fine work is its boughs.)
-                const close = !far && detail > 0 && item.b !== 'deepwood' && item.b !== 'grove' && Math.abs(w.lateral(item.x, item.z)) < (woods ? band * 0.5 : band);
-                const m = far ? farTree(cone || item.kind === 'poplar') : close ? WayDetail.tree(bare ? 'snag' : item.kind, Math.floor(v * 3), detail > 1) : tree(bare ? 'snag' : item.kind, Math.floor(v * 3), detail > 1 ? (woods ? 0.6 : 1) : 0);          // (in the thick of the woods, fewer leaves to a crown: there are more crowns)
-                props.stamp(m, place(lx, item.y - 0.1, lz, item.yaw, far ? sc * 1.3 : sc, far ? sc * 1.2 : sc * (0.9 + 0.3 * rnd(v, 5))), TINT, Math.max(season.snow, w.cold(item.z)) * 0.6, phase);
-                if (!far) { darken(item.x, item.z, 3.4 * sc, 0.34); if (item.kind === 'glade' || item.kind === 'shroom') lights.push([item.x, item.y + 3.5 * sc, item.z, 5, 0.3, 0.9, 0.8, 1]); }
-                continue;
-            }
-            const snow = Math.max(season.snow, w.cold(item.z)) * 0.9;
-            if (item.k === 'bough') {
-                TINT[1] = leafTint('oak', season, v); TINT[2] = TINT[3] = null;
-                const bare = season.snow > 0.5;
-                if (far && bare) continue;
-                props.stamp(bough(far ? 'far' : bare ? 'bare' : detail > 1 ? 'fine' : 'lite', Math.floor(v * 3)), place(lx, item.y, lz, item.yaw, item.s, item.s * (0.94 + 0.14 * rnd(v, 5))), TINT, snow * 0.6, phase);
-                // Under it the road is in shade, with the light coming through between one bough's leaves and the next's.
-                if (!far && !bare) darken(item.x + Math.sin(item.yaw) * 5.4 * item.s, item.z + Math.cos(item.yaw) * 5.4 * item.s, 4.6, 0.3);
-                continue;
-            }
-            if (item.k === 'house' || item.k === 'hut' || item.k === 'barn') {
-                temp.clear();
-                // Far off, and in the back rows of a grand city, a house is its shape, its roof and its lit windows; by the road it is trimmed.
-                const lite = far || (item.row >= 2 && !(detail > 1 && item.row < 4)) || (item.row === 1 && detail === 0);
-                const got = house(temp, lite ? { ...item, lite: true } : detail > 1 && Math.abs(item.d) < band + 4 ? { ...item, fine: true } : detail > 1 ? { ...item, rich: true } : item), m = place(lx, item.y - 0.25, lz, item.yaw);
-                TINT[1] = PLASTER[Math.floor(v * 4.99)]; TINT[2] = lerp3(C.timber, [120, 80, 56], rnd(v, 2)); TINT[3] = BRIGHT[Math.floor(rnd(v, 3) * 5.99)]; TINT[5] = lerp3(ROOFS[item.roof], [255, 255, 255], 0.1 * rnd(v, 4));
-                props.stamp(temp, m, TINT, snow, phase, 1);
-                
-                if (far) continue;
-                darken(item.x, item.z, Math.max(item.w, item.dp) * 0.5 + 1.6, 0.5);
-                const to = p => [m[0] * p[0] + m[2] * p[2] + item.x, p[1] + item.y - 0.25, m[8] * p[0] + m[10] * p[2] + item.z];
-                if (got.smoke && rnd(v, 6) < 0.7) smokes.push(to(got.smoke));
-                // One glow for the front's windows, and the door's lantern if it has one.
-                const front = got.glow.filter(g => g[2] > 0);
-                if (front.length) lights.push([...to([0, 1.9, item.dp / 2 + 0.6]), 4.2 + item.w * 0.3, 1, 0.66, 0.3, 0]);
-                if (got.lamp) lights.push([...to(got.lamp), 2.6, 1, 0.7, 0.34, 1]);
-                continue;
-            }
-            if (item.k === 'wall') {
-                temp.clear();
-                const len = Math.hypot(item.x1 - item.x, item.z1 - item.z), y1 = w.ground(item.x1, item.z1);
-                wall(temp, len, 0, y1 - item.y, item.grand, far || detail === 0);
-                props.stamp(temp, place(lx, item.y, lz, Math.atan2(item.x1 - item.x, item.z1 - item.z)), null, snow);
-                continue;
-            }
-            if (BIGS.has(item.k)) {
-                temp.clear();
-                const got = big(temp, far || (detail === 0 && (item.grand || item.k === 'citadel' || item.k === 'cathedral' || item.k === 'hall')) ? { ...item, lite: true } : item), m = place(lx, item.k === 'drawbridge' ? w.bridge(item.z) ?? item.y : item.y - 0.2, lz, item.yaw);
-                TINT[1] = item.k === 'elder' ? leafTint('oak', season, v) : PLASTER[1]; TINT[2] = null; TINT[3] = BRIGHT[Math.floor(v * 5.99)]; TINT[5] = lerp3(ROOFS[item.roof ?? 2], [255, 255, 255], 0.08);
-                props.stamp(temp, m, TINT, snow, phase);
-                const to = p => [m[0] * p[0] + m[2] * p[2] + item.x, p[1] + item.y - 0.2, m[8] * p[0] + m[10] * p[2] + item.z];
-                // What a far square keeps of it after dark: a few lights to be seen a long way down the road.
-                for (const b of got.beacons || []) beacons.push([...to(b), b[3], b[4], b[5], b[6]]);
-                if (far) continue;
-                darken(item.x, item.z, 7, 0.3);
-                for (const g of got.glow) lights.push([...to(g), 3.4, 1, 0.68, 0.32, item.k === 'elder' ? 1 : 0]);
-                if (got.smoke) smokes.push(to(got.smoke));
-                if (item.k === 'mill') spawns.push({ kind: 'sails', at: to([0, 9.6, 3.8]), yaw: item.yaw });
-                if (item.k === 'lighthouse') { spawns.push({ kind: 'beam', at: to([0, 19.2, 0]) }); lights.push([...to([0, 19.2, 0]), 9, 1, 0.9, 0.6, 1]); }
-                continue;
-            }
-            if (far) continue;
-            if (item.k === 'spawn' || item.k === 'folk') { spawns.push(item); continue; }
-            // Small and fixed things.
-            let m = null, model3 = null, lit = 1;
-            TINT[1] = TINT[2] = TINT[3] = TINT[5] = null;
-            // Leaves on the ground are autumn's: there only while it lasts.
-            if (item.k === 'litter' && (season.index === 2 ? 1 - season.t : season.next === 2 ? season.t : 0) < 0.25) continue;
-            if (item.k === 'bush' || item.k === 'tuft' || item.k === 'fern' || item.k === 'flower' || item.k === 'heather' || item.k === 'reed' || item.k === 'litter') {
-                if (item.b === 'grove' && item.k !== 'bush' && rnd(v, 15) < 0.35) continue;          // (the grove's floor is thick with them: a third fewer costs nothing to the eye)
-                if ((density < 1 && rnd(v, 12) > density) || (season.snow > 0.5 && item.k !== 'bush' && item.k !== 'reed' && rnd(v, 14) < 0.6)) continue;
-                const g = GRASS[item.b || 'meadow'], gc = lerp3(g[season.index], g[season.next], season.t);
-                TINT[1] = item.k === 'bush' ? leafTint('oak', season, v) : item.k === 'reed' ? [150, 170, 90] : season.snow > 0.5 ? [176, 160, 112] : [gc[0] * 0.92, gc[1] * 0.98, gc[2] * 0.9];
-                TINT[3] = item.k === 'litter' ? LEAF.oak[2][Math.floor(v * 2.999)] : item.k === 'heather' ? [150 + 30 * v, 92, 150] : BRIGHT[Math.floor(v * 5.99)];
-                model3 = detail > 0 && (item.k === 'bush' ? Math.abs(w.lateral(item.x, item.z)) < (item.b === 'deepwood' ? band * 0.3 : item.b === 'forest' || item.b === 'grove' ? band * 0.5 : band) : (item.k === 'tuft' || item.k === 'flower') && Math.abs(w.lateral(item.x, item.z)) < band / 2) ? WayDetail.small(item.k, Math.floor(v * 3)) : small(item.k, Math.floor(v * 3));
-                m = place(lx, item.y, lz, item.yaw, item.s * (item.k === 'reed' ? 1.5 : 1.05));
-            } else if (item.k === 'rock') { model3 = detail > 0 && !item.stack ? WayDetail.rock(Math.floor(v * 3)) : small('rock', Math.floor(v * 3)); m = place(lx, item.y, lz, item.yaw, item.s * 1.2, item.stack ? item.s * (1.6 + 1.2 * v) : item.s * 1.2); }
-            else if (item.k === 'lily') { model3 = small('lily', Math.floor(v * 3)); m = place(lx, item.y, lz, v * 6, 0.7 + 0.5 * v); }
-            else if (item.k === 'shroom') {
-                TINT[1] = leafTint('shroom', season, v); TINT[3] = BLOOM.shroom[0];
-                model3 = item.tree ? tree('shroom', Math.floor(v * 3)) : small('toadstool', Math.floor(v * 3)); m = place(lx, item.y, lz, v * 6, (item.s || 1) * (item.tree ? 1 : 0.11));
-                lit = item.glow ? 1 : 0;
-                if (item.glow && (item.tree || rnd(v, 13) < 0.3)) lights.push([item.x, item.y + (item.tree ? 16 : 0.5), item.z, item.tree ? 9 : 1.6, 0.4, 0.9, 0.75, 1]);
-            } else if (item.k === 'lamp') {
-                model3 = (detail > 0 && WayDetail.fixed('lamp')) || fixed('lamp'); m = place(lx, item.y, lz, item.yaw);
-                lights.push([item.x + Math.sin(item.yaw) * 0.5, item.y + 2.45, item.z + Math.cos(item.yaw) * 0.5, 2.4, 1, 0.72, 0.36, 2]);
-            } else if (item.k === 'bunting') { model3 = fixed('bunting'); const h = w.heading(item.z); m = mul(place(lx, item.y, lz, h), [item.span / 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]); }
-            else if (item.k === 'stall') { TINT[3] = BRIGHT[Math.floor(v * 5.99)]; model3 = (detail > 0 && WayDetail.fixed('stall', Math.floor(v * 4.99))) || fixed('stall', Math.floor(v * 4.99)); m = place(lx, item.y, lz, item.yaw); darken(item.x, item.z, 2.4, 0.35); }
-            else if (item.k === 'well' || item.k === 'fountain') { TINT[5] = ROOFS[1]; model3 = (detail > 0 && WayDetail.fixed(item.k)) || fixed(item.k); m = place(lx, item.y, lz, item.yaw); }
-            else if (item.k === 'boat') {
-                const level = w.water(item.x, item.z);
-                if (level < -1e8 || w.ground(item.x, item.z) > level - 0.3) continue;
-                spawns.push({ ...item, kind: 'boat', y: level });
-                continue;
-            } else if (item.k === 'jetty') { model3 = fixed('jetty'); m = place(lx, w.water(item.x, item.z) > -1e8 ? w.water(item.x, item.z) : item.y, lz, item.yaw + Math.PI); }
-            else if (item.k === 'bridge') { model3 = (detail > 0 && WayDetail.fixed('bridge')) || fixed('bridge'); m = place(lx, item.deck, lz, item.yaw); }
-            else if (item.k === 'camp') { model3 = fixed('camp'); m = place(lx, item.y, lz, item.yaw + (item.d > 0 ? 0 : Math.PI)); spawns.push({ ...item, kind: 'camp' }); }
-            else if (item.k === 'stone') { model3 = fixed('stone', Math.floor(v * 3)); m = item.flat ? mul(place(lx, item.y + 0.5, lz, item.yaw, 1.4), rotX(1.45)) : place(lx, item.y, lz, item.yaw, 1.6, item.h); }
-            else if (item.k === 'washing') { model3 = fixed('washing', Math.floor(v * 3)); m = mul(place(lx, item.y + (item.up || 0), lz, item.yaw), [item.span / 2, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]); }
-            else if (item.k === 'clutter' || item.k === 'planter' || item.k === 'board') { TINT[3] = BRIGHT[Math.floor(v * 5.99)]; TINT[5] = ROOFS[1]; model3 = fixed(item.k, Math.floor(v * 3)); m = place(lx, item.y, lz, item.yaw + (item.k === 'clutter' ? v * 0.6 - 0.3 : 0)); darken(item.x, item.z, 1.3, 0.35); }
-            else if (item.k === 'fence' || item.k === 'drywall' || item.k === 'sign' || item.k === 'milestone' || item.k === 'shrine' || item.k === 'logs' || item.k === 'bench' || item.k === 'cart' || item.k === 'cairn') {
-                model3 = (detail > 0 && WayDetail.fixed(item.k, Math.floor(v * 3))) || fixed(item.k, Math.floor(v * 3)); m = place(lx, item.y, lz, item.yaw, item.k === 'cairn' ? 1.5 : 1);
-                if (item.k === 'shrine') lights.push([item.x, item.y + 0.7, item.z, 1.5, 1, 0.7, 0.34, 1]);
-            }
-            // Small plants keep their colour in the pass; only winter whitens them.
-            const tiny = item.k === 'litter' || item.k === 'tuft' || item.k === 'fern' || item.k === 'flower' || item.k === 'heather' || item.k === 'reed' || item.k === 'bush';
-            if (model3) props.stamp(model3, m, TINT, item.k === 'bridge' ? 0 : tiny ? 0 : snow * 0.8, phase, lit);
+            const season = w.season(item.z);
+            if (item.k === 'tree') addTree(q, item, season);
+            else if (item.k === 'bough') addBough(q, item, season);
+            else if (item.k === 'house' || item.k === 'hut' || item.k === 'barn') addHouse(q, item, season);
+            else if (item.k === 'wall') addWall(q, item, season);
+            else if (BIGS.has(item.k)) addBig(q, item, season);
+            else if (!far) { if (item.k === 'spawn' || item.k === 'folk') spawns.push(item); else addSmall(q, item, season); }
         }
 
         yield;
-        // The ground: heights, slopes, painted colour, where the road runs.
-        const ground = new WaySoup(G * G), season = w.season(z0 + size / 2), colour = [0, 0, 0, 0, 0], skirt = far ? 14 : 3;
-        const F = ground.F, B = ground.B;
-        for (let j = 0; j < G; j++) {
-            const jj = Math.min(Math.max(j, 1), G - 2), z = z0 + (jj - 1) * step, row = w.at(z);
-            for (let i = 0; i < G; i++) {
-                const ii = Math.min(Math.max(i, 1), G - 2), x = x0 + (ii - 1) * step, at = jj * G + ii, y = heights[at], edge = ii !== i || jj !== j;
-                const nx = heights[at - 1] - heights[at + 1], nz = heights[at - G] - heights[at + G], nl = Math.hypot(nx, 2 * step, nz);
-                groundColour(w, x, z, y, 2 * step / nl, row, season, colour);
-                const p = w.pave(x, z), o = (j * G + i) * 6, b = (j * G + i) * 24;
-                if (p.cobble > 0) { const inside = p.cobble * 0.55 * (1 - 0.85 * colour[4]); colour[0] = L.mix(colour[0], 150, inside); colour[1] = L.mix(colour[1], 132, inside); colour[2] = L.mix(colour[2], 104, inside); }
-                F[o] = x - x0; F[o + 1] = y - (edge ? skirt : 0); F[o + 2] = z - z0;
-                B[b + 12] = nx / nl * 127; B[b + 13] = 2 * step / nl * 127; B[b + 14] = nz / nl * 127; B[b + 15] = shade[at] * 127;
-                B[b + 16] = colour[0]; B[b + 17] = colour[1]; B[b + 18] = colour[2]; B[b + 19] = 255;
-                B[b + 20] = L.clamp(128 + p.margin * 10, 0, 255); B[b + 21] = p.cobble * 255; B[b + 22] = colour[3] * 255; B[b + 23] = colour[4] * 255;
-            }
-        }
-        ground.n = G * G;
-
-        // Water, wherever the ground dips under it.
-        let water = null;
-        const wc = far ? cells : cells / 2, ws = size / wc, WG = wc + 1, depth = new Float32Array(WG * WG), level = new Float32Array(WG * WG);
-        let any = false;
-        for (let j = 0; j < WG; j++) for (let i = 0; i < WG; i++) {
-            const x = x0 + i * ws, z = z0 + j * ws, l = w.water(x, z);
-            level[j * WG + i] = l;
-            depth[j * WG + i] = l > -1e8 ? l - heights[(j * (far ? 1 : 2) + 1) * G + i * (far ? 1 : 2) + 1] : -9;
-            if (depth[j * WG + i] > 0) any = true;
-        }
-        if (any) {
-            water = new WaySoup(256);
-            for (let j = 0; j < wc; j++) for (let i = 0; i < wc; i++) {
-                const k = [j * WG + i, j * WG + i + 1, (j + 1) * WG + i + 1, (j + 1) * WG + i];
-                if (Math.max(depth[k[0]], depth[k[1]], depth[k[2]], depth[k[3]]) < -0.2 || Math.min(level[k[0]], level[k[1]], level[k[2]], level[k[3]]) < -1e8) continue;
-                const l = Math.max(level[k[0]], level[k[1]], level[k[2]], level[k[3]]);
-                const corner = (q, di, dj) => { water.fx(L.clamp(128 + depth[q] * 40, 0, 255), 0, 0); water.v((i + di) * ws, l, (j + dj) * ws, 0, 1, 0); };
-                corner(k[0], 0, 0); corner(k[3], 0, 1); corner(k[2], 1, 1); corner(k[0], 0, 0); corner(k[2], 1, 1); corner(k[1], 1, 0);
-            }
-        }
+        const skirt = far ? 14 : 3, ground = groundSoup(q, skirt), water = waterSoup(q);
         return { cx, cz, x0, z0, size, cells, far, density, detail, ground, props, water, lights, smokes, spawns, beacons, low: low - skirt, high: high + (far ? 70 : 75) };
     }
 

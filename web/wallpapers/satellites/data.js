@@ -1,6 +1,6 @@
 // Satellites' orbital elements: where they come from, how long they're kept,
 // and what to show without them. No DOM; the cache rules are unit tested
-// (tools/satellites.test.mjs).
+// (tools/tests/satellites.test.mjs).
 //
 // CelesTrak publishes general-perturbation elements as JSON, keyless, with
 // CORS. It asks clients not to fetch more often than the data changes, and

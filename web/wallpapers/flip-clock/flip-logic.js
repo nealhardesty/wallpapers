@@ -1,5 +1,5 @@
 // Flip Clock's rules, with no DOM, no audio and no network, so the unit tests
-// (tools/flip-clock.test.mjs) run them in a Node vm: what the cards say, the
+// (tools/tests/flip-clock.test.mjs) run them in a Node vm: what the cards say, the
 // date line and its extras, sunrise and sunset, the dimmer, burn-in shift,
 // chimes, haptic patterns, timers, the weather line and the headlines.
 
@@ -497,7 +497,7 @@ const FlipLogic = (() => {
     return {
         use12, words, fuzzy, roman, number, face,
         dateText, dateCards, isoWeek, dayOfYear, moon, season, easter, countdown,
-        sunTimes, nightAmount, night, window: window_, minuteOf, orbit, drift,
+        sunTimes, nightAmount, night, window: window_, orbit, drift,
         quiet, chime, hapticPattern, timer, clockText, clockGroups,
         grim, plain, shorten, wikiHeadlines, hnHeadlines, interleave, wikiUrl,
         weatherLine,

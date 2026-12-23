@@ -1,7 +1,7 @@
 // Lone Tree (SPEC §10.48): the pure parts. A snowy, hilly evergreen forest at
 // night in metres, seen through a lens; one fir in a clearing on the middle
 // slope hung with Christmas lights. No DOM here, so the unit tests run it in
-// a Node vm (tools/lone-tree.test.mjs).
+// a Node vm (tools/tests/lone-tree.test.mjs).
 //
 // The world: x to the right, y up, z away from the camera, metres. The
 // camera stands on a rise and looks level; a point lands at
@@ -87,9 +87,7 @@ const LoneLogic = (() => {
         const roll = 0.9 * Math.sin(x * 0.045 + k * 1.7) + 0.5 * Math.sin(x * 0.11 + k * 4.1);
         return h + roll * smooth((z - 18) / 20);
     }
-    // Ground's slope along z (for how much of a patch of snow we see).
     const ZCREST = 72;            // where the middle slope's crest is, m: beyond it, the far hills
-    const groundDz = (x, z, k) => (ground(x, z + 0.25, k) - ground(x, z - 0.25, k)) / 0.5;
 
     // Lay the camera out for a W×H screen with `bottom` px kept clear
     // (Android's gesture bar). The tree stands so its foot is at `foot` of
@@ -133,7 +131,6 @@ const LoneLogic = (() => {
     // Each layer is baked whole at one depth (the depth its blur is worked
     // out from): the sky and far hills, the middle slope with the tree, the
     // near hollow, the boughs in front of the lens.
-    const LAYERS = ['far', 'mid', 'near', 'fore'];
     function layerDepths(cam) {
         return { far: 600, mid: cam.tree.z, near: 14, fore: 1.0 };
     }
@@ -199,8 +196,8 @@ const LoneLogic = (() => {
     // firs (each with its layer), the footprints, glints in the pool and the
     // far ridges. Deterministic.
     function layout(seed, cam, o = {}) {
-        const R = rng(seed * 2654435761 + 1), T = cam.tree, k = cam.k;
-        const W = cam.W, H = cam.H;
+        const R = rng(seed * 2654435761 + 1), T = cam.tree;
+        const W = cam.W;
         const firs = [];
         const clearing = 10 + R() * 2;
         // Firs on the middle slope: woods thick toward the crest and out to
@@ -225,7 +222,7 @@ const LoneLogic = (() => {
             const a = [0.15, 0.85, 0.35, 0.62][i] * Math.PI + (R() - 0.5) * 0.3, d = clearing + 0.5 + R() * 3;
             const fx = T.x + Math.cos(a) * d * 1.25, fz = T.z + Math.sin(a) * d * 0.7 + 2;
             const h = 4.8 + R() * 2.6;
-            firs.push({ x: fx, z: fz, h, w: h * 0.42, seed: Math.floor(R() * 1e9), layer: 'mid', neighbour: true });
+            firs.push({ x: fx, z: fz, h, w: h * 0.42, seed: Math.floor(R() * 1e9), layer: 'mid' });
         }
         // Near the hollow, at the sides: big firs we half see.
         for (const side of [-1, 1]) {
@@ -323,7 +320,7 @@ const LoneLogic = (() => {
     }
 
     // How much of the tree's light reaches a point d metres from its middle:
-    // a soft inverse square, gone by about 20 m.
+    // a soft inverse square, nearly gone by 20 m.
     const warmAt = d => clamp(1 / (1 + Math.pow(d / 5.5, 2)) - 0.03, 0, 1) / 0.97;
 
     // ---- The hours and the days ------------------------------------------------------------------
@@ -383,10 +380,10 @@ const LoneLogic = (() => {
     }
 
     return {
-        TAU, clamp, mix, smooth, rng, SENSOR_DIAG,
+        TAU, clamp, mix, smooth, rng,
         PALETTES, PALETTE_ORDER, hexRgb, POOL, poolTint, PATTERNS, PATTERN_ORDER, moving, level, filament,
-        ground, groundDz, ZCREST, camera, sx, sy, project, worldX, groundY, groundDepthAt,
-        LAYERS, layerDepths, PAN, FNUMBER, NEAR_FOCUS, lens, cocR, layerMaxBlur, blurSteps, stepMix, focusAt, rackStep, breath,
+        ground, camera, sx, sy, project, worldX, groundY, groundDepthAt,
+        layerDepths, PAN, NEAR_FOCUS, lens, cocR, layerMaxBlur, blurSteps, stepMix, focusAt, rackStep, breath,
         layout, warmAt, lookAt, LOOKS, isEveningDusk, dayKey, moonPhase, festive, lightUp, run,
     };
 })();

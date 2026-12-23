@@ -14,7 +14,7 @@
 //
 // One canvas: a baked background (the night, a vague dark shape of the
 // place, the lights' haze), then every disc from baked sprites
-// (bokeh-optics.js) added with 'lighter', then snow or rain on the glass
+// (bokeh-optics.js) laid with 'screen', then snow or rain on the glass
 // in front, out of focus too. The pure parts are bokeh-logic.js.
 
 const BOKEH_FOCAL = 0.05;        // a 50 mm lens
@@ -33,13 +33,12 @@ class BokehChristmasAnimationManager {
         this.t = 0;              // animation time (dt clamped)
         this.clock = 0;          // schedule time (real elapsed)
         this.seed = Math.floor(Math.random() * 1e9);
-        this.patternIndex = 0;
         this.drag = { x: 0, y: 0, active: false };
         this.scroll = 0.5;
         this.tap = null;
         this.trans = null;
         this.foreFade = 1;
-        this.stats = { frames: 0, drawn: 0, scenes: 0, rebakes: 0, minR: Infinity };
+        this.stats = { frames: 0, drawn: 0, scenes: 0, minR: Infinity };
     }
 
     density() { return (this.quality || this.host.quality)?.density ?? 1; }
@@ -163,7 +162,6 @@ class BokehChristmasAnimationManager {
         const c = this.config;
         this.baker = new BokehOptics.Baker({ shape: this.aperture(), rotation: c.bladeRotation * Math.PI / 180, bubble: c.bubble, onion: c.onion, fringe: c.fringe });
         this.baker.dpr = this.dpr;
-        this.stats.rebakes++;
     }
 
     // The hidden scene: the same seed gives the same place, refitted to the
@@ -269,7 +267,6 @@ class BokehChristmasAnimationManager {
         b.fillStyle = b.createPattern(this.grain(), 'repeat');
         b.fillRect(0, 0, bg.width, bg.height);
         b.globalCompositeOperation = 'source-over';
-        this.bgDirty = true;
     }
 
     // A tile of faint grain, made once.

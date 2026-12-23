@@ -1,5 +1,3 @@
-using System.Windows.Forms;
-
 namespace Wallpapers;
 
 /// Modes (SPEC §10.25.4): the app [--just-run] · --install · --update (§4.10) · --uninstall [--keep-settings|--delete-settings] · --quit ·

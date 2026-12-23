@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the universal macOS app and zips it for a release (SPEC §10.21):
+# Builds the universal macOS app and zips it for a release (SPEC §10.55):
 # dist/wallpapers-mac-<version>.zip and its .sha256. The app carries the
 # screen saver. It checks what it built before it zips, so a broken build
 # never ships.
@@ -59,7 +59,7 @@ case "$SIGNER" in
 esac
 
 # Notarize: Apple scans the zip and issues a ticket, which is stapled to the
-# app so Gatekeeper accepts it offline too (SPEC §10.21).
+# app so Gatekeeper accepts it offline too (SPEC §10.55).
 if [ -n "${MAC_NOTARY_KEY:-}" ]; then
   SUBMIT=$(mktemp -d)
   ditto -c -k --sequesterRsrc --keepParent "$APP" "$SUBMIT/Wallpapers.zip"

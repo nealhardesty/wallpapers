@@ -1,9 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Text.Json;
-using System.Windows.Forms;
 
 namespace Wallpapers;
 
@@ -309,7 +307,7 @@ sealed class Tray : IDisposable
         foreach (ToolStripMenuItem row in list.Items) row.Checked = s.Show == SaverShow.One && (string?)row.Tag == s.Wallpaper;
     }
 
-    /// The self-test reads Screen Saver ▸ as the menu would show it on opening (SPEC §10.25.16): each row's
+    /// The self-test reads Screen Saver ▸ as the menu would show it on opening (SPEC §10.25.15): each row's
     /// text, whether it's enabled, its submenu's rows; and whether it sits right after Settings….
     internal (bool AfterSettings, List<(string Text, bool Enabled, List<string> Sub)> Rows) SaverMenuForTest()
     {
@@ -430,7 +428,7 @@ sealed class Tray : IDisposable
     /// What that monitor's page last said it shows (null until it has answered).
     public CatalogInfo? CatalogFor(string key) => catalogs.GetValueOrDefault(key);
 
-    /// The self-test clicks the real rows (SPEC §10.25.16).
+    /// The self-test clicks the real rows (SPEC §10.25.15).
     internal void ClickPerformanceForTest(string? mode) => (mode == null ? batteryAware : modeRows[mode]).PerformClick();
     internal void ClickPointerForTest(string which) => (which == "follow" ? follow : clicks).PerformClick();
     internal string PerformanceStatusForTest => performanceStatus.Text ?? "";

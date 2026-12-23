@@ -1,5 +1,5 @@
 // The Orrery's sky, with no DOM, so the unit tests run it in a Node vm
-// (tools/orrery.test.mjs):
+// (tools/tests/orrery.test.mjs):
 //
 //   - the planets from E. M. Standish's "Keplerian Elements for Approximate
 //     Positions of the Major Planets" (JPL): Table 1 (1800–2050) inside that
@@ -289,7 +289,7 @@ const OrreryMath = (() => {
     }
 
     return {
-        PLANETS, julian, centuries, inRange, kepler, elementsAt, heliocentric, orbitPath,
-        geocentric, elongation, isRetrograde, sunLongitude, seasons, moon, galilean, zodiac, zodiacAt,
+        PLANETS, julian, centuries, inRange, kepler, heliocentric, orbitPath,
+        geocentric, elongation, isRetrograde, seasons, moon, galilean, zodiac, zodiacAt,
     };
 })();

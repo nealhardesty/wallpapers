@@ -1,25 +1,26 @@
 #!/usr/bin/env node
-// Syntax-check every script with `node --check` and parse every JSON file.
-// Covers tracked and untracked files, skipping anything gitignored.
-import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+// Check every script with ESLint (syntax and unused code, eslint.config.mjs)
+// and parse every JSON file. Covers tracked and untracked files, skipping
+// anything gitignored.
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { ESLint } from 'eslint';
 
 const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
-    .toString().split('\0').filter(Boolean);
-const failures = [];
-let checked = 0;
+    .toString().split('\0').filter(file => file && existsSync(file));
+const scripts = files.filter(file => /\.m?js$/.test(file));
+const json = files.filter(file => file.endsWith('.json'));
 
-for (const file of files) {
-    if (/\.(m|c)?js$/.test(file)) {
-        checked++;
-        const run = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
-        if (run.status !== 0) failures.push(`${file}\n${run.stderr.trim()}`);
-    } else if (file.endsWith('.json')) {
-        checked++;
-        try { JSON.parse(readFileSync(file, 'utf8')); } catch (e) { failures.push(`${file}: ${e.message}`); }
-    }
+const eslint = new ESLint();
+const results = await eslint.lintFiles(scripts);
+const report = await (await eslint.loadFormatter('stylish')).format(results);
+if (report) console.log(report);
+
+let failed = results.filter(result => result.errorCount).length;
+for (const file of json) {
+    try { JSON.parse(readFileSync(file, 'utf8')); } catch (e) { failed++; console.log(`${file}: ${e.message}\n`); }
 }
 
-for (const failure of failures) console.log(failure + '\n');
-console.log(failures.length ? `lint ✗ ${failures.length} of ${checked} files` : `lint ✓ ${checked} files`);
-process.exitCode = failures.length ? 1 : 0;
+const checked = scripts.length + json.length;
+console.log(failed ? `lint ✗ ${failed} of ${checked} files` : `lint ✓ ${checked} files`);
+process.exitCode = failed ? 1 : 0;

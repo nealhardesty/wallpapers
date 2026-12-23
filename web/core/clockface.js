@@ -1,6 +1,6 @@
 // The clock overlay's logic (SPEC §4.9): what the clock says, where it goes,
 // what colour it is. Pure: no DOM, no storage, no timers, so Node can test it
-// (tools/clockface.test.mjs runs this file in a vm). core/clockface-view.js
+// (tools/tests/clockface.test.mjs runs this file in a vm). core/clockface-view.js
 // draws it, and clockface-settings.js is its defaults and schema.
 // (WP.clock is the host.now() time source; this is WP.clockface.)
 
@@ -200,7 +200,7 @@
     const dayWord = apart => apart === 1 ? 'tomorrow' : apart === -1 ? 'yesterday' : apart > 1 ? `+${apart} days` : apart < -1 ? `−${-apart} days` : '';
 
     // ---- Putting it together ---------------------------------------------
-    // What the clock says for a moment: { time, grid, sub, second, text }.
+    // What the clock says for a moment: { time, grid, sub, second }.
     //   time    the main line (the lamps' rows, joined, for binary)
     //   grid    binary's lamps, or null
     //   sub     the date line with its extras
@@ -229,9 +229,7 @@
                 day: config.secondDay ? dayWord(apart) : '',
             };
         }
-        const sub = dateLine(date, p, config, locale, zone);
-        const text = [time.replace(/\n/g, ' / '), sub, second && [second.label, second.time, second.day].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
-        return { time, grid, sub, second, text };
+        return { time, grid, sub: dateLine(date, p, config, locale, zone), second };
     };
 
     // Milliseconds until what C.format says can next be different.
@@ -281,7 +279,6 @@
         font: 'system', weight: 300, spacing: 0, opacity: 0.9, colorMode: 'solid', color: '#ffffff', color2: '#7dd3fc',
         effect: 'soft', effectColor: '#000000', effectSize: 3, outline: 0, outlineColor: '#000000', plate: 'none', plateColor: '#000000', plateOpacity: 0.35,
     };
-    C.BASE_STYLE = BASE;
     C.PRESETS = {
         minimal: { label: 'Minimal', patch: BASE },
         neon: { label: 'Neon', patch: { ...BASE, font: 'rounded', weight: 500, spacing: 0.04, opacity: 1, color: '#ff5fd7', effect: 'neon', effectSize: 4 } },
@@ -495,5 +492,4 @@
         return out;
     };
 
-    if (typeof module !== 'undefined') module.exports = C;
 })(globalThis.WP = globalThis.WP || {});

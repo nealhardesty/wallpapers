@@ -18,10 +18,6 @@ class MountainsAnimationManager {
         this.setupColorPalettes();
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     setupColorPalettes() {
         this.colorPalettes = {
             blue: [
@@ -397,16 +393,4 @@ class MountainsAnimationManager {
 
         this.animationId = requestAnimationFrame(time => this.animate(time));
     }
-
-    destroy() {
-        this.stop();
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-        }
-    }
-}
-
-// Export for module usage
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = MountainsAnimationManager;
 }

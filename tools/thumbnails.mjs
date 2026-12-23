@@ -9,10 +9,10 @@
 //
 // Reports which images changed, so a commit only carries real changes.
 
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { launch, sleep } from './chrome.mjs';
+import { launch, quit, sleep } from './chrome.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const WEB = pathToFileURL(join(ROOT, 'web')).href;
@@ -95,7 +95,7 @@ OVERRIDES.kotoba = { configVersion: 1, katakana: 0, words: 0, phrases: 0, signs:
 OVERRIDES['nine-lives-run'] = { configVersion: 1, route: 'rooftops', weather: false };
 PARAMS['nine-lives-run'] = '&date=2026-06-20T19:10&seed=7';
 
-const { chrome, profile, cdp } = await launch({ width: 1280, height: 800 });
+const browser = await launch({ width: 1280, height: 800 }), { cdp } = browser;
 try {
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
@@ -122,8 +122,5 @@ try {
         console.log(`${id.padEnd(16)} ${(image.length / 1024).toFixed(1).padStart(5)} KB  ${!before ? 'new' : before.equals(image) ? 'unchanged' : 'changed'}`);
     }
 } finally {
-    cdp.close();
-    chrome.kill();
-    await sleep(200);
-    rmSync(profile, { recursive: true, force: true });
+    await quit(browser);
 }

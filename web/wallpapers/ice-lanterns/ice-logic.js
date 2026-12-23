@@ -1,5 +1,5 @@
 // Ice Lanterns on the Lake: the pure logic (SPEC §10.52). No DOM in here, so
-// tools/ice-lanterns.test.mjs can run it in Node:
+// tools/tests/ice-lanterns.test.mjs can run it in Node:
 //   - the camera: we stand on the near bank, eyes a few metres over the ice
 //   - the lake: the bank at our feet, the wooded point with its cabin, the
 //     island, the far shore; where the lanterns stand (a lantern-lined trail
@@ -32,7 +32,7 @@ const IceLogic = (() => {
         const hor = Hu * clamp(kind === 'upright' ? horizon - 0.03 : horizon, 0.25, 0.62), f = Hu - hor, u = Hu / 900;
         const eye = kind === 'upright' ? 5.2 : 4.5;
         const ppm = f / eye, foc = 1100 * u, zm = eye * foc / f;
-        const cam = { W, H, Hu, aspect, kind, hor, f, u, eye, ppm, zm };
+        const cam = { W, H, Hu, kind, hor, f, u, eye, ppm, zm };
         cam.sy = z => hor + f / z;
         cam.sc = z => ppm / z;
         cam.sx = (x, z) => W / 2 + x * ppm / z;
@@ -43,7 +43,6 @@ const IceLogic = (() => {
         cam.dz = m => m / zm;
         cam.pt = (x, y, z) => [W / 2 + x * ppm / z, hor + f / z - y * ppm / z];
         // In metres from the eye (d), as the lake is laid out.
-        cam.zOf = d => d / zm;
         cam.pd = (x, y, d) => [W / 2 + x * ppm * zm / d, hor + (f - y * ppm) * zm / d];
         return cam;
     }
@@ -59,7 +58,7 @@ const IceLogic = (() => {
 
     function layout(cam, config, random) {
         const up = cam.kind === 'upright', z = d => d / cam.zm, at = (frac, d) => cam.at(frac, z(d));
-        const L = { kind: cam.kind, far: FAR, lanterns: [], cabins: [], trees: [], reeds: [] };
+        const L = { kind: cam.kind, far: FAR, lanterns: [], cabins: [], trees: [] };
         const bankD = cam.zm * (up ? 1.3 : 1.26);
         L.bankD = bankD;
         L.bankAt = x => bankD + 0.8 * Math.sin(x * 0.19 + 1.3) + 0.45 * Math.sin(x * 0.47 + 0.4);
@@ -207,7 +206,7 @@ const IceLogic = (() => {
             }
             return best;
         };
-        return { pts, cum, length, at, near };
+        return { pts, length, at, near };
     }
 
     // ---- The lamplighter ------------------------------------------------------------
@@ -391,7 +390,7 @@ const IceLogic = (() => {
         const k = o.k ?? 1, B = BODY, side = i => i === 0 ? 1 : -1;
         const legLen = (B.thigh + B.shin) * k, ankleH = B.ankle * k;
         const feet = [null, null], onIce = [true, true], blade = [null, null];
-        let px = 0, py, pz = 0, lean = 0.06, yaw = 0, swing = 0;
+        let px = 0, py, pz, lean, yaw = 0, swing = 0;
         if (kind === 'skate') {
             const u = (ph * 2) % 1, half = ph % 1 < 0.5 ? 0 : 1, pushLeg = half === 0 ? 1 : 0, glide = 1 - pushLeg;
             for (const i of [0, 1]) {
@@ -558,6 +557,6 @@ const IceLogic = (() => {
     const duskK = sunAlt => smooth(-16, -7, sunAlt) * (1 - smooth(12, 26, sunAlt));
     const hueOf = c => { const [r, g, b] = c, mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn; if (!dl) return { h: 0, s: 0 }; let h = mx === r ? ((g - b) / dl) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4; h *= 60; if (h < 0) h += 360; return { h, s: dl / mx }; };
 
-    return { TAU, clamp, lerp, smooth, ease, camera, layout, catmull, polyline, route, lighter, WALK, STOOP, LIGHT, evening, crowd, midnight, MIDNIGHT, lanternWant, calendar, comingYear,
-        DIGITS, yearStrokes, numerals, BODY, ik3, pose, blend, SKATE, glide, unpink, duskK, hueOf, KINDS, FAR };
+    return { TAU, clamp, smooth, ease, camera, layout, route, lighter, WALK, evening, crowd, midnight, MIDNIGHT, lanternWant, calendar, comingYear,
+        DIGITS, numerals, BODY, pose, blend, SKATE, glide, unpink, duskK, hueOf, KINDS, FAR };
 })();

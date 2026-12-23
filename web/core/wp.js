@@ -8,10 +8,11 @@
     // The version the panel shows: manifest.json's, bumped with it (the tests keep them equal).
     WP.VERSION = '0.39.0';
 
-    // Seasonal: the wallpaper for each calendar month (0 = January). A list
-    // takes turns, one a day: the month's own wallpaper on the 1st, then
+    // Seasonal: the wallpapers for each calendar month (0 = January). They
+    // take turns, one a day: the month's own wallpaper on the 1st, then
     // Sky Island (which dresses itself for the season and the holiday)
-    // every other day; December's Christmas wallpapers in turn.
+    // every other day; December's Christmas wallpapers in turn. 31 December
+    // and 1 January are NEW_YEAR's, below.
     WP.SEASONS = [
         ['snow', 'sky-island'], ['snow', 'sky-island'], ['snow', 'sky-island'], ['snow', 'sky-island'],   // Jan–Apr
         ['fishtank', 'sky-island'],                                                                     // May
@@ -19,7 +20,7 @@
         ['leaves', 'sky-island'],                                                                       // Sep
         ['halloween', 'sky-island'],                                                                    // Oct
         ['harvest', 'sky-island'],                                                                      // Nov
-        ['advent', 'cat-ornament', 'last-bulb', 'bokeh-christmas', 'frost', 'christmas-village', 'lone-tree', 'small-christmas', 'sky-island'],   // Dec (wins over snow), a different one each day: the village has Christmas Eve, Lone Tree Christmas Day, Bokeh Christmas New Year's Eve
+        ['advent', 'cat-ornament', 'last-bulb', 'bokeh-christmas', 'frost', 'christmas-village', 'lone-tree', 'small-christmas', 'sky-island'],   // Dec (wins over snow), a different one each day: the village has Christmas Eve, Lone Tree Christmas Day
     ];
 
     // New Year's Eve and New Year's Day are First Light's, the midnight
@@ -32,8 +33,8 @@
         const month = date.getMonth(), day = date.getDate(), hour = date.getHours(), ny = WP.NEW_YEAR;
         if (month === 11 && day === 31) return hour < ny.from ? ny.id : ny.countdown;
         if (month === 0 && day === 1) return hour < ny.until ? ny.wave : ny.id;
-        const pick = WP.SEASONS[month];
-        return Array.isArray(pick) ? pick[(date.getDate() - 1) % pick.length] : pick;
+        const list = WP.SEASONS[month];
+        return list[(day - 1) % list.length];
     };
 
     // URL parameters. They override for this page load only; nothing here
@@ -249,5 +250,4 @@
         },
     };
 
-    if (typeof module !== 'undefined') module.exports = WP;
 })(globalThis.WP = globalThis.WP || {});

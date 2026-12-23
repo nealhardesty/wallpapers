@@ -1,6 +1,6 @@
 // The sea's state for Lighthouse: the four presets, and the live swell from
 // Open-Meteo's marine forecast (keyless, CORS-enabled). Pure functions, no
-// DOM; the unit tests load this file in a Node vm (tools/lighthouse.test.mjs).
+// DOM; the unit tests load this file in a Node vm (tools/tests/lighthouse.test.mjs).
 
 const LighthouseSea = (() => {
     'use strict';

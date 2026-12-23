@@ -10,7 +10,8 @@ Everything a user needs to setup and use this project will be found in `README.m
 Keep instructions maintained in there.
 
 Everything *about* the project — architecture, protocol, formats,
-environment, accounts, commands, and every hard-won fact — is in **`SPEC.md`**. Read it before
+environment, accounts, commands, and every hard-won fact — is in **`SPEC.md`** and the
+chapters it indexes in `docs/spec/`. Read it, and the chapter of what you're changing, before
 changing anything. 
 
 **Automation: everything has a `make` target.** The owner drives the project
@@ -33,7 +34,8 @@ SPEC.md §4 has the full contract. The short version:
 
 1. **Files.** Create `web/wallpapers/<id>/` (lowercase, hyphenated id) with:
    - `<id>.js`: a manager class, e.g. `class TidePoolAnimationManager`.
-     Split big wallpapers into several files, loaded in order.
+     Split big wallpapers into several files, loaded in order. Scripts that
+     several wallpapers use live in `web/wallpapers/shared/` (SPEC §2).
    - `defaults.js`: `WP.defaults('<id>', { configVersion: 1, ... })`. Every
      setting's default value, and nothing else. Plain JSON-safe values. Bump
      `configVersion` when a setting changes meaning.
@@ -114,8 +116,8 @@ SPEC.md §4 has the full contract. The short version:
      add gradually, fade effects, never reset the scene
    - size your canvas by `devicePixelRatio` (the stage lowers it for
      render scale), or by `innerWidth` for one pixel per CSS px
-   - when nothing will change for a while, `host.idleUntil(ms)` (deadline
-     from `performance.now()`) and the stage stops sending frames
+   - when nothing will change for a while, `host.idleUntil(ms)` (how long
+     from now, not a deadline) and the stage stops sending frames
    - with depth layers, `onScroll(x)` (0 to 1) pans them as Android's home
      screens swipe
    - check it at `?tier=low` and `?hud=1`, and run `node tools/bench.mjs
@@ -127,13 +129,17 @@ SPEC.md §4 has the full contract. The short version:
      the network, writes storage outside `wp:<id>:*`, or would save anything
      on a fresh run. It also drives your panel: every control must render,
      and a change must reach the running wallpaper.
-   - Prove the wallpaper's own promises with an entry in `STAGE_CHECKS` in
-     `tools/smoke.mjs` (`node tools/smoke.mjs <id>` runs it) and, for pure
-     logic, a `tools/<id>.test.mjs`.
+   - Prove the wallpaper's own promises with checks in
+     `tools/smoke/checks/<id>.mjs` (`node tools/smoke.mjs <id>` runs them; copy
+     the format from an existing one; helpers are in `tools/smoke/harness.mjs`,
+     made-up network answers in `fixtures.mjs` beside it) and, for pure logic, a
+     `tools/tests/<id>.test.mjs`.
    - Look at `dist/smoke/<id>.png`.
    - Try `web/index.html?w=<id>&panel=open`, `?w=<id>&tier=low` and
      `?w=<id>&host=android`.
-7. **Docs.** Add the wallpaper to SPEC.md §2 and to the README's list.
+7. **Docs.** Write its chapter, `docs/spec/wallpapers/<id>.md`, headed with
+   the next free §10 number (`### 10.N Name (`<id>`)`); add its line to the
+   wallpapers table at the end of SPEC.md, and add it to the README's list.
 ---
 
 ## Coding Behavioral Guidelines 

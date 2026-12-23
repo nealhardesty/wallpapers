@@ -18,7 +18,7 @@
     const SHRINK = 6;                 // the glow is built at 1/6 of the view, then scaled up
     const FONT = '"Helvetica Neue", "Segoe UI", system-ui, sans-serif';
 
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded } = JellyfinFrames;
     const canvas = (w, h) => {
         const c = document.createElement('canvas');
         c.width = w;

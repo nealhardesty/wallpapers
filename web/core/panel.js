@@ -443,7 +443,7 @@
             if (data?.app === 'wallpapers' && typeof data.settings === 'object') {
                 entries = WP.migrated(data.settings);   // a file from before a wallpaper was renamed
             } else {
-                // The old homepage's storage (README, "Moving from the old homepage").
+                // The old homepage's storage (README, "Coming from the old homepage?").
                 if (!WP.importLegacy) await script('core/legacy.js');
                 if (!WP.isLegacyDump(data)) throw new Error('not a settings file from here or from the old homepage');
                 await Promise.all(WP.catalog.filter(entry => entry.scripts?.length).map(entry => load(entry.id)));
@@ -508,9 +508,7 @@
         stats,
         feed,
         key,
-        browse,
         get isOpen() { return !!panel && !panel.hidden; },
         get browsing() { return browsing; },
-        contains: node => !!panel && panel.contains(node),
     };
 })(globalThis.WP);

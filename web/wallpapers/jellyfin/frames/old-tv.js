@@ -18,7 +18,7 @@
     const SNOW_MS = 700, OFF_MS = 900, ON_MS = 420;
 
     // A tiny seeded random, so the grain is the same on every repaint.
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const { seeded } = JellyfinFrames;
 
     const FINE = -Math.PI / 2;   // the fine-tuning dial at rest: straight up
 

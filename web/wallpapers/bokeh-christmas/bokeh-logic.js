@@ -13,7 +13,7 @@ const BokehLogic = (() => {
     // ---- Colours ---------------------------------------------------------------------------------
 
     // No pinks or magentas, by the owner's taste: reds stay on the orange
-    // side of red. tools/bokeh-christmas.test.mjs checks every hue.
+    // side of red. tools/tests/bokeh-christmas.test.mjs checks every hue.
     const PALETTES = {
         classic: { name: '🎄 Classic C9', colours: ['#ff3c1e', '#26d65a', '#ffa020', '#3a78ff', '#ffd48e'] },   // red and blue never side by side
         warm: { name: '✨ Warm white', colours: ['#ffd49a', '#ffc886', '#ffe0b4', '#ffbe78'] },
@@ -141,11 +141,6 @@ const BokehLogic = (() => {
                 fine.push([base[0] + Math.sin(a) * r, base[1] + t * height, base[2] - Math.cos(a) * r]);
             }
             return resample(fine, step(s)).map(p => [...p, p[2] > base[2] + radius * 0.25 ? 0.3 : 1]);
-        };
-        // A ring facing us (a wreath), a little lumpy.
-        const ring = (c, radius, s) => {
-            const n = Math.max(8, Math.round(TAU * radius / step(s)));
-            return Array.from({ length: n }, (_, i) => { const a = (i + (R() - 0.5) * 0.7) / n * TAU, r = radius * (0.75 + 0.45 * R()); return [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, c[2] + (R() - 0.5) * radius * 0.4]; });
         };
         // A rectangle's outline (a window, a door).
         const rect = (c, w, h, s) => {
@@ -401,5 +396,5 @@ const BokehLogic = (() => {
     // The countdown's pulse: each second a flash, decaying; at the end, all up.
     const countdownLevel = left => left <= 0 ? 1 : 0.18 + 0.82 * Math.exp(-((1 - (left % 1)) % 1) * 5);
 
-    return { PALETTES, PICKABLE, STAR, CANDLE, colours, frame, KINDS, NAMES, scene, resample, rand01, PATTERNS, CYCLE, COMBINATION_SECONDS, level, patternFor, moving, candle, filament, glow, ALMOST, PULL, pull, almost, almostWait, focusAt, occasion, countdownLevel };
+    return { PALETTES, PICKABLE, STAR, CANDLE, colours, frame, KINDS, NAMES, scene, resample, PATTERNS, CYCLE, COMBINATION_SECONDS, level, patternFor, moving, candle, filament, glow, ALMOST, PULL, pull, almost, almostWait, focusAt, occasion, countdownLevel };
 })();

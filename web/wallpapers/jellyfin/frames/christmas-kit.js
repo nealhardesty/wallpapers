@@ -18,26 +18,8 @@ const JellyfinXmas = (() => {
     'use strict';
 
     const STEP = 83;                                   // 12 fps: the fire, the twinkle, the snow
-    const seeded = seed => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    // A stable hash in 0..1, so a slice of time always looks the same however often it is drawn.
-    const hash = (a, b) => {
-        let x = Math.imul(a ^ 0x2c1b3c6d, 0x297a2d39) ^ Math.imul(b + 0x632be5ab, 0x85ebca6b);
-        x ^= x >>> 15; x = Math.imul(x, 0x2c1b3c6d); x ^= x >>> 12;
-        return (x >>> 0) / 4294967296;
-    };
-    const clamp01 = q => Math.max(0, Math.min(1, q));
+    const { seeded, hash, clamp01, bake, heat } = JellyfinFrames;
     const rgb = (c, a = 1) => `rgba(${c}, ${a})`;
-
-    // An offscreen canvas of w × h CSS px at the given pixel ratio.
-    function bake(w, h, dpr, draw) {
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.ceil(w * dpr));
-        canvas.height = Math.max(1, Math.ceil(h * dpr));
-        const c = canvas.getContext('2d');
-        c.scale(dpr, dpr);
-        draw(c);
-        return canvas;
-    }
 
     // A soft round glow, baked once per colour.
     const glows = new Map();
@@ -447,17 +429,6 @@ const JellyfinXmas = (() => {
 
     // ---- The fire --------------------------------------------------------------------
 
-    const HEAT = [[0, 18, 4, 2], [0.16, 84, 14, 4], [0.32, 166, 40, 8], [0.5, 224, 92, 14], [0.68, 252, 152, 32], [0.85, 255, 208, 104], [1, 255, 246, 210]];
-    function heat(t) {
-        for (let i = 1; i < HEAT.length; i++) {
-            if (t <= HEAT[i][0] || i === HEAT.length - 1) {
-                const lo = HEAT[i - 1], hi = HEAT[i], k = clamp01((t - lo[0]) / (hi[0] - lo[0]));
-                return [1, 2, 3].map(j => Math.round(lo[j] + (hi[j] - lo[j]) * k));
-            }
-        }
-        return HEAT[0].slice(1);
-    }
-
     // Flame tongues, baked once: soft blobs up a wavering column, added together (the mantel's way).
     let tongues = null;
     function flames() {
@@ -713,5 +684,5 @@ const JellyfinXmas = (() => {
         ctx.drawImage(cards.get(id).canvas, s.x, s.y, s.w, s.h);
     }
 
-    return { STEP, seeded, hash, clamp01, bake, glow, palette, strand, wire, bulbs, shine, garland, bow, holly, wreath, bauble, keys, drawKeys, present, star, stocking, tree, log, fire, flicker, flurry, snowfall, sash, outside, weather, dimmer, idle };
+    return { STEP, seeded, clamp01, bake, glow, palette, strand, wire, bulbs, shine, garland, bow, holly, wreath, bauble, keys, drawKeys, present, star, stocking, tree, log, fire, flicker, flurry, sash, outside, weather, dimmer, idle };
 })();

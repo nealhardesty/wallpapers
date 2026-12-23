@@ -186,7 +186,6 @@ class HalloweenAnimationManager {
         this.fogSprite = null;
         this.candySprites = null;
         this.leafSprites = null;
-        this.webCanvas = null;
         this.zombieCanvas = null;
         this.grainPattern = null;
         this.activeSeed = null;
@@ -207,16 +206,12 @@ class HalloweenAnimationManager {
         this.windTarget = 0;
         this.lightning = { active: false, t: 0, seq: [], next: 12, bolt: null, level: 0 };
 
-        this.pointer = { x: -1e5, y: -1e5, inside: false, down: false, lastX: 0 };
+        this.pointer = { x: -1e5, y: -1e5, inside: false, down: false };
         this.pan = { x: 0, y: 0, tx: 0, ty: 0 };
         this.listeners = [];
         this._onResize = null;
 
         this.config = WP.settings.load();
-    }
-
-    defaultConfig() {
-        return WP.settings.defaults();
     }
 
     saveConfig(config) {
@@ -299,7 +294,6 @@ class HalloweenAnimationManager {
         this.bloomA = null;
         this.bloomT = null;
         this.bloomB = null;
-        this.webCanvas = null;
         this.zombieCanvas = null;
         this.glowSprite = null;
         this.coneSprite = null;
@@ -446,7 +440,6 @@ class HalloweenAnimationManager {
         const horizon = this.horizonY;
 
         const scene = {
-            seed,
             moon: {
                 x: w * (0.12 + rng() * 0.2),
                 y: horizon * (0.22 + rng() * 0.18),
@@ -1467,7 +1460,7 @@ class HalloweenAnimationManager {
 
             const radials = 9 + Math.floor(rng() * 5);
             const web = {
-                x, y, angle, span,
+                x, y, angle,
                 radials,
                 rings: 4 + Math.floor(rng() * 4),
                 // Each radial gets its own length, so the web is not a circle
@@ -1514,8 +1507,6 @@ class HalloweenAnimationManager {
 
             this.webs.push(web);
         }
-
-        this.webCanvas = null;
     }
 
     // -----------------------------------------------------------------------
@@ -2633,7 +2624,6 @@ class HalloweenAnimationManager {
         const castle = {
             bandIndex,
             x: this.w * (rng() < 0.5 ? 0.12 + rng() * 0.2 : 0.62 + rng() * 0.24),
-            unit,
             towers: [],
             crag: [],
             windows: [],
@@ -2679,7 +2669,6 @@ class HalloweenAnimationManager {
                 finial: rng() < 0.6,
                 round: rng() < 0.55,
                 crenels: !isKeep && rng() < 0.3,
-                keep: isKeep,
                 flag: false,
                 windows: []
             };
@@ -3231,7 +3220,6 @@ class HalloweenAnimationManager {
                 state: mound ? 'buried' : 'shamble',
                 stateT: mound ? rng() * 9 : 0,
                 emerge: mound ? 0 : 1,      // 0 fully underground, 1 fully out
-                mound,
 
                 step: rng() * Math.PI * 2,
                 stepRate: 1.5 + rng() * 0.9,
@@ -3253,7 +3241,6 @@ class HalloweenAnimationManager {
 
     updateZombies(dt, wind) {
         if (!this.zombies.length) return;
-        const ground = this.usableHeight;
 
         for (const z of this.zombies) {
             z.stateT -= dt;
@@ -3310,8 +3297,8 @@ class HalloweenAnimationManager {
             z.jawPhase += dt * 1.1;
 
             // Wrap around the edges, re-picking a lane on the way through
-            if (z.x < -90) { z.x = this.w + 90; z.mound = null; }
-            if (z.x > this.w + 90) { z.x = -90; z.mound = null; }
+            if (z.x < -90) z.x = this.w + 90;
+            if (z.x > this.w + 90) z.x = -90;
         }
     }
 
@@ -3761,7 +3748,6 @@ class HalloweenAnimationManager {
     drawVines() {
         if (!this.scene || !this.scene.vines.length) return;
         const ctx = this.ctx;
-        const t = this.theme;
 
         for (const v of this.scene.vines) {
             const off = this.bandOffset(v.bandIndex);
@@ -4332,10 +4318,4 @@ class HalloweenAnimationManager {
         this.activeSeed = seed;
         this.start();
     }
-}
-
-// The homepage instantiates this itself; the standalone page uses the same
-// class, so only expose it when a module system is actually present.
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = HalloweenAnimationManager;
 }

@@ -3,7 +3,7 @@
 // layout of an island from a seed: its three tiers and their cliffs, the
 // water from the spring to the cascade, the village streets and their
 // houses, the farm, the trees, the dock, the stairs between tiers, and the
-// spots the townsfolk go to. No DOM in here, so tools/sky-island.test.mjs
+// spots the townsfolk go to. No DOM in here, so tools/tests/sky-island.test.mjs
 // runs it in Node.
 
 const SkyIslandLogic = (() => {
@@ -121,18 +121,55 @@ const SkyIslandLogic = (() => {
 
     // The owner's cats, by name and temperament (the colours are the art's).
     const ROSTER = [
-        { id: 'moofy', name: 'Moofy', base: '#1c1b22', marks: '#2a2830', chest: '#1c1b22', eyes: '#f0d050', pattern: 'solid', big: true, fluffy: true, grin: true, blurb: 'lurks, and grins' },
-        { id: 'butters', name: 'Butters', base: '#e8b86a', marks: '#c89248', chest: '#f4dca8', eyes: '#6ab04a', pattern: 'tabby', big: true, blurb: 'chunky, and loves you' },
-        { id: 'waffles', name: 'Waffles', base: '#f4f1ea', marks: '#20201f', chest: '#f4f1ea', eyes: '#e0a030', pattern: 'splotch', blurb: 'a small cow' },
-        { id: 'ras', name: 'Ras The Destroyer', base: '#161618', marks: '#161618', chest: '#f4f1ea', eyes: '#6ab04a', pattern: 'tuxedo', trouble: true, blurb: 'knocks things off walls' },
-        { id: 'ibbie', name: 'Ibbie', base: '#9a9ca6', marks: '#6e707a', chest: '#c8cad2', eyes: '#6ab04a', pattern: 'tabby', sleepy: true, blurb: 'sleeps on sills' },
-        { id: 'maus', name: 'Maus', base: '#241c18', marks: '#6b3f22', chest: '#241c18', eyes: '#e0a030', pattern: 'tortie', zoomies: true, blurb: 'has the zoomies' },
-        { id: 'turkey', name: 'Turkey', base: '#8c8e94', marks: '#5c5e66', chest: '#b0b2b8', eyes: '#f0d050', pattern: 'tabby', big: true, lounges: true, blurb: 'lounges on the dock' },
-        { id: 'harry', name: 'Harry', base: '#e8893a', marks: '#c86a24', chest: '#f8f0e0', eyes: '#6ab04a', pattern: 'tabby', playful: true, blurb: 'chases everything' },
-        { id: 'persian', name: 'Kitty Toes', base: '#8da0b8', marks: '#7a8ca4', chest: '#8da0b8', eyes: '#d08a3a', pattern: 'solid', fluffy: true, blurb: 'judges, fluffily' },
+        { id: 'moofy', name: 'Moofy', base: '#1c1b22', marks: '#2a2830', chest: '#1c1b22', eyes: '#f0d050', pattern: 'solid', big: true, fluffy: true, grin: true },
+        { id: 'butters', name: 'Butters', base: '#e8b86a', marks: '#c89248', chest: '#f4dca8', eyes: '#6ab04a', pattern: 'tabby', big: true },
+        { id: 'waffles', name: 'Waffles', base: '#f4f1ea', marks: '#20201f', chest: '#f4f1ea', eyes: '#e0a030', pattern: 'splotch' },
+        { id: 'ras', name: 'Ras The Destroyer', base: '#161618', marks: '#161618', chest: '#f4f1ea', eyes: '#6ab04a', pattern: 'tuxedo', trouble: true },
+        { id: 'ibbie', name: 'Ibbie', base: '#9a9ca6', marks: '#6e707a', chest: '#c8cad2', eyes: '#6ab04a', pattern: 'tabby', sleepy: true },
+        { id: 'maus', name: 'Maus', base: '#241c18', marks: '#6b3f22', chest: '#241c18', eyes: '#e0a030', pattern: 'tortie', zoomies: true },
+        { id: 'turkey', name: 'Turkey', base: '#8c8e94', marks: '#5c5e66', chest: '#b0b2b8', eyes: '#f0d050', pattern: 'tabby', big: true, lounges: true },
+        { id: 'harry', name: 'Harry', base: '#e8893a', marks: '#c86a24', chest: '#f8f0e0', eyes: '#6ab04a', pattern: 'tabby', playful: true },
+        { id: 'persian', name: 'Kitty Toes', base: '#8da0b8', marks: '#7a8ca4', chest: '#8da0b8', eyes: '#d08a3a', pattern: 'solid', fluffy: true },
     ];
 
     // ---- The layout ----------------------------------------------------------------------------
+
+    // One tier's ground: an ellipse flattened into a slab, with a wobble.
+    function slab(rand, w, k, cx, hw, top, depth) {
+        const x0 = Math.max(0, Math.round(cx - hw)), x1 = Math.min(w, Math.round(cx + hw));
+        const wob1 = noise1(rand.int(1, 1e9), 19), wob2 = noise1(rand.int(1, 1e9), 23);
+        const cy = top + depth / 2, hd = depth / 2;
+        const back = [], front = [];
+        for (let x = x0; x <= x1; x++) {
+            const u = (x - cx) / hw, round = Math.min(1, Math.sqrt(Math.max(0, 1 - u * u)) * 1.25);
+            back[x] = Math.round(cy - hd * round + (wob1(x) - 0.5) * depth * 0.14);
+            front[x] = Math.round(cy + hd * round + (wob2(x) - 0.5) * depth * 0.14);
+            if (front[x] < back[x] + 1) front[x] = back[x] + 1;
+        }
+        return { k, cx, hw, x0, x1, back, front, top, depth };
+    }
+    // Tier `t` starts where the cliff of the one above it, `up`, comes down.
+    function nest(t, up) {
+        for (let x = t.x0; x <= t.x1; x++) {
+            if (x >= up.x0 && x <= up.x1 && up.foot[x] >= t.back[x]) t.back[x] = up.foot[x] + 1;
+            if (t.front[x] < t.back[x] + 3) t.front[x] = t.back[x] + 3;
+        }
+    }
+    const maxFoot = t => { let m = -1e9; for (let x = t.x0; x <= t.x1; x++) m = Math.max(m, t.foot[x]); return m; };
+    // Along a tier at depth y, from where to where is it deep enough for a street to stand on?
+    const span = (t, y, need) => { let l = t.x0, r = t.x1; while (l < r && !(t.back[l] < y - 2 && t.front[l] > y + need)) l++; while (r > l && !(t.back[r] < y - 2 && t.front[r] > y + need)) r--; return r - l < 12 ? [t.x0 + 2, t.x1 - 2] : [l, r]; };
+    // The underside: strata tapering to a jagged point, deepest a little toward the water.
+    function underside(rand, { w, dir, underH, front }) {
+        const jag = noise1(rand.int(1, 1e9), Math.max(8, w / 9)), jag2 = noise1(rand.int(1, 1e9), 4);
+        const bottom = [];
+        const lowX = w / 2 + dir * w * rand.range(0.02, 0.1);
+        for (let x = 0; x <= w; x++) {
+            const u = Math.abs(x - lowX) / (x < lowX ? lowX : w - lowX);
+            const taper = Math.max(0, 1 - Math.pow(u, 2.3));
+            bottom[x] = front[x] + Math.round(underH * taper * (0.55 + jag(x) * 0.45) * (0.88 + jag2(x) * 0.12));
+        }
+        return bottom;
+    }
 
     // Everything is in island pixels: x from 0 to w across the island, y
     // down the screen from the top tier's back line (0). The island is seen
@@ -163,50 +200,22 @@ const SkyIslandLogic = (() => {
         const hw0 = w * rand.range(0.21, 0.27);
         const cx0 = clamp(cx1 + w * rand.range(-0.1, 0.1), hw0 + w * 0.08, w - hw0 - w * 0.08);
         const tiers = [];
-        const slab = (k, cx, hw, top, depth) => {
-            const x0 = Math.max(0, Math.round(cx - hw)), x1 = Math.min(w, Math.round(cx + hw));
-            const wob1 = noise1(rand.int(1, 1e9), 19), wob2 = noise1(rand.int(1, 1e9), 23);
-            const cy = top + depth / 2, hd = depth / 2;
-            const back = [], front = [];
-            for (let x = x0; x <= x1; x++) {
-                const u = (x - cx) / hw, round = Math.min(1, Math.sqrt(Math.max(0, 1 - u * u)) * 1.25);
-                back[x] = Math.round(cy - hd * round + (wob1(x) - 0.5) * depth * 0.14);
-                front[x] = Math.round(cy + hd * round + (wob2(x) - 0.5) * depth * 0.14);
-                if (front[x] < back[x] + 1) front[x] = back[x] + 1;
-            }
-            return { k, cx, hw, x0, x1, back, front, top, depth };
-        };
         const d0 = Math.round(w * DEPTH[0]);
-        const t0 = slab(0, cx0, hw0, 0, d0);
+        const t0 = slab(rand, w, 0, cx0, hw0, 0, d0);
         t0.drop = Math.round(w * DROP[0]);
         t0.foot = t0.front.map(f => f + t0.drop);
-        const nest = (t, up) => {
-            for (let x = t.x0; x <= t.x1; x++) {
-                if (x >= up.x0 && x <= up.x1 && up.foot[x] >= t.back[x]) t.back[x] = up.foot[x] + 1;
-                if (t.front[x] < t.back[x] + 3) t.front[x] = t.back[x] + 3;
-            }
-        };
-        const maxFoot = t => { let m = -1e9; for (let x = t.x0; x <= t.x1; x++) m = Math.max(m, t.foot[x]); return m; };
         const e1 = Math.round(t0.drop * 0.45), d1 = Math.round(w * DEPTH[1]);
-        const t1 = slab(1, cx1, hw1, maxFoot(t0) - e1, d1 + e1);
+        const t1 = slab(rand, w, 1, cx1, hw1, maxFoot(t0) - e1, d1 + e1);
         t1.drop = Math.round(w * DROP[1]);
         t1.foot = t1.front.map(f => f + t1.drop);
         nest(t1, t0);
         const e2 = Math.round(t1.drop * 0.45), d2 = Math.round(w * DEPTH[2]);
-        const t2 = slab(2, w / 2, w / 2, maxFoot(t1) - e2, d2 + e2);
+        const t2 = slab(rand, w, 2, w / 2, w / 2, maxFoot(t1) - e2, d2 + e2);
         nest(t2, t1);
         t2.drop = 0; t2.foot = t2.front.slice();
         tiers.push(t0, t1, t2);
         const depth = Math.max(...t2.front.filter(v => v !== undefined));
-        // The underside: strata tapering to a jagged point, deepest a little toward the water.
-        const jag = noise1(rand.int(1, 1e9), Math.max(8, w / 9)), jag2 = noise1(rand.int(1, 1e9), 4);
-        const bottom = [];
-        const lowX = w / 2 + dir * w * rand.range(0.02, 0.1);
-        for (let x = 0; x <= w; x++) {
-            const u = Math.abs(x - lowX) / (x < lowX ? lowX : w - lowX);
-            const taper = Math.max(0, 1 - Math.pow(u, 2.3));
-            bottom[x] = t2.front[x] + Math.round(underH * taper * (0.55 + jag(x) * 0.45) * (0.88 + jag2(x) * 0.12));
-        }
+        const bottom = underside(rand, { w, dir, underH, front: t2.front });
         // ---- Water, top to bottom ----
         const fallX = Math.round(clamp(cx0 + dir * hw0 * rand.range(0.5, 0.7), side === 'left' ? w * 0.17 : w * 0.5, side === 'left' ? w * 0.5 : w * 0.83));
         const spring = { tier: 0, x: fallX, rx: Math.round(w * 0.026) + 2, ry: Math.max(2, Math.round(d0 * 0.2)) };
@@ -221,8 +230,6 @@ const SkyIslandLogic = (() => {
             { x: fallX, w: Math.max(8, Math.round(lake.rx * 0.34)), top: t2.front[fallX], bottom: bottom[fallX] + Math.round(underH * 0.5), into: 'clouds' },
         ];
         // ---- Streets, stairs ----
-        // A street runs only where its tier is deep enough to stand on.
-        const span = (t, y, need) => { let l = t.x0, r = t.x1; while (l < r && !(t.back[l] < y - 2 && t.front[l] > y + need)) l++; while (r > l && !(t.back[r] < y - 2 && t.front[r] > y + need)) r--; return r - l < 12 ? [t.x0 + 2, t.x1 - 2] : [l, r]; };
         const stair0X = Math.round(cx0 - dir * hw0 * rand.range(0.45, 0.68));
         const [s0l, s0r] = span(t0, Math.round(d0 * 0.66), 2);
         const street0 = { tier: 0, y: Math.round(d0 * 0.66), l: s0l + 3, r: s0r - 3 };
@@ -250,24 +257,8 @@ const SkyIslandLogic = (() => {
         const houses = placeHouses(rand, { streets, town, square, tiers, w, count: opts.houses, portrait, pond, stair1X, side, dir, lake, innerLake, fields: opts.fields !== false });
         const bridge = { x: fallX, y: street1f.y, hw: pond.rx + 2 };
         // ---- The lower ground: fields, the barn, the orchard, the dock, the boat ----
-        const fields = [];
         const farmL = side === 'left' ? Math.round(w * 0.56) : 8, farmR = side === 'left' ? w - 8 : Math.round(w * 0.44);
-        if (opts.fields !== false) {
-            const fy = street2.y + 4, fh = Math.max(7, Math.min(Math.round(d2 * 0.42), t2.front[Math.round((farmL + farmR) / 2)] - fy - 4));
-            const fitsField = (x, fw) => x >= 4 && x + fw <= w - 4 && t2.front[x] - 3 >= fy + fh && t2.front[x + fw] - 3 >= fy + fh && t2.front[Math.round(x + fw / 2)] - 3 >= fy + fh;
-            let fx = side === 'left' ? farmL + rand.int(2, 10) : farmR - rand.int(2, 10);
-            for (let i = 0; i < 2 && fh >= 7; i++) {
-                let placed = null;
-                for (let fw = rand.int(Math.round(w * 0.06), Math.round(w * 0.09)); fw >= 12 && !placed; fw -= 4) {
-                    for (let k = 0; k < 8 && !placed; k++) { const x = (side === 'left' ? fx : fx - fw) + (side === 'left' ? 1 : -1) * k * 6; if (fitsField(x, fw)) placed = { x, w: fw }; }
-                }
-                if (!placed && i === 0) for (let x = farmL; x + 12 <= farmR && !placed; x += 3) if (fitsField(x, 12)) placed = { x, w: 12 };
-                if (!placed) break;
-                fields.push({ x: placed.x, y: fy, w: placed.w, h: fh, crop: i === 0 ? 'wheat' : rand.pick(['cabbage', 'pumpkin', 'carrot', 'flowers']) });
-                fx = side === 'left' ? placed.x + placed.w + rand.int(5, 8) : placed.x - rand.int(5, 8);
-            }
-        }
-        const dockShore = innerLake - dir * 2;
+        const fields = opts.fields !== false ? placeFields(rand, { w, side, farmL, farmR, top: street2.y + 4, depth: d2, front: t2.front }) : [];
         const dock = { tier: 2, shoreX: innerLake + dir * 2, y: lake.y - Math.round(lake.ry * 0.15), len: Math.max(8, Math.round(lake.rx * 0.5)), dir };
         dock.tipX = dock.shoreX + dir * dock.len;
         const boat = { x: fallX + dir * lake.rx * 0.3, y: lake.y + Math.round(lake.ry * 0.3), rx: lake.rx * 0.45 };
@@ -288,38 +279,16 @@ const SkyIslandLogic = (() => {
         block(dock.shoreX - 4, dock.y - 4, 8, 8, 2);
         if (houses.barn) block(houses.barn.x, houses.barn.y, houses.barn.w, houses.barn.h, 3);
         for (const s of streets) block(s.l, s.y - 2, s.r - s.l, 5, 0);
-        const orchard = [];
-        if (fields.length) {
-            // Rows of apple and cherry trees behind the street on the farm side.
-            const ox0 = side === 'left' ? Math.round(w * 0.6) : Math.round(w * 0.12), ox1 = side === 'left' ? w - 10 : Math.round(w * 0.4);
-            for (let x = ox0; x <= ox1; x += 16) {
-                const y = y2 + 4 + ((x / 16) % 2) * 4;
-                if (t2.back[x] === undefined || y <= t2.back[x] + 2 || y >= street2.y - 4) continue;
-                if (hits({ x: x - 5, y: y - 3, w: 10, h: 5 }, blocked, 0)) continue;
-                orchard.push({ x, y, kind: rand.chance(0.35) ? 'cherry' : 'apple', size: 1, phase: rand(), sway: 1, tier: 2 });
-            }
-        }
-        const trees = placeTrees(rand, { w, tiers, blocked, forest: opts.forest ?? 1, orchard, town, square, pond, fallX, side });
+        const orchard = fields.length ? placeOrchard(rand, { w, side, top: y2, street2, back: t2.back, blocked }) : [];
+        const trees = placeTrees(rand, { w, tiers, blocked, forest: opts.forest ?? 1, town });
         for (const t of orchard) trees.push(t);
         trees.sort((a, b) => a.y - b.y);
         for (const t of trees) block(t.x - 4, t.y - 2, 8, 3, 0);
-        const bushes = [];
-        for (let i = 0; i < w / 14; i++) {
-            const t = rand.pick(tiers), x = rand.int(t.x0 + 2, t.x1 - 2);
-            const yb = t.back[x], yf = t.front[x]; if (yb === undefined) continue;
-            const y = rand.int(yb + 1, yf - 1);
-            if (hits({ x: x - 3, y: y - 2, w: 6, h: 3 }, blocked, 0)) continue;
-            bushes.push({ x, y, k: rand(), size: rand.int(0, 1), tier: t.k, berry: rand.chance(0.3) });
+        const bushes = scatter(rand, tiers, w / 14, 2, blocked, { x: -3, y: -2, w: 6, h: 3 }, (x, y, t) => {
             block(x - 3, y - 2, 6, 3, 0);
-        }
-        const flowers = [];
-        for (let i = 0; i < w / 2.5; i++) {
-            const t = rand.pick(tiers), x = rand.int(t.x0 + 1, t.x1 - 1);
-            const yb = t.back[x], yf = t.front[x]; if (yb === undefined) continue;
-            const y = rand.int(yb + 1, yf - 1);
-            if (hits({ x: x - 1, y: y - 1, w: 3, h: 2 }, blocked, 0)) continue;
-            flowers.push({ x, y, k: rand(), tier: t.k });
-        }
+            return { x, y, k: rand(), size: rand.int(0, 1), tier: t.k, berry: rand.chance(0.3) };
+        });
+        const flowers = scatter(rand, tiers, w / 2.5, 1, blocked, { x: -1, y: -1, w: 3, h: 2 }, (x, y, t) => ({ x, y, k: rand(), tier: t.k }));
         // ---- Lamps, benches, the well, props ----
         const lamps = [];
         for (const s of [street1b, street1f]) for (let x = s.l + 8; x < s.r - 6; x += rand.int(34, 48)) if (!houses.list.some(h => x >= h.x - 3 && x <= h.x + h.w + 3 && h.base === s.y - 1) && Math.abs(x - square.x) > 18 && Math.abs(x - fallX) > pond.rx + 4) lamps.push({ x, y: s.y - 1, tier: 1 });
@@ -368,7 +337,7 @@ const SkyIslandLogic = (() => {
         // ---- Getting about ----
         const gaps = crossings(houses.list, streets, { stair0X, stair1X, pond });
         return { seed, name, w, depth, underH, portrait, side, dir, tiers, bottom, fallX, spring, pond, lake, falls, bridge, streets, stairs: [{ x: stair0X, tier: 0, top: t0.front[stair0X], bottom: t0.foot[stair0X] }, { x: stair1X, tier: 1, top: t1.front[stair1X], bottom: t1.foot[stair1X] }],
-            crag, tower, windmill, town, square, houses: houses.list, chapel: houses.chapel, stall: houses.stall, barn: houses.barn, lighthouse: houses.lighthouse, fields, orchard, dock, boat, trees, bushes, flowers, lamps, benches, well, props, spots, cave, roots, vines, cracks, crystals, fragments, gaps };
+            crag, tower, windmill, town, square, houses: houses.list, chapel: houses.chapel, stall: houses.stall, barn: houses.barn, lighthouse: houses.lighthouse, fields, dock, boat, trees, bushes, flowers, lamps, benches, well, props, spots, cave, roots, vines, cracks, crystals, fragments, gaps };
     }
 
     // Where one can cross from each street to the next: gaps[i] is the clear
@@ -412,7 +381,6 @@ const SkyIslandLogic = (() => {
         const list = [];
         const count = Math.max(3, o.count);
         const [, backSt, frontSt, lowSt] = o.streets;
-        const t1 = o.tiers[1], t2 = o.tiers[2];
         let id = 0;
         let shops = rand.shuffle(SHOPS);
         const sizeOf = kind => {
@@ -454,7 +422,7 @@ const SkyIslandLogic = (() => {
             }
         }
         // The chapel: on the back street across from the square, if it fits; else a house nearest the square.
-        let chapel = null;
+        let chapel;
         const chapelW = 26, chapelX = o.square.x - Math.round(chapelW / 2);
         const chapelRect = { x: chapelX - 3, y: backSt.y - 1 - 40, w: chapelW + 6, h: 40 };
         if (!hits(chapelRect, list, 0) && fits(chapelX, chapelW, 18, backSt, 1)) {
@@ -490,6 +458,51 @@ const SkyIslandLogic = (() => {
         let lighthouse = null;
         if (rand.chance(0.5)) { const lx = o.side === 'left' ? 7 : o.w - 7; const t = o.tiers[2]; if (t.back[lx] !== undefined && t.front[lx] - t.back[lx] > 6) lighthouse = { x: lx, base: Math.round((t.back[lx] + t.front[lx]) / 2) + 2, tier: 2 }; }
         return { list, chapel, stall, barn, lighthouse };
+    }
+
+    // Up to two fields beside each other, from the end of the farm nearer the island's middle, where the ground is deep enough.
+    function placeFields(rand, { w, side, farmL, farmR, top, depth, front }) {
+        const fields = [], fh = Math.max(7, Math.min(Math.round(depth * 0.42), front[Math.round((farmL + farmR) / 2)] - top - 4));
+        const fitsField = (x, fw) => x >= 4 && x + fw <= w - 4 && front[x] - 3 >= top + fh && front[x + fw] - 3 >= top + fh && front[Math.round(x + fw / 2)] - 3 >= top + fh;
+        let fx = side === 'left' ? farmL + rand.int(2, 10) : farmR - rand.int(2, 10);
+        for (let i = 0; i < 2 && fh >= 7; i++) {
+            let placed = null;
+            for (let fw = rand.int(Math.round(w * 0.06), Math.round(w * 0.09)); fw >= 12 && !placed; fw -= 4) {
+                for (let k = 0; k < 8 && !placed; k++) { const x = (side === 'left' ? fx : fx - fw) + (side === 'left' ? 1 : -1) * k * 6; if (fitsField(x, fw)) placed = { x, w: fw }; }
+            }
+            if (!placed && i === 0) for (let x = farmL; x + 12 <= farmR && !placed; x += 3) if (fitsField(x, 12)) placed = { x, w: 12 };
+            if (!placed) break;
+            fields.push({ x: placed.x, y: top, w: placed.w, h: fh, crop: i === 0 ? 'wheat' : rand.pick(['cabbage', 'pumpkin', 'carrot', 'flowers']) });
+            fx = side === 'left' ? placed.x + placed.w + rand.int(5, 8) : placed.x - rand.int(5, 8);
+        }
+        return fields;
+    }
+
+    // Rows of apple and cherry trees behind the street on the farm side.
+    function placeOrchard(rand, { w, side, top, street2, back, blocked }) {
+        const orchard = [];
+        const ox0 = side === 'left' ? Math.round(w * 0.6) : Math.round(w * 0.12), ox1 = side === 'left' ? w - 10 : Math.round(w * 0.4);
+        for (let x = ox0; x <= ox1; x += 16) {
+            const y = top + 4 + ((x / 16) % 2) * 4;
+            if (back[x] === undefined || y <= back[x] + 2 || y >= street2.y - 4) continue;
+            if (hits({ x: x - 5, y: y - 3, w: 10, h: 5 }, blocked, 0)) continue;
+            orchard.push({ x, y, kind: rand.chance(0.35) ? 'cherry' : 'apple', size: 1, phase: rand(), sway: 1, tier: 2 });
+        }
+        return orchard;
+    }
+
+    // `count` tries at a clear spot anywhere on the tiers, `margin` in from their ends; make(x, y, tier) at each that is.
+    // `room` is what must be clear around it.
+    function scatter(rand, tiers, count, margin, blocked, room, make) {
+        const out = [];
+        for (let i = 0; i < count; i++) {
+            const t = rand.pick(tiers), x = rand.int(t.x0 + margin, t.x1 - margin);
+            const yb = t.back[x], yf = t.front[x]; if (yb === undefined) continue;
+            const y = rand.int(yb + 1, yf - 1);
+            if (hits({ x: x + room.x, y: y + room.y, w: room.w, h: room.h }, blocked, 0)) continue;
+            out.push(make(x, y, t));
+        }
+        return out;
     }
 
     function placeTrees(rand, o) {

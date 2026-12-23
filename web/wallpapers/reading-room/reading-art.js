@@ -98,7 +98,7 @@ const ReadingArt = (() => {
         {
             const bands = 12, th = i => i / bands * Math.PI, at = (t, z) => [R.hw * Math.cos(t), R.spring + R.vault * Math.sin(t), z];
             for (let k = R.bays - 1; k >= 0; k--) {
-                const z0 = RL.pierZ(k), z1 = RL.pierZ(k + 1);
+                const z0 = RL.pierZ(k);
                 for (let j = 0; j < 4; j++) {
                     const za = z0 + 0.4 + j * (R.bay - 0.8) / 4, zb = za + (R.bay - 0.8) / 4, Dm = (za + zb) / 2;
                     for (let i = 0; i < bands; i++) {

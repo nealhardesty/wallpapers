@@ -12,7 +12,7 @@ WP.defaults('torchlight', {
     finale: 'heart',        // what the torches make when they are planted at the bottom: heart, ring, star, line, surprise
     jackets: 'mixed',       // mixed (everyone in their own) or school (the ski school in red)
     newYear: true,          // on New Year's Eve the grand descent spells the new year on the mountain at midnight
-    fireworks: 'newyear',   // newyear (at midnight on New Year's Eve), finale (after every descent too), often, never; a tap on the night sky always sends one up
+    fireworks: 'newyear',   // newyear (at midnight on New Year's Eve), finale (after every descent too), often, never; a tap on the night sky sends one up too, unless never
     // Cats and company
     windowCat: true,        // the inn's cat in the parlour window
     backpackCat: true,      // and it rides down in the guide's rucksack, with a lantern of its own

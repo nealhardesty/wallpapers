@@ -9,7 +9,7 @@
 // lights (village-plates.js), so a house can go to bed a floor at a time.
 
 const VillageBuildings = (() => {
-    const { clamp, CLS } = VillageLogic;
+    const { CLS } = VillageLogic;
     const { MAT, TAU, poly, ell } = VillagePlates;
     const { fine, SNOW, WINDOW, lantern } = VillageArt;
 

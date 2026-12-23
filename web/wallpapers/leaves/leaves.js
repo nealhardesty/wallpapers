@@ -42,10 +42,6 @@ class LeavesAnimationManager {
         this.setupLeafData();
     }
 
-    saveConfig() {
-        WP.settings.save(this.config);
-    }
-
     // Smooth interpolation of radius between polar control points
     polarSample(controls, samples) {
         const points = [];
@@ -874,13 +870,6 @@ class LeavesAnimationManager {
         }
 
         this.animationId = requestAnimationFrame((time) => this.animate(time));
-    }
-
-    destroy() {
-        this.stop();
-        if (this.canvas) {
-            document.body.removeChild(this.canvas);
-        }
     }
 }
 

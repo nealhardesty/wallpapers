@@ -16,7 +16,7 @@ DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 DOTNET_FOUND := $(shell command -v $(DOTNET) 2>/dev/null)
 export DOTNET
 
-.PHONY: help first-light-data kotoba-data wayfarer-sight wayfarer-gait wayfarer-models wayfarer-budget hooks open serve serve-https cert bing-json thumbnails ski-filmstrip world-land icons screenshots extension site android-build android-install android-logcat android-emulator android-release android-keystore android-bench jellyfin-media jellyfin-fixtures jellyfin-dev jellyfin-stop jellyfin-mock mac-build mac-run mac-dev mac-test mac-install mac-uninstall mac-release mac-saver-test mac-saver-live mac-saver-log win-build win-release win-sign win-sign-tools win-unit win-ci win-run win-dev win-reload win-test win-test-zip win-install win-uninstall win-saver win-log update-key release-sign docker-build docker-run lint audit audit-staged audit-history test smoke smoke-clock smoke-player smoke-live deploy bench bench-clock ci clean
+.PHONY: help first-light-data kotoba-data wayfarer-sight wayfarer-gait wayfarer-models wayfarer-budget hooks open serve serve-http serve-https cert bing-json thumbnails ski-filmstrip world-land world-atlas icons screenshots extension site android-build android-install android-logcat android-emulator android-release android-keystore android-bench jellyfin-media jellyfin-fixtures jellyfin-dev jellyfin-stop jellyfin-mock mac-build mac-run mac-dev mac-test mac-install mac-uninstall mac-release mac-saver-test mac-saver-live mac-saver-log win-build win-release win-sign win-sign-tools win-unit win-ci win-run win-dev win-reload win-test win-test-zip win-install win-uninstall win-saver win-log update-key release-sign docker-build docker-run lint audit audit-staged audit-history test smoke smoke-clock smoke-player smoke-live deploy bench bench-clock ci clean
 
 help: ## List every target
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -34,8 +34,7 @@ serve-http: ## Serve web/ at http://localhost:8000 (PORT=, HOST=0.0.0.0 for the 
 serve-https: ## Serve web/ over https at https://localhost:8443, making a self-signed cert if needed
 	@PORT=$(or $(HTTPS_PORT),8443) HOST=0.0.0.0 node tools/serve.mjs --https
 
-serve: serve-https
-
+serve: serve-https ## The same as serve-https
 
 cert: ## Make a fresh self-signed dev certificate in .cert/ (localhost + LAN addresses)
 	@node tools/serve.mjs --cert-only
@@ -111,7 +110,7 @@ mac-run: mac-build ## Build and start the macOS app: the wallpaper goes behind y
 	@pkill -x Wallpapers 2>/dev/null || true
 	@open dist/mac/Wallpapers.app
 
-mac-dev: mac-build ## Run the macOS app straight from this checkout's web/ (edit, then reload from the menu bar item's Settings)
+mac-dev: mac-build ## Run the macOS app straight from this checkout's web/ (edit, then switch wallpapers or relaunch to see it)
 	@pkill -x Wallpapers 2>/dev/null || true
 	@WP_WEB_ROOT="$(CURDIR)/web" WP_DEBUG=1 dist/mac/Wallpapers.app/Contents/MacOS/Wallpapers
 
@@ -167,7 +166,7 @@ win-sign-tools: ## Install osslsigncode, which win-release needs to verify a sig
 win-unit: ## Run the Windows app's unit tests (windows/Wallpapers.Tests, no Windows needed)
 	@cd windows && $(DOTNET) test --project Wallpapers.Tests
 
-win-ci:
+win-ci: ## The Windows unit tests as make ci runs them: skipped when dotnet isn't installed
 ifneq ($(DOTNET_FOUND),)
 	@$(MAKE) --no-print-directory win-unit
 else
@@ -183,7 +182,7 @@ win-dev: ## Run the Windows app straight from this checkout's web/, with its own
 win-reload: ## Reload the running Windows app's pages after a web/ edit (the win-dev one; FLAVOR=run for the normal one)
 	@windows/run.sh reload $(or $(FLAVOR),dev)
 
-win-test: ## Run the Windows app's self-test against a throwaway settings store: layer, pause, coverage, power, the pointer, monitors, performance, Explorer restart, cleanup (about 50 s; shows a wallpaper behind your icons)
+win-test: ## Run the Windows app's self-test against a throwaway settings store: layer, pause, coverage, power, the pointer, monitors, performance, Explorer restart, the saver, install, cleanup (shows a wallpaper behind your icons)
 	@BUILD=1 windows/run.sh test
 
 win-test-zip: ## Self-test the app inside dist/wallpapers-windows-<version>.zip (the zip CI ships; needs Windows: Git Bash or WSL)
@@ -213,16 +212,16 @@ bench-clock: ## Just the clock overlay's cost: a bouncing clock with seconds aga
 	@node tools/bench.mjs clock
 
 wayfarer-sight: ## Wayfarer: how often a wild animal is plainly in the follow camera's picture, by country and setting (SPEC §10.38)
-	node tools/wayfarer-sight.mjs
+	node tools/wayfarer/sight.mjs
 
 wayfarer-gait: ## Wayfarer: how the four-legged things walk, trot and gallop, and the cat on the shoulder, as a sheet of frames in dist/ (ARGS="--kinds=stag,cat"; no browser)
-	@node tools/wayfarer-gait.mjs $(ARGS)
+	@node tools/wayfarer/gait.mjs $(ARGS)
 
 wayfarer-models: ## Wayfarer: every tree and some houses at each level of detail, with their triangles, as a sheet in dist/ (ARGS="--trees=oak,fir"; no browser)
-	@node tools/wayfarer-models.mjs $(ARGS)
+	@node tools/wayfarer/models.mjs $(ARGS)
 
 wayfarer-budget: ## Wayfarer: triangles a frame on each tier in a forest, a village and a grand city, from behind and from an orbit (ARGS="--tiers=high"; needs Chrome)
-	@node tools/wayfarer-budget.mjs $(ARGS)
+	@node tools/wayfarer/budget.mjs $(ARGS)
 
 android-bench: ## Each wallpaper at each tier on the connected device: frame times and battery (SPEC §4.8)
 	@ADB="$(ADB)" node tools/android-bench.mjs
@@ -248,7 +247,12 @@ docker-build: ## Build the container image (wallpapers:latest)
 docker-run: ## Run the container at http://localhost:8000 (PORT= to change)
 	docker run --rm -it --read-only -p $(PORT):8000 --name wallpapers wallpapers
 
-lint: ## Syntax-check every script and JSON file
+# ESLint, the only npm package here, and only for development: nothing in web/ uses it.
+node_modules: package-lock.json
+	@npm ci --no-fund --no-audit --loglevel=error || { rm -rf node_modules; exit 1; }
+	@touch node_modules
+
+lint: node_modules ## Check every script for syntax and unused code (ESLint), and parse every JSON file
 	@node tools/lint.mjs
 
 audit: ## Scan the working tree for anything private
@@ -261,7 +265,7 @@ audit-history: ## Scan every blob ever committed
 	@node tools/audit.mjs --history
 
 test: ## Run the unit tests
-	@node --test 'tools/*.test.mjs'
+	@node --test 'tools/tests/*.test.mjs'
 
 smoke: extension ## Boot every wallpaper in headless Chrome (needs Chrome; CHROME_PATH to override)
 	@node tools/smoke.mjs
@@ -279,7 +283,7 @@ deploy: ## Deploy master to GitHub Pages now, skipping make ci (runs .github/wor
 smoke-live: ## Run the stage and player smoke suites against the deployed site, with real network (SMOKE_URL= to pick another)
 	@SMOKE_URL=$(or $(SMOKE_URL),https://nealhardesty.github.io/wallpapers) node tools/smoke.mjs
 
-ci: lint audit audit-history test win-ci smoke ## Everything CI runs (win-unit when dotnet is installed)
+ci: lint audit audit-history test win-ci smoke ## Everything CI's main job runs: lint, audits, unit tests, smoke (and win-unit when dotnet is installed)
 
 clean: ## Remove build output
 	rm -rf dist android/build android/app/build

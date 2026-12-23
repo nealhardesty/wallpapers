@@ -222,7 +222,7 @@ sealed class Updater : IDisposable
     {
         if (!Supported) return app.Paths.Flavor == "run" ? "Updates aren't available in this build" : $"Updates are off in the {app.Paths.Flavor} build";
         var latest = Version?.Display;
-        var line = State switch
+        return State switch
         {
             Phase.Checking => "Checking for updates…",
             Phase.Downloading => $"Downloading {latest}…",
@@ -232,7 +232,6 @@ sealed class Updater : IDisposable
             _ when Problem != null => $"Couldn't check: {Problem}",
             _ => app.Settings.UpdateCheckedAt is { } at ? $"Up to date ({running!.Display}), checked {Ago(at)}" : $"Version {running!.Display}",
         };
-        return line;
     }
 
     static string Ago(DateTime utc)

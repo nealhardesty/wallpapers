@@ -604,5 +604,5 @@ const KotobaArt = (() => {
         return ink > 10 && differ > 10;
     }
 
-    return { THEMES, ACCENTS, PATTERNS, SIGNS, theme, background, face, fit, pieces, hasJapanese };
+    return { SIGNS, theme, background, face, fit, pieces, hasJapanese };
 })();

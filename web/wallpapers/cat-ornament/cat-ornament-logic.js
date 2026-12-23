@@ -1,5 +1,5 @@
 // The Cat vs. the Ornament: the pure part (no DOM, unit-tested in
-// tools/cat-ornament.test.mjs). The household's cats, their names and
+// tools/tests/cat-ornament.test.mjs). The household's cats, their names and
 // temperaments; the ornament's pendulum and the tree's fall; the odds the
 // director rolls. Everything moves by elapsed time (SPEC §4.8).
 

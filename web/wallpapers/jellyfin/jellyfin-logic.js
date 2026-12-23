@@ -1,6 +1,6 @@
 // Jellyfin's decisions, with no DOM (SPEC §10.21): which subtitle track,
 // what plays next, what the browser can play directly, how sharp, from
-// where. The unit tests (tools/jellyfin.test.mjs) load this in a Node vm.
+// where. The unit tests (tools/tests/jellyfin.test.mjs) load this in a Node vm.
 
 const JellyfinLogic = (() => {
     'use strict';
@@ -234,7 +234,7 @@ const JellyfinLogic = (() => {
     // Reconnecting: 5 s, doubling, up to 5 minutes.
     const backoff = failures => Math.min(300000, 5000 * 2 ** Math.max(0, failures - 1));
 
-    return { normalizeServer, blockedBecause, webkit, authHeader, mediaUrl, LANGUAGES, pickSubtitle, subtitleChoices, cueText, next, previous,
+    return { normalizeServer, blockedBecause, webkit, authHeader, mediaUrl, pickSubtitle, subtitleChoices, cueText, next, previous,
         maxHeight, posterWanted, segmentFor, span, remember, deviceProfile, streamPath, titleOf, backoff };
 })();
 

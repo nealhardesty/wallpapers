@@ -1084,7 +1084,7 @@ const AdvArt = {
         hedgehog: { name: 'Hedgie', fur: '#f3d9b8', belly: '#fff0dc', ears: 'spiky', spikes: '#8a6248', nose: '#3b2a2a' },
         squirrel: { name: 'Squirrel', fur: '#c97a45', belly: '#f6dfc4', ears: 'pointy', inner: '#f6b39a', tail: 'squirrel', nose: '#5a3328' },
         reindeer: { name: 'Reindeer', fur: '#b07b4b', belly: '#ecd2b4', ears: 'pointy', inner: '#ecd2b4', antlers: true, muzzle: '#ecd2b4', nose: '#e8384f' },
-        alien:    { name: 'Zib', fur: '#9be37a', belly: '#d4f7c0', ears: 'antenna', eyes3: true },
+        alien:    { name: 'Zib', fur: '#9be37a', belly: '#d4f7c0', ears: 'antenna' },
         dragon:   { name: 'Dragon', fur: '#7fd39b', belly: '#fff0b8', ears: 'horns', inner: '#ffd447', spinesColor: '#4fae76', tail: 'dragon' },
         monster:  { name: 'Mo', fur: '#a785e8', belly: '#d9c8ff', ears: 'horns', inner: '#fff3c4', cyclops: true, mouth: 'grin' },
         sheep:    { name: 'Lamb', fur: '#f3dcc8', belly: '#ffffff', ears: 'droop', wool: '#fffaf2', inner: '#ffc1cc' },
@@ -1102,127 +1102,80 @@ const AdvArt = {
         return def ? def.name : 'Friend';
     },
 
-    critter(ctx, kind, x, y, s, o = {}) {
-        const def = AdvArt.CRITTERS[kind] || AdvArt.CRITTERS.bunny;
-        const t = o.t || 0;
-        const seed = o.seed != null ? o.seed : x * 0.37 + y * 0.11;
-
-        ctx.save();
-        ctx.translate(x, y);
-        if (o.flip) ctx.scale(-1, 1);
-        if (o.squash) {
-            // Squash about the feet so a landing hop flattens into the ground
-            ctx.translate(0, s * 1.6);
-            ctx.scale(Math.sqrt(o.squash), 1 / Math.sqrt(o.squash));
-            ctx.translate(0, -s * 1.6);
-        }
-        if (o.rot) ctx.rotate(o.rot);
-        ctx.lineJoin = 'round';
-
-        if (def.special) {
-            AdvArt['critter_' + def.special](ctx, s, o, t, seed);
-            ctx.restore();
+    critterBody(ctx, kind, def, fur, s, t, outline) {
+        if (def.tentacles) {
+            for (let i = 0; i < 5; i++) {
+                const bx = (i - 2) * s * 0.32;
+                const wig = Math.sin(t * 3 + i * 1.3) * s * 0.18;
+                ctx.beginPath();
+                ctx.moveTo(bx - s * 0.13, s * 0.6);
+                ctx.quadraticCurveTo(bx + wig, s * 1.2, bx + wig * 1.4 + (i - 2) * s * 0.12, s * 1.5);
+                ctx.quadraticCurveTo(bx + wig * 0.6 + s * 0.16, s * 1.15, bx + s * 0.13, s * 0.6);
+                ctx.fillStyle = fur; ctx.fill();
+                AdvArt.ink(ctx, s * 0.05, outline, 0.5);
+            }
             return;
         }
-
-        const fur = o.color || def.fur;
-        const belly = def.belly;
-        const outline = advDarken(fur === '#ffffff' ? '#c9b8b8' : fur, 0.45);
-        const blink = o.blink != null ? o.blink : AdvArt.blink(t, seed);
-        const bodyOn = o.body !== false;
-
-        // Tail sits behind everything
-        if (bodyOn && def.tail) AdvArt.critterTail(ctx, def, fur, s, t, outline);
-        if (bodyOn && def.wings) {
-            const f = Math.sin(t * 40) * 0.3;
-            ctx.globalAlpha *= 0.75;
-            AdvArt.ellipse(ctx, -s * 0.75, s * 0.4, s * 0.45, s * 0.28, '#e8f6ff', -0.6 - f);
-            AdvArt.ellipse(ctx, s * 0.75, s * 0.4, s * 0.45, s * 0.28, '#e8f6ff', 0.6 + f);
-            ctx.globalAlpha /= 0.75;
+        // Feet
+        AdvArt.ellipse(ctx, -s * 0.32, s * 1.5, s * 0.26, s * 0.15, def.beak && def.flippers ? def.beak : advDarken(fur, 0.08));
+        AdvArt.ellipse(ctx, s * 0.32, s * 1.5, s * 0.26, s * 0.15, def.beak && def.flippers ? def.beak : advDarken(fur, 0.08));
+        AdvArt.ellipse(ctx, 0, s * 1.02, s * 0.72, s * 0.56, fur);
+        AdvArt.ink(ctx, s * 0.06, outline, 0.5);
+        AdvArt.ellipse(ctx, 0, s * 1.1, s * 0.45, s * 0.38, def.belly);
+        if (def.stripes && kind === 'bee') {
+            ctx.save();
+            AdvArt.ellipse(ctx, 0, s * 1.02, s * 0.72, s * 0.56);
+            ctx.clip();
+            ctx.fillStyle = '#3b2a2a';
+            ctx.fillRect(-s, s * 0.85, s * 2, s * 0.14);
+            ctx.fillRect(-s, s * 1.15, s * 2, s * 0.14);
+            ctx.restore();
         }
-
-        // Body
-        if (bodyOn) {
-            if (def.tentacles) {
-                for (let i = 0; i < 5; i++) {
-                    const bx = (i - 2) * s * 0.32;
-                    const wig = Math.sin(t * 3 + i * 1.3) * s * 0.18;
-                    ctx.beginPath();
-                    ctx.moveTo(bx - s * 0.13, s * 0.6);
-                    ctx.quadraticCurveTo(bx + wig, s * 1.2, bx + wig * 1.4 + (i - 2) * s * 0.12, s * 1.5);
-                    ctx.quadraticCurveTo(bx + wig * 0.6 + s * 0.16, s * 1.15, bx + s * 0.13, s * 0.6);
-                    ctx.fillStyle = fur; ctx.fill();
-                    AdvArt.ink(ctx, s * 0.05, outline, 0.5);
-                }
-            } else {
-                // Feet
-                AdvArt.ellipse(ctx, -s * 0.32, s * 1.5, s * 0.26, s * 0.15, def.beak && def.flippers ? def.beak : advDarken(fur, 0.08));
-                AdvArt.ellipse(ctx, s * 0.32, s * 1.5, s * 0.26, s * 0.15, def.beak && def.flippers ? def.beak : advDarken(fur, 0.08));
-                AdvArt.ellipse(ctx, 0, s * 1.02, s * 0.72, s * 0.56, fur);
-                AdvArt.ink(ctx, s * 0.06, outline, 0.5);
-                AdvArt.ellipse(ctx, 0, s * 1.1, s * 0.45, s * 0.38, belly);
-                if (def.stripes && kind === 'bee') {
-                    ctx.save();
-                    AdvArt.ellipse(ctx, 0, s * 1.02, s * 0.72, s * 0.56);
-                    ctx.clip();
-                    ctx.fillStyle = '#3b2a2a';
-                    ctx.fillRect(-s, s * 0.85, s * 2, s * 0.14);
-                    ctx.fillRect(-s, s * 1.15, s * 2, s * 0.14);
-                    ctx.restore();
-                }
-                if (def.spots) {
-                    AdvArt.ellipse(ctx, -s * 0.4, s * 0.95, s * 0.16, s * 0.12, '#3b2a2a');
-                    AdvArt.ellipse(ctx, s * 0.45, s * 1.15, s * 0.12, s * 0.1, '#3b2a2a');
-                }
-                if (def.wool) {
-                    for (let i = 0; i < 9; i++) {
-                        const a = (i / 9) * advTAU;
-                        AdvArt.circle(ctx, Math.cos(a) * s * 0.55, s * 1.02 + Math.sin(a) * s * 0.42, s * 0.24, def.wool);
-                    }
-                    AdvArt.ellipse(ctx, 0, s * 1.02, s * 0.6, s * 0.45, def.wool);
-                }
-            }
-
-            if (o.scarf) {
-                ctx.beginPath();
-                ctx.ellipse(0, s * 0.62, s * 0.62, s * 0.18, 0, 0, advTAU);
-                ctx.fillStyle = o.scarf; ctx.fill();
-                AdvArt.rr(ctx, s * 0.2, s * 0.62, s * 0.24, s * 0.62, s * 0.08);
-                ctx.fill();
-                AdvArt.ink(ctx, s * 0.04, advDarken(o.scarf, 0.4), 0.5);
-                for (let i = 0; i < 3; i++) {
-                    AdvArt.line(ctx, s * 0.24 + i * s * 0.08, s * 1.24, s * 0.24 + i * s * 0.08, s * 1.32, advDarken(o.scarf, 0.2), s * 0.04);
-                }
-            }
-
-            // Arms
-            const arms = o.arms || 'down';
-            if (arms !== 'none' && !def.tentacles) {
-                const armColor = def.flippers ? advDarken(fur, 0.05) : fur;
-                const wave = o.wave || 0;
-                const left = arms === 'up' ? -2.4 : arms === 'hug' ? -0.9 : 0.35;
-                const right = arms === 'up' ? 2.4 : arms === 'hug' ? 0.9 : -0.35 - wave * 2.3;
-                for (const [side, ang] of [[-1, left], [1, right]]) {
-                    ctx.save();
-                    ctx.translate(side * s * 0.55, s * 0.82);
-                    ctx.rotate(ang);
-                    AdvArt.ellipse(ctx, 0, s * 0.28, s * (def.flippers ? 0.15 : 0.16), s * 0.3, armColor);
-                    AdvArt.ink(ctx, s * 0.05, outline, 0.45);
-                    ctx.restore();
-                }
-                if (o.hold) {
-                    ctx.save();
-                    ctx.translate(s * 0.55 + Math.sin(right) * s * 0.55, s * 0.82 + Math.cos(right) * s * 0.55);
-                    o.hold(ctx, s);
-                    ctx.restore();
-                }
-            }
+        if (def.spots) {
+            AdvArt.ellipse(ctx, -s * 0.4, s * 0.95, s * 0.16, s * 0.12, '#3b2a2a');
+            AdvArt.ellipse(ctx, s * 0.45, s * 1.15, s * 0.12, s * 0.1, '#3b2a2a');
         }
-
-        // Ears (behind the head)
-        AdvArt.critterEars(ctx, def, fur, s, t, outline);
-
-        // Head
+        if (def.wool) {
+            for (let i = 0; i < 9; i++) {
+                const a = (i / 9) * advTAU;
+                AdvArt.circle(ctx, Math.cos(a) * s * 0.55, s * 1.02 + Math.sin(a) * s * 0.42, s * 0.24, def.wool);
+            }
+            AdvArt.ellipse(ctx, 0, s * 1.02, s * 0.6, s * 0.45, def.wool);
+        }
+    },
+    critterScarf(ctx, scarf, s) {
+        ctx.beginPath();
+        ctx.ellipse(0, s * 0.62, s * 0.62, s * 0.18, 0, 0, advTAU);
+        ctx.fillStyle = scarf; ctx.fill();
+        AdvArt.rr(ctx, s * 0.2, s * 0.62, s * 0.24, s * 0.62, s * 0.08);
+        ctx.fill();
+        AdvArt.ink(ctx, s * 0.04, advDarken(scarf, 0.4), 0.5);
+        for (let i = 0; i < 3; i++) {
+            AdvArt.line(ctx, s * 0.24 + i * s * 0.08, s * 1.24, s * 0.24 + i * s * 0.08, s * 1.32, advDarken(scarf, 0.2), s * 0.04);
+        }
+    },
+    critterArms(ctx, def, fur, s, outline, o) {
+        const arms = o.arms || 'down';
+        const armColor = def.flippers ? advDarken(fur, 0.05) : fur;
+        const wave = o.wave || 0;
+        const left = arms === 'up' ? -2.4 : arms === 'hug' ? -0.9 : 0.35;
+        const right = arms === 'up' ? 2.4 : arms === 'hug' ? 0.9 : -0.35 - wave * 2.3;
+        for (const [side, ang] of [[-1, left], [1, right]]) {
+            ctx.save();
+            ctx.translate(side * s * 0.55, s * 0.82);
+            ctx.rotate(ang);
+            AdvArt.ellipse(ctx, 0, s * 0.28, s * (def.flippers ? 0.15 : 0.16), s * 0.3, armColor);
+            AdvArt.ink(ctx, s * 0.05, outline, 0.45);
+            ctx.restore();
+        }
+        if (o.hold) {
+            ctx.save();
+            ctx.translate(s * 0.55 + Math.sin(right) * s * 0.55, s * 0.82 + Math.cos(right) * s * 0.55);
+            o.hold(ctx, s);
+            ctx.restore();
+        }
+    },
+    critterHead(ctx, kind, def, fur, s, outline) {
         if (def.spikes) {
             ctx.beginPath();
             for (let i = 0; i <= 14; i++) {
@@ -1273,6 +1226,56 @@ const AdvArt = {
             ctx.quadraticCurveTo(-s * 0.7, s * 0.85, -s * 0.98, s * 0.05);
             ctx.fillStyle = def.belly; ctx.fill();
         }
+    },
+
+    critter(ctx, kind, x, y, s, o = {}) {
+        const def = AdvArt.CRITTERS[kind] || AdvArt.CRITTERS.bunny;
+        const t = o.t || 0;
+        const seed = o.seed != null ? o.seed : x * 0.37 + y * 0.11;
+
+        ctx.save();
+        ctx.translate(x, y);
+        if (o.flip) ctx.scale(-1, 1);
+        if (o.squash) {
+            // Squash about the feet so a landing hop flattens into the ground
+            ctx.translate(0, s * 1.6);
+            ctx.scale(Math.sqrt(o.squash), 1 / Math.sqrt(o.squash));
+            ctx.translate(0, -s * 1.6);
+        }
+        if (o.rot) ctx.rotate(o.rot);
+        ctx.lineJoin = 'round';
+
+        if (def.special) {
+            AdvArt['critter_' + def.special](ctx, s, o, t, seed);
+            ctx.restore();
+            return;
+        }
+
+        const fur = o.color || def.fur;
+        const outline = advDarken(fur === '#ffffff' ? '#c9b8b8' : fur, 0.45);
+        const blink = o.blink != null ? o.blink : AdvArt.blink(t, seed);
+        const bodyOn = o.body !== false;
+
+        // Tail sits behind everything
+        if (bodyOn && def.tail) AdvArt.critterTail(ctx, def, fur, s, t, outline);
+        if (bodyOn && def.wings) {
+            const f = Math.sin(t * 40) * 0.3;
+            ctx.globalAlpha *= 0.75;
+            AdvArt.ellipse(ctx, -s * 0.75, s * 0.4, s * 0.45, s * 0.28, '#e8f6ff', -0.6 - f);
+            AdvArt.ellipse(ctx, s * 0.75, s * 0.4, s * 0.45, s * 0.28, '#e8f6ff', 0.6 + f);
+            ctx.globalAlpha /= 0.75;
+        }
+
+        if (bodyOn) {
+            AdvArt.critterBody(ctx, kind, def, fur, s, t, outline);
+            if (o.scarf) AdvArt.critterScarf(ctx, o.scarf, s);
+            if (o.arms !== 'none' && !def.tentacles) AdvArt.critterArms(ctx, def, fur, s, outline, o);
+        }
+
+        // Ears (behind the head)
+        AdvArt.critterEars(ctx, def, fur, s, t, outline);
+
+        AdvArt.critterHead(ctx, kind, def, fur, s, outline);
 
         // Face
         const faceOpts = {
@@ -3553,7 +3556,6 @@ Object.assign(ADVENT_TREATS, {
             const s = 10;
             const cx = 8;
             const hy = advT.headOn(gy, s);
-            const jarY = hy + 8;
             const fall = advClamp((k - 0.5) / 1.6, 0, 1);
             const caught = k > 2.1;
             advA.critter(ctx, S.p.c || 'mouse', cx - 12, hy, s, { t: S.t, arms: 'up', lookY: caught ? 0 : -1, lookX: 1, eyes: caught && k < 4 ? 'happy' : undefined, hat: S.p.hat });
@@ -4218,11 +4220,6 @@ Object.assign(ADVENT_TREATS, {
             advA.ground(ctx, S, gy, '#3a2f55', 2);
             advA.critter(ctx, S.p.c || 'monster', 0, advT.headOn(gy, 12), 12, { t: S.t, arms: 'up', mouth: 'open', lookY: -1, hat: S.p.hat });
         }
-    },
-
-    witchBrew: {
-        caption: () => 'Witch\'s cat stirs the pot',
-        draw(ctx, S) { ADVENT_TREATS.cauldron.draw(ctx, S); }
     },
 
     owlMoon: {

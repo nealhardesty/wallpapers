@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "description": "Development tools only (make lint). Nothing in web/ needs npm.",
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1"
+  }
+}

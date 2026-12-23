@@ -3,7 +3,7 @@
 // blossom clusters, from a seed), the wind (a breeze that gusts, with
 // eddies), a petal's flight (tumbling, fluttering, swaying, carried by the
 // wind, settling on the ground or afloat on the water) and the light of the
-// hour. No DOM in here, so tools/cherry-blossoms.test.mjs runs it in Node.
+// hour. No DOM in here, so tools/tests/cherry-blossoms.test.mjs runs it in Node.
 
 const CherryLogic = (() => {
     // ---- Random and noise --------------------------------------------------------------------
@@ -19,7 +19,6 @@ const CherryLogic = (() => {
         };
         next.range = (lo, hi) => lo + next() * (hi - lo);
         next.int = (lo, hi) => lo + Math.floor(next() * (hi - lo + 1));
-        next.pick = list => list[Math.floor(next() * list.length)];
         return next;
     }
 

@@ -197,7 +197,7 @@ class KoiPondAnimationManager {
         const spine = [];
         for (let i = 0; i < KOI_SPINE; i++) spine.push({ x: x - Math.cos(heading) * seg * i, y: y - Math.sin(heading) * seg * i });
         const k = {
-            id: this.nextId++, variety, len, body, width, seg, spine, sprite: art.sprite, fin: art.fin,
+            id: this.nextId++, len, body, width, seg, spine, sprite: art.sprite, fin: art.fin,
             x, y, heading, speed: 0, cruise: (0.32 + Math.random() * 0.18) * len,
             phase: Math.random() * 6.28, depth: rising ? 1 : 0.3 + Math.random() * 0.6, targetDepth: 0.3 + Math.random() * 0.6,
             alpha: rising ? 0 : 1, leaving: false, mode: 'wander', modeUntil: 0, target: null, retargetAt: 0,

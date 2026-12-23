@@ -1,9 +1,7 @@
 using System.Diagnostics;
-using System.Drawing;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 
 namespace Wallpapers;
@@ -11,7 +9,7 @@ namespace Wallpapers;
 /// `Wallpapers.exe --selftest` (make win-test; SPEC §10.25.15): the real app against a throwaway data
 /// folder (%LOCALAPPDATA%\Wallpapers-test, wiped first), checking what it promises. One line per
 /// check, `PASS|FAIL|SKIP  <name>  <detail>`, to selftest.txt and the log; exit code 0 when nothing
-/// failed. It shows a wallpaper behind your icons for about half a minute and never touches your
+/// failed. It shows a wallpaper behind your icons while it runs and never touches your
 /// settings, Explorer or your own picture (which is repainted at the end).
 sealed class SelfTest
 {

@@ -17,7 +17,7 @@ ported from elsewhere. None was found.
 |---|---|---|
 | snow | *xsnow* (Rick Jansen; later Willem Vermin, GPL-3+) | Our own physics. The tree and flakes are code-drawn pixel art in `snow.js`, an homage to the classic xsnow look. xsnow's pixmaps are **not** included. |
 | quest | Classic top-down 8-bit adventure games | Original sprites, tiles, font and world generator. A few affectionate parody lines and names ("IT'S A SECRET TO EVERYBODY", Lonk, Zelderp). No game assets. |
-| matrix | The "digital rain" from the film *The Matrix* | Rendered from the system monospace font. |
+| matrix | The "digital rain" from the film *The Matrix* | Our own strokes for the title sequence's glyphs (mirrored half-width katakana, numerals), in `matrix-logic.js`. No font and no film assets. |
 | wiki-pond | Hatnote's *Listen to Wikipedia* (Stephen LaPorte and Mahmoud Hashemi) | The idea of edits as rings coloured by who made them. Our own pond, lotuses and sounds, drawn and synthesised in code; no Hatnote code, sounds or assets. |
 
 ## Public-domain art
@@ -60,10 +60,10 @@ is ours and MIT.
 | Item | Where | Notes |
 |---|---|---|
 | SGP4 | `web/wallpapers/satellites/sgp4.js` | Our own implementation of the published model: Hoots & Roehrich, *Spacetrack Report #3* (1980), as revised in Vallado, Crawford, Hujsak & Kelso, *Revisiting Spacetrack Report #3* (AIAA 2006-6753). No code copied. |
-| SGP4 verification vectors | `tools/satellites.test.mjs` | A few published elements and positions from that paper's verification set, quoted as test data. |
+| SGP4 verification vectors | `tools/tests/satellites.test.mjs` | A few published elements and positions from that paper's verification set, quoted as test data. |
 | Planetary elements | `web/wallpapers/orrery/orrery-math.js` | The numbers in E. M. Standish (and J. G. Williams), "Keplerian Elements for Approximate Positions of the Major Planets", JPL Solar System Dynamics ([ssd.jpl.nasa.gov/planets/approx_pos.html](https://ssd.jpl.nasa.gov/planets/approx_pos.html)): Tables 1, 2a and 2b, published by NASA/JPL (Solar System Dynamics). Pluto's rows are from the earlier edition of the same document, which the current page has dropped. The method (Kepler's equation and the frame rotation) is the page's own; the code is ours. |
 | Moon and Galilean-moon series | `web/wallpapers/orrery/orrery-math.js`, `web/wallpapers/world-clock/world-clock-math.js` | The largest terms of the Moon's longitude, latitude and distance, and the Galilean moons' mean longitudes, from Jean Meeus, *Astronomical Algorithms* (2nd ed., 1998), ch. 47 and ch. 44: published coefficients, our own code. |
-| Almanac events | `tools/orrery.test.mjs` | Dates of oppositions, an elongation, the seasons and moon phases, public astronomical facts quoted as test data. |
+| Almanac events | `tools/tests/orrery.test.mjs` | Dates of oppositions, an elongation, the seasons and moon phases, public astronomical facts quoted as test data. |
 
 ## Fonts and emoji
 

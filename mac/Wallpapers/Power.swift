@@ -16,8 +16,6 @@ final class PowerMonitor {
     /// Nothing on any display can be seen, whatever the windows say.
     var hiddenEverywhere: Bool { asleep || locked || saverRunning || paused }
 
-    private var batterySource: CFRunLoopSource?
-
     /// Whether the session is locked right now: the app may start behind the lock screen.
     static func sessionLocked() -> Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool ?? false
@@ -62,7 +60,6 @@ final class PowerMonitor {
             Unmanaged<PowerMonitor>.fromOpaque(context).takeUnretainedValue().onChange?()
         }, context)?.takeRetainedValue() {
             CFRunLoopAddSource(CFRunLoopGetMain(), source, .defaultMode)
-            batterySource = source
         }
     }
 

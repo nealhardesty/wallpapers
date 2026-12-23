@@ -1,16 +1,8 @@
 /* Shared tokens and base styles for the player and the stage. */
 
 :root {
-    --dark-bg: #111827;
-    --dark-surface: #1f2937;
     --light-text: #f9fafb;
-    --accent-blue: #3b82f6;
     --gray-300: #d1d5db;
-    --gray-400: #9ca3af;
-    --gray-500: #6b7280;
-    --gray-600: #4b5563;
-    --gray-700: #374151;
-    --gray-800: #1f2937;
     color-scheme: dark;
 }
 

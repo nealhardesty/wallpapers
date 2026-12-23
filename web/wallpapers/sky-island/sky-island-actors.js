@@ -502,80 +502,109 @@ const SkyIslandActors = (() => {
         flyOff(b) { const perch = this.perch(); b.state = 'fly'; b.fly = { from: { x: b.x, y: b.drawY ?? b.y }, to: perch, t: 0, d: 1.5 + this.M.rand() * 2 }; b.perch = perch; b.dir = perch.x < b.x ? -1 : 1; }
 
         update(dt) {
-            const M = this.M, I = M.I, rand = M.rand, dark = M.dark;
+            const M = this.M, rand = M.rand, dark = M.dark;
             const people = M.folk.people.filter(p => !p.inside);
             const near = (th, r) => people.some(p => dist(p, th) < r) || M.cats.cats.some(c => dist(c, th) < r * 0.8);
             for (const th of this.things) {
                 th.t += dt;
                 switch (th.kind) {
-                    case 'bird':
-                        if (th.state === 'fly') { const f = th.fly; f.t += dt; const k = Math.min(1, f.t / f.d); th.x = f.from.x + (f.to.x - f.from.x) * k; th.drawY = f.from.y + ((f.to.drawY ?? f.to.y) - f.from.y) * k - Math.sin(k * Math.PI) * 18; if (k >= 1) { th.state = 'perch'; th.y = f.to.y; th.drawY = f.to.drawY; th.t = 0; } }
-                        else if ((dark > 0.6 && th.perch.kind !== 'tree') || (th.t > 6 + rand() * 20 && rand.chance(dt)) || (near(th, 10) && rand.chance(0.5))) this.flyOff(th);
-                        else if (th.perch.kind === 'ground' && th.t > 1 && rand.chance(dt * 0.5)) { th.x += rand.pick([-1, 1]); th.dir = rand.pick([-1, 1]); }
-                        break;
-                    case 'rabbit':
-                        if (near(th, 14)) { th.state = 'hop'; th.target = { x: th.x + (th.x < people[0]?.x ? -16 : 16), y: th.y }; }
-                        if (th.state === 'hop') { const t = th.target; const dx = t.x - th.x; th.dir = dx < 0 ? -1 : 1; th.x += Math.sign(dx) * 20 * dt; th.hop = Math.abs(Math.sin(th.t * 10)) * 2; if (Math.abs(dx) < 1) { th.state = 'sit'; th.t = 0; th.hop = 0; } th.x = L.clamp(th.x, th.home.x - 24, th.home.x + 24); }
-                        else if (th.t > 2 + rand() * 6) { th.state = 'hop'; th.t = 0; th.target = { x: L.clamp(th.home.x + rand.int(-18, 18), 2, I.w - 2), y: th.y }; }
-                        if (M.holidayId === 'easter' && th.state === 'sit' && M.eggs?.length && rand.chance(dt * 0.1)) { const e = rand.pick(M.eggs); if (Math.abs(e.y - th.y) < 12) { th.state = 'hop'; th.target = { x: e.x, y: th.y }; } }
-                        break;
-                    case 'deer':
-                        if (th.state === 'gone') { if (th.t > 30) { th.state = 'graze'; th.t = 0; th.x = th.home.x + rand.int(-8, 8); th.y = th.home.y; } break; }
-                        if (near(th, 18)) { th.state = 'flee'; th.t = 0; th.dir = th.x < th.home.x ? -1 : 1; }
-                        if (th.state === 'flee') { th.x += th.dir * 30 * dt; if (th.t > 1.5) { th.state = 'gone'; th.t = 0; } }
-                        else if (th.state === 'walk') { th.x += th.dir * 6 * dt; if (th.t > 2) { th.state = 'graze'; th.t = 0; } if (Math.abs(th.x - th.home.x) > th.range) th.dir *= -1; }
-                        else if (th.t > 4 + rand() * 6) { th.state = rand.chance(0.6) ? 'walk' : 'stand'; th.t = 0; if (th.state === 'walk') th.dir = rand.pick([-1, 1]); }
-                        break;
-                    case 'goat': {
-                        const cg = I.crag;
-                        if (th.state === 'walk') { th.x += th.dir * 5 * dt; const u = (th.x - cg.x) / (cg.w / 2); th.y = this.cragY(u); if (Math.abs(u) > 0.7) th.dir *= -1; if (th.t > 3) { th.state = 'graze'; th.t = 0; } }
-                        else if (th.t > 3 + rand() * 5) { th.state = rand.chance(0.7) ? 'walk' : 'stand'; th.t = 0; }
-                        break;
-                    }
-                    case 'duck':
-                        if (M.frozen) { th.hidden = true; break; }
-                        th.hidden = false;
-                        th.x += th.dir * 2 * dt; th.bob = Math.floor(th.t * 2) % 2;
-                        if (Math.abs(th.x - I.lake.x) > I.lake.rx * 0.6 || rand.chance(dt * 0.1)) th.dir *= -1;
-                        break;
-                    case 'fox':
-                        if (th.state === 'hidden') { if (dark > 0.4 && rand.chance(dt * 0.02)) { th.state = 'trot'; th.t = 0; th.x = th.enter; th.dir = th.turn < th.enter ? -1 : 1; } }
-                        else if (th.state === 'trot') { th.x += th.dir * 11 * dt; if (th.t > 6 && rand.chance(dt * 0.3)) { th.state = 'sit'; th.t = 0; } if ((th.dir < 0 && th.x < th.turn) || (th.dir > 0 && th.x > th.turn)) th.dir *= -1; if ((th.dir < 0 && th.x < Math.min(th.enter, th.turn) - 2) || (th.dir > 0 && th.x > Math.max(th.enter, th.turn) + 2)) th.state = 'hidden'; if (near(th, 16)) { th.dir = th.turn < th.enter ? 1 : -1; } }
-                        else if (th.state === 'sit' && th.t > 4) { th.state = 'trot'; th.t = 0; }
-                        break;
+                    case 'bird': this.birdStep(th, dt, near); break;
+                    case 'rabbit': this.rabbitStep(th, dt, near, people[0]); break;
+                    case 'deer': this.deerStep(th, dt, near); break;
+                    case 'goat': this.goatStep(th, dt); break;
+                    case 'duck': this.duckStep(th, dt); break;
+                    case 'fox': this.foxStep(th, dt, near); break;
                     case 'owl': th.open = dark > 0.5 && (Math.floor(th.t) % 7 !== 3); th.hidden = dark < 0.5; break;
                     default: break;
                 }
             }
-            // Butterflies: spring and summer afternoons, over the flowers.
+            this.butterflyStep(dt);
+            // A fish jumps now and then.
+            this.fishT -= dt;
+            if (this.fishT <= 0 && !M.frozen) { this.fishT = 15 + rand() * 40; this.jump(); }
+            this.jumps = (this.jumps || []).filter(j => (j.t += dt) < 1);
+            this.skyStep(dt);
+            if (M.holidayId === 'halloween' && dark > 0.5) this.hauntStep(dt);
+            else this.things = this.things.filter(t => t.kind !== 'bat' && t.kind !== 'ghost');
+            this.dragonStep(dt);
+        }
+
+        // One frame of each kind. `near(th, r)`: is a person, or a cat closer still, within r of it?
+        birdStep(th, dt, near) {
+            const rand = this.M.rand, dark = this.M.dark;
+            if (th.state === 'fly') { const f = th.fly; f.t += dt; const k = Math.min(1, f.t / f.d); th.x = f.from.x + (f.to.x - f.from.x) * k; th.drawY = f.from.y + ((f.to.drawY ?? f.to.y) - f.from.y) * k - Math.sin(k * Math.PI) * 18; if (k >= 1) { th.state = 'perch'; th.y = f.to.y; th.drawY = f.to.drawY; th.t = 0; } }
+            else if ((dark > 0.6 && th.perch.kind !== 'tree') || (th.t > 6 + rand() * 20 && rand.chance(dt)) || (near(th, 10) && rand.chance(0.5))) this.flyOff(th);
+            else if (th.perch.kind === 'ground' && th.t > 1 && rand.chance(dt * 0.5)) { th.x += rand.pick([-1, 1]); th.dir = rand.pick([-1, 1]); }
+        }
+        rabbitStep(th, dt, near, person) {
+            const M = this.M, I = M.I, rand = M.rand;
+            if (near(th, 14)) { th.state = 'hop'; th.target = { x: th.x + (th.x < person?.x ? -16 : 16), y: th.y }; }
+            if (th.state === 'hop') { const t = th.target; const dx = t.x - th.x; th.dir = dx < 0 ? -1 : 1; th.x += Math.sign(dx) * 20 * dt; th.hop = Math.abs(Math.sin(th.t * 10)) * 2; if (Math.abs(dx) < 1) { th.state = 'sit'; th.t = 0; th.hop = 0; } th.x = L.clamp(th.x, th.home.x - 24, th.home.x + 24); }
+            else if (th.t > 2 + rand() * 6) { th.state = 'hop'; th.t = 0; th.target = { x: L.clamp(th.home.x + rand.int(-18, 18), 2, I.w - 2), y: th.y }; }
+            if (M.holidayId === 'easter' && th.state === 'sit' && M.eggs?.length && rand.chance(dt * 0.1)) { const e = rand.pick(M.eggs); if (Math.abs(e.y - th.y) < 12) { th.state = 'hop'; th.target = { x: e.x, y: th.y }; } }
+        }
+        deerStep(th, dt, near) {
+            const rand = this.M.rand;
+            if (th.state === 'gone') { if (th.t > 30) { th.state = 'graze'; th.t = 0; th.x = th.home.x + rand.int(-8, 8); th.y = th.home.y; } return; }
+            if (near(th, 18)) { th.state = 'flee'; th.t = 0; th.dir = th.x < th.home.x ? -1 : 1; }
+            if (th.state === 'flee') { th.x += th.dir * 30 * dt; if (th.t > 1.5) { th.state = 'gone'; th.t = 0; } }
+            else if (th.state === 'walk') { th.x += th.dir * 6 * dt; if (th.t > 2) { th.state = 'graze'; th.t = 0; } if (Math.abs(th.x - th.home.x) > th.range) th.dir *= -1; }
+            else if (th.t > 4 + rand() * 6) { th.state = rand.chance(0.6) ? 'walk' : 'stand'; th.t = 0; if (th.state === 'walk') th.dir = rand.pick([-1, 1]); }
+        }
+        goatStep(th, dt) {
+            const I = this.M.I, rand = this.M.rand;
+            const cg = I.crag;
+            if (th.state === 'walk') { th.x += th.dir * 5 * dt; const u = (th.x - cg.x) / (cg.w / 2); th.y = this.cragY(u); if (Math.abs(u) > 0.7) th.dir *= -1; if (th.t > 3) { th.state = 'graze'; th.t = 0; } }
+            else if (th.t > 3 + rand() * 5) { th.state = rand.chance(0.7) ? 'walk' : 'stand'; th.t = 0; }
+        }
+        duckStep(th, dt) {
+            const M = this.M, I = M.I, rand = M.rand;
+            if (M.frozen) { th.hidden = true; return; }
+            th.hidden = false;
+            th.x += th.dir * 2 * dt; th.bob = Math.floor(th.t * 2) % 2;
+            if (Math.abs(th.x - I.lake.x) > I.lake.rx * 0.6 || rand.chance(dt * 0.1)) th.dir *= -1;
+        }
+        foxStep(th, dt, near) {
+            const rand = this.M.rand, dark = this.M.dark;
+            if (th.state === 'hidden') { if (dark > 0.4 && rand.chance(dt * 0.02)) { th.state = 'trot'; th.t = 0; th.x = th.enter; th.dir = th.turn < th.enter ? -1 : 1; } }
+            else if (th.state === 'trot') { th.x += th.dir * 11 * dt; if (th.t > 6 && rand.chance(dt * 0.3)) { th.state = 'sit'; th.t = 0; } if ((th.dir < 0 && th.x < th.turn) || (th.dir > 0 && th.x > th.turn)) th.dir *= -1; if ((th.dir < 0 && th.x < Math.min(th.enter, th.turn) - 2) || (th.dir > 0 && th.x > Math.max(th.enter, th.turn) + 2)) th.state = 'hidden'; if (near(th, 16)) { th.dir = th.turn < th.enter ? 1 : -1; } }
+            else if (th.state === 'sit' && th.t > 4) { th.state = 'trot'; th.t = 0; }
+        }
+        // Butterflies: spring and summer afternoons, over the flowers.
+        butterflyStep(dt) {
+            const M = this.M, I = M.I, rand = M.rand, dark = M.dark;
             const wantB = (M.season === 'spring' || M.season === 'summer') && dark < 0.3 && !M.weather.rain ? this.butterflies : 0;
             const have = this.things.filter(t => t.kind === 'butterfly');
             if (have.length < wantB && rand.chance(dt * 0.5)) { const f = rand.pick(I.flowers) || I.spots.meadow; this.things.push({ kind: 'butterfly', coat: rand.int(0, 3), x: f.x, y: f.y, h: 4 + rand() * 5, t: rand() * 9, vx: 0, home: f }); }
             if (have.length > wantB) this.things.splice(this.things.indexOf(have[0]), 1);
             for (const b of have) { b.x += (Math.sin(b.t * 1.7) * 7 + b.vx) * dt; b.h = 4 + Math.sin(b.t * 2.3) * 2.5; b.vx *= 0.9; if (Math.abs(b.x - b.home.x) > 16) b.x += (b.home.x - b.x) * dt; b.dir = Math.sin(b.t * 1.7) < 0 ? -1 : 1; }
-            // A fish jumps now and then.
-            this.fishT -= dt;
-            if (this.fishT <= 0 && !M.frozen) { this.fishT = 15 + rand() * 40; this.jump(); }
-            this.jumps = (this.jumps || []).filter(j => (j.t += dt) < 1);
-            // Geese pass in spring and autumn; a flock of small birds any time; a few circle the tower.
+        }
+        // Geese pass in spring and autumn; a flock of small birds any time; a few circle the tower.
+        skyStep(dt) {
+            const M = this.M, I = M.I, rand = M.rand, dark = M.dark;
             this.flockT -= dt;
             if (this.flockT <= 0 && dark < 0.5) { this.flockT = 90 + rand() * 180; this.flock(); }
             this.sky = this.sky.filter(b => { b.t += dt; if (b.circle) { const a = b.t * 0.8 + b.k; b.x = b.circle.x + Math.cos(a) * b.circle.r; b.y = b.circle.y + Math.sin(a) * b.circle.r * 0.35; b.dir = -Math.sin(a) < 0 ? -1 : 1; return b.t < b.circle.life; } b.x += b.vx * dt; b.y += b.vy * dt + Math.sin(b.t * 3 + b.k) * 2 * dt; return b.x > -40 && b.x < M.bw + 40; });
             if (dark < 0.5 && !this.sky.some(b => b.circle) && rand.chance(dt * 0.02)) { const cx = M.ix + I.tower.x, cy = M.iy + I.tower.base - M.towerArt.h - 6; for (let i = 0; i < 3; i++) this.sky.push({ geese: false, x: cx, y: cy, vx: 0, vy: 0, t: 0, k: i * 2.1, dir: 1, coat: rand.int(0, 4), circle: { x: cx, y: cy, r: 26 + i * 4, life: 20 + rand() * 20 } }); }
-            // Halloween's bats and ghost.
-            if (M.holidayId === 'halloween' && dark > 0.5) {
-                const bats = this.things.filter(t => t.kind === 'bat');
-                if (bats.length < 5 * (M.quality?.density ?? 1) && rand.chance(dt * 0.5)) this.things.push({ kind: 'bat', x: I.tower.x, y: -20, t: rand() * 9, cx: I.tower.x + rand.int(-40, 40), cy: I.tower.base - 60 - rand.int(0, 20), r: 12 + rand() * 16 });
-                for (const b of bats) { b.x = b.cx + Math.cos(b.t * 2.2) * b.r; b.y = b.cy + Math.sin(b.t * 3.1) * b.r * 0.4; }
-                if (!this.things.some(t => t.kind === 'ghost')) this.things.push({ kind: 'ghost', x: I.lake.x, y: I.lake.y - 8, t: 0 });
-                const gh = this.things.find(t => t.kind === 'ghost'); gh.x = I.lake.x + Math.sin(gh.t * 0.5) * I.lake.rx * 0.6; gh.lift = Math.sin(gh.t * 1.5) * 2; gh.dir = Math.cos(gh.t * 0.5) < 0 ? -1 : 1;
-            } else this.things = this.things.filter(t => t.kind !== 'bat' && t.kind !== 'ghost');
-            // The dragon in its cave.
+        }
+        // Halloween's bats and ghost.
+        hauntStep(dt) {
+            const M = this.M, I = M.I, rand = M.rand;
+            const bats = this.things.filter(t => t.kind === 'bat');
+            if (bats.length < 5 * (M.quality?.density ?? 1) && rand.chance(dt * 0.5)) this.things.push({ kind: 'bat', x: I.tower.x, y: -20, t: rand() * 9, cx: I.tower.x + rand.int(-40, 40), cy: I.tower.base - 60 - rand.int(0, 20), r: 12 + rand() * 16 });
+            for (const b of bats) { b.x = b.cx + Math.cos(b.t * 2.2) * b.r; b.y = b.cy + Math.sin(b.t * 3.1) * b.r * 0.4; }
+            if (!this.things.some(t => t.kind === 'ghost')) this.things.push({ kind: 'ghost', x: I.lake.x, y: I.lake.y - 8, t: 0 });
+            const gh = this.things.find(t => t.kind === 'ghost'); gh.x = I.lake.x + Math.sin(gh.t * 0.5) * I.lake.rx * 0.6; gh.lift = Math.sin(gh.t * 1.5) * 2; gh.dir = Math.cos(gh.t * 0.5) < 0 ? -1 : 1;
+        }
+        // The dragon in its cave.
+        dragonStep(dt) {
+            const M = this.M, I = M.I, rand = M.rand;
             const d = this.dragon;
             d.t += dt;
             if (d.t > d.until) { d.t = 0; d.state = d.state === 'asleep' ? 'peek' : d.state === 'peek' ? (rand.chance(0.4) ? 'roar' : 'asleep') : 'peek'; d.until = d.state === 'asleep' ? 30 + rand() * 90 : d.state === 'roar' ? 2.5 : 6 + rand() * 10; if (d.state === 'roar' && I.cave) M.callout('Something in the cliff is awake'); }
             if (d.state === 'roar' && I.cave && rand.chance(dt * 12)) M.sparks.push({ x: I.cave.x - 8, y: I.cave.y + 1, vx: -12 - rand() * 14, vy: -4 + rand() * 8, t: 0, life: 0.6 + rand() * 0.5 });
         }
+
         jump() { const M = this.M, I = M.I; this.stats.jumps++; this.jumps.push({ x: I.lake.x + M.rand.int(-I.lake.rx * 0.5, I.lake.rx * 0.5), y: I.lake.y + M.rand.int(-I.lake.ry * 0.4, I.lake.ry * 0.4), t: 0, dir: M.rand.pick([-1, 1]) }); M.ripple?.(this.jumps.at(-1)); }
         flock() {
             const M = this.M, rand = M.rand;

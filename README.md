@@ -4,7 +4,7 @@ Toy animated wallpapers: snow, a fireplace, northern lights, a fish tank, a
 self-playing 8-bit adventure, koi, a night train, the real satellites
 overhead, an orrery of the solar system right now, your own Jellyfin videos
 in an old TV, endless sports leagues, a ski run, a New England town at
-Christmas, and more: 50 in all. Each
+Christmas, and many more. Each
 one is a full-screen canvas animation with no page around it. Most just
 play; some also respond to you: feed the fish, rake the sand, or take over
 Pixel Quest's hero with the arrow keys.
@@ -15,12 +15,12 @@ Pixel Quest's hero with the arrow keys.
 
 Everything is plain HTML, CSS and JavaScript, with no build step. Most
 wallpapers work fully offline; the online ones need no API keys. How it all
-works is in [SPEC.md](SPEC.md).
+works is in [SPEC.md](SPEC.md) and the chapters it lists.
 
 ## Install
 
 Downloads are on the [latest release](https://github.com/nealhardesty/wallpapers/releases/latest).
-Each zip has a `.sha256` beside it.
+The Mac and Windows zips each have a `.sha256` beside them.
 
 | Where | Get it | How |
 |---|---|---|
@@ -41,8 +41,9 @@ Each zip has a `.sha256` beside it.
 
 Its ID is always `hajnldgffgkdnbimdihipffnimjckgcp`, so a new version unpacked
 elsewhere keeps your settings. Chrome focuses the address bar on a new tab:
-click the page before pressing `,`, or use the gear top-right. Its one
-permission reads `www.bing.com` for the Bing wallpaper.
+click the page before pressing `,`, or use the gear top-right. Its site
+access covers only the services the online wallpapers read (Bing, Open-Meteo,
+CelesTrak, Wikimedia, Hacker News).
 
 **Coming from the old homepage?** Its wallpaper settings can come with you.
 On an old homepage tab, open the console (⌥⌘J / Ctrl+Shift+J; type `allow
@@ -98,7 +99,7 @@ background, then the menu bar icon gets a dot and the menu opens with
 **Updates → Check Automatically** turns the daily check off; **Check Now**
 checks on demand. A copy it can't replace (one run straight from Downloads, or
 from a folder you can't write to) only links to the release. More in SPEC
-§10.21 (macOS) and §4.10 (updates).
+§10.55 (macOS) and §4.10 (updates).
 </details>
 
 <details>
@@ -176,10 +177,11 @@ setting to ignore touch, and on Android a sideways swipe between home
 screens never counts.
 
 **Online, but never blank** (📡): Weather and Lighthouse (Open-Meteo),
-Satellites (CelesTrak) and Wiki Pond (Wikipedia's live edits) draw their own
-scene offline. Weather and Satellites ask where you are, typed or from the
-device, rounded to about 10 km and kept in your browser. The Bing photo needs
-a page that's served: locally, `make bing-json` then `make serve`.
+Satellites (CelesTrak), Wiki Pond (Wikipedia's live edits) and Flip Clock's
+opt-in weather and headlines draw their own scene offline. Weather and
+Satellites ask where you are, typed or from the device, rounded to about 10 km
+and kept in your browser. The Bing photo needs a page that's served: locally,
+`make bing-json` then `make serve`.
 
 <br clear="right">
 
@@ -229,24 +231,26 @@ For this visit only; nothing is saved.
 | `?date=2026-12-31T23:59:50` | Time-travel anything that follows the date or hour (advent: `&theme=`) |
 | `?tier=low` | Low, medium or high performance tier |
 | `?hud=1` | A corner readout: frame rate, frame cost, quality step, power |
-| `?seed=7` | The same random scene every time |
 | `?clock=on` / `off` / `bounce` | Try the clock overlay for one load |
 
-`web/stage.html?w=<id>` shows one wallpaper without the player around it.
+`web/stage.html?w=<id>` shows one wallpaper without the player around it; there,
+`&seed=7` draws the same random scene every time.
 
 ![Pixel Quest, mid-adventure](docs/quest.webp)
 
 ## Development
 
-You need `make`, `git` and Node.js 22+. No npm packages. Optional: Chrome or
-Chromium for `make smoke` (`CHROME_PATH=` if not found), `openssl` for https,
+You need `make`, `git`, `zip` and Node.js 22+ with npm. `make lint` installs
+ESLint into `node_modules/` the first time (`npm ci`); it's the only npm
+dependency, and nothing in `web/` uses it. `make smoke`, and so `make ci`, needs
+Chrome or Chromium (`CHROME_PATH=` if not found). Optional: `openssl` for https,
 Docker, the .NET 10 SDK for the Windows app (cross-compiles in WSL or Linux;
 `make ci` skips its tests without it), and the Android SDK plus JDK 17+ for
 Android (found where Android Studio puts them; `ANDROID_HOME=`, `JAVA_HOME=`).
 
 ```sh
 make hooks   # audit every commit, commit message and push
-make ci      # lint, audit and test: the same thing CI runs
+make ci      # lint, audit, test and smoke: the same thing CI runs
 ```
 
 Run `make` (that's `make help`) to list every target with its description.
@@ -254,7 +258,7 @@ Run `make` (that's `make help`) to list every target with its description.
 | Area | Targets |
 |---|---|
 | Run it | `open` (opens `web/index.html`; `PAGE='?w=harvest'`), `serve-http` (:8000; `HOST=0.0.0.0` for the LAN), `serve-https` (:8443, self-signed; `make serve` is the same), `cert` |
-| Check | `lint`, `audit`, `audit-staged`, `audit-history`, `test`, `smoke` (screenshots in `dist/smoke/`), `smoke-clock`, `smoke-player` (the player: panel, keys, corner holds), `smoke-live` (against the deployed site), `ci` (everything CI runs) |
+| Check | `lint` (syntax, dead code, JSON), `audit`, `audit-staged`, `audit-history`, `test`, `smoke` (screenshots in `dist/smoke/`), `smoke-clock`, `smoke-player` (the player: panel, keys, corner holds), `smoke-live` (against the deployed site), `ci` (everything CI runs) |
 | Performance | `bench` (every wallpaper, every tier, simulated phone; writes the ⚡ badges), `bench-clock`, `android-bench` (on a real phone), `wayfarer-sight`, `wayfarer-budget` (Wayfarer's triangles a frame, by tier and place) |
 | Generated, committed | `thumbnails`, `screenshots`, `icons`, `world-land`, `world-atlas`, `first-light-data` (First Light's time zones and city lights), `kotoba-data` (Kotoba's JLPT decks), `jellyfin-fixtures` (review the diffs) |
 | Build | `extension`, `site` (GitHub Pages copy), `deploy` (put master on GitHub Pages now, without waiting for CI; also Actions → deploy → Run workflow), `bing-json`, `docker-build`, `docker-run`, `clean` |
@@ -262,10 +266,10 @@ Run `make` (that's `make help`) to list every target with its description.
 | Android | `android-build`, `android-install`, `android-logcat`, `android-emulator` (`AVD=`), `android-keystore` (once, ever), `android-release` |
 | macOS | `mac-build`, `mac-run`, `mac-dev` (from this checkout's `web/`), `mac-test`, `mac-release`, `mac-install`, `mac-uninstall`, `mac-saver-test`, `mac-saver-live`, `mac-saver-log` |
 | Desktop updates | `update-key` (once, ever: the signing key), `release-sign` (sign `dist/`'s Mac and Windows zips; CI does it on release) |
-| Windows | `win-build`, `win-run` (from WSL), `win-dev`, `win-reload`, `win-unit`, `win-test`, `win-test-zip`, `win-release`, `win-sign`, `win-sign-tools`, `win-install`, `win-uninstall`, `win-saver`, `win-log` (`FLAVOR=`, `FOLLOW=1`) |
+| Windows | `win-build`, `win-run` (from WSL), `win-dev`, `win-reload`, `win-unit`, `win-ci` (the same, skipped without `dotnet`), `win-test`, `win-test-zip`, `win-release`, `win-sign`, `win-sign-tools`, `win-install`, `win-uninstall`, `win-saver`, `win-log` (`FLAVOR=`, `FOLLOW=1`) |
 | Setup | `hooks`, `help` |
 
-**Phones:** `HOST=0.0.0.0 make serve-https` and open the printed address;
+**Phones:** `make serve-https` and open the printed address;
 accept the self-signed certificate once (or trust `.cert/cert.pem`).
 
 **Jellyfin without a server:** `make jellyfin-media && make jellyfin-dev`,
@@ -285,16 +289,16 @@ then point the wallpaper at `localhost:8096`. For a phone,
    `VERSION`, and SPEC's example), open a "Version X.Y.Z" PR, merge it once
    green, and tag the merge commit: `git tag vX.Y.Z && git push origin vX.Y.Z`.
 3. CI checks everything and publishes a GitHub Release with the APK, the
-   extension zip, the universal Mac zip and the Windows zip, each with a
-   `.sha256`, and the two desktop zips each with a `.sig` for their updaters
+   extension zip, the universal Mac zip and the Windows zip, the two desktop
+   zips each with a `.sha256` and a `.sig` for their updaters
    (signed with the `WALLPAPERS_UPDATE_KEY` secret; without it the release
-   warns and the apps only link to it). If the Mac build or the Windows
+   warns and installed apps don't see it as an update). If the Mac build or the Windows
    self-test fails, the release goes out without it and the run warns.
 4. `gh workflow run ci.yml --ref <branch>` tries the Mac build, signed and
    notarized, without publishing (the zip is the run's `wallpapers-mac`
    artifact); every CI run uploads the Windows zip as an artifact.
 5. The Mac app is Developer ID signed and notarized when the six `MAC_*`
-   secrets are set (SPEC §10.21; on master pushes, tags and manual runs, not
+   secrets are set (SPEC §10.55; on master pushes, tags and manual runs, not
    pull requests); without them it's ad-hoc signed and `make mac-release`
    ends by saying `NOT notarized`. The Windows app is unsigned
    unless all six `WALLPAPERS_SIGN_*` secrets (Azure Trusted Signing) are
@@ -395,7 +399,9 @@ still draws offline). 📅 **Seasonal** isn't one itself: it picks one by date.
 | 🐈 [Nine Lives Run](https://nealhardesty.github.io/wallpapers/?w=nine-lives-run) | 👆 | An endless pixel stroll: a cat ambles from the garden over the fences and rooftops, through the park, the market and the town at night, out into Pixel Quest's lands and round again, sniffing flowers, bonking crates of treats, stomping critters and kicking shells with a classic side-scroller's run and jump, and napping at the end of each stretch; day and night by the clock, lights in December; take over with the keys, a tap or the on-screen controller |
 | 🕯️ [Ice Lanterns on the Lake](https://nealhardesty.github.io/wallpapers/?w=ice-lanterns) | 👆 | A frozen lake at night, painted: dozens of candles in carved ice, a lamplighter going round at dusk, skaters gliding between them and scratching the ice; at midnight on New Year's Eve the lanterns hush, then relight from the shore outward until the whole lake glows, and the year appears in candles |
 
-Each one's full story is in SPEC.md §2 and §10.
+Most have a chapter of their own in
+[docs/spec/wallpapers](docs/spec/wallpapers), with the design and how it works;
+the rest are in [docs/spec/inventory.md](docs/spec/inventory.md).
 
 ## License
 

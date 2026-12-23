@@ -112,7 +112,6 @@ class MatrixAnimationManager {
         const front = make(1, 1);
         this.layers = this.config.depth && this.effect('depth') ? [make(0.62, 0.42), front] : [front];
         this.time = 0;
-        this.ticks = 0;
         // Without the intro (or on a resize), it's been raining a while already.
         if (!this.config.intro || resize) this.advance(12, 0.1);
     }
@@ -345,7 +344,7 @@ class MatrixAnimationManager {
 
     // A CRT's lines: a baked stripe pattern, drawn once over the frame.
     drawScanlines() {
-        const { ctx, dpr, W, H } = this;
+        const { ctx, dpr } = this;
         if (!this.scan || this.scan.dpr !== dpr) {
             const c = document.createElement('canvas');
             c.width = 4; c.height = Math.max(2, Math.round(3 * dpr));
