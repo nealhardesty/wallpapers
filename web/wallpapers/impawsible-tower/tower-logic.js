@@ -1064,65 +1064,69 @@ const TowerLogic = (() => {
         const d = HAZARDS[kind];
         return { k: kind, m: d.m, x, y, vx: 0, vy: 0, r: d.r, dir: dir || 1, seg: -1, air: true, climb: -1, t: 0, s: seed >>> 0, dead: false, life: d.life || (d.m === 'bounce' ? 14 : 28), rest: -1, big: !!d.split, baseY: y, ...extra };
     }
+    // A roller off the end of its beam: it falls until a beam is under it. Returns as stepHazard does.
+    function hazardInAir(h, L, dt, d) {
+        let out = null;
+        h.vy = Math.min(300, h.vy + G * dt);
+        const y0 = h.y;
+        h.x += h.vx * dt; h.y += h.vy * dt;
+        const s = landOn(L, h.x, y0 + h.r, h.y + h.r);
+        if (s) {
+            h.air = false; h.seg = s.id; h.y = segY(s, h.x) - h.r; h.vy = 0;
+            if (d.split && h.big) {
+                h.big = false; h.r = 3;
+                out = [newHazard(h.k, h.x, h.y + 1, -h.dir, (h.s ^ 0x55555555) >>> 0, { air: false, seg: s.id, big: false, r: 3 })];
+            }
+            if (d.shatter && s.ground) { h.dead = true; return 'shatter'; }
+            if (rnd(h) < 0.35) h.dir = -h.dir;
+        }
+        return out;
+    }
+    // A roller or a patroller: along its beam, down a climbable now and then, off the end. Returns as stepHazard does.
+    function hazardAlong(h, L, dt, d, v, target) {
+        // A snowball gathers snow as it goes
+        if (d.grow) h.r = Math.min(d.grow, h.r + dt * 0.5);
+        if (h.climb >= 0) {
+            const c = L.climbs[h.climb];
+            h.y += 30 * dt;
+            if (h.y >= c.bot - h.r) { h.climb = -1; h.seg = c.sBot; h.y = c.bot - h.r; h.dir = rnd(h) < 0.5 ? -1 : 1; }
+            return null;
+        }
+        if (h.air) return hazardInAir(h, L, dt, d);
+        const s = L.segs[h.seg];
+        if (d.m === 'patrol' && target && target.seg === h.seg) h.dir = target.x > h.x ? 1 : -1;
+        let sp = v;
+        const slope = s.x1 > s.x0 ? (s.y1 - s.y0) / (s.x1 - s.x0) : 0;
+        if (d.m === 'roll' && slope) { if (Math.sign(slope) === h.dir) sp *= 1.25; else if (Math.abs(slope) > 0.04) sp *= 0.8; }
+        const x0 = h.x;
+        h.x += h.dir * sp * dt;
+        // Down a climbable, now and then
+        if (d.climb && !s.ground) for (const c of L.climbs) {
+            if (c.sTop === h.seg && (x0 - c.x) * (h.x - c.x) <= 0 && rnd(h) < d.climb) { h.climb = c.id; h.x = c.x; break; }
+        }
+        if (h.climb >= 0) return null;
+        if (d.m === 'patrol') {
+            if (h.x < s.x0 + h.r || h.x > s.x1 - h.r) { h.x = clamp(h.x, s.x0 + h.r, s.x1 - h.r); h.dir = -h.dir; }
+        } else if (h.x < h.r || h.x > L.W - h.r) {
+            if (s.ground) { h.dead = true; return 'out'; }
+            h.x = clamp(h.x, h.r, L.W - h.r); h.dir = -h.dir;
+        } else if (!onSeg(s, h.x)) {
+            const next = L.segs.find(q => q !== s && onSeg(q, h.x) && Math.abs(segY(q, h.x) - segY(s, clamp(h.x, s.x0, s.x1))) <= 3);
+            if (next) h.seg = next.id;
+            else { h.air = true; h.vx = h.dir * sp; h.vy = 0; h.seg = -1; return null; }
+        }
+        h.y = segY(L.segs[h.seg], h.x) - h.r;
+        return null;
+    }
     // One step of one hazard. Returns things it made (splits) or an event.
     // `target` is the hero's x and segment, for anything that chases.
     function stepHazard(h, L, dt, target = null, speedK = 1) {
         const d = HAZARDS[h.k];
         h.t += dt;
         const v = (d.v || 0) * speedK;
-        let out = null;
         if ((h.life -= dt) <= 0) { h.dead = true; return d.m === 'peel' || d.m === 'patrol' ? null : 'poof'; }
         switch (d.m) {
-            case 'roll': case 'patrol': {
-                // A snowball gathers snow as it goes
-                if (d.grow) h.r = Math.min(d.grow, h.r + dt * 0.5);
-                if (h.climb >= 0) {
-                    const c = L.climbs[h.climb];
-                    h.y += 30 * dt;
-                    if (h.y >= c.bot - h.r) { h.climb = -1; h.seg = c.sBot; h.y = c.bot - h.r; h.dir = rnd(h) < 0.5 ? -1 : 1; }
-                    break;
-                }
-                if (h.air) {
-                    h.vy = Math.min(300, h.vy + G * dt);
-                    const y0 = h.y;
-                    h.x += h.vx * dt; h.y += h.vy * dt;
-                    const s = landOn(L, h.x, y0 + h.r, h.y + h.r);
-                    if (s) {
-                        h.air = false; h.seg = s.id; h.y = segY(s, h.x) - h.r; h.vy = 0;
-                        if (d.split && h.big) {
-                            h.big = false; h.r = 3;
-                            out = [newHazard(h.k, h.x, h.y + 1, -h.dir, (h.s ^ 0x55555555) >>> 0, { air: false, seg: s.id, big: false, r: 3 })];
-                        }
-                        if (d.shatter && s.ground) { h.dead = true; return 'shatter'; }
-                        if (rnd(h) < 0.35) h.dir = -h.dir;
-                    }
-                    break;
-                }
-                const s = L.segs[h.seg];
-                if (d.m === 'patrol' && target && target.seg === h.seg) h.dir = target.x > h.x ? 1 : -1;
-                let sp = v;
-                const slope = s.x1 > s.x0 ? (s.y1 - s.y0) / (s.x1 - s.x0) : 0;
-                if (d.m === 'roll' && slope) { if (Math.sign(slope) === h.dir) sp *= 1.25; else if (Math.abs(slope) > 0.04) sp *= 0.8; }
-                const x0 = h.x;
-                h.x += h.dir * sp * dt;
-                // Down a climbable, now and then
-                if (d.climb && !s.ground) for (const c of L.climbs) {
-                    if (c.sTop === h.seg && (x0 - c.x) * (h.x - c.x) <= 0 && rnd(h) < d.climb) { h.climb = c.id; h.x = c.x; break; }
-                }
-                if (h.climb >= 0) break;
-                if (d.m === 'patrol') {
-                    if (h.x < s.x0 + h.r || h.x > s.x1 - h.r) { h.x = clamp(h.x, s.x0 + h.r, s.x1 - h.r); h.dir = -h.dir; }
-                } else if (h.x < h.r || h.x > L.W - h.r) {
-                    if (s.ground) { h.dead = true; return 'out'; }
-                    h.x = clamp(h.x, h.r, L.W - h.r); h.dir = -h.dir;
-                } else if (!onSeg(s, h.x)) {
-                    const next = L.segs.find(q => q !== s && onSeg(q, h.x) && Math.abs(segY(q, h.x) - segY(s, clamp(h.x, s.x0, s.x1))) <= 3);
-                    if (next) h.seg = next.id;
-                    else { h.air = true; h.vx = h.dir * sp; h.vy = 0; h.seg = -1; break; }
-                }
-                h.y = segY(L.segs[h.seg], h.x) - h.r;
-                break;
-            }
+            case 'roll': case 'patrol': return hazardAlong(h, L, dt, d, v, target);
             case 'bounce': {
                 h.vy = Math.min(300, h.vy + G * dt);
                 const y0 = h.y;
@@ -1192,7 +1196,7 @@ const TowerLogic = (() => {
                 break;
             }
         }
-        return out;
+        return null;
     }
     function landOn(L, x, yFrom, yTo) {
         let best = null, by = Infinity;

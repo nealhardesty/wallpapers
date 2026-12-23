@@ -920,6 +920,92 @@ const SkiLogic = (() => {
         return { c: clamp(pref, best[0] + a, best[1] - a), a, wait };
     }
 
+    // How far the skis are turned off the way they are going (r.skid comes round to it), while they are on their edges: what the
+    // turn and the braking ask for, or a hockey stop. dC: the slope of the piste's middle line; ca: how much of gravity presses
+    // on the snow; halting: pulling up to a stand; hut: the hut it is stopping for, or null.
+    function skidWanted(r, speed, dC, ca, halting, hut) {
+        // What the braking asks of the edges, as an angle; and what a turn is steered by, most of it after the fall line.
+        const bite = Math.asin(Math.min(0.9, r.scrub * GRIP / Math.max(0.6 * G, Math.hypot(r.force, G * ca))));
+        const turn = clamp(r.force / 3, -1, 1), late = smooth(-0.1, 0.3, Math.sin(r.psi - Math.atan(dC)) * Math.sign(r.force));
+        let skid = turn * (r.steer * (0.35 + 0.65 * late) * (0.6 + 0.4 * Math.abs(r.lean)) + bite) * (1 - 0.9 * r.tuck) * smooth(1.5, 5, speed);
+        if (halting || r.stopSide) {
+            // A hockey stop: the skis come across the hill as the speed goes: the way it is already crossing it, or the way
+            // they were already turned, or else tips towards the hut (at the side of a piste, towards its middle). Whoever is
+            // traversing is across the hill already, and has little to turn. And there they stay, stood across it.
+            // (So the angle is kept from the fall line, not from a travel that wanders at a walking pace.)
+            const off = turned(r.heading - Math.atan(dC));
+            if (!r.stopSide) r.stopSide = Math.abs(off) > 0.3 ? Math.sign(off) : Math.abs(r.skid) > 0.05 ? Math.sign(r.skid) : hut ? hut.side : r.role === 'stranger' ? (r.u > 0 ? -1 : 1) : r.force < 0 ? -1 : 1;
+            // (Until the skis have begun to come round, the side is still to choose: the one its line is taking it to.)
+            else if (halting && Math.abs(r.skid) < 0.2 && off * r.stopSide < -0.15) r.stopSide = -r.stopSide;
+            const full = r.stopSide * r.across - off;
+            if (halting) {
+                skid = full * smooth(10, 2.5, r.v);
+                if (Math.abs(skid) < bite && full * r.stopSide > bite) skid = r.stopSide * bite;
+            } else {
+                // Setting off again, they come round to the way they are going as the speed builds.
+                skid = mix(skid, full, smooth(3.5, 0.5, r.v));
+                if (r.v > 4) r.stopSide = 0;
+            }
+        }
+        return skid;
+    }
+
+    // Where the chest and the eyes are turned. vz: how fast it goes down the mountain; lam: the length of its turns.
+    function lookStep(r, dt, edged, speed, dC, lam, vz) {
+        // The chest (`face`, a yaw in the world): in short turns it keeps to the fall line while the legs turn under it; in long ones
+        // it follows the skis, though not all the way; in a stop it stays facing down the hill, and comes round once stood.
+        const skis = r.heading + r.skid, fl = Math.atan(dC);
+        const face = !edged ? r.heading : fl + turned(skis - fl) * (r.stopSide ? mix(0.15, 0.75, r.stop) : mix(0.72, 0.15, smooth(34, 24, lam)));
+        r.face += turned(face - r.face) * (1 - Math.exp(-dt / 0.12));
+        r.face = skis + clamp(turned(r.face - skis), -1, 1);
+        // The eyes (`gaze`, the same) are on where the line goes next: into the coming turn, a little before the chest.
+        const gaze = !edged || r.stopSide || speed < 0.5 ? r.face : Math.atan(dC + r.a * TAU / lam * waveD(r.phase + TAU / lam * vz * 0.6));
+        r.gaze += turned(gaze - r.gaze) * (1 - Math.exp(-dt / 0.2));
+        r.gaze = r.face + clamp(turned(r.gaze - r.face), -0.8, 0.8);
+    }
+
+    // A pole plant at each edge change in linked turns: the new inside pole (`plantSide`, 1 the right) touches the snow, `plant` from 0 to 1 and back.
+    // tiltWas: the tilt a step ago.
+    function poleStep(r, dt, edged, halting, speed, tiltWas) {
+        if (tiltWas * r.tilt < 0 || tiltWas === 0 && r.tilt !== 0) {
+            if (edged && !halting && !r.stopSide && r.kind === 'ski' && r.swung > 0.12 && speed > 5 && r.tuck < 0.3) { r.plantSide = r.tilt > 0 ? 1 : -1; r.plantT = 0; r.reach = 0; }
+            r.swung = 0;
+        }
+        r.swung = Math.max(r.swung, Math.abs(r.tilt));
+        r.plantT = Math.min(1, r.plantT + dt);
+        // (Once in, the tip stays where it touched the snow and the hand goes over it: so it is out again by the time they are a
+        // pole's reach past it (PLANT.far), however little of the plant's time that is.)
+        if (r.plantT >= PLANT.in && r.plantT < PLANT.T) r.reach += speed * dt;
+        r.plant = edged && r.plantT < PLANT.T ? smooth(0, PLANT.in, r.plantT) * smooth(PLANT.T, PLANT.T - PLANT.out, r.plantT) * smooth(PLANT.far[1], PLANT.far[0], r.reach) : 0;
+    }
+
+    // Spinning, flipping and grabbing in the air: by hand, or the trick it took off with.
+    function trickStep(r, dt, hand) {
+        const k = r.trick;
+        if (!r.air || !k) return;
+        if (k.manual) {
+            // By hand: held, it spins (steer) and flips (tuck forward, brake back) at up to HAND.yaw and HAND.flip; let go, it
+            // goes on round to the next whole turn and stops there, spotting its landing. A held jump is a grab.
+            const h = hand || NONE, fresh = (axis, want) => { if (want && Math.sign(want) === k.was[axis]) return 0; k.was[axis] = 0; return want; };
+            [k.yaw, k.yr] = spinBy(k.yaw, k.yr, fresh('yaw', clamp((h.steer || 0) * 1.5, -1, 1)), HAND.yaw, k.step, dt);
+            [k.flip, k.fr] = spinBy(k.flip, k.fr, fresh('flip', clamp((h.tuck || 0) - (h.brake || 0), -1, 1)), HAND.flip, TAU, dt);
+            r.grab += ((h.jump ? 1 : 0) - r.grab) * (1 - Math.exp(-dt / 0.1));
+            if (r.grab > 0.6) k.grabbed += dt;
+            r.spin[0] = k.yaw;
+            r.spin[1] = k.flip;
+            r.spin[2] = r.spread = r.twist = 0;
+        } else {
+            // Set spinning at the lip and spinning at one rate, but for the pull of a tuck in the middle; round before the snow comes up.
+            const p = clamp(r.airT / k.T, 0, 1), q = Math.min(1, p / 0.92), e = (q - 0.3 / TAU * Math.sin(TAU * q)) * k.off, arc = Math.sin(Math.PI * p) ** 0.6;
+            r.spin[0] = TAU * (k.yaw || 0) * k.sign * e;
+            r.spin[1] = TAU * (k.pitch || 0) * e;
+            r.spin[2] = (k.tilt || 0) * arc * k.sign;
+            r.grab = (k.grab || 0) * arc;
+            r.spread = (k.spread || 0) * arc;
+            r.twist = (k.twist || 0) * arc * k.sign;
+        }
+    }
+
     function riderStep(W, r, dt, list, steer, hand = null) {
         const C = W.course, cfg = W.cfg;
         if (r.fall) { fallStep(W, r, dt); return; }
@@ -1191,79 +1277,15 @@ const SkiLogic = (() => {
         // ---- The skis on their path, the body over them, and the poles.
         const edged = !r.air && !inPipe && !r.pipe && !r.rail, tiltWas = r.tilt0;
         r.tilt0 = r.tilt;
-        let skid = 0;
-        if (edged) {
-            // What the braking asks of the edges, as an angle; and what a turn is steered by, most of it after the fall line.
-            const bite = Math.asin(Math.min(0.9, r.scrub * GRIP / Math.max(0.6 * G, Math.hypot(r.force, G * ca))));
-            const turn = clamp(r.force / 3, -1, 1), late = smooth(-0.1, 0.3, Math.sin(r.psi - Math.atan(dC)) * Math.sign(r.force));
-            skid = turn * (r.steer * (0.35 + 0.65 * late) * (0.6 + 0.4 * Math.abs(r.lean)) + bite) * (1 - 0.9 * r.tuck) * smooth(1.5, 5, speed);
-            if (halting || r.stopSide) {
-                // A hockey stop: the skis come across the hill as the speed goes: the way it is already crossing it, or the way
-                // they were already turned, or else tips towards the hut (at the side of a piste, towards its middle). Whoever is
-                // traversing is across the hill already, and has little to turn. And there they stay, stood across it.
-                // (So the angle is kept from the fall line, not from a travel that wanders at a walking pace.)
-                const off = turned(r.heading - Math.atan(dC));
-                if (!r.stopSide) r.stopSide = Math.abs(off) > 0.3 ? Math.sign(off) : Math.abs(r.skid) > 0.05 ? Math.sign(r.skid) : hut ? hut.side : r.role === 'stranger' ? (r.u > 0 ? -1 : 1) : r.force < 0 ? -1 : 1;
-                // (Until the skis have begun to come round, the side is still to choose: the one its line is taking it to.)
-                else if (halting && Math.abs(r.skid) < 0.2 && off * r.stopSide < -0.15) r.stopSide = -r.stopSide;
-                const full = r.stopSide * r.across - off;
-                if (halting) {
-                    skid = full * smooth(10, 2.5, r.v);
-                    if (Math.abs(skid) < bite && full * r.stopSide > bite) skid = r.stopSide * bite;
-                } else {
-                    // Setting off again, they come round to the way they are going as the speed builds.
-                    skid = mix(skid, full, smooth(3.5, 0.5, r.v));
-                    if (r.v > 4) r.stopSide = 0;
-                }
-            }
-        } else r.stopSide = 0;
+        const skid = edged ? skidWanted(r, speed, dC, ca, halting, hut) : 0;
+        if (!edged) r.stopSide = 0;
         // (Skis are swung only so fast; and in a stop it is over the snow that they are swung, whatever the travel does under them.)
         const held = r.stopSide ? turned(headed - r.heading) : 0;
         r.skid += held + clamp((skid - r.skid - held) * (1 - Math.exp(-dt / (edged ? 0.12 : 0.04))), -SWING * dt, SWING * dt);
         if (!edged && Math.abs(r.skid) < 5e-3) r.skid = 0;
-        // The chest (`face`, a yaw in the world): in short turns it keeps to the fall line while the legs turn under it; in long ones
-        // it follows the skis, though not all the way; in a stop it stays facing down the hill, and comes round once stood.
-        const skis = r.heading + r.skid, fl = Math.atan(dC);
-        const face = !edged ? r.heading : fl + turned(skis - fl) * (r.stopSide ? mix(0.15, 0.75, r.stop) : mix(0.72, 0.15, smooth(34, 24, lam)));
-        r.face += turned(face - r.face) * (1 - Math.exp(-dt / 0.12));
-        r.face = skis + clamp(turned(r.face - skis), -1, 1);
-        // The eyes (`gaze`, the same) are on where the line goes next: into the coming turn, a little before the chest.
-        const gaze = !edged || r.stopSide || speed < 0.5 ? r.face : Math.atan(dC + r.a * TAU / lam * waveD(r.phase + TAU / lam * vz * 0.6));
-        r.gaze += turned(gaze - r.gaze) * (1 - Math.exp(-dt / 0.2));
-        r.gaze = r.face + clamp(turned(r.gaze - r.face), -0.8, 0.8);
-        // A pole plant at each edge change in linked turns: the new inside pole (`plantSide`, 1 the right) touches the snow, `plant` from 0 to 1 and back.
-        if (tiltWas * r.tilt < 0 || tiltWas === 0 && r.tilt !== 0) {
-            if (edged && !halting && !r.stopSide && r.kind === 'ski' && r.swung > 0.12 && speed > 5 && r.tuck < 0.3) { r.plantSide = r.tilt > 0 ? 1 : -1; r.plantT = 0; r.reach = 0; }
-            r.swung = 0;
-        }
-        r.swung = Math.max(r.swung, Math.abs(r.tilt));
-        r.plantT = Math.min(1, r.plantT + dt);
-        // (Once in, the tip stays where it touched the snow and the hand goes over it: so it is out again by the time they are a
-        // pole's reach past it (PLANT.far), however little of the plant's time that is.)
-        if (r.plantT >= PLANT.in && r.plantT < PLANT.T) r.reach += speed * dt;
-        r.plant = edged && r.plantT < PLANT.T ? smooth(0, PLANT.in, r.plantT) * smooth(PLANT.T, PLANT.T - PLANT.out, r.plantT) * smooth(PLANT.far[1], PLANT.far[0], r.reach) : 0;
-        const k = r.trick;
-        if (r.air && k && k.manual) {
-            // By hand: held, it spins (steer) and flips (tuck forward, brake back) at up to HAND.yaw and HAND.flip; let go, it
-            // goes on round to the next whole turn and stops there, spotting its landing. A held jump is a grab.
-            const h = hand || NONE, fresh = (axis, want) => { if (want && Math.sign(want) === k.was[axis]) return 0; k.was[axis] = 0; return want; };
-            [k.yaw, k.yr] = spinBy(k.yaw, k.yr, fresh('yaw', clamp((h.steer || 0) * 1.5, -1, 1)), HAND.yaw, k.step, dt);
-            [k.flip, k.fr] = spinBy(k.flip, k.fr, fresh('flip', clamp((h.tuck || 0) - (h.brake || 0), -1, 1)), HAND.flip, TAU, dt);
-            r.grab += ((h.jump ? 1 : 0) - r.grab) * (1 - Math.exp(-dt / 0.1));
-            if (r.grab > 0.6) k.grabbed += dt;
-            r.spin[0] = k.yaw;
-            r.spin[1] = k.flip;
-            r.spin[2] = r.spread = r.twist = 0;
-        } else if (r.air && k) {
-            // Set spinning at the lip and spinning at one rate, but for the pull of a tuck in the middle; round before the snow comes up.
-            const p = clamp(r.airT / k.T, 0, 1), q = Math.min(1, p / 0.92), e = (q - 0.3 / TAU * Math.sin(TAU * q)) * k.off, arc = Math.sin(Math.PI * p) ** 0.6;
-            r.spin[0] = TAU * (k.yaw || 0) * k.sign * e;
-            r.spin[1] = TAU * (k.pitch || 0) * e;
-            r.spin[2] = (k.tilt || 0) * arc * k.sign;
-            r.grab = (k.grab || 0) * arc;
-            r.spread = (k.spread || 0) * arc;
-            r.twist = (k.twist || 0) * arc * k.sign;
-        }
+        lookStep(r, dt, edged, speed, dC, lam, vz);
+        poleStep(r, dt, edged, halting, speed, tiltWas);
+        trickStep(r, dt, hand);
     }
 
     // The ski school: kids in a line behind an instructor, each on the

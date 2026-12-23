@@ -334,6 +334,285 @@ const WayLogic = (() => {
         return w;
     }
 
+    // What each kind of place is made of. They are handed what layout(i) builds with: the leg `l`, its middle `zc`, its
+    // own random numbers, and put, lamp and folk to stand things by the road.
+    // A village street with its green, or a hamlet of stone round a tower.
+    function layVillage({ w, l, zc, rnd, put, lamp, folk }) {
+        const hamlet = l.place === 'hamlet', span = hamlet ? 22 : 50, roofs = hamlet ? 2 : l.biome === 'coast' || l.biome === 'moor' ? 2 : rnd(1) < 0.5 ? 0 : 1;
+        let n = 0;
+        for (const side of [-1, 1]) {
+            for (let z = zc - span + 4 * rnd(2, side); z < zc + span; n++) {
+                const wd = 6.2 + 3.4 * rnd(n, 3), dp = 5.6 + 2.6 * rnd(n, 4), inn = !hamlet && n === 2;
+                const onPlaza = l.plaza.r && side === l.side && Math.abs(z + wd / 2 - zc) < l.plaza.r + 5;
+                const d = side * ((onPlaza ? 7.5 + l.plaza.r : 4.4 + 3.6 * rnd(n, 5)) + dp / 2), floors = inn ? 2 : rnd(n, 6) < 0.4 ? 2 : 1, front = d - side * (dp / 2 + 0.6);
+                put('house', z + wd / 2, d, { w: inn ? wd + 3 : wd, dp: inn ? dp + 2 : dp, floors, roof: roofs, v: rnd(n, 7), inn, stone: hamlet, stoneBase: rnd(n, 17) < 0.3, crooked: rnd(n, 18) < 0.35, jetty: floors > 1 && rnd(n, 19) < 0.6, shop: !inn && !hamlet && rnd(n, 20) < 0.2 }, hamlet || onPlaza ? 0 : (rnd(n, 21) - 0.5) * 0.3);
+                if (!hamlet && rnd(n, 13) < 0.55) put('clutter', z + wd / 2 + (rnd(n, 14) < 0.5 ? -0.34 : 0.34) * wd, front, { v: rnd(n, 15) });
+                if (!hamlet && rnd(n, 16) < 0.4) put('planter', z + wd / 2 + (rnd(n, 14) < 0.5 ? 0.3 : -0.3) * wd, front, { v: rnd(n, 22) });
+                // A second row, set back, with a garden between.
+                if (!hamlet && rnd(n, 8) < 0.45) put('house', z + wd / 2 + 2, d + side * (dp + 9 + 5 * rnd(n, 9)), { w: wd, dp, floors: 1, roof: roofs, v: rnd(n, 10) }, (rnd(n, 11) - 0.5) * 0.5);
+                z += (inn ? wd + 3 : wd) + 2.5 + 5 * rnd(n, 12);
+            }
+        }
+        for (let z = zc - span; z <= zc + span; z += 17) lamp(z, (Math.round(z / 17) % 2 ? 1 : -1) * 3.4);
+        if (hamlet) {
+            put('tower', zc + 6, -l.side * 13, { h: 13, r: 2.6, roof: 2, v: rnd(30) });
+            put('bunting', zc - 12, 0, { span: 13 });
+            put('bunting', zc + 16, 0, { span: 13 });
+            folk(zc - 3, l.side * 3.2, 'stand');
+            put('spawn', zc + 9, -l.side * 3.7, { kind: 'mouse', n: 2 });
+            put('spawn', zc - 8, l.side * 3.2, { kind: 'sparrow', n: 5 });
+        } else {
+            const pd = l.plaza.d;
+            put('well', zc, pd + l.side * 2.5);
+            put('stall', zc - 5.5, pd + l.side * 6.2, { v: rnd(31) }, Math.PI);
+            put('stall', zc + 5.5, pd + l.side * 6.2, { v: rnd(32) }, Math.PI);
+            put('chapel', zc + span + 9, -l.side * 13, { v: rnd(33) });
+            put('cart', zc - 9, -l.side * 4.4, { v: rnd(34) }, 1.2);
+            put('bench', zc + 2, -l.side * 3.6);
+            put('board', zc - 3.5, -l.side * 3.7);
+            // A garden wall by the street, and the cat that owns it.
+            put('drywall', zc - 25.5, -l.side * 3.9, { v: rnd(36) }, l.side > 0 ? -Math.PI / 2 : Math.PI / 2);
+            put('spawn', zc - 25.5, -l.side * 3.9, { kind: 'cat', n: 1, perch: 0.78 });
+            put('bunting', zc - 2, 0, { span: 15 });
+            folk(zc - 5.5, pd + l.side * 4.4, 'stand', { faceTo: Math.PI });
+            folk(zc + 5.5, pd + l.side * 4.5, 'stand', { faceTo: Math.PI });
+            folk(zc + 1, pd - l.side * 0.5, 'chat');
+            folk(zc + 2, -l.side * 3.3, 'sit');
+            for (let k = 0; k < 4; k++) folk(zc - span + 2 * span * rnd(40 + k), (k % 2 ? 1 : -1) * (1.3 + 0.9 * rnd(50 + k)), 'stroll', { range: 14 + 12 * rnd(60 + k) });
+            put('spawn', zc + 4.6, pd + l.side * 2.2, { kind: 'child', n: 2 });
+            put('spawn', zc - 16, l.side * 3.8, { kind: 'hen', n: 4 });
+            put('spawn', zc + 20, -l.side * 5, { kind: 'cat', n: 1 });
+            // Mice along the house fronts and under the stalls, and sparrows in the street after crumbs.
+            put('spawn', zc - 9.5, -l.side * 3.6, { kind: 'mouse', n: 3 });
+            put('spawn', zc + 0.5, pd + l.side * 7.4, { kind: 'mouse', n: 2 });
+            put('spawn', zc - 30, l.side * 3.7, { kind: 'mouse', n: 2 });
+            put('spawn', zc + 32, -l.side * 3.7, { kind: 'mouse', n: 2 });
+            put('spawn', zc + 8, -l.side * 2.6, { kind: 'sparrow', n: 7 });
+            put('spawn', zc - 38, l.side * 3, { kind: 'sparrow', n: 5 });
+        }
+        put('sign', zc - span - 14, 2.9);
+    }
+
+    // A grand city: a curtain wall with a tower at every joint (round, then square), a moat, two gatehouses
+    // with drawbridges; a market square the road crosses; a cathedral and the guilds on one side; and on the
+    // other a rock with the castle on it, reached by a ramp on arches.
+    function layGrandCity({ w, l, zc, out, rnd, put, lamp, folk }) {
+        const G = l.grand, A = G.A, B = G.B, N = 44, sd = l.side, rock = l.rock;
+        const outside = (dz, d) => beyondWall(d, dz);
+        for (let k = 0; k < N; k++) {
+            const a0 = (k + 0.5) / N * TAU, a1 = (k + 1.5) / N * TAU;
+            if (k === N - 1 || k === N / 2 - 1) continue;
+            const [x0, z0] = w.place(zc - Math.cos(a0) * A, Math.sin(a0) * B), [x1, z1] = w.place(zc - Math.cos(a1) * A, Math.sin(a1) * B);
+            out.push({ k: 'wall', x: x0, z: z0, x1, z1, grand: true });
+            if (k !== N - 2 && k !== N / 2 - 2) out.push({ k: 'tower', x: x1, z: z1, yaw: a1, h: k % 2 ? 19 : 23, r: k % 2 ? 3.6 : 4.3, square: k % 2 === 1, roof: k % 4 === 0 ? 2 : 1, v: rnd(k, 20), flag: k % 4 === 0, grand: true });
+        }
+        for (const [g, gz] of [zc - A, zc + A].entries()) {
+            const half = B * Math.sin(Math.PI / N), [x] = w.place(gz, 0), o = g ? 1 : -1;          // o: the way out of this gate
+            out.push({ k: 'gate', x, z: gz, yaw: w.heading(gz) + (g ? 0 : Math.PI), half, v: rnd(g, 21), grand: true });
+            out.push({ k: 'drawbridge', x: w.place(gz + o * 11, 0)[0], z: gz + o * 11, yaw: w.heading(gz) + (g ? 0 : Math.PI), d: 0, level: l.moat });
+            for (const side of [-1, 1]) {
+                folk(gz - o * 4.5, side * 4.1, 'guard', { faceTo: side * o * Math.PI / 2 });
+                folk(gz + o * 21, side * 3.4, 'guard', { faceTo: side * o * Math.PI / 2 });
+                lamp(gz - o * 8, side * 4.2);
+                lamp(gz + o * 21.5, side * 4.6);
+            }
+            // Outside the gate: the last of the country, come to market. Shacks, a stall or two, carts waiting, plots behind fences.
+            for (let k = 0; k < 6; k++) {
+                const side = k % 2 ? 1 : -1, z = gz + o * (30 + k * 10.5 + 4 * rnd(g * 9 + k, 60)), d = side * (9.5 + 5 * rnd(g * 9 + k, 61));
+                put(k === 3 ? 'barn' : 'hut', z, d, { w: 5.2 + 2.6 * rnd(g * 9 + k, 62), dp: 4.6 + 1.2 * rnd(g * 9 + k, 63), floors: 1, roof: 0, v: rnd(g * 9 + k, 64), barn: k === 3, deep: true, crooked: true }, (rnd(g * 9 + k, 65) - 0.5) * 0.5);
+                if (k % 3 === 0) put('fence', z + o * 5, side * 5.2, { len: 4 }, Math.PI / 2);
+            }
+            put('stall', gz + o * 26, 5.6, { v: rnd(g, 66) }, Math.PI);
+            put('stall', gz + o * 33, -5.8, { v: rnd(g, 67) }, Math.PI);
+            folk(gz + o * 26, 4.2, 'stand', { faceTo: Math.PI });
+            folk(gz + o * 33, -4.4, 'stand', { faceTo: Math.PI });
+            put('cart', gz + o * 41, o * 4.6, { v: rnd(g, 68) }, o > 0 ? 1.45 : -1.45);
+            put('cart', gz + o * 55, -o * 5, { v: rnd(g, 69) }, o > 0 ? -1.5 : 1.5);
+            folk(gz + o * 42.5, o * 3.4, 'chat');
+            put('clutter', gz + o * 24, -4.7, { v: rnd(g, 70) });
+            put('spawn', gz + o * 62, -sd * 13, { kind: g ? 'hen' : 'goat', n: 3 });
+            folk(gz + o * 70, sd * 14, 'hoe');
+            lamp(gz + o * 38, 3.4);
+            lamp(gz + o * 58, -3.4);
+            put('sign', gz + o * 86, 3.1);
+        }
+        put('mill', zc - A - 66, -sd * 36, { v: rnd(71), deep: true });
+        // What stands inside, before the houses: they keep clear of all of it.
+        put('citadel', zc + rock.dz, rock.d, { v: rnd(72), far: true, r0: rock.r0 });
+        put('ramp', zc + rock.dz, sd * 5.5, { v: rnd(73), len: Math.abs(rock.d) - rock.r0 - 5.5, rise: rock.h, far: true }, Math.PI);
+        put('cathedral', zc + 60, -sd * 66, { v: rnd(74), far: true });
+        put('hall', zc - 38, -sd * 39, { v: rnd(75), far: true });
+        put('markethall', zc + 30, -sd * 33, { v: rnd(76) });
+        put('fountain', zc, -sd * 11.5);
+        put('cross', zc - 1, sd * 12, { v: rnd(77) });
+        const clearOf = (dz, d, pad) => Math.hypot(dz, d) > G.plaza + pad && Math.hypot(d - rock.d, dz - rock.dz) > rock.r1 + pad
+            && !(Math.abs(dz - rock.dz) < 4.5 + pad && d * sd > 3 && d * sd < Math.abs(rock.d))
+            && !(Math.abs(dz - 60) < 12 + pad && -d * sd > 38 - pad && -d * sd < 94 + pad) && !(Math.abs(dz + 38) < 12.5 + pad && -d * sd > 30 - pad && -d * sd < 48 + pad)
+            && !(Math.abs(dz - 30) < 7.5 + pad && -d * sd > 26 - pad && -d * sd < 40 + pad);
+        // Streets of tall houses: two rows fronting the high street and each lane.
+        let n = 0;
+        for (const side of [-1, 1]) {
+            for (const [row, base] of [[0, 4.6], [1, 13], [2, 28.4], [3, 36.8], [4, 53.6], [5, 62]]) {
+                for (let z = zc - A + 13 + 5 * rnd(row, side + 3); z < zc + A - 13; n++) {
+                    const guild = side === -sd && row < 4 && z - zc < -8 && z - zc > -70;
+                    const wd = (guild ? 7.4 : 5.4) + 3 * rnd(n, 22), dp = 6.6 + 1.2 * rnd(n, 23), zm = z + wd / 2, back = row % 2 === 1, set = row === 0 ? base + 1.0 * rnd(n, 30) : base, d = side * (set + dp / 2), dz = zm - zc;
+                    const onStreet = G.cross.some(c => Math.abs(dz - c) < wd / 2 + 2.6);
+                    if (!onStreet && clearOf(dz, d, Math.max(wd, dp) / 2 + 2.4) && outside(dz + wd / 2, d + side * dp / 2) < -10 && outside(dz - wd / 2, d + side * dp / 2) < -10) {
+                        const floors = row === 0 ? 3 + (rnd(n, 24) < 0.4 ? 1 : 0) : row < 4 ? 2 + (rnd(n, 24) < 0.5 ? 1 : 0) : 1 + (rnd(n, 24) < 0.6 ? 1 : 0);
+                        put('house', zm, d, { w: wd, dp, floors: guild ? Math.max(floors, 3) : floors, roof: guild ? 2 : rnd(n, 25) < 0.7 ? 1 : 2, v: rnd(n, 26), jetty: rnd(n, 27) < 0.75, shop: guild || (row === 0 && rnd(n, 28) < 0.45), guild, stoneBase: guild || rnd(n, 31) < 0.4, crooked: !guild && rnd(n, 32) < 0.4, row }, (back ? Math.PI : 0) + (rnd(n, 33) - 0.5) * 0.08);
+                        if (row === 0 && rnd(n, 34) < 0.5) put('clutter', zm + (rnd(n, 35) < 0.5 ? -0.32 : 0.32) * wd, side * (set - 0.55), { v: rnd(n, 36) });
+                        else if (row === 0 && rnd(n, 34) < 0.75) put('planter', zm + 0.3 * wd, side * (set - 0.5), { v: rnd(n, 37) });
+                    }
+                    z += wd + 0.5 + (rnd(n, 29) < 0.15 ? 2.6 : 0);
+                }
+            }
+        }
+        // The market: stalls in two arcs either side of the road, under awnings.
+        for (let k = 0; k < 12; k++) {
+            const a = (k + 0.5) / 12 * TAU, ring = k % 2 ? 18.5 : 13, dz = Math.cos(a) * ring, d = Math.sin(a) * ring;
+            if (Math.abs(d) < 6.2 || Math.hypot(dz, d + sd * 11.5) < 5.4 || Math.hypot(dz + 1, d - sd * 12) < 3.4) continue;
+            put('stall', zc + dz, d, { v: rnd(k, 31) }, Math.PI);
+            folk(zc + dz, d - Math.sign(d) * 1.9, 'stand', { faceTo: Math.PI });
+        }
+        put('board', zc - 19, -sd * 5.8);
+        put('bench', zc + 17.5, sd * 5.4);
+        put('bench', zc - 8, -sd * 17, {}, 0.6);
+        put('cart', zc + 12, sd * 17, { v: rnd(35) }, 0.6);
+        put('cart', zc - 15, -sd * 15, { v: rnd(36) }, -0.9);
+        for (const side of [-1, 1]) for (let z = zc - 118; z < zc + 120; z += 24) { const dz = z - zc + 6; if (clearOf(dz, side * 24.3, 5) && outside(dz, side * 30) < -12) put('washing', zc + dz, side * 24.3, { span: 8.2, v: rnd(z, 39) }); }
+        for (let z = zc - A + 12; z < zc + A - 8; z += 14) {
+            if (Math.abs(z - zc) < G.plaza - 2) continue;
+            lamp(z, (Math.round(z / 14) % 2 ? 1 : -1) * 4);
+            if (Math.round(z / 14) % 2 && Math.abs(z - zc) > G.plaza + 6) put('bunting', z + 4, 0, { span: 9.8 });
+        }
+        for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * TAU; lamp(zc + Math.cos(a) * (G.plaza - 1.5), Math.sin(a) * (G.plaza - 1.5)); }
+        for (let k = 0; k < 16; k++) folk(zc - 120 + 240 * rnd(40 + k), (k % 2 ? 1 : -1) * (1.5 + 1.5 * rnd(50 + k)), 'stroll', { range: 14 + 26 * rnd(60 + k) });
+        for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + 0.5; folk(zc + Math.cos(a) * 8.5, Math.sin(a) * 8.5 + (Math.sin(a) > 0 ? 3.2 : -3.2), k % 2 ? 'chat' : 'stand', { faceTo: a + 2 }); }
+        folk(zc + rock.dz + 2.6, sd * 7.2, 'guard', { faceTo: -sd * Math.PI / 2 });
+        folk(zc + rock.dz - 2.6, sd * 7.2, 'guard', { faceTo: -sd * Math.PI / 2 });
+        folk(zc + 17.5, sd * 5.1, 'sit');
+        put('spawn', zc + 6, sd * 7, { kind: 'child', n: 3 });
+        put('spawn', zc - 9, -sd * 7.5, { kind: 'pigeon', n: 8 });
+        put('spawn', zc + 52, -sd * 30, { kind: 'pigeon', n: 5 });
+        put('drywall', zc - 52, 4.2, { v: rnd(37) }, -Math.PI / 2);
+        put('spawn', zc - 52, 4.2, { kind: 'cat', n: 1, perch: 0.78 });
+        put('spawn', zc + 84, -4.6, { kind: 'cat', n: 1 });
+        // Under the market stalls and along the house fronts, mice and rats; crumbs for the sparrows.
+        for (let k = 0; k < 6; k++) put('spawn', zc - 110 + 220 * rnd(70 + k), (k % 2 ? 1 : -1) * (4.1 + 0.3 * rnd(80 + k)), { kind: k % 3 ? 'mouse' : 'rat', n: 2 + (k % 2) });
+        put('spawn', zc + 12, sd * 6.5, { kind: 'sparrow', n: 8 });
+        put('spawn', zc - 70, -sd * 3, { kind: 'sparrow', n: 6 });
+        put('sign', zc - A - 104, 3.1);
+    }
+
+    // Walls on an oval the road runs through, gate to gate.
+    function layCity({ w, l, zc, out, rnd, put, lamp, folk }) {
+        const A = 104, B = 76, gateZ = [zc - A, zc + A];
+        const N = 30;
+        for (let k = 0; k < N; k++) {
+            const a0 = (k + 0.5) / N * TAU, a1 = (k + 1.5) / N * TAU, p0 = [Math.sin(a0) * B, zc - Math.cos(a0) * A], p1 = [Math.sin(a1) * B, zc - Math.cos(a1) * A];
+            if (k === N - 1 || k === N / 2 - 1) continue;      // the gates stand in these two
+            const [x0, z0] = w.place(p0[1], p0[0]), [x1, z1] = w.place(p1[1], p1[0]);
+            out.push({ k: 'wall', x: x0, z: z0, x1, z1 });
+            if (k % 3 === 1) out.push({ k: 'tower', x: x1, z: z1, yaw: 0, h: 19, r: 3.5, roof: 1, v: rnd(k, 20), flag: true });
+        }
+        for (const [g, gz] of gateZ.entries()) {
+            const half = B * Math.sin(Math.PI / N), [x] = w.place(gz, 0);
+            out.push({ k: 'gate', x, z: gz, yaw: w.heading(gz), half, v: rnd(g, 21) });
+            folk(gz + (g ? -4 : 4), 3.6, 'guard', { faceTo: g ? Math.PI / 2 : -Math.PI / 2 });
+            folk(gz + (g ? -4 : 4), -3.6, 'guard', { faceTo: g ? -Math.PI / 2 : Math.PI / 2 });
+            lamp(gz + (g ? 7 : -7), 3.6);
+            lamp(gz + (g ? 7 : -7), -3.6);
+        }
+        // Streets of tall houses: two rows either side of the high street, a lane between them.
+        let n = 0;
+        const inside = (z, d, pad) => ((z - zc) / (A - pad)) ** 2 + (d / (B - pad)) ** 2 < 1;
+        for (const side of [-1, 1]) {
+            for (const [row, base] of [[0, 4.4], [1, 12.6], [2, 29], [3, 37]]) {
+                for (let z = zc - A + 12 + 5 * rnd(row, side + 3); z < zc + A - 12; n++) {
+                    const wd = 5.6 + 3 * rnd(n, 22), dp = 6.4 + 1.4 * rnd(n, 23);
+                    const zm = z + wd / 2, back = row % 2 === 1, set = row === 0 ? base + 1.1 * rnd(n, 30) : base, d = side * (set + dp / 2);
+                    const clear = Math.abs(zm - zc) > wd / 2 + 2.6 && (row > 1 || Math.abs(zm - zc) > 19 + wd / 2) && Math.hypot(zm - zc - 30, d - l.side * 43) > 19 && Math.hypot(zm - zc + 32, d + l.side * 45) > 19;
+                    if (clear && inside(zm + wd / 2, d + side * dp / 2, 9) && inside(zm - wd / 2, d + side * dp / 2, 9)) {
+                        const floors = row === 0 ? 2 + (rnd(n, 24) < 0.45 ? 1 : 0) : 1 + (rnd(n, 24) < 0.6 ? 1 : 0);
+                        put('house', zm, d, { w: wd, dp, floors, roof: rnd(n, 25) < 0.75 ? 1 : 2, v: rnd(n, 26), jetty: floors > 1 && rnd(n, 27) < 0.7, shop: row === 0 && rnd(n, 28) < 0.4, stoneBase: rnd(n, 31) < 0.35, crooked: rnd(n, 32) < 0.4 }, (back ? Math.PI : 0) + (rnd(n, 33) - 0.5) * 0.1);
+                        if (row === 0 && rnd(n, 34) < 0.5) put('clutter', zm + (rnd(n, 35) < 0.5 ? -0.32 : 0.32) * wd, side * (set - 0.55), { v: rnd(n, 36) });
+                        else if (row === 0 && rnd(n, 34) < 0.75) put('planter', zm + 0.3 * wd, side * (set - 0.5), { v: rnd(n, 37) });
+                    }
+                    z += wd + 0.6 + (rnd(n, 29) < 0.2 ? 3 : 0);
+                }
+            }
+        }
+        // The square: a fountain, stalls, and across it the keep and the spire.
+        put('fountain', zc, 0.0001 + l.side * 8.5);
+        for (const [k, [dz, d]] of [[-10.5, 8.5], [10.5, 8.5], [-7.5, -7.5], [0, -10.5], [7.5, -7.5]].entries()) put('stall', zc + dz, l.side * d, { v: rnd(k, 31) }, Math.PI);
+        put('keep', zc + 30, l.side * 43, { v: rnd(33) });
+        put('spire', zc - 30, -l.side * 45, { v: rnd(34) });
+        put('board', zc - 13, -l.side * 5.6);
+        put('bench', zc + 12.5, -l.side * 5);
+        // Washing hangs across the back lanes.
+        for (const side of [-1, 1]) for (let z = zc - 66; z < zc + 70; z += 26) put('washing', z + 6 * rnd(z, 38), side * 24.7, { span: 8.4, v: rnd(z, 39) });
+        for (let z = zc - A + 14; z < zc + A - 8; z += 15) {
+            lamp(z, (Math.round(z / 15) % 2 ? 1 : -1) * 3.9);
+            if (Math.round(z / 15) % 2 && Math.abs(z - zc) > 22) put('bunting', z + 4, 0, { span: 9.5 });
+        }
+        put('cart', zc + 9, -l.side * 9, { v: rnd(35) }, 0.6);
+        for (let k = 0; k < 9; k++) folk(zc - 70 + 140 * rnd(40 + k), (k % 2 ? 1 : -1) * (1.4 + 1.4 * rnd(50 + k)), 'stroll', { range: 12 + 22 * rnd(60 + k) });
+        for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.9; folk(zc + Math.cos(a) * 10, l.side * 4 + Math.sin(a) * 7, k % 2 ? 'chat' : 'stand', { faceTo: a + 2 }); }
+        put('spawn', zc + 5.6, l.side * 5, { kind: 'child', n: 3 });
+        put('drywall', zc - 40, 3.95, { v: rnd(37) }, -Math.PI / 2);
+        put('spawn', zc - 40, 3.95, { kind: 'cat', n: 1, perch: 0.78 });
+        put('spawn', zc + 50, -5, { kind: 'cat', n: 1 });
+        put('spawn', zc, l.side * 9, { kind: 'pigeon', n: 6 });
+        for (let k = 0; k < 5; k++) put('spawn', zc - 80 + 160 * rnd(70 + k), (k % 2 ? 1 : -1) * (3.9 + 0.25 * rnd(80 + k)), { kind: k === 2 ? 'rat' : 'mouse', n: 2 + (k % 2) });
+        put('spawn', zc + 14, -l.side * 2.8, { kind: 'sparrow', n: 7 });
+        put('sign', zc - A - 22, 3.1);
+    }
+
+    // The lone things: standing stones, a castle on its mound, a great tree, a ruin, a jetty, a mill.
+    function layLandmark({ w, l, zc, out, rnd, put, lamp, folk }) {
+    if (l.place === 'stones') {
+        for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; put('stone', zc + Math.cos(a) * 8.5, l.side * 21 + Math.sin(a) * 8.5, { v: rnd(k), h: 2.6 + 1.6 * rnd(k, 1) }, a); }
+        put('stone', zc, l.side * 21, { v: 0.5, h: 1.1, flat: true });
+    } else if (l.place === 'castle') {
+        const [x] = w.place(zc, l.mound.d);
+        out.push({ k: 'castle', x, z: zc, yaw: w.heading(zc) + (l.mound.d > 0 ? -1.2 : 1.2), v: rnd(0), far: true });
+        put('sign', zc - 30, 2.8);
+    } else if (l.place === 'elder') {
+        put('elder', zc, l.side * 15, { v: rnd(0) });
+        put('lamp', zc - 4, l.side * 3.3, { hang: true });
+        put('spawn', zc + 4, l.side * 9, { kind: 'deer', n: 2 });
+    } else if (l.place === 'ruin' || l.place === 'abbey') {
+        put(l.place, zc, l.side * 19, { v: rnd(0) });
+        put('spawn', zc, l.side * 19, { kind: 'crow', n: 5 });
+    } else if (l.place === 'jetty') {
+        put('jetty', zc, l.side * (l.lake.gap - 5), { v: rnd(0), len: 15 });
+        put('hut', zc - 9, l.side * 7.5, { w: 5, dp: 4.4, floors: 1, roof: 0, v: rnd(1) });
+        folk(zc + 0.7, l.side * (l.lake.gap + 8.2), 'fish', { faceTo: 0 });
+        put('boat', zc + 16, l.side * (l.lake.gap + 15), { v: rnd(2) });
+        lamp(zc - 2, l.side * 3.2);
+    } else if (l.place === 'cairn') {
+        put('cairn', zc, l.side * 5, { v: rnd(0) });
+        put('tower', zc + 14, -l.side * 17, { h: 11, r: 2.8, roof: 3, v: rnd(1), ruined: true });
+        put('bunting', zc + 2, 0, { span: 11 });
+    } else if (l.place === 'mill') {
+        put('mill', zc + 6, l.side * 24, { v: rnd(0) });
+        put('barn', zc - 22, -l.side * 17, { w: 11, dp: 7.5, floors: 1, roof: 0, v: rnd(1), barn: true });
+        put('house', zc - 6, -l.side * 12, { w: 7.5, dp: 6, floors: 1, roof: 0, v: rnd(2) });
+        folk(zc - 12, -l.side * 26, 'hoe');
+        put('cart', zc - 12, -l.side * 5.6, { v: rnd(3) }, 1.4);
+        lamp(zc - 6, -l.side * 3.3);
+    } else if (l.place === 'lighthouse') {
+        put('lighthouse', zc + 10, l.side * 15, { v: rnd(0), far: true });
+        put('hut', zc - 4, l.side * 9, { w: 5.6, dp: 4.6, floors: 1, roof: 2, v: rnd(1) });
+        put('boat', zc - 26, l.side * (l.sea.gap + 34), { v: rnd(2), sail: true });
+        put('spawn', zc, l.side * 20, { kind: 'gull', n: 6 });
+    } else if (l.place === 'ring') {
+        for (let k = 0; k < 11; k++) { const a = k / 11 * TAU; put('shroom', zc + Math.cos(a) * 5.5, l.side * 13 + Math.sin(a) * 5.5, { v: rnd(k), s: 0.5 + 0.5 * rnd(k, 1), glow: true }); }
+        put('shroom', zc + 9, -l.side * 11, { v: rnd(20), s: 5.5, glow: true, tree: true });
+        put('spawn', zc, l.side * 13, { kind: 'wisp', n: 5 });
+    }
+    }
+
     // ---- Places --------------------------------------------------------------------
     // What stands at a leg's middle, as a list of things in the world's
     // coordinates: { k: kind, x, z, yaw, ... }. Yaw 0 faces +z.
@@ -354,272 +633,11 @@ const WayLogic = (() => {
             const lamp = (z, d) => put('lamp', z, d);
             const folk = (z, d, role, more = {}) => put('folk', z, d, { role, v: rnd(out.length, 7), ...more });
 
-            if (l.place === 'village' || l.place === 'hamlet') {
-                const hamlet = l.place === 'hamlet', span = hamlet ? 22 : 50, roofs = hamlet ? 2 : l.biome === 'coast' || l.biome === 'moor' ? 2 : rnd(1) < 0.5 ? 0 : 1;
-                let n = 0;
-                for (const side of [-1, 1]) {
-                    for (let z = zc - span + 4 * rnd(2, side); z < zc + span; n++) {
-                        const wd = 6.2 + 3.4 * rnd(n, 3), dp = 5.6 + 2.6 * rnd(n, 4), inn = !hamlet && n === 2;
-                        const onPlaza = l.plaza.r && side === l.side && Math.abs(z + wd / 2 - zc) < l.plaza.r + 5;
-                        const d = side * ((onPlaza ? 7.5 + l.plaza.r : 4.4 + 3.6 * rnd(n, 5)) + dp / 2), floors = inn ? 2 : rnd(n, 6) < 0.4 ? 2 : 1, front = d - side * (dp / 2 + 0.6);
-                        put('house', z + wd / 2, d, { w: inn ? wd + 3 : wd, dp: inn ? dp + 2 : dp, floors, roof: roofs, v: rnd(n, 7), inn, stone: hamlet, stoneBase: rnd(n, 17) < 0.3, crooked: rnd(n, 18) < 0.35, jetty: floors > 1 && rnd(n, 19) < 0.6, shop: !inn && !hamlet && rnd(n, 20) < 0.2 }, hamlet || onPlaza ? 0 : (rnd(n, 21) - 0.5) * 0.3);
-                        if (!hamlet && rnd(n, 13) < 0.55) put('clutter', z + wd / 2 + (rnd(n, 14) < 0.5 ? -0.34 : 0.34) * wd, front, { v: rnd(n, 15) });
-                        if (!hamlet && rnd(n, 16) < 0.4) put('planter', z + wd / 2 + (rnd(n, 14) < 0.5 ? 0.3 : -0.3) * wd, front, { v: rnd(n, 22) });
-                        // A second row, set back, with a garden between.
-                        if (!hamlet && rnd(n, 8) < 0.45) put('house', z + wd / 2 + 2, d + side * (dp + 9 + 5 * rnd(n, 9)), { w: wd, dp, floors: 1, roof: roofs, v: rnd(n, 10) }, (rnd(n, 11) - 0.5) * 0.5);
-                        z += (inn ? wd + 3 : wd) + 2.5 + 5 * rnd(n, 12);
-                    }
-                }
-                for (let z = zc - span; z <= zc + span; z += 17) lamp(z, (Math.round(z / 17) % 2 ? 1 : -1) * 3.4);
-                if (hamlet) {
-                    put('tower', zc + 6, -l.side * 13, { h: 13, r: 2.6, roof: 2, v: rnd(30) });
-                    put('bunting', zc - 12, 0, { span: 13 });
-                    put('bunting', zc + 16, 0, { span: 13 });
-                    folk(zc - 3, l.side * 3.2, 'stand');
-                    put('spawn', zc + 9, -l.side * 3.7, { kind: 'mouse', n: 2 });
-                    put('spawn', zc - 8, l.side * 3.2, { kind: 'sparrow', n: 5 });
-                } else {
-                    const pd = l.plaza.d;
-                    put('well', zc, pd + l.side * 2.5);
-                    put('stall', zc - 5.5, pd + l.side * 6.2, { v: rnd(31) }, Math.PI);
-                    put('stall', zc + 5.5, pd + l.side * 6.2, { v: rnd(32) }, Math.PI);
-                    put('chapel', zc + span + 9, -l.side * 13, { v: rnd(33) });
-                    put('cart', zc - 9, -l.side * 4.4, { v: rnd(34) }, 1.2);
-                    put('bench', zc + 2, -l.side * 3.6);
-                    put('board', zc - 3.5, -l.side * 3.7);
-                    // A garden wall by the street, and the cat that owns it.
-                    put('drywall', zc - 25.5, -l.side * 3.9, { v: rnd(36) }, l.side > 0 ? -Math.PI / 2 : Math.PI / 2);
-                    put('spawn', zc - 25.5, -l.side * 3.9, { kind: 'cat', n: 1, perch: 0.78 });
-                    put('bunting', zc - 2, 0, { span: 15 });
-                    folk(zc - 5.5, pd + l.side * 4.4, 'stand', { faceTo: Math.PI });
-                    folk(zc + 5.5, pd + l.side * 4.5, 'stand', { faceTo: Math.PI });
-                    folk(zc + 1, pd - l.side * 0.5, 'chat');
-                    folk(zc + 2, -l.side * 3.3, 'sit');
-                    for (let k = 0; k < 4; k++) folk(zc - span + 2 * span * rnd(40 + k), (k % 2 ? 1 : -1) * (1.3 + 0.9 * rnd(50 + k)), 'stroll', { range: 14 + 12 * rnd(60 + k) });
-                    put('spawn', zc + 4.6, pd + l.side * 2.2, { kind: 'child', n: 2 });
-                    put('spawn', zc - 16, l.side * 3.8, { kind: 'hen', n: 4 });
-                    put('spawn', zc + 20, -l.side * 5, { kind: 'cat', n: 1 });
-                    // Mice along the house fronts and under the stalls, and sparrows in the street after crumbs.
-                    put('spawn', zc - 9.5, -l.side * 3.6, { kind: 'mouse', n: 3 });
-                    put('spawn', zc + 0.5, pd + l.side * 7.4, { kind: 'mouse', n: 2 });
-                    put('spawn', zc - 30, l.side * 3.7, { kind: 'mouse', n: 2 });
-                    put('spawn', zc + 32, -l.side * 3.7, { kind: 'mouse', n: 2 });
-                    put('spawn', zc + 8, -l.side * 2.6, { kind: 'sparrow', n: 7 });
-                    put('spawn', zc - 38, l.side * 3, { kind: 'sparrow', n: 5 });
-                }
-                put('sign', zc - span - 14, 2.9);
-            } else if (l.grand) {
-                // A grand city: a curtain wall with a tower at every joint (round, then square), a moat, two gatehouses
-                // with drawbridges; a market square the road crosses; a cathedral and the guilds on one side; and on the
-                // other a rock with the castle on it, reached by a ramp on arches.
-                const G = l.grand, A = G.A, B = G.B, N = 44, sd = l.side, rock = l.rock;
-                const outside = (dz, d) => beyondWall(d, dz);
-                for (let k = 0; k < N; k++) {
-                    const a0 = (k + 0.5) / N * TAU, a1 = (k + 1.5) / N * TAU;
-                    if (k === N - 1 || k === N / 2 - 1) continue;
-                    const [x0, z0] = w.place(zc - Math.cos(a0) * A, Math.sin(a0) * B), [x1, z1] = w.place(zc - Math.cos(a1) * A, Math.sin(a1) * B);
-                    out.push({ k: 'wall', x: x0, z: z0, x1, z1, grand: true });
-                    if (k !== N - 2 && k !== N / 2 - 2) out.push({ k: 'tower', x: x1, z: z1, yaw: a1, h: k % 2 ? 19 : 23, r: k % 2 ? 3.6 : 4.3, square: k % 2 === 1, roof: k % 4 === 0 ? 2 : 1, v: rnd(k, 20), flag: k % 4 === 0, grand: true });
-                }
-                for (const [g, gz] of [zc - A, zc + A].entries()) {
-                    const half = B * Math.sin(Math.PI / N), [x] = w.place(gz, 0), o = g ? 1 : -1;          // o: the way out of this gate
-                    out.push({ k: 'gate', x, z: gz, yaw: w.heading(gz) + (g ? 0 : Math.PI), half, v: rnd(g, 21), grand: true });
-                    out.push({ k: 'drawbridge', x: w.place(gz + o * 11, 0)[0], z: gz + o * 11, yaw: w.heading(gz) + (g ? 0 : Math.PI), d: 0, level: l.moat });
-                    for (const side of [-1, 1]) {
-                        folk(gz - o * 4.5, side * 4.1, 'guard', { faceTo: side * o * Math.PI / 2 });
-                        folk(gz + o * 21, side * 3.4, 'guard', { faceTo: side * o * Math.PI / 2 });
-                        lamp(gz - o * 8, side * 4.2);
-                        lamp(gz + o * 21.5, side * 4.6);
-                    }
-                    // Outside the gate: the last of the country, come to market. Shacks, a stall or two, carts waiting, plots behind fences.
-                    for (let k = 0; k < 6; k++) {
-                        const side = k % 2 ? 1 : -1, z = gz + o * (30 + k * 10.5 + 4 * rnd(g * 9 + k, 60)), d = side * (9.5 + 5 * rnd(g * 9 + k, 61));
-                        put(k === 3 ? 'barn' : 'hut', z, d, { w: 5.2 + 2.6 * rnd(g * 9 + k, 62), dp: 4.6 + 1.2 * rnd(g * 9 + k, 63), floors: 1, roof: 0, v: rnd(g * 9 + k, 64), barn: k === 3, deep: true, crooked: true }, (rnd(g * 9 + k, 65) - 0.5) * 0.5);
-                        if (k % 3 === 0) put('fence', z + o * 5, side * 5.2, { len: 4 }, Math.PI / 2);
-                    }
-                    put('stall', gz + o * 26, 5.6, { v: rnd(g, 66) }, Math.PI);
-                    put('stall', gz + o * 33, -5.8, { v: rnd(g, 67) }, Math.PI);
-                    folk(gz + o * 26, 4.2, 'stand', { faceTo: Math.PI });
-                    folk(gz + o * 33, -4.4, 'stand', { faceTo: Math.PI });
-                    put('cart', gz + o * 41, o * 4.6, { v: rnd(g, 68) }, o > 0 ? 1.45 : -1.45);
-                    put('cart', gz + o * 55, -o * 5, { v: rnd(g, 69) }, o > 0 ? -1.5 : 1.5);
-                    folk(gz + o * 42.5, o * 3.4, 'chat');
-                    put('clutter', gz + o * 24, -4.7, { v: rnd(g, 70) });
-                    put('spawn', gz + o * 62, -sd * 13, { kind: g ? 'hen' : 'goat', n: 3 });
-                    folk(gz + o * 70, sd * 14, 'hoe');
-                    lamp(gz + o * 38, 3.4);
-                    lamp(gz + o * 58, -3.4);
-                    put('sign', gz + o * 86, 3.1);
-                }
-                put('mill', zc - A - 66, -sd * 36, { v: rnd(71), deep: true });
-                // What stands inside, before the houses: they keep clear of all of it.
-                put('citadel', zc + rock.dz, rock.d, { v: rnd(72), far: true, r0: rock.r0 });
-                put('ramp', zc + rock.dz, sd * 5.5, { v: rnd(73), len: Math.abs(rock.d) - rock.r0 - 5.5, rise: rock.h, far: true }, Math.PI);
-                put('cathedral', zc + 60, -sd * 66, { v: rnd(74), far: true });
-                put('hall', zc - 38, -sd * 39, { v: rnd(75), far: true });
-                put('markethall', zc + 30, -sd * 33, { v: rnd(76) });
-                put('fountain', zc, -sd * 11.5);
-                put('cross', zc - 1, sd * 12, { v: rnd(77) });
-                const clearOf = (dz, d, pad) => Math.hypot(dz, d) > G.plaza + pad && Math.hypot(d - rock.d, dz - rock.dz) > rock.r1 + pad
-                    && !(Math.abs(dz - rock.dz) < 4.5 + pad && d * sd > 3 && d * sd < Math.abs(rock.d))
-                    && !(Math.abs(dz - 60) < 12 + pad && -d * sd > 38 - pad && -d * sd < 94 + pad) && !(Math.abs(dz + 38) < 12.5 + pad && -d * sd > 30 - pad && -d * sd < 48 + pad)
-                    && !(Math.abs(dz - 30) < 7.5 + pad && -d * sd > 26 - pad && -d * sd < 40 + pad);
-                // Streets of tall houses: two rows fronting the high street and each lane.
-                let n = 0;
-                for (const side of [-1, 1]) {
-                    for (const [row, base] of [[0, 4.6], [1, 13], [2, 28.4], [3, 36.8], [4, 53.6], [5, 62]]) {
-                        for (let z = zc - A + 13 + 5 * rnd(row, side + 3); z < zc + A - 13; n++) {
-                            const guild = side === -sd && row < 4 && z - zc < -8 && z - zc > -70;
-                            const wd = (guild ? 7.4 : 5.4) + 3 * rnd(n, 22), dp = 6.6 + 1.2 * rnd(n, 23), zm = z + wd / 2, back = row % 2 === 1, set = row === 0 ? base + 1.0 * rnd(n, 30) : base, d = side * (set + dp / 2), dz = zm - zc;
-                            const onStreet = G.cross.some(c => Math.abs(dz - c) < wd / 2 + 2.6);
-                            if (!onStreet && clearOf(dz, d, Math.max(wd, dp) / 2 + 2.4) && outside(dz + wd / 2, d + side * dp / 2) < -10 && outside(dz - wd / 2, d + side * dp / 2) < -10) {
-                                const floors = row === 0 ? 3 + (rnd(n, 24) < 0.4 ? 1 : 0) : row < 4 ? 2 + (rnd(n, 24) < 0.5 ? 1 : 0) : 1 + (rnd(n, 24) < 0.6 ? 1 : 0);
-                                put('house', zm, d, { w: wd, dp, floors: guild ? Math.max(floors, 3) : floors, roof: guild ? 2 : rnd(n, 25) < 0.7 ? 1 : 2, v: rnd(n, 26), jetty: rnd(n, 27) < 0.75, shop: guild || (row === 0 && rnd(n, 28) < 0.45), guild, stoneBase: guild || rnd(n, 31) < 0.4, crooked: !guild && rnd(n, 32) < 0.4, row }, (back ? Math.PI : 0) + (rnd(n, 33) - 0.5) * 0.08);
-                                if (row === 0 && rnd(n, 34) < 0.5) put('clutter', zm + (rnd(n, 35) < 0.5 ? -0.32 : 0.32) * wd, side * (set - 0.55), { v: rnd(n, 36) });
-                                else if (row === 0 && rnd(n, 34) < 0.75) put('planter', zm + 0.3 * wd, side * (set - 0.5), { v: rnd(n, 37) });
-                            }
-                            z += wd + 0.5 + (rnd(n, 29) < 0.15 ? 2.6 : 0);
-                        }
-                    }
-                }
-                // The market: stalls in two arcs either side of the road, under awnings.
-                for (let k = 0; k < 12; k++) {
-                    const a = (k + 0.5) / 12 * TAU, ring = k % 2 ? 18.5 : 13, dz = Math.cos(a) * ring, d = Math.sin(a) * ring;
-                    if (Math.abs(d) < 6.2 || Math.hypot(dz, d + sd * 11.5) < 5.4 || Math.hypot(dz + 1, d - sd * 12) < 3.4) continue;
-                    put('stall', zc + dz, d, { v: rnd(k, 31) }, Math.PI);
-                    folk(zc + dz, d - Math.sign(d) * 1.9, 'stand', { faceTo: Math.PI });
-                }
-                put('board', zc - 19, -sd * 5.8);
-                put('bench', zc + 17.5, sd * 5.4);
-                put('bench', zc - 8, -sd * 17, {}, 0.6);
-                put('cart', zc + 12, sd * 17, { v: rnd(35) }, 0.6);
-                put('cart', zc - 15, -sd * 15, { v: rnd(36) }, -0.9);
-                for (const side of [-1, 1]) for (let z = zc - 118; z < zc + 120; z += 24) { const dz = z - zc + 6; if (clearOf(dz, side * 24.3, 5) && outside(dz, side * 30) < -12) put('washing', zc + dz, side * 24.3, { span: 8.2, v: rnd(z, 39) }); }
-                for (let z = zc - A + 12; z < zc + A - 8; z += 14) {
-                    if (Math.abs(z - zc) < G.plaza - 2) continue;
-                    lamp(z, (Math.round(z / 14) % 2 ? 1 : -1) * 4);
-                    if (Math.round(z / 14) % 2 && Math.abs(z - zc) > G.plaza + 6) put('bunting', z + 4, 0, { span: 9.8 });
-                }
-                for (let k = 0; k < 8; k++) { const a = (k + 0.5) / 8 * TAU; lamp(zc + Math.cos(a) * (G.plaza - 1.5), Math.sin(a) * (G.plaza - 1.5)); }
-                for (let k = 0; k < 16; k++) folk(zc - 120 + 240 * rnd(40 + k), (k % 2 ? 1 : -1) * (1.5 + 1.5 * rnd(50 + k)), 'stroll', { range: 14 + 26 * rnd(60 + k) });
-                for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + 0.5; folk(zc + Math.cos(a) * 8.5, Math.sin(a) * 8.5 + (Math.sin(a) > 0 ? 3.2 : -3.2), k % 2 ? 'chat' : 'stand', { faceTo: a + 2 }); }
-                folk(zc + rock.dz + 2.6, sd * 7.2, 'guard', { faceTo: -sd * Math.PI / 2 });
-                folk(zc + rock.dz - 2.6, sd * 7.2, 'guard', { faceTo: -sd * Math.PI / 2 });
-                folk(zc + 17.5, sd * 5.1, 'sit');
-                put('spawn', zc + 6, sd * 7, { kind: 'child', n: 3 });
-                put('spawn', zc - 9, -sd * 7.5, { kind: 'pigeon', n: 8 });
-                put('spawn', zc + 52, -sd * 30, { kind: 'pigeon', n: 5 });
-                put('drywall', zc - 52, 4.2, { v: rnd(37) }, -Math.PI / 2);
-                put('spawn', zc - 52, 4.2, { kind: 'cat', n: 1, perch: 0.78 });
-                put('spawn', zc + 84, -4.6, { kind: 'cat', n: 1 });
-                // Under the market stalls and along the house fronts, mice and rats; crumbs for the sparrows.
-                for (let k = 0; k < 6; k++) put('spawn', zc - 110 + 220 * rnd(70 + k), (k % 2 ? 1 : -1) * (4.1 + 0.3 * rnd(80 + k)), { kind: k % 3 ? 'mouse' : 'rat', n: 2 + (k % 2) });
-                put('spawn', zc + 12, sd * 6.5, { kind: 'sparrow', n: 8 });
-                put('spawn', zc - 70, -sd * 3, { kind: 'sparrow', n: 6 });
-                put('sign', zc - A - 104, 3.1);
-            } else if (l.place === 'city') {
-                // Walls on an oval the road runs through, gate to gate.
-                const A = 104, B = 76, gateZ = [zc - A, zc + A];
-                const N = 30;
-                for (let k = 0; k < N; k++) {
-                    const a0 = (k + 0.5) / N * TAU, a1 = (k + 1.5) / N * TAU, p0 = [Math.sin(a0) * B, zc - Math.cos(a0) * A], p1 = [Math.sin(a1) * B, zc - Math.cos(a1) * A];
-                    if (k === N - 1 || k === N / 2 - 1) continue;      // the gates stand in these two
-                    const [x0, z0] = w.place(p0[1], p0[0]), [x1, z1] = w.place(p1[1], p1[0]);
-                    out.push({ k: 'wall', x: x0, z: z0, x1, z1 });
-                    if (k % 3 === 1) out.push({ k: 'tower', x: x1, z: z1, yaw: 0, h: 19, r: 3.5, roof: 1, v: rnd(k, 20), flag: true });
-                }
-                for (const [g, gz] of gateZ.entries()) {
-                    const half = B * Math.sin(Math.PI / N), [x] = w.place(gz, 0);
-                    out.push({ k: 'gate', x, z: gz, yaw: w.heading(gz), half, v: rnd(g, 21) });
-                    folk(gz + (g ? -4 : 4), 3.6, 'guard', { faceTo: g ? Math.PI / 2 : -Math.PI / 2 });
-                    folk(gz + (g ? -4 : 4), -3.6, 'guard', { faceTo: g ? -Math.PI / 2 : Math.PI / 2 });
-                    lamp(gz + (g ? 7 : -7), 3.6);
-                    lamp(gz + (g ? 7 : -7), -3.6);
-                }
-                // Streets of tall houses: two rows either side of the high street, a lane between them.
-                let n = 0;
-                const inside = (z, d, pad) => ((z - zc) / (A - pad)) ** 2 + (d / (B - pad)) ** 2 < 1;
-                for (const side of [-1, 1]) {
-                    for (const [row, base] of [[0, 4.4], [1, 12.6], [2, 29], [3, 37]]) {
-                        for (let z = zc - A + 12 + 5 * rnd(row, side + 3); z < zc + A - 12; n++) {
-                            const wd = 5.6 + 3 * rnd(n, 22), dp = 6.4 + 1.4 * rnd(n, 23);
-                            const zm = z + wd / 2, back = row % 2 === 1, set = row === 0 ? base + 1.1 * rnd(n, 30) : base, d = side * (set + dp / 2);
-                            const clear = Math.abs(zm - zc) > wd / 2 + 2.6 && (row > 1 || Math.abs(zm - zc) > 19 + wd / 2) && Math.hypot(zm - zc - 30, d - l.side * 43) > 19 && Math.hypot(zm - zc + 32, d + l.side * 45) > 19;
-                            if (clear && inside(zm + wd / 2, d + side * dp / 2, 9) && inside(zm - wd / 2, d + side * dp / 2, 9)) {
-                                const floors = row === 0 ? 2 + (rnd(n, 24) < 0.45 ? 1 : 0) : 1 + (rnd(n, 24) < 0.6 ? 1 : 0);
-                                put('house', zm, d, { w: wd, dp, floors, roof: rnd(n, 25) < 0.75 ? 1 : 2, v: rnd(n, 26), jetty: floors > 1 && rnd(n, 27) < 0.7, shop: row === 0 && rnd(n, 28) < 0.4, stoneBase: rnd(n, 31) < 0.35, crooked: rnd(n, 32) < 0.4 }, (back ? Math.PI : 0) + (rnd(n, 33) - 0.5) * 0.1);
-                                if (row === 0 && rnd(n, 34) < 0.5) put('clutter', zm + (rnd(n, 35) < 0.5 ? -0.32 : 0.32) * wd, side * (set - 0.55), { v: rnd(n, 36) });
-                                else if (row === 0 && rnd(n, 34) < 0.75) put('planter', zm + 0.3 * wd, side * (set - 0.5), { v: rnd(n, 37) });
-                            }
-                            z += wd + 0.6 + (rnd(n, 29) < 0.2 ? 3 : 0);
-                        }
-                    }
-                }
-                // The square: a fountain, stalls, and across it the keep and the spire.
-                put('fountain', zc, 0.0001 + l.side * 8.5);
-                for (const [k, [dz, d]] of [[-10.5, 8.5], [10.5, 8.5], [-7.5, -7.5], [0, -10.5], [7.5, -7.5]].entries()) put('stall', zc + dz, l.side * d, { v: rnd(k, 31) }, Math.PI);
-                put('keep', zc + 30, l.side * 43, { v: rnd(33) });
-                put('spire', zc - 30, -l.side * 45, { v: rnd(34) });
-                put('board', zc - 13, -l.side * 5.6);
-                put('bench', zc + 12.5, -l.side * 5);
-                // Washing hangs across the back lanes.
-                for (const side of [-1, 1]) for (let z = zc - 66; z < zc + 70; z += 26) put('washing', z + 6 * rnd(z, 38), side * 24.7, { span: 8.4, v: rnd(z, 39) });
-                for (let z = zc - A + 14; z < zc + A - 8; z += 15) {
-                    lamp(z, (Math.round(z / 15) % 2 ? 1 : -1) * 3.9);
-                    if (Math.round(z / 15) % 2 && Math.abs(z - zc) > 22) put('bunting', z + 4, 0, { span: 9.5 });
-                }
-                put('cart', zc + 9, -l.side * 9, { v: rnd(35) }, 0.6);
-                for (let k = 0; k < 9; k++) folk(zc - 70 + 140 * rnd(40 + k), (k % 2 ? 1 : -1) * (1.4 + 1.4 * rnd(50 + k)), 'stroll', { range: 12 + 22 * rnd(60 + k) });
-                for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.9; folk(zc + Math.cos(a) * 10, l.side * 4 + Math.sin(a) * 7, k % 2 ? 'chat' : 'stand', { faceTo: a + 2 }); }
-                put('spawn', zc + 5.6, l.side * 5, { kind: 'child', n: 3 });
-                put('drywall', zc - 40, 3.95, { v: rnd(37) }, -Math.PI / 2);
-                put('spawn', zc - 40, 3.95, { kind: 'cat', n: 1, perch: 0.78 });
-                put('spawn', zc + 50, -5, { kind: 'cat', n: 1 });
-                put('spawn', zc, l.side * 9, { kind: 'pigeon', n: 6 });
-                for (let k = 0; k < 5; k++) put('spawn', zc - 80 + 160 * rnd(70 + k), (k % 2 ? 1 : -1) * (3.9 + 0.25 * rnd(80 + k)), { kind: k === 2 ? 'rat' : 'mouse', n: 2 + (k % 2) });
-                put('spawn', zc + 14, -l.side * 2.8, { kind: 'sparrow', n: 7 });
-                put('sign', zc - A - 22, 3.1);
-            } else if (l.place === 'stones') {
-                for (let k = 0; k < 9; k++) { const a = k / 9 * TAU; put('stone', zc + Math.cos(a) * 8.5, l.side * 21 + Math.sin(a) * 8.5, { v: rnd(k), h: 2.6 + 1.6 * rnd(k, 1) }, a); }
-                put('stone', zc, l.side * 21, { v: 0.5, h: 1.1, flat: true });
-            } else if (l.place === 'castle') {
-                const [x] = w.place(zc, l.mound.d);
-                out.push({ k: 'castle', x, z: zc, yaw: w.heading(zc) + (l.mound.d > 0 ? -1.2 : 1.2), v: rnd(0), far: true });
-                put('sign', zc - 30, 2.8);
-            } else if (l.place === 'elder') {
-                put('elder', zc, l.side * 15, { v: rnd(0) });
-                put('lamp', zc - 4, l.side * 3.3, { hang: true });
-                put('spawn', zc + 4, l.side * 9, { kind: 'deer', n: 2 });
-            } else if (l.place === 'ruin' || l.place === 'abbey') {
-                put(l.place, zc, l.side * 19, { v: rnd(0) });
-                put('spawn', zc, l.side * 19, { kind: 'crow', n: 5 });
-            } else if (l.place === 'jetty') {
-                put('jetty', zc, l.side * (l.lake.gap - 5), { v: rnd(0), len: 15 });
-                put('hut', zc - 9, l.side * 7.5, { w: 5, dp: 4.4, floors: 1, roof: 0, v: rnd(1) });
-                folk(zc + 0.7, l.side * (l.lake.gap + 8.2), 'fish', { faceTo: 0 });
-                put('boat', zc + 16, l.side * (l.lake.gap + 15), { v: rnd(2) });
-                lamp(zc - 2, l.side * 3.2);
-            } else if (l.place === 'cairn') {
-                put('cairn', zc, l.side * 5, { v: rnd(0) });
-                put('tower', zc + 14, -l.side * 17, { h: 11, r: 2.8, roof: 3, v: rnd(1), ruined: true });
-                put('bunting', zc + 2, 0, { span: 11 });
-            } else if (l.place === 'mill') {
-                put('mill', zc + 6, l.side * 24, { v: rnd(0) });
-                put('barn', zc - 22, -l.side * 17, { w: 11, dp: 7.5, floors: 1, roof: 0, v: rnd(1), barn: true });
-                put('house', zc - 6, -l.side * 12, { w: 7.5, dp: 6, floors: 1, roof: 0, v: rnd(2) });
-                folk(zc - 12, -l.side * 26, 'hoe');
-                put('cart', zc - 12, -l.side * 5.6, { v: rnd(3) }, 1.4);
-                lamp(zc - 6, -l.side * 3.3);
-            } else if (l.place === 'lighthouse') {
-                put('lighthouse', zc + 10, l.side * 15, { v: rnd(0), far: true });
-                put('hut', zc - 4, l.side * 9, { w: 5.6, dp: 4.6, floors: 1, roof: 2, v: rnd(1) });
-                put('boat', zc - 26, l.side * (l.sea.gap + 34), { v: rnd(2), sail: true });
-                put('spawn', zc, l.side * 20, { kind: 'gull', n: 6 });
-            } else if (l.place === 'ring') {
-                for (let k = 0; k < 11; k++) { const a = k / 11 * TAU; put('shroom', zc + Math.cos(a) * 5.5, l.side * 13 + Math.sin(a) * 5.5, { v: rnd(k), s: 0.5 + 0.5 * rnd(k, 1), glow: true }); }
-                put('shroom', zc + 9, -l.side * 11, { v: rnd(20), s: 5.5, glow: true, tree: true });
-                put('spawn', zc, l.side * 13, { kind: 'wisp', n: 5 });
-            }
+            const place = { w, l, zc, out, rnd, put, lamp, folk };
+            if (l.place === 'village' || l.place === 'hamlet') layVillage(place);
+            else if (l.grand) layGrandCity(place);
+            else if (l.place === 'city') layCity(place);
+            else layLandmark(place);
             // Villages by the water keep boats.
             if (l.place === 'village' && (l.lake || l.sea)) {
                 const gap = (l.lake || l.sea).gap, side = (l.lake || l.sea).side;
@@ -642,6 +660,146 @@ const WayLogic = (() => {
         grove: [['shroom', 0.3], ['glade', 0.8], ['willow', 1]],
         deepwood: [['oak', 0.55], ['fir', 0.8], ['birch', 0.9], ['willow', 1]],
     };
+    // What scatter(cx, cz) is made of. Each adds its own things to the square it is handed: the list `out`, where the
+    // square is, and what tells whether a place is in it, clear of a camp, or on open road.
+    // Trees, on a jittered grid.
+    function growTrees({ w, out, cx, cz, far, onCamp }) {
+        const STEP = 6.4, N = CHUNK / STEP;
+        for (let j = 0; j < N; j++) {
+            for (let i = 0; i < N; i++) {
+                const gi = cx * N + i, gj = cz * N + j, pick = w.hash(gi, gj, 30);
+                if (far && w.hash(gi, gj, 31) > 0.34) continue;
+                const x = (gi + 0.15 + 0.7 * w.hash(gi, gj, 32)) * STEP, z = (gj + 0.15 + 0.7 * w.hash(gi, gj, 33)) * STEP;
+                const r = w.at(z), b = w.hash(gi, gj, 34) < w.share(x, z) ? r.b : r.a, d = (x - r.x) * r.cos, ad = Math.abs(d), p = r.near;
+                // Woods have glades, and thin out up the valley's sides in the pass.
+                let want = b.land.trees * (0.35 + 1.3 * smooth(0.25, 0.7, noise2(x / 70, z / 70, w.seed + 77)));
+                if (b.biome === 'pass') want *= 1 - smooth(40, 140, ad);
+                if (b.biome === 'farm' && ad > 9) want *= 0.25;
+                if (pick > want || ad < 5.6) continue;
+                { const wt = p.sea || p.lake; if (wt && d * wt.side > 0 && w.hash(gi, gj, 39) > (p.sea ? 0.1 : 0.12) && w.lakeQ(x, z) > (p.sea ? -400 : -60)) continue; }
+                const kinds = TREES[b.biome], roll = w.hash(gi, gj, 35), kind = kinds.find(k => roll < k[1])[0];
+                if (ad < (kind === 'willow' ? 9.5 : kind === 'fir' || kind === 'elder' ? 6.6 : 5.6)) continue;        // the wide ones stand further back
+                if (p.radius && Math.hypot(d, r.dz) < p.radius * 1.12) continue;
+                const town = r.a.grand ? r.a : r.b.grand ? r.b : null;
+                if (town && Math.abs(z - town.zc) < GRAND.A + 112 && ad < 48) continue;          // the fields and shacks outside its gates
+                // And further out the woods stand back from the road, so the towers are seen from a long way off.
+                if (town && Math.abs(z - town.zc) < GRAND.A + 420 && ad < 70 && w.hash(gi, gj, 38) < 0.9 * smooth(GRAND.A + 420, GRAND.A + 300, Math.abs(z - town.zc))) continue;
+                if (p.mound && Math.hypot(d - p.mound.d, r.dz) < 34) continue;
+                if (p.place !== 'none' && !p.radius && Math.hypot(d - p.side * 16, r.dz) < 15) continue;
+                const y = w.ground(x, z);
+                if (y < w.water(x, z) + 0.5 || y - r.y > 60 || onCamp(x, z, 6)) continue;        // not in the water, nor above the tree line
+                // (In the deep forest they are half as big again: old trees, their crowns closing over the road.)
+                out.push({ k: 'tree', kind, x, z, y, yaw: roll * 40, s: (0.75 + 0.6 * w.hash(gi, gj, 36)) * (b.biome === 'deepwood' ? 1.55 : 1), v: w.hash(gi, gj, 37), b: b.biome });
+            }
+        }
+    }
+    // In the deep forest great boughs lean out over the road from either side and meet above it: one a side every
+    // BOUGH metres, turn about. Where another country begins they thin out with the border (the same share).
+    function growBoughs({ w, out, z0, onCamp, inside }) {
+        for (let k = Math.ceil(z0 / (BOUGH / 2) - 1); k * (BOUGH / 2) < z0 + CHUNK + BOUGH; k++) {
+            const side = k % 2 === 0 ? 1 : -1, z = (k + 0.6 * (w.hash(k, 3, 52) - 0.5)) * (BOUGH / 2), r = w.at(z), b = w.hash(k, 3, 50) < w.share(r.x, z) ? r.b : r.a;
+            if (b.biome !== 'deepwood') continue;
+            const d = side * (6.3 + 1.3 * w.hash(k, 3, 51)), x = r.x + d / r.cos, p = r.near;
+            if (!inside(x, z) || (p.radius && Math.hypot(d, r.dz) < p.radius * 1.12 + 6) || (p.place !== 'none' && !p.radius && Math.abs(r.dz) < 24) || onCamp(x, z, 12)) continue;
+            const y = w.ground(x, z);
+            if (y < w.water(x, z) + 0.5 || w.bridge(z) !== null && w.bridge(z) !== undefined || Math.abs(y - r.y) > 2.5) continue;
+            out.push({ k: 'bough', x, z, y, yaw: w.heading(z) - side * Math.PI / 2 + 0.5 * (w.hash(k, 3, 53) - 0.5), s: 0.92 + 0.22 * w.hash(k, 3, 54), v: w.hash(k, 3, 55), b: 'deepwood', side });
+        }
+    }
+    // What a place put here.
+    function placeLayouts({ w, out, z0, far, inside }) {
+        const li = Math.floor((z0 + CHUNK / 2) / SLOT);
+        for (const i of [li - 1, li, li + 1]) {
+            for (const item of w.layout(i)) {
+                if (!inside(item.x, item.z) || (far && !(item.far || item.k === 'cathedral' || item.k === 'hall' || item.k === 'citadel' || item.k === 'ramp' || item.k === 'house' || item.k === 'tower' || item.k === 'wall' || item.k === 'gate' || item.k === 'keep' || item.k === 'spire' || item.k === 'mill' || item.k === 'chapel' || item.k === 'barn'))) continue;
+                out.push({ ...item, y: w.ground(item.x, item.z) });
+            }
+        }
+    }
+    // Off a coast, rocks stand out of the sea: stacks and skerries, a little way out.
+    function raiseStacks({ w, out, z0, inside }) {
+        for (let k = Math.ceil(z0 / 22); k * 22 < z0 + CHUNK; k++) {
+            const z = k * 22 + 14 * (w.hash(k, 5, 56) - 0.5), r = w.at(z), sea = r.near.sea;
+            if (!sea || w.hash(k, 5, 57) > 0.55) continue;
+            const [x] = w.place(z, sea.side * (30 + 85 * w.hash(k, 5, 58) ** 1.3));
+            if (!inside(x, z) || w.lakeQ(x, z) < 7) continue;
+            out.push({ k: 'rock', x, z, y: sea.level - 0.9, yaw: w.hash(k, 5, 59) * 6, s: 2.2 + 4.5 * w.hash(k, 5, 60) ** 2, v: w.hash(k, 5, 61), b: 'coast', stack: true });
+        }
+    }
+    // Small things, thick by the road where they are seen: bushes, rocks, flowers, reeds.
+    function growSmallThings({ w, out, cx, cz, onCamp }) {
+        const FINE = 3.2, M = CHUNK / FINE;
+        for (let j = 0; j < M; j++) {
+            for (let i = 0; i < M; i++) {
+                const gi = cx * M + i, gj = cz * M + j, pick = w.hash(gi, gj, 40);
+                if (pick > 0.5) continue;
+                const x = (gi + w.hash(gi, gj, 41)) * FINE, z = (gj + w.hash(gi, gj, 42)) * FINE;
+                const r = w.at(z), d = (x - r.x) * r.cos, ad = Math.abs(d), b = w.hash(gi, gj, 43) < w.share(x, z) ? r.b : r.a;
+                if (ad < 2.5 || pick > 0.5 * (1 - smooth(14, 60, ad) * (b.biome === 'deepwood' ? 0.9 : 1)) + 0.05) continue;
+                if ((r.near.radius && Math.hypot(d, r.dz) < r.near.radius && !(r.near.grand && beyondWall(d, r.dz) > 2)) || onCamp(x, z, 4.6)) continue;
+                const town = r.a.grand ? r.a : r.b.grand ? r.b : null;
+                if (town && Math.abs(z - town.zc) < GRAND.A + 100 && ad < 22 && Math.abs(z - town.zc) > GRAND.A) continue;
+                const y = w.ground(x, z), level = w.water(x, z), roll = w.hash(gi, gj, 44), v = w.hash(gi, gj, 45);
+                if (y < level - 0.05) { if (y > level - 0.9 && roll < 0.5) out.push({ k: 'reed', x, z, y: level, v, s: 0.8 + 0.6 * roll }); else if (roll > 0.8 && y > level - 2.5 && r.near.lake) out.push({ k: 'lily', x, z, y: level, v, s: 1 }); continue; }
+                if (y < level + 0.5) { if (roll < 0.6) out.push({ k: 'reed', x, z, y, v, s: 0.7 + 0.5 * roll }); continue; }
+                const kind = b.biome === 'pass' ? (roll < 0.36 ? 'rock' : 'tuft') : b.biome === 'moor' ? (roll < 0.14 ? 'rock' : roll < 0.6 ? 'heather' : 'tuft')
+                    : b.biome === 'grove' ? (roll < 0.3 ? 'shroom' : roll < 0.55 ? 'fern' : 'flower') : b.biome === 'deepwood' ? (roll < 0.46 ? 'fern' : roll < 0.54 ? 'shroom' : roll < 0.66 ? 'bush' : roll < 0.74 ? 'rock' : roll < 0.78 && ad > 4.5 ? 'logs' : 'litter') : b.biome === 'forest' ? (roll < 0.3 ? 'fern' : roll < 0.42 ? 'shroom' : roll < 0.6 ? 'bush' : roll < 0.7 ? 'rock' : 'tuft')
+                    : b.biome === 'farm' ? (roll < 0.25 ? 'flower' : 'tuft') : roll < 0.38 ? 'flower' : roll < 0.52 ? 'bush' : roll < 0.6 ? 'rock' : 'tuft';
+                if (kind === 'bush' && ad < 4.4) continue;
+                out.push({ k: kind, x, z, y, v, s: 0.7 + 0.7 * w.hash(gi, gj, 46), yaw: v * 30, b: b.biome, glow: kind === 'shroom' && b.biome === 'grove' });
+            }
+        }
+    }
+    // Along the road: fences, lanterns, milestones, camps, a bridge, and who lives here.
+    function lineRoad({ w, out, z0, inside, open }) {
+        const along = (step, fn) => { for (let k = Math.ceil((z0 - 40) / step); k * step < z0 + CHUNK + 40; k++) fn(k, k * step); };
+        const drop = (k, z, d, more = {}, turn = 0) => {
+            const [x] = w.place(z, d);
+            if (!inside(x, z)) return null;
+            const item = { k, x, z, y: w.ground(x, z), d, yaw: w.heading(z) + turn, ...more };
+            out.push(item);
+            return item;
+        };
+        along(4, (k, z) => {
+            const r = w.at(z), b = r.t > 0.5 ? r.b : r.a;
+            if (!open(z, 6)) return;
+            for (const side of [-1, 1]) {
+                const run = w.hash(Math.floor(k / 9), side, 50);
+                if (b.biome === 'farm' && run < 0.8) drop('fence', z, side * 3.5, { len: 4 });
+                else if (b.biome === 'moor' && run < 0.3) drop('drywall', z, side * 4.4, { len: 4, v: w.hash(k, side, 51) });
+                else if (b.biome === 'meadow' && run < 0.3) drop('fence', z, side * 3.4, { len: 4 });
+            }
+        });
+        along(48, (k, z) => {
+            if (!open(z, 10)) return;
+            const side = w.hash(k, 0, 52) < 0.5 ? -1 : 1, roll = w.hash(k, 1, 52);
+            if (roll < 0.42) drop('lamp', z, side * 3.1, {}, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+            else if (roll < 0.52) drop('milestone', z, side * 2.7, { v: roll });
+            else if (roll < 0.6) drop('shrine', z, side * 4.2, { v: roll }, side > 0 ? -Math.PI / 2 : Math.PI / 2);
+            else if (roll < 0.68) drop('logs', z, side * 4, { v: roll });
+        });
+        along(120, (k, z) => {
+            const c = camp(w, k);
+            if (c) drop('camp', c.z, c.d, { v: c.v, slot: k });
+        });
+        const gate = w.at(z0 + CHUNK / 2).gate || w.at(z0).gate || w.at(z0 + CHUNK).gate;
+        if (gate) {
+            drop('bridge', gate.z, 0, { len: 22, level: w.at(gate.z).streamY, deck: w.at(gate.z).y });
+            drop('lamp', gate.z - 13, 2.6, {}, -Math.PI / 2);
+            drop('spawn', gate.z + gate.flip * 18 * Math.sin(14 / 45), 14, { kind: 'duck', n: 3 });
+        }
+    }
+    // Animals, by the country: a few to a square, well off the road.
+    function settleAnimals({ w, out, cx, cz, x0, z0, open }) {
+        const r = w.at(z0 + CHUNK / 2), b = r.t > 0.5 ? r.b : r.a, lives = w.hash(cx, cz, 60);
+        const herd = { meadow: lives < 0.3 ? 'sheep' : lives < 0.42 ? 'deer' : lives < 0.55 ? 'rabbit' : '', farm: lives < 0.35 ? 'cow' : lives < 0.6 ? 'sheep' : '', forest: lives < 0.25 ? 'deer' : lives < 0.4 ? 'rabbit' : '', moor: lives < 0.3 ? 'sheep' : lives < 0.4 ? 'crow' : '',
+            deepwood: lives < 0.3 ? 'deer' : lives < 0.5 ? 'rabbit' : lives < 0.62 ? 'wisp' : '', pass: lives < 0.2 ? 'goat' : '', lake: lives < 0.4 ? 'duck' : lives < 0.5 ? 'deer' : '', coast: lives < 0.35 ? 'gull' : '', grove: lives < 0.45 ? 'wisp' : lives < 0.6 ? 'deer' : '' }[b.biome];
+        if (herd) {
+            const x = x0 + CHUNK * (0.2 + 0.6 * w.hash(cx, cz, 61)), z = z0 + CHUNK * (0.2 + 0.6 * w.hash(cx, cz, 62)), d = w.lateral(x, z), y = w.ground(x, z), level = w.water(x, z);
+            const afloat = herd === 'duck', okay = afloat ? y < level - 0.3 : y > level + 0.4;
+            if (Math.abs(d) > 7 && Math.abs(d) < 90 && okay && open(z, 20)) out.push({ k: 'spawn', kind: herd, n: herd === 'wisp' ? 4 : herd === 'deer' ? 2 : 3 + Math.floor(lives * 97 % 3), x, z, y: afloat ? level : y, d, yaw: 0 });
+        }
+    }
     function scatters(w) {
         return function scatter(cx, cz, far = false) {
             const out = [], x0 = cx * CHUNK, z0 = cz * CHUNK;
@@ -652,134 +810,17 @@ const WayLogic = (() => {
             const inside = (x, z) => x >= x0 && x < x0 + CHUNK && z >= z0 && z < z0 + CHUNK;
             const r0 = w.at(z0 + CHUNK / 2);
             if (Math.abs((x0 + CHUNK / 2 - r0.x) * r0.cos) > 1500) return out;
-
-            // Trees, on a jittered grid.
-            const STEP = 6.4, N = CHUNK / STEP;
-            for (let j = 0; j < N; j++) {
-                for (let i = 0; i < N; i++) {
-                    const gi = cx * N + i, gj = cz * N + j, pick = w.hash(gi, gj, 30);
-                    if (far && w.hash(gi, gj, 31) > 0.34) continue;
-                    const x = (gi + 0.15 + 0.7 * w.hash(gi, gj, 32)) * STEP, z = (gj + 0.15 + 0.7 * w.hash(gi, gj, 33)) * STEP;
-                    const r = w.at(z), b = w.hash(gi, gj, 34) < w.share(x, z) ? r.b : r.a, d = (x - r.x) * r.cos, ad = Math.abs(d), p = r.near;
-                    // Woods have glades, and thin out up the valley's sides in the pass.
-                    let want = b.land.trees * (0.35 + 1.3 * smooth(0.25, 0.7, noise2(x / 70, z / 70, w.seed + 77)));
-                    if (b.biome === 'pass') want *= 1 - smooth(40, 140, ad);
-                    if (b.biome === 'farm' && ad > 9) want *= 0.25;
-                    if (pick > want || ad < 5.6) continue;
-                    { const wt = p.sea || p.lake; if (wt && d * wt.side > 0 && w.hash(gi, gj, 39) > (p.sea ? 0.1 : 0.12) && w.lakeQ(x, z) > (p.sea ? -400 : -60)) continue; }
-                    const kinds = TREES[b.biome], roll = w.hash(gi, gj, 35), kind = kinds.find(k => roll < k[1])[0];
-                    if (ad < (kind === 'willow' ? 9.5 : kind === 'fir' || kind === 'elder' ? 6.6 : 5.6)) continue;        // the wide ones stand further back
-                    if (p.radius && Math.hypot(d, r.dz) < p.radius * 1.12) continue;
-                    const town = r.a.grand ? r.a : r.b.grand ? r.b : null;
-                    if (town && Math.abs(z - town.zc) < GRAND.A + 112 && ad < 48) continue;          // the fields and shacks outside its gates
-                    // And further out the woods stand back from the road, so the towers are seen from a long way off.
-                    if (town && Math.abs(z - town.zc) < GRAND.A + 420 && ad < 70 && w.hash(gi, gj, 38) < 0.9 * smooth(GRAND.A + 420, GRAND.A + 300, Math.abs(z - town.zc))) continue;
-                    if (p.mound && Math.hypot(d - p.mound.d, r.dz) < 34) continue;
-                    if (p.place !== 'none' && !p.radius && Math.hypot(d - p.side * 16, r.dz) < 15) continue;
-                    const y = w.ground(x, z);
-                    if (y < w.water(x, z) + 0.5 || y - r.y > 60 || onCamp(x, z, 6)) continue;        // not in the water, nor above the tree line
-                    // (In the deep forest they are half as big again: old trees, their crowns closing over the road.)
-                    out.push({ k: 'tree', kind, x, z, y, yaw: roll * 40, s: (0.75 + 0.6 * w.hash(gi, gj, 36)) * (b.biome === 'deepwood' ? 1.55 : 1), v: w.hash(gi, gj, 37), b: b.biome });
-                }
-            }
-            // In the deep forest great boughs lean out over the road from either side and meet above it: one a side every
-            // BOUGH metres, turn about. Where another country begins they thin out with the border (the same share).
-            for (let k = Math.ceil(z0 / (BOUGH / 2) - 1); k * (BOUGH / 2) < z0 + CHUNK + BOUGH; k++) {
-                const side = k % 2 === 0 ? 1 : -1, z = (k + 0.6 * (w.hash(k, 3, 52) - 0.5)) * (BOUGH / 2), r = w.at(z), b = w.hash(k, 3, 50) < w.share(r.x, z) ? r.b : r.a;
-                if (b.biome !== 'deepwood') continue;
-                const d = side * (6.3 + 1.3 * w.hash(k, 3, 51)), x = r.x + d / r.cos, p = r.near;
-                if (!inside(x, z) || (p.radius && Math.hypot(d, r.dz) < p.radius * 1.12 + 6) || (p.place !== 'none' && !p.radius && Math.abs(r.dz) < 24) || onCamp(x, z, 12)) continue;
-                const y = w.ground(x, z);
-                if (y < w.water(x, z) + 0.5 || w.bridge(z) !== null && w.bridge(z) !== undefined || Math.abs(y - r.y) > 2.5) continue;
-                out.push({ k: 'bough', x, z, y, yaw: w.heading(z) - side * Math.PI / 2 + 0.5 * (w.hash(k, 3, 53) - 0.5), s: 0.92 + 0.22 * w.hash(k, 3, 54), v: w.hash(k, 3, 55), b: 'deepwood', side });
-            }
-            // What a place put here.
-            const li = Math.floor((z0 + CHUNK / 2) / SLOT);
-            for (const i of [li - 1, li, li + 1]) {
-                for (const item of w.layout(i)) {
-                    if (!inside(item.x, item.z) || (far && !(item.far || item.k === 'cathedral' || item.k === 'hall' || item.k === 'citadel' || item.k === 'ramp' || item.k === 'house' || item.k === 'tower' || item.k === 'wall' || item.k === 'gate' || item.k === 'keep' || item.k === 'spire' || item.k === 'mill' || item.k === 'chapel' || item.k === 'barn'))) continue;
-                    out.push({ ...item, y: w.ground(item.x, item.z) });
-                }
-            }
+            const open = (z, pad = 0) => { const r = w.at(z); return !(r.near.radius && Math.abs(r.dz) < r.near.radius + pad) && !(r.gate && Math.abs(z - r.gate.z) < 16 + pad); };
+            const square = { w, out, cx, cz, x0, z0, far, onCamp, inside, open };
+            growTrees(square);
+            growBoughs(square);
+            placeLayouts(square);
             if (far) return out;
 
-            // Off a coast, rocks stand out of the sea: stacks and skerries, a little way out.
-            for (let k = Math.ceil(z0 / 22); k * 22 < z0 + CHUNK; k++) {
-                const z = k * 22 + 14 * (w.hash(k, 5, 56) - 0.5), r = w.at(z), sea = r.near.sea;
-                if (!sea || w.hash(k, 5, 57) > 0.55) continue;
-                const [x] = w.place(z, sea.side * (30 + 85 * w.hash(k, 5, 58) ** 1.3));
-                if (!inside(x, z) || w.lakeQ(x, z) < 7) continue;
-                out.push({ k: 'rock', x, z, y: sea.level - 0.9, yaw: w.hash(k, 5, 59) * 6, s: 2.2 + 4.5 * w.hash(k, 5, 60) ** 2, v: w.hash(k, 5, 61), b: 'coast', stack: true });
-            }
-            // Small things, thick by the road where they are seen: bushes, rocks, flowers, reeds.
-            const FINE = 3.2, M = CHUNK / FINE;
-            for (let j = 0; j < M; j++) {
-                for (let i = 0; i < M; i++) {
-                    const gi = cx * M + i, gj = cz * M + j, pick = w.hash(gi, gj, 40);
-                    if (pick > 0.5) continue;
-                    const x = (gi + w.hash(gi, gj, 41)) * FINE, z = (gj + w.hash(gi, gj, 42)) * FINE;
-                    const r = w.at(z), d = (x - r.x) * r.cos, ad = Math.abs(d), b = w.hash(gi, gj, 43) < w.share(x, z) ? r.b : r.a;
-                    if (ad < 2.5 || pick > 0.5 * (1 - smooth(14, 60, ad) * (b.biome === 'deepwood' ? 0.9 : 1)) + 0.05) continue;
-                    if ((r.near.radius && Math.hypot(d, r.dz) < r.near.radius && !(r.near.grand && beyondWall(d, r.dz) > 2)) || onCamp(x, z, 4.6)) continue;
-                    const town = r.a.grand ? r.a : r.b.grand ? r.b : null;
-                    if (town && Math.abs(z - town.zc) < GRAND.A + 100 && ad < 22 && Math.abs(z - town.zc) > GRAND.A) continue;
-                    const y = w.ground(x, z), level = w.water(x, z), roll = w.hash(gi, gj, 44), v = w.hash(gi, gj, 45);
-                    if (y < level - 0.05) { if (y > level - 0.9 && roll < 0.5) out.push({ k: 'reed', x, z, y: level, v, s: 0.8 + 0.6 * roll }); else if (roll > 0.8 && y > level - 2.5 && r.near.lake) out.push({ k: 'lily', x, z, y: level, v, s: 1 }); continue; }
-                    if (y < level + 0.5) { if (roll < 0.6) out.push({ k: 'reed', x, z, y, v, s: 0.7 + 0.5 * roll }); continue; }
-                    const kind = b.biome === 'pass' ? (roll < 0.36 ? 'rock' : 'tuft') : b.biome === 'moor' ? (roll < 0.14 ? 'rock' : roll < 0.6 ? 'heather' : 'tuft')
-                        : b.biome === 'grove' ? (roll < 0.3 ? 'shroom' : roll < 0.55 ? 'fern' : 'flower') : b.biome === 'deepwood' ? (roll < 0.46 ? 'fern' : roll < 0.54 ? 'shroom' : roll < 0.66 ? 'bush' : roll < 0.74 ? 'rock' : roll < 0.78 && ad > 4.5 ? 'logs' : 'litter') : b.biome === 'forest' ? (roll < 0.3 ? 'fern' : roll < 0.42 ? 'shroom' : roll < 0.6 ? 'bush' : roll < 0.7 ? 'rock' : 'tuft')
-                        : b.biome === 'farm' ? (roll < 0.25 ? 'flower' : 'tuft') : roll < 0.38 ? 'flower' : roll < 0.52 ? 'bush' : roll < 0.6 ? 'rock' : 'tuft';
-                    if (kind === 'bush' && ad < 4.4) continue;
-                    out.push({ k: kind, x, z, y, v, s: 0.7 + 0.7 * w.hash(gi, gj, 46), yaw: v * 30, b: b.biome, glow: kind === 'shroom' && b.biome === 'grove' });
-                }
-            }
-            // Along the road: fences, lanterns, milestones, camps, a bridge, and who lives here.
-            const along = (step, fn) => { for (let k = Math.ceil((z0 - 40) / step); k * step < z0 + CHUNK + 40; k++) fn(k, k * step); };
-            const drop = (k, z, d, more = {}, turn = 0) => {
-                const [x] = w.place(z, d);
-                if (!inside(x, z)) return null;
-                const item = { k, x, z, y: w.ground(x, z), d, yaw: w.heading(z) + turn, ...more };
-                out.push(item);
-                return item;
-            };
-            const open = (z, pad = 0) => { const r = w.at(z); return !(r.near.radius && Math.abs(r.dz) < r.near.radius + pad) && !(r.gate && Math.abs(z - r.gate.z) < 16 + pad); };
-            along(4, (k, z) => {
-                const r = w.at(z), b = r.t > 0.5 ? r.b : r.a;
-                if (!open(z, 6)) return;
-                for (const side of [-1, 1]) {
-                    const run = w.hash(Math.floor(k / 9), side, 50);
-                    if (b.biome === 'farm' && run < 0.8) drop('fence', z, side * 3.5, { len: 4 });
-                    else if (b.biome === 'moor' && run < 0.3) drop('drywall', z, side * 4.4, { len: 4, v: w.hash(k, side, 51) });
-                    else if (b.biome === 'meadow' && run < 0.3) drop('fence', z, side * 3.4, { len: 4 });
-                }
-            });
-            along(48, (k, z) => {
-                if (!open(z, 10)) return;
-                const side = w.hash(k, 0, 52) < 0.5 ? -1 : 1, roll = w.hash(k, 1, 52);
-                if (roll < 0.42) drop('lamp', z, side * 3.1, {}, side > 0 ? -Math.PI / 2 : Math.PI / 2);
-                else if (roll < 0.52) drop('milestone', z, side * 2.7, { v: roll });
-                else if (roll < 0.6) drop('shrine', z, side * 4.2, { v: roll }, side > 0 ? -Math.PI / 2 : Math.PI / 2);
-                else if (roll < 0.68) drop('logs', z, side * 4, { v: roll });
-            });
-            along(120, (k, z) => {
-                const c = camp(w, k);
-                if (c) drop('camp', c.z, c.d, { v: c.v, slot: k });
-            });
-            const gate = w.at(z0 + CHUNK / 2).gate || w.at(z0).gate || w.at(z0 + CHUNK).gate;
-            if (gate) {
-                drop('bridge', gate.z, 0, { len: 22, level: w.at(gate.z).streamY, deck: w.at(gate.z).y });
-                drop('lamp', gate.z - 13, 2.6, {}, -Math.PI / 2);
-                drop('spawn', gate.z + gate.flip * 18 * Math.sin(14 / 45), 14, { kind: 'duck', n: 3 });
-            }
-            // Animals, by the country: a few to a square, well off the road.
-            const r = w.at(z0 + CHUNK / 2), b = r.t > 0.5 ? r.b : r.a, lives = w.hash(cx, cz, 60);
-            const herd = { meadow: lives < 0.3 ? 'sheep' : lives < 0.42 ? 'deer' : lives < 0.55 ? 'rabbit' : '', farm: lives < 0.35 ? 'cow' : lives < 0.6 ? 'sheep' : '', forest: lives < 0.25 ? 'deer' : lives < 0.4 ? 'rabbit' : '', moor: lives < 0.3 ? 'sheep' : lives < 0.4 ? 'crow' : '',
-                deepwood: lives < 0.3 ? 'deer' : lives < 0.5 ? 'rabbit' : lives < 0.62 ? 'wisp' : '', pass: lives < 0.2 ? 'goat' : '', lake: lives < 0.4 ? 'duck' : lives < 0.5 ? 'deer' : '', coast: lives < 0.35 ? 'gull' : '', grove: lives < 0.45 ? 'wisp' : lives < 0.6 ? 'deer' : '' }[b.biome];
-            if (herd) {
-                const x = x0 + CHUNK * (0.2 + 0.6 * w.hash(cx, cz, 61)), z = z0 + CHUNK * (0.2 + 0.6 * w.hash(cx, cz, 62)), d = w.lateral(x, z), y = w.ground(x, z), level = w.water(x, z);
-                const afloat = herd === 'duck', okay = afloat ? y < level - 0.3 : y > level + 0.4;
-                if (Math.abs(d) > 7 && Math.abs(d) < 90 && okay && open(z, 20)) out.push({ k: 'spawn', kind: herd, n: herd === 'wisp' ? 4 : herd === 'deer' ? 2 : 3 + Math.floor(lives * 97 % 3), x, z, y: afloat ? level : y, d, yaw: 0 });
-            }
+            raiseStacks(square);
+            growSmallThings(square);
+            lineRoad(square);
+            settleAnimals(square);
             return out;
         };
     }
@@ -1228,6 +1269,109 @@ const WayLogic = (() => {
         const t = g.tree, a = g.v * TAU;
         return { x: g.x + Math.sin(a) * t.r, z: g.z + Math.cos(a) * t.r, alt: u * t.h, pitch: Math.PI / 2, yaw: a + Math.PI, len: t.h };
     }
+    // What each act of a wild animal is, one step of it. near: how far off the traveller is; ease and go: wildLife's own.
+    // Up the trunk (or out along the bough), a look about, and down again to forage at the foot of it.
+    function wildClimb(a, dt, w, ctx, near, ease) {
+        const K = a.K, g = a.g, random = ctx.random;
+        const p0 = wildPath(g, a.u);
+        // (Somebody coming while it is down at the foot: up the trunk, quick, and a scold from a safe height.)
+        if (a.state !== 'up' && a.u < 0.35 && near < 9) { a.state = 'up'; a.top = 0.7 + 0.3 * random(); a.bolt = 2.6; }
+        if (a.state === 'idle') { a.moving = ease(a.moving, 0, 0.2); a.rest = ease(a.rest, 1, 0.3); if (a.timer < 0) { a.state = a.u < 0.5 ? 'up' : 'down'; a.top = 0.55 + 0.45 * random(); } }
+        else { a.rest = ease(a.rest, 0, 0.15); const pace = K.pace * (a.bolt || 1); a.u = clamp(a.u + (a.state === 'up' ? 1 : -1) * pace * dt / p0.len, 0, 1); a.gait += pace * dt; a.moving = 1; if (a.state === 'up' ? a.u >= a.top : a.u <= 0) { a.state = 'idle'; a.timer = (a.u > 0 ? 2 + 4 * (a.bolt ? 1 : 0) : 4) + 5 * random(); a.bolt = 0; } }
+        const p = wildPath(g, a.u), up = a.state === 'down' ? -1 : 1, onTrunk = a.u > 0.02;
+        a.x = p.x; a.z = p.z; a.alt = p.alt; a.y = g.y;
+        a.pitch = ease(a.pitch, onTrunk ? p.pitch * up : 0, 0.12);
+        a.yaw = turnTo(a.yaw, onTrunk ? p.yaw + (up < 0 && g.bough ? Math.PI : 0) : p.yaw + Math.PI, dt * 8, 6 * dt);
+    }
+    // Round and about on the water, the young in a line behind.
+    function wildSwim(a, dt, w, ctx) {
+        const K = a.K;
+        a.turn += dt * 0.2 * (a.v < 0.5 ? 1 : -1);
+        const wide = 2.5 + 3 * a.v, x = a.hx + Math.sin(a.turn) * wide, z = a.hz + Math.cos(a.turn * 0.7) * wide * 0.7;
+        const moved = Math.hypot(x - a.x, z - a.z);
+        if (moved > 1e-4) a.yaw = turnTo(a.yaw, Math.atan2(x - a.x, z - a.z), dt * 4, 3 * dt);
+        a.x = x; a.z = z; a.moving = 0.4; a.gait += moved;
+        a.alt = K.rig === 'otter' ? -0.1 - 0.12 * Math.max(0, Math.sin(ctx.t * 0.5 + a.v * 9)) : 0;
+    }
+    // A fish: out of the water in an arc, now and then, and gone again.
+    function wildJump(a, dt, w, ctx) {
+        const random = ctx.random;
+        if (a.leap > 0) { a.leap -= dt; const u = 1 - Math.max(0, a.leap) / 0.9; a.x = a.jx + Math.sin(a.yaw) * u * 1.3; a.z = a.jz + Math.cos(a.yaw) * u * 1.3; a.alt = Math.sin(Math.PI * u) * 0.65 - 0.12; a.pitch = Math.cos(Math.PI * u) * 1.1; a.hidden = a.leap <= 0; if (a.hidden) a.timer = 4 + 9 * random(); }
+        else if (a.timer < 0) { a.leap = 0.9; a.yaw = random() * TAU; a.jx = a.hx + (random() - 0.5) * 4; a.jz = a.hz + (random() - 0.5) * 4; a.hidden = false; }
+        else a.hidden = true;
+    }
+    // A frog on the bank facing the water, throat going; somebody near, and it is in with a hop and gone a while.
+    function wildPlop(a, dt, w, ctx, near, ease) {
+        const random = ctx.random;
+        if (a.wet === undefined) {
+            let best = Infinity;
+            for (let k = 0; k < 8; k++) { const turn = k * TAU / 8, dry = w.ground(a.hx + Math.sin(turn), a.hz + Math.cos(turn)) - w.water(a.hx + Math.sin(turn), a.hz + Math.cos(turn)); if (dry < best) { best = dry; a.wet = turn; } }
+            // (The others of the party sit along the bank, not on top of the first.)
+            const along = a.wet + Math.PI / 2, off = (a.i % 2 ? 1 : -1) * Math.ceil(a.i / 2) * 0.7;
+            a.hx += Math.sin(along) * off; a.hz += Math.cos(along) * off; a.x = a.hx; a.z = a.hz; a.yaw = a.wet + 0.4 * (a.v - 0.5);
+        }
+        if (a.leap > 0) {
+            a.leap -= dt;
+            const u = 1 - Math.max(0, a.leap) / 0.55;
+            a.x = a.hx + Math.sin(a.wet) * u * 1.0; a.z = a.hz + Math.cos(a.wet) * u * 1.0; a.alt = Math.sin(Math.PI * u) * 0.28 - 0.1 * u; a.gait += 1.6 * dt; a.moving = 1; a.rest = 0;
+            if (a.leap <= 0) { a.hidden = true; a.timer = 6 + 9 * random(); }
+        } else if (a.hidden) {
+            if (a.timer < 0 && near > 14) { a.hidden = false; a.x = a.hx; a.z = a.hz; a.alt = 0; a.yaw = a.wet + 0.4 * (random() - 0.5); }
+        } else {
+            a.moving = ease(a.moving, 0, 0.15); a.rest = 1; a.alt = 0;
+            if (near < 8) { a.leap = 0.55 + 0.25 * a.v; a.yaw = a.wet; }
+        }
+        a.y = Math.max(w.ground(a.x, a.z), w.water(a.x, a.z) - 0.02);
+    }
+    // A crab goes sideways along the water's edge, and stops, and goes back.
+    function wildScuttle(a, dt, w, ctx) {
+        const g = a.g;
+        const along = 1.4 * Math.sin(ctx.t * 0.35 + a.v * 40 + a.i * 2) + 0.5 * Math.sin(ctx.t * 0.9 + a.i), z = a.hz + along, x = a.hx + 0.3 * Math.sin(a.i * 3 + a.v * 9);
+        a.moving = Math.min(1, Math.abs(z - a.z) / Math.max(dt, 1e-3) * 2); a.gait += Math.abs(z - a.z);
+        a.x = x; a.z = z; a.yaw = w.heading(a.z) + (g.d > 0 ? 1 : -1) * Math.PI / 2; a.y = Math.max(w.ground(x, z), w.water(x, z) - 0.03);
+    }
+    // A bear in the shallows, head down over the water; now and then a lunge at something.
+    function wildFish(a, dt, w, ctx, near, ease) {
+        const g = a.g;
+        const lunge = (ctx.t * 0.11 + a.v) % 1 < 0.06;
+        a.down = ease(a.down, lunge ? 0.3 : 1, lunge ? 0.1 : 0.6); a.alarm = lunge ? 1 : 0; a.moving = 0; a.rest = 0;
+        a.yaw = turnTo(a.yaw, w.heading(a.z) + (g.d > 0 ? 1 : -1) * Math.PI / 2 + 0.3 * Math.sin(ctx.t * 0.1 + a.v * 9), dt, 0.8 * dt);
+        a.y = Math.max(w.ground(a.x, a.z), w.water(a.x, a.z) - 0.25);
+    }
+    // A kestrel hangs on the wind and moves on; an eagle goes round on a thermal, high up.
+    function wildGlide(a, dt, w, ctx, near, ease) {
+        const g = a.g, act = a.K.act;
+        const soar = act === 'soar', wide = soar ? 38 : 9, hang = !soar && (ctx.t * 0.07 + a.v) % 1 < 0.4;
+        if (!hang) a.turn += dt * (soar ? 0.12 : 0.3);
+        const x = g.x + Math.sin(a.turn) * wide, z = g.z + Math.cos(a.turn) * wide;
+        a.yaw = turnTo(a.yaw, hang ? a.yaw : a.turn + Math.PI / 2, dt * 3, 2 * dt);
+        a.x = x; a.z = z; a.y = g.y; a.alt = ease(a.alt || (soar ? 40 : 13), soar ? 42 + 4 * Math.sin(ctx.t / 17 + a.v * 6) : 13 + Math.sin(ctx.t / 5), 2);
+        a.wing = 1; a.bank = soar ? 0.4 : 0; a.gait += dt * (hang ? 3.2 : soar ? 0.3 : 1.2);
+    }
+    // In a tree: an owl dozes by day and goes round on silent wings by night; a woodpecker works at the trunk.
+    function wildRoost(a, dt, w, ctx, near, ease) {
+        const g = a.g, act = a.K.act;
+        const p = wildPath(g, act === 'peck' ? 0.5 : 0.72), abroad = act === 'perch' && ctx.night > 0.6 && (ctx.t * 0.035 + a.v) % 1 < 0.45;
+        a.fly = ease(a.fly || 0, abroad ? 1 : 0, 0.8);
+        if (a.fly > 0.02) a.turn += dt * 0.5;
+        const wide = 10 * a.fly, cx = p.x - Math.sin(a.perch ?? (a.perch = a.turn)) * wide, cz = p.z - Math.cos(a.perch) * wide;
+        if (a.fly < 0.02) a.perch = a.turn;
+        const x = cx + Math.sin(a.turn) * wide, z = cz + Math.cos(a.turn) * wide;
+        a.yaw = turnTo(a.yaw, a.fly > 0.3 ? a.turn + Math.PI / 2 : act === 'peck' ? Math.atan2(g.x - p.x, g.z - p.z) : p.yaw + 0.6 * Math.sin(ctx.t * 0.3 + a.v * 9), dt * 3, 3 * dt);
+        a.x = x; a.z = z; a.y = g.y; a.alt = p.alt + 1.5 * a.fly + (act === 'peck' && (ctx.t * 0.4 + a.v) % 1 < 0.3 ? 0.012 * Math.sin(ctx.t * 40) : 0);
+        a.wing = a.fly > 0.1 ? 1 : 0; a.rest = 0; a.gait += dt * (a.wing ? 1 : 0); a.bank = 0.3 * a.fly;
+    }
+    // The young keep behind the first of the party, in a line.
+    function wildFollow(a, dt, w, ctx, near, ease, go) {
+        const K = a.K;
+        const lead = ctx.party[0], back = 0.55 + 0.4 * (a.i - 1), tx = lead.x - Math.sin(lead.yaw) * back, tz = lead.z - Math.cos(lead.yaw) * back, left = Math.hypot(tx - a.x, tz - a.z);
+        if (K.where === 'water') { a.x = ease(a.x, tx, 0.5); a.z = ease(a.z, tz, 0.5); a.yaw = turnTo(a.yaw, lead.yaw + 0.3 * Math.sin(ctx.t * 2 + a.i), dt * 4, 4 * dt); a.moving = 0.4; return; }
+        if (left > 0.25) go(tx, tz, Math.min(K.pace + left * 1.5, 9), 5 * dt); else a.moving = ease(a.moving, 0, 0.2);
+        a.down = ease(a.down, left > 0.25 ? 0 : 1, 0.4);
+        a.y = w.surface(a.x, a.z);
+    }
+    // Those who do one thing, each in its own way. (The rest walk about, and flee or fly from whoever comes close.)
+    const WILD_ACTS = { climb: wildClimb, swim: wildSwim, jump: wildJump, plop: wildPlop, scuttle: wildScuttle, fish: wildFish, hover: wildGlide, soar: wildGlide, perch: wildRoost, peck: wildRoost, follow: wildFollow };
     // One step of one wild animal's small life. ctx: { t, night (0 to 1), me: { x, z } (the traveller), random, party
     // (the others of its party) }. Those on the ground walk the way they face, turn no faster than their size allows,
     // and never come nearer the road than their kind keeps (so never onto it).
@@ -1255,106 +1399,8 @@ const WayLogic = (() => {
         a.alert = ease(a.alert, near < (K.shy || 8) + 12 ? 1 : 0, 0.5);
         a.timer -= dt;
         if (K.swarm) return a;
-        if (act === 'climb') {
-            // Up the trunk (or out along the bough), a look about, and down again to forage at the foot of it.
-            const p0 = wildPath(g, a.u);
-            // (Somebody coming while it is down at the foot: up the trunk, quick, and a scold from a safe height.)
-            if (a.state !== 'up' && a.u < 0.35 && near < 9) { a.state = 'up'; a.top = 0.7 + 0.3 * random(); a.bolt = 2.6; }
-            if (a.state === 'idle') { a.moving = ease(a.moving, 0, 0.2); a.rest = ease(a.rest, 1, 0.3); if (a.timer < 0) { a.state = a.u < 0.5 ? 'up' : 'down'; a.top = 0.55 + 0.45 * random(); } }
-            else { a.rest = ease(a.rest, 0, 0.15); const pace = K.pace * (a.bolt || 1); a.u = clamp(a.u + (a.state === 'up' ? 1 : -1) * pace * dt / p0.len, 0, 1); a.gait += pace * dt; a.moving = 1; if (a.state === 'up' ? a.u >= a.top : a.u <= 0) { a.state = 'idle'; a.timer = (a.u > 0 ? 2 + 4 * (a.bolt ? 1 : 0) : 4) + 5 * random(); a.bolt = 0; } }
-            const p = wildPath(g, a.u), up = a.state === 'down' ? -1 : 1, onTrunk = a.u > 0.02;
-            a.x = p.x; a.z = p.z; a.alt = p.alt; a.y = g.y;
-            a.pitch = ease(a.pitch, onTrunk ? p.pitch * up : 0, 0.12);
-            a.yaw = turnTo(a.yaw, onTrunk ? p.yaw + (up < 0 && g.bough ? Math.PI : 0) : p.yaw + Math.PI, dt * 8, 6 * dt);
-            return a;
-        }
-        if (act === 'swim') {
-            // Round and about on the water, the young in a line behind.
-            a.turn += dt * 0.2 * (a.v < 0.5 ? 1 : -1);
-            const wide = 2.5 + 3 * a.v, x = a.hx + Math.sin(a.turn) * wide, z = a.hz + Math.cos(a.turn * 0.7) * wide * 0.7;
-            const moved = Math.hypot(x - a.x, z - a.z);
-            if (moved > 1e-4) a.yaw = turnTo(a.yaw, Math.atan2(x - a.x, z - a.z), dt * 4, 3 * dt);
-            a.x = x; a.z = z; a.moving = 0.4; a.gait += moved;
-            a.alt = K.rig === 'otter' ? -0.1 - 0.12 * Math.max(0, Math.sin(ctx.t * 0.5 + a.v * 9)) : 0;
-            return a;
-        }
-        if (act === 'jump') {
-            // A fish: out of the water in an arc, now and then, and gone again.
-            if (a.leap > 0) { a.leap -= dt; const u = 1 - Math.max(0, a.leap) / 0.9; a.x = a.jx + Math.sin(a.yaw) * u * 1.3; a.z = a.jz + Math.cos(a.yaw) * u * 1.3; a.alt = Math.sin(Math.PI * u) * 0.65 - 0.12; a.pitch = Math.cos(Math.PI * u) * 1.1; a.hidden = a.leap <= 0; if (a.hidden) a.timer = 4 + 9 * random(); }
-            else if (a.timer < 0) { a.leap = 0.9; a.yaw = random() * TAU; a.jx = a.hx + (random() - 0.5) * 4; a.jz = a.hz + (random() - 0.5) * 4; a.hidden = false; }
-            else a.hidden = true;
-            return a;
-        }
-        if (act === 'plop') {
-            // A frog on the bank facing the water, throat going; somebody near, and it is in with a hop and gone a while.
-            if (a.wet === undefined) {
-                let best = Infinity;
-                for (let k = 0; k < 8; k++) { const turn = k * TAU / 8, dry = w.ground(a.hx + Math.sin(turn), a.hz + Math.cos(turn)) - w.water(a.hx + Math.sin(turn), a.hz + Math.cos(turn)); if (dry < best) { best = dry; a.wet = turn; } }
-                // (The others of the party sit along the bank, not on top of the first.)
-                const along = a.wet + Math.PI / 2, off = (a.i % 2 ? 1 : -1) * Math.ceil(a.i / 2) * 0.7;
-                a.hx += Math.sin(along) * off; a.hz += Math.cos(along) * off; a.x = a.hx; a.z = a.hz; a.yaw = a.wet + 0.4 * (a.v - 0.5);
-            }
-            if (a.leap > 0) {
-                a.leap -= dt;
-                const u = 1 - Math.max(0, a.leap) / 0.55;
-                a.x = a.hx + Math.sin(a.wet) * u * 1.0; a.z = a.hz + Math.cos(a.wet) * u * 1.0; a.alt = Math.sin(Math.PI * u) * 0.28 - 0.1 * u; a.gait += 1.6 * dt; a.moving = 1; a.rest = 0;
-                if (a.leap <= 0) { a.hidden = true; a.timer = 6 + 9 * random(); }
-            } else if (a.hidden) {
-                if (a.timer < 0 && near > 14) { a.hidden = false; a.x = a.hx; a.z = a.hz; a.alt = 0; a.yaw = a.wet + 0.4 * (random() - 0.5); }
-            } else {
-                a.moving = ease(a.moving, 0, 0.15); a.rest = 1; a.alt = 0;
-                if (near < 8) { a.leap = 0.55 + 0.25 * a.v; a.yaw = a.wet; }
-            }
-            a.y = Math.max(w.ground(a.x, a.z), w.water(a.x, a.z) - 0.02);
-            return a;
-        }
-        if (act === 'scuttle') {
-            // A crab goes sideways along the water's edge, and stops, and goes back.
-            const along = 1.4 * Math.sin(ctx.t * 0.35 + a.v * 40 + a.i * 2) + 0.5 * Math.sin(ctx.t * 0.9 + a.i), z = a.hz + along, x = a.hx + 0.3 * Math.sin(a.i * 3 + a.v * 9);
-            a.moving = Math.min(1, Math.abs(z - a.z) / Math.max(dt, 1e-3) * 2); a.gait += Math.abs(z - a.z);
-            a.x = x; a.z = z; a.yaw = w.heading(a.z) + (g.d > 0 ? 1 : -1) * Math.PI / 2; a.y = Math.max(w.ground(x, z), w.water(x, z) - 0.03);
-            return a;
-        }
-        if (act === 'fish') {
-            // A bear in the shallows, head down over the water; now and then a lunge at something.
-            const lunge = (ctx.t * 0.11 + a.v) % 1 < 0.06;
-            a.down = ease(a.down, lunge ? 0.3 : 1, lunge ? 0.1 : 0.6); a.alarm = lunge ? 1 : 0; a.moving = 0; a.rest = 0;
-            a.yaw = turnTo(a.yaw, w.heading(a.z) + (g.d > 0 ? 1 : -1) * Math.PI / 2 + 0.3 * Math.sin(ctx.t * 0.1 + a.v * 9), dt, 0.8 * dt);
-            a.y = Math.max(w.ground(a.x, a.z), w.water(a.x, a.z) - 0.25);
-            return a;
-        }
-        if (act === 'hover' || act === 'soar') {
-            // A kestrel hangs on the wind and moves on; an eagle goes round on a thermal, high up.
-            const soar = act === 'soar', wide = soar ? 38 : 9, hang = !soar && (ctx.t * 0.07 + a.v) % 1 < 0.4;
-            if (!hang) a.turn += dt * (soar ? 0.12 : 0.3);
-            const x = g.x + Math.sin(a.turn) * wide, z = g.z + Math.cos(a.turn) * wide;
-            a.yaw = turnTo(a.yaw, hang ? a.yaw : a.turn + Math.PI / 2, dt * 3, 2 * dt);
-            a.x = x; a.z = z; a.y = g.y; a.alt = ease(a.alt || (soar ? 40 : 13), soar ? 42 + 4 * Math.sin(ctx.t / 17 + a.v * 6) : 13 + Math.sin(ctx.t / 5), 2);
-            a.wing = 1; a.bank = soar ? 0.4 : 0; a.gait += dt * (hang ? 3.2 : soar ? 0.3 : 1.2);
-            return a;
-        }
-        if (act === 'perch' || act === 'peck') {
-            // In a tree: an owl dozes by day and goes round on silent wings by night; a woodpecker works at the trunk.
-            const p = wildPath(g, act === 'peck' ? 0.5 : 0.72), abroad = act === 'perch' && ctx.night > 0.6 && (ctx.t * 0.035 + a.v) % 1 < 0.45;
-            a.fly = ease(a.fly || 0, abroad ? 1 : 0, 0.8);
-            if (a.fly > 0.02) a.turn += dt * 0.5;
-            const wide = 10 * a.fly, cx = p.x - Math.sin(a.perch ?? (a.perch = a.turn)) * wide, cz = p.z - Math.cos(a.perch) * wide;
-            if (a.fly < 0.02) a.perch = a.turn;
-            const x = cx + Math.sin(a.turn) * wide, z = cz + Math.cos(a.turn) * wide;
-            a.yaw = turnTo(a.yaw, a.fly > 0.3 ? a.turn + Math.PI / 2 : act === 'peck' ? Math.atan2(g.x - p.x, g.z - p.z) : p.yaw + 0.6 * Math.sin(ctx.t * 0.3 + a.v * 9), dt * 3, 3 * dt);
-            a.x = x; a.z = z; a.y = g.y; a.alt = p.alt + 1.5 * a.fly + (act === 'peck' && (ctx.t * 0.4 + a.v) % 1 < 0.3 ? 0.012 * Math.sin(ctx.t * 40) : 0);
-            a.wing = a.fly > 0.1 ? 1 : 0; a.rest = 0; a.gait += dt * (a.wing ? 1 : 0); a.bank = 0.3 * a.fly;
-            return a;
-        }
-        if (act === 'follow') {
-            // The young keep behind the first of the party, in a line.
-            const lead = ctx.party[0], back = 0.55 + 0.4 * (a.i - 1), tx = lead.x - Math.sin(lead.yaw) * back, tz = lead.z - Math.cos(lead.yaw) * back, left = Math.hypot(tx - a.x, tz - a.z);
-            if (K.where === 'water') { a.x = ease(a.x, tx, 0.5); a.z = ease(a.z, tz, 0.5); a.yaw = turnTo(a.yaw, lead.yaw + 0.3 * Math.sin(ctx.t * 2 + a.i), dt * 4, 4 * dt); a.moving = 0.4; return a; }
-            if (left > 0.25) go(tx, tz, Math.min(K.pace + left * 1.5, 9), 5 * dt); else a.moving = ease(a.moving, 0, 0.2);
-            a.down = ease(a.down, left > 0.25 ? 0 : 1, 0.4);
-            a.y = w.surface(a.x, a.z);
-            return a;
-        }
+        const own = WILD_ACTS[act];
+        if (own) { own(a, dt, w, ctx, near, ease, go); return a; }
         // On the wing for a while (a heron put up from the shallows, a pheasant from the grass), and down again further off.
         if (a.state === 'fly') {
             a.wing = 1; a.rest = 0; a.down = 0; a.moving = 0; a.gait += dt * 1.6;
@@ -1595,18 +1641,77 @@ const WayLogic = (() => {
         for (const c of leavers) { c.leaving = true; c.riding = 0; if (c.role === 'ride') c.role = 'heel'; c.mode = 'go'; c.prey = null; }
         return { party, leavers };
     }
+    // Whether the company is at the camp, or on the way off the road to it.
+    const campingNow = j => (j.mode === 'camp' || j.mode === 'toCamp') && j.camp;
+    // Fliers go round a point that moves with the traveller; they come down when the walk stops.
+    // (tx, tz) is where it comes down; rest, whether the walk has stopped.
+    function companionFly(c, dt, me, ctx, ease, role, tx, tz, rest) {
+        const kind = c.kind;
+        const landed = (rest > 0.5 && kind.rest !== 'hover') || (role === 'flit' && Math.floor((ctx.t + c.slot * 5) / 11) % 2 === 1);
+        const wide = role === 'soar' ? 15 : role === 'fly' ? 6 + c.slot : role === 'flit' ? 2.6 : kind.high ? 0.5 : 1.15, rate = role === 'soar' ? 0.35 : role === 'fly' ? 0.75 : role === 'flit' ? 1.3 : 0.6;
+        c.turn += dt * rate * (c.slot % 2 ? -1 : 1);
+        const high = landed ? 0 : role === 'soar' ? 19 + 3 * Math.sin(ctx.t / 13) : role === 'fly' ? 5 + 1.6 * Math.sin(ctx.t / 5 + c.slot) : role === 'flit' ? 1.5 + 0.5 * Math.sin(ctx.t / 2) : (kind.high || 1.75) + 0.16 * Math.sin(ctx.t * 1.3 + c.slot);
+        const ox = landed || c.leaving ? tx : me.x + Math.sin(me.heading) * (role === 'hover' ? 0.2 : 3) + Math.sin(c.turn) * wide, oz = landed || c.leaving ? tz : me.z + Math.cos(me.heading) * (role === 'hover' ? 0.2 : 3) + Math.cos(c.turn) * wide;
+        const k = 1 - Math.exp(-dt / (role === 'hover' ? 0.45 : 0.9)), nx = c.x + (ox - c.x) * k, nz = c.z + (oz - c.z) * k, moved = Math.hypot(nx - c.x, nz - c.z);
+        if (moved > 1e-4) { const to = Math.atan2(nx - c.x, nz - c.z); c.bank = ease(c.bank, clamp((((to - c.yaw) % TAU) + TAU + Math.PI) % TAU - Math.PI, -1, 1) * (landed ? 0 : 0.9), 0.4); c.yaw = turnTo(c.yaw, role === 'hover' && moved / Math.max(dt, 1e-3) < 0.6 ? me.heading : to, dt * 5, dt * 6); }
+        c.speed = moved / Math.max(dt, 1e-3);
+        c.vel = 0;          // (a flier's legs are folded: no gait)
+        c.x = nx; c.z = nz;
+        c.alt = ease(c.alt, high, landed ? 0.7 : 1.1);
+        c.wing = ease(c.wing, c.alt > 0.25 || role === 'hover' ? 1 : 0, 0.3);
+        c.gait += dt * (1.2 + c.speed * 0.25);
+    }
+    // On foot, to its place at (tx, tz): at the walk's pace and round everybody. haste: how smartly it closes the gap; spot:
+    // its place by the fire, or null; rest: how much it means to rest. Returns how much it does: nobody walking does.
+    function companionWalk(c, dt, w, j, me, ctx, ease, tx, tz, haste, spot, rest) {
+        const kind = c.kind, others = ctx.others || [], camping = campingNow(j), stopped = j.speed < 0.25;
+        const dx = tx - c.x, dz = tz - c.z, gap = Math.hypot(dx, dz);
+        // The place it makes for moves with the walk. It keeps the walk's pace and closes the gap on top of that: one
+        // that finds itself a little ahead of its place slows down, where it used to turn round and come back (the
+        // pack animals, whose place is ahead of the traveller, did it every time the traveller slowed).
+        // (Only a place in the company moves so: not a place by the fire, nor where it stopped to sniff or wait, nor the way home.)
+        const keeps = !camping && !c.leaving && !c.petted && !(c.mode === 'sniff' || c.mode === 'wait'), fx = keeps ? Math.sin(me.travel) * j.speed : 0, fz = keeps ? Math.cos(me.travel) * j.speed : 0;
+        const settle = (stopped || camping) && gap < 0.45, close = Math.min(gap * 1.6 * haste, kind.top);
+        let vx = settle ? 0 : fx + (gap > 1e-4 ? dx / gap * close : 0), vz = settle ? 0 : fz + (gap > 1e-4 ? dz / gap * close : 0);
+        // Nobody walks through anybody: later ones go round earlier ones, and everyone round the traveller. Going
+        // round is part of where it means to go (so it is walked, facing it); only what is left is a nudge.
+        const rooms = [[me.x, me.z, c.petted ? 0.3 : 0.42 + kind.big * 0.6]];
+        if (ctx.avoid) rooms.push([ctx.avoid.x, ctx.avoid.z, ctx.avoid.room + kind.big]);           // nobody stands in front of a low camera
+        for (const o of others) { if (o === c) break; if (o.x !== null && o.alt < 0.8 && o.riding < 0.5) rooms.push([o.x, o.z, (kind.big + o.kind.big) * 0.62 + 0.12]); }
+        if (!settle) for (const [ox, oz, room] of rooms) { const ax = c.x - ox, az = c.z - oz, a = Math.hypot(ax, az), wide = room * 1.6; if (a < wide && a > 1e-4) { const k = (wide - a) / wide * 3.2 / a; vx += ax * k; vz += az * k; } }
+        let want = Math.hypot(vx, vz);
+        if (want > kind.top) { vx *= kind.top / want; vz *= kind.top / want; want = kind.top; }
+        c.speed += (want - c.speed) * Math.min(1, dt * 4);
+        const most = turnRate(kind) * dt, ahead0 = w.heading(c.z), x0 = c.x, z0 = c.z;
+        // Going somewhere, it walks the way it faces and turns to face the way it means to go (turned far from it, it
+        // turns before it strides): to a place by the fire and back to the road on a curve, never sideways. Only a
+        // small shuffle (a slow step back or aside to keep its place) is taken as it stands.
+        const to = Math.atan2(vx, vz), going = want > 0.5 && c.speed > 0.05 && !(gap < 1.6 && want < 1.8 && Math.abs(turnTo(0, to - c.yaw, 1)) > 1.6);
+        if (going) {
+            c.yaw = turnTo(c.yaw, to, dt * 6, most);
+            const err = Math.abs(turnTo(0, to - c.yaw, 1)), step = Math.min(c.speed * Math.max(0.1, Math.cos(Math.min(err, Math.PI / 2))) * dt, gap + Math.hypot(fx, fz) * dt);
+            c.x += Math.sin(c.yaw) * step; c.z += Math.cos(c.yaw) * step;
+        } else if (want > 0.05 && c.speed > 0.05) { const step = Math.min(c.speed * dt, gap + Math.hypot(fx, fz) * dt); c.x += vx / want * step; c.z += vz / want * step; }
+        for (const [ox, oz, room] of rooms) { const ax = c.x - ox, az = c.z - oz, a = Math.hypot(ax, az); if (a < room && a > 1e-4) { const push = Math.min(room - a, dt * 1.6) / a; c.x += ax * push; c.z += az * push; } }
+        // Standing or shuffling, it faces the fire if it has a place by one, and down the road otherwise.
+        const gone = dt > 1e-4 ? Math.hypot(c.x - x0, c.z - z0) / dt : 0;
+        if (!going) c.yaw = turnTo(c.yaw, spot && (rest > 0.5 || gap < 0.6) ? spot.face : c.mode === 'go' && !camping ? ahead0 : c.yaw, dt * 3, most);
+        c.gait += Math.min(gone, kind.top) * dt; if (dt > 1e-4) c.vel = (c.vel || 0) + (Math.min(gone, kind.top) - (c.vel || 0)) * (1 - Math.exp(-dt / 0.25));
+        c.alt = ease(c.alt, 0, 0.3); c.wing = ease(c.wing, 0, 0.3);
+        return c.speed > 0.3 ? 0 : rest;
+    }
     // One step of one companion's own small life. ctx: { t (seconds), night (0 to 1), passing (somebody is coming the
     // other way), others (the party), scare ({ x, z } of a deer or a rabbit near by, or null), random }.
     function companionStep(c, dt, w, j, ctx) {
-        const kind = c.kind, r = w.at(j.z), me = standing(j, w), random = ctx.random, others = ctx.others || [];
+        const kind = c.kind, r = w.at(j.z), me = standing(j, w), random = ctx.random;
         const ease = (v, to, secs) => v + (to - v) * (1 - Math.exp(-dt / secs));
-        const camping = (j.mode === 'camp' || j.mode === 'toCamp') && j.camp, stopped = j.speed < 0.25;
+        const camping = campingNow(j), stopped = j.speed < 0.25;
         c.still = stopped ? c.still + dt : 0;
         c.timer -= dt; c.cool -= dt; c.since += dt;
         c.alarm = Math.max(0, c.alarm - dt / 2.5);
         // Where it would like to be, in the road's terms (ahead, to the right), and what it is doing there.
         const st = STATIONS[c.slot % STATIONS.length];
-        let ahead = st[0] + 0.5 * Math.sin(ctx.t / (7 + c.slot) + c.slot * 2), side = st[1] + 0.35 * Math.sin(ctx.t / (9.3 + c.slot) + c.slot), rest = 0, down = 0, role = c.role, fly = 0, high, haste = 1;
+        let ahead = st[0] + 0.5 * Math.sin(ctx.t / (7 + c.slot) + c.slot * 2), side = st[1] + 0.35 * Math.sin(ctx.t / (9.3 + c.slot) + c.slot), rest = 0, down = 0, role = c.role, haste = 1;
         if (kind.nocturnal) role = c.leaving || ctx.night > 0.5 ? 'fly' : 'ride';       // an owl sleeps the day away on a shoulder (sent home, it flies there)
         if (kind.close) { ahead = -0.2 + 0.2 * Math.sin(ctx.t / 5); side = 0.75; }                // at the heel
         if (kind.aloof) side += Math.sign(side) * 0.5;
@@ -1674,59 +1779,8 @@ const WayLogic = (() => {
             c.riding = ease(c.riding, !offDuty && (close || c.riding > 0.5) ? 1 : 0, 0.3);
             if (c.riding > 0.5) { c.x = me.x; c.z = me.z; c.yaw = turnTo(c.yaw, me.heading, dt * 6); c.speed = 0; c.vel = 0; rest = 1; }
         } else c.riding = 0;
-        if (air) {
-            // Fliers go round a point that moves with the traveller; they come down when the walk stops.
-            const landed = (rest > 0.5 && kind.rest !== 'hover') || (role === 'flit' && Math.floor((ctx.t + c.slot * 5) / 11) % 2 === 1);
-            const wide = role === 'soar' ? 15 : role === 'fly' ? 6 + c.slot : role === 'flit' ? 2.6 : kind.high ? 0.5 : 1.15, rate = role === 'soar' ? 0.35 : role === 'fly' ? 0.75 : role === 'flit' ? 1.3 : 0.6;
-            c.turn += dt * rate * (c.slot % 2 ? -1 : 1);
-            high = landed ? 0 : role === 'soar' ? 19 + 3 * Math.sin(ctx.t / 13) : role === 'fly' ? 5 + 1.6 * Math.sin(ctx.t / 5 + c.slot) : role === 'flit' ? 1.5 + 0.5 * Math.sin(ctx.t / 2) : (kind.high || 1.75) + 0.16 * Math.sin(ctx.t * 1.3 + c.slot);
-            const ox = landed || c.leaving ? tx : me.x + Math.sin(me.heading) * (role === 'hover' ? 0.2 : 3) + Math.sin(c.turn) * wide, oz = landed || c.leaving ? tz : me.z + Math.cos(me.heading) * (role === 'hover' ? 0.2 : 3) + Math.cos(c.turn) * wide;
-            const k = 1 - Math.exp(-dt / (role === 'hover' ? 0.45 : 0.9)), nx = c.x + (ox - c.x) * k, nz = c.z + (oz - c.z) * k, moved = Math.hypot(nx - c.x, nz - c.z);
-            if (moved > 1e-4) { const to = Math.atan2(nx - c.x, nz - c.z); c.bank = ease(c.bank, clamp((((to - c.yaw) % TAU) + TAU + Math.PI) % TAU - Math.PI, -1, 1) * (landed ? 0 : 0.9), 0.4); c.yaw = turnTo(c.yaw, role === 'hover' && moved / Math.max(dt, 1e-3) < 0.6 ? me.heading : to, dt * 5, dt * 6); }
-            c.speed = moved / Math.max(dt, 1e-3);
-            c.vel = 0;          // (a flier's legs are folded: no gait)
-            c.x = nx; c.z = nz;
-            c.alt = ease(c.alt, high, landed ? 0.7 : 1.1);
-            c.wing = ease(c.wing, c.alt > 0.25 || role === 'hover' ? 1 : 0, 0.3);
-            c.gait += dt * (1.2 + c.speed * 0.25);
-            fly = 1;
-        }
-        if (!fly && c.riding < 0.5) {
-            const dx = tx - c.x, dz = tz - c.z, gap = Math.hypot(dx, dz);
-            // The place it makes for moves with the walk. It keeps the walk's pace and closes the gap on top of that: one
-            // that finds itself a little ahead of its place slows down, where it used to turn round and come back (the
-            // pack animals, whose place is ahead of the traveller, did it every time the traveller slowed).
-            // (Only a place in the company moves so: not a place by the fire, nor where it stopped to sniff or wait, nor the way home.)
-            const keeps = !camping && !c.leaving && !c.petted && !(c.mode === 'sniff' || c.mode === 'wait'), fx = keeps ? Math.sin(me.travel) * j.speed : 0, fz = keeps ? Math.cos(me.travel) * j.speed : 0;
-            const settle = (stopped || camping) && gap < 0.45, close = Math.min(gap * 1.6 * haste, kind.top);
-            let vx = settle ? 0 : fx + (gap > 1e-4 ? dx / gap * close : 0), vz = settle ? 0 : fz + (gap > 1e-4 ? dz / gap * close : 0);
-            // Nobody walks through anybody: later ones go round earlier ones, and everyone round the traveller. Going
-            // round is part of where it means to go (so it is walked, facing it); only what is left is a nudge.
-            const rooms = [[me.x, me.z, c.petted ? 0.3 : 0.42 + kind.big * 0.6]];
-            if (ctx.avoid) rooms.push([ctx.avoid.x, ctx.avoid.z, ctx.avoid.room + kind.big]);           // nobody stands in front of a low camera
-            for (const o of others) { if (o === c) break; if (o.x !== null && o.alt < 0.8 && o.riding < 0.5) rooms.push([o.x, o.z, (kind.big + o.kind.big) * 0.62 + 0.12]); }
-            if (!settle) for (const [ox, oz, room] of rooms) { const ax = c.x - ox, az = c.z - oz, a = Math.hypot(ax, az), wide = room * 1.6; if (a < wide && a > 1e-4) { const k = (wide - a) / wide * 3.2 / a; vx += ax * k; vz += az * k; } }
-            let want = Math.hypot(vx, vz);
-            if (want > kind.top) { vx *= kind.top / want; vz *= kind.top / want; want = kind.top; }
-            c.speed += (want - c.speed) * Math.min(1, dt * 4);
-            const most = turnRate(kind) * dt, ahead0 = w.heading(c.z), x0 = c.x, z0 = c.z;
-            // Going somewhere, it walks the way it faces and turns to face the way it means to go (turned far from it, it
-            // turns before it strides): to a place by the fire and back to the road on a curve, never sideways. Only a
-            // small shuffle (a slow step back or aside to keep its place) is taken as it stands.
-            const to = Math.atan2(vx, vz), going = want > 0.5 && c.speed > 0.05 && !(gap < 1.6 && want < 1.8 && Math.abs(turnTo(0, to - c.yaw, 1)) > 1.6);
-            if (going) {
-                c.yaw = turnTo(c.yaw, to, dt * 6, most);
-                const err = Math.abs(turnTo(0, to - c.yaw, 1)), step = Math.min(c.speed * Math.max(0.1, Math.cos(Math.min(err, Math.PI / 2))) * dt, gap + Math.hypot(fx, fz) * dt);
-                c.x += Math.sin(c.yaw) * step; c.z += Math.cos(c.yaw) * step;
-            } else if (want > 0.05 && c.speed > 0.05) { const step = Math.min(c.speed * dt, gap + Math.hypot(fx, fz) * dt); c.x += vx / want * step; c.z += vz / want * step; }
-            for (const [ox, oz, room] of rooms) { const ax = c.x - ox, az = c.z - oz, a = Math.hypot(ax, az); if (a < room && a > 1e-4) { const push = Math.min(room - a, dt * 1.6) / a; c.x += ax * push; c.z += az * push; } }
-            // Standing or shuffling, it faces the fire if it has a place by one, and down the road otherwise.
-            const gone = dt > 1e-4 ? Math.hypot(c.x - x0, c.z - z0) / dt : 0;
-            if (!going) c.yaw = turnTo(c.yaw, spot && (rest > 0.5 || gap < 0.6) ? spot.face : c.mode === 'go' && !camping ? ahead0 : c.yaw, dt * 3, most);
-            c.gait += Math.min(gone, kind.top) * dt; if (dt > 1e-4) c.vel = (c.vel || 0) + (Math.min(gone, kind.top) - (c.vel || 0)) * (1 - Math.exp(-dt / 0.25));
-            c.alt = ease(c.alt, 0, 0.3); c.wing = ease(c.wing, 0, 0.3);
-            if (c.speed > 0.3) rest = 0;
-        }
+        if (air) companionFly(c, dt, me, ctx, ease, role, tx, tz, rest);
+        else if (c.riding < 0.5) rest = companionWalk(c, dt, w, j, me, ctx, ease, tx, tz, haste, spot, rest);
         // On a bridge, between its parapets.
         if (c.alt < 0.5 && c.riding < 0.5 && w.bridge(c.z) !== null) { const side = w.lateral(c.x, c.z); if (Math.abs(side) > 2.0) c.x = w.place(c.z, clamp(side, -2.0, 2.0))[0]; }
         c.rest = ease(c.rest, rest, rest ? 0.5 : 0.25);

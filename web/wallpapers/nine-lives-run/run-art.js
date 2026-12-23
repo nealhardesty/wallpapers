@@ -20,6 +20,7 @@ const NineArt = (() => {
     const { PixelGrid, half, shade, mix } = QA;
     const OUT = QA.OUTLINE;
     const LW = 480;                   // parallax strips repeat every this many pixels
+    const LH = 320;                   // and are this tall
     const TILE = N.TILE, ROWS = N.ROWS;
 
     function canvas(w, h) {
@@ -454,14 +455,211 @@ const NineArt = (() => {
         { wall: '#c8e0b0', wall2: '#98b080', roof: '#a84830', roof2: '#6c2818', door: '#fcd800' },
         { wall: '#e8e0f0', wall2: '#b8b0c8', roof: '#3c6c8c', roof2: '#244860', door: '#a84830' },
     ];
+    // One function per kind of place. Each makes its strips (far, mid, near) and paints them; they share
+    // the random stream `r`, so the order of what they draw matters.
+    // Gardens, fences and the park: hills, a row of houses, hedges and flowers.
+    function paintHomes({ bank, biome, r, xmas, oct, spring, autumn, snowy, lights, make, addWins, addBulbs, leafy, T }) {
+        const far = make(0.12), mid = make(0.3), near = make(0.55);
+        hills(far.f, LW, far.base, 34, [[2, 10, 0.3], [5, 5, 1.1]], 0, biome === 'park' ? '#98d0a8' : '#a8dca0', '#c8f0c0', r);
+        for (let i = 0; i < 9; i++) { const x = (i + r() * 0.5) * LW / 9; roundTree(far.f, x, far.base - 28 - r() * 10, 14 + r() * 8, '#78b888', '#68a078', '#98d0a8', ['#68806c', '#58705c']); }
+        // Houses, middle distance
+        const nh = biome === 'park' ? 3 : 5;
+        for (let i = 0; i < nh; i++) {
+            const w = 36 + Math.round(r() * 16), h = 28 + Math.round(r() * 14), x = Math.round(i * LW / nh + r() * 16);
+            const hs = house(mid.f, x, mid.base - 2, w, h, HOUSE_COLS[(i + (biome === 'fences' ? 2 : 0)) % HOUSE_COLS.length], { chimney: r() < 0.6, snow: snowy, wreath: xmas });
+            addWins(mid.li, hs.wins, 0.25); if (hs.smoke) lights.smoke.push({ li: mid.li, ...hs.smoke });
+            if (xmas) addBulbs(mid.li, hs.roof);
+            if (oct) { stampImg(mid.g, bank.spr('jack'), x + w / 2 + 4, mid.base - 8, LW); stampImg(mid.g, bank.spr('pumpkin'), x + 2, mid.base - 7, LW); lights.pumpkins += 2; }
+        }
+        if (biome === 'park') for (let i = 0; i < 6; i++) roundTree(mid.f, (i + 0.5) * LW / 6 + r() * 20, mid.base - 1, 28 + r() * 10, ...leafy(['#38a838', '#187818', '#78d858']), T.trunk, { blossom: spring ? '#fcfcfc' : null });
+        mid.f(biome === 'park' ? '#58b848' : '#68c050', 0, mid.base - 2, LW, LH);
+        // a picket fence or hedges
+        if (biome === 'garden') { for (let x = 0; x < LW; x += 4) { mid.f('#fcfcfc', x, mid.base - 9, 2, 8); mid.f('#d8d8e0', x + 1, mid.base - 9, 1, 8); } mid.f('#fcfcfc', 0, mid.base - 7, LW, 1); mid.f('#fcfcfc', 0, mid.base - 4, LW, 1); }
+        // Near: hedges, bushes, flowers, a tree or two
+        const hedge = biome === 'fences' ? '#4ca840' : '#38a838';
+        hills(near.f, LW, near.base, 6, [[6, 3, 0], [13, 2, 1]], 0, hedge, '#78d858', r);
+        for (let i = 0; i < 4; i++) roundTree(near.f, (i + 0.3) * LW / 4 + r() * 30, near.base - 4, 34 + r() * 12, ...leafy(['#30a030', '#187818', '#68c848']), T.trunk, { blossom: spring ? '#fcfcfc' : null, fruit: !spring && !autumn && biome === 'garden' && i % 2 ? '#e83030' : null, birch: biome === 'park' && i === 2 });
+        for (let i = 0; i < 40; i++) near.f(['#e83030', '#fcd800', '#fcfcfc', '#78a8fc'][i % 4], r() * LW, near.base - 2 - r() * 6, 1, 1);
+        near.f('#30a030', 0, near.base, LW, LH);
+        if (biome === 'fences') {
+            // Washing lines between the houses
+            for (let i = 0; i < 3; i++) { const x = (i + 0.4) * LW / 3; mid.f('#7c5c48', x, mid.base - 30, 1, 28); mid.f('#7c5c48', x + 44, mid.base - 30, 1, 28); mid.f('#e8e8e8', x, mid.base - 29, 44, 1); for (let k = 0; k < 5; k++) mid.f(['#e83030', '#fcfcfc', '#3c78d8', '#fcd800', '#58d838'][(i + k) % 5], x + 4 + k * 8, mid.base - 28, 5, 6 + (k % 2) * 3); }
+        }
+    }
+    // Rooftops, the town by night and the market: a skyline, then roofs or shopfronts.
+    function paintTown({ bank, biome, r, xmas, oct, snowy, lights, make, addWins, addBulbs }) {
+        const night = biome !== 'market';
+        const far = make(0.1), mid = make(0.28), near = make(0.5);
+        // A skyline far off
+        const sky1 = biome === 'rooftops' ? '#4c4078' : biome === 'nighttown' ? '#2c2c50' : '#a8b8d0';
+        const sky2 = biome === 'rooftops' ? '#3c3060' : biome === 'nighttown' ? '#202040' : '#8898b8';
+        for (let x = 0; x < LW;) {
+            const w = 16 + Math.round(r() * 24), h = 34 + Math.round(r() * 64);
+            far.f(r() < 0.5 ? sky1 : sky2, x, far.base - h, w, h + 200);
+            if (r() < 0.3) far.f(sky2, x + w / 2, far.base - h - 8, 1, 8);
+            for (let wy = far.base - h + 4; wy < far.base - 4; wy += 6) for (let wx = x + 2; wx < x + w - 3; wx += 5) if (r() < 0.35) lights.windows.push({ li: 0, x: wx, y: wy, w: 2, h: 2, on: 0.3 + r() * 0.6, warm: r() < 0.7 });
+            x += w + Math.round(r() * 3);
+        }
+        if (biome === 'nighttown') { const x = LW * 0.62; far.f('#2c2c50', x, far.base - 118, 18, 120); for (let i = 0; i < 12; i++) far.f('#2c2c50', x + 9 - i, far.base - 130 + i, i * 2, 1); far.f('#fce8a8', x + 4, far.base - 108, 10, 10); far.f('#2c2c50', x + 8, far.base - 107, 1, 5); far.f('#2c2c50', x + 9, far.base - 103, 4, 1); lights.lamps.push({ li: 0, x: x + 9, y: far.base - 103, r: 9 }); }
+        // Middle: rooftops or shopfronts
+        if (biome === 'market') {
+            for (let i = 0; i < 6; i++) {
+                const w = 46 + Math.round(r() * 12), x = Math.round(i * LW / 6), h = 58 + Math.round(r() * 22);
+                const c = HOUSE_COLS[i % HOUSE_COLS.length];
+                mid.f(c.wall2, x, mid.base - h, w, h + 100); mid.f(c.wall, x + 1, mid.base - h, w - 2, h);
+                mid.f(c.roof2, x - 1, mid.base - h - 3, w + 2, 3);
+                for (let wy = mid.base - h + 5; wy < mid.base - 22; wy += 11) for (let wx = x + 5; wx < x + w - 6; wx += 9) { mid.f('#fcfcfc', wx - 1, wy - 1, 7, 8); mid.f('#5888c0', wx, wy, 5, 6); lights.windows.push({ li: 1, x: wx, y: wy, w: 5, h: 6, on: 0.4 + r() * 0.4, warm: true }); }
+                // An awning over a shop window
+                const aw = ['#e83030', '#38a058', '#3c78d8', '#f88818'][i % 4];
+                for (let k = 0; k < w; k++) mid.f(k % 6 < 3 ? aw : '#fcfcfc', x + k, mid.base - 20, 1, 5);
+                for (let k = 0; k < w; k += 3) mid.f(k % 6 < 3 ? aw : '#fcfcfc', x + k, mid.base - 15, 2, 1);
+                mid.f('#283048', x + 4, mid.base - 13, w - 8, 11); mid.f('#fce8a8', x + 6, mid.base - 11, w - 12, 2);
+                if (xmas) addBulbs(1, { x: x, y: mid.base - h - 3, w });
+                if (oct) { stampImg(mid.g, bank.spr('jack'), x + 2, mid.base - 8, LW); lights.pumpkins++; }
+            }
+            mid.f('#a89880', 0, mid.base - 2, LW, LH);
+            // Near: stalls, crates of fruit, bunting
+            for (let i = 0; i < 4; i++) {
+                const x = (i + 0.2) * LW / 4 + r() * 20, aw = ['#fcd800', '#e83030', '#38a058', '#3c78d8'][i];
+                near.f('#8c5c30', x, near.base - 22, 2, 22); near.f('#8c5c30', x + 30, near.base - 22, 2, 22);
+                for (let k = 0; k < 34; k++) near.f(k % 6 < 3 ? aw : '#fcfcfc', x - 1 + k, near.base - 26, 1, 5);
+                near.f('#c89058', x, near.base - 9, 32, 9); near.f('#8c5c30', x, near.base - 9, 32, 1);
+                for (let k = 0; k < 12; k++) near.f(['#e83030', '#f88818', '#fcd800', '#58d838'][(k + i) % 4], x + 2 + (k % 6) * 5, near.base - 12 + Math.floor(k / 6) * 2, 3, 3);
+            }
+            for (let x = 0; x < LW; x += 1) { const y = near.base - 46 + Math.sin(x / LW * Math.PI * 8) * 4; near.f('#3c3c4c', x, y, 1, 1); if (x % 8 === 0) { near.f(['#e83030', '#fcd800', '#3c78d8', '#38a058'][(x / 8) % 4], x, y + 1, 3, 2); near.f(['#e83030', '#fcd800', '#3c78d8', '#38a058'][(x / 8) % 4], x + 1, y + 3, 1, 1); } }
+            near.f('#8c8478', 0, near.base, LW, LH);
+        } else {
+            for (let x = 0; x < LW;) {
+                const w = 32 + Math.round(r() * 24), h = 30 + Math.round(r() * 30), c = night ? { wall: '#3c3c5c', wall2: '#2c2c48', roof: '#2c2840', roof2: '#1c1830' } : HOUSE_COLS[0];
+                const hs = house(mid.f, x, mid.base - 2, w, h, { ...c, frame: '#4c4c6c', door: '#1c1830' }, { dark: true, chimney: r() < 0.7, snow: snowy, door: biome === 'nighttown' });
+                addWins(1, hs.wins, biome === 'nighttown' ? 0 : 0.2);
+                if (xmas) addBulbs(1, hs.roof);
+                if (biome === 'rooftops' && r() < 0.6) { const ax = x + w * 0.3; mid.f('#1c1830', ax, mid.base - h - w * 0.42 - 10, 1, 10); mid.f('#1c1830', ax - 4, mid.base - h - w * 0.42 - 8, 9, 1); mid.f('#1c1830', ax - 2, mid.base - h - w * 0.42 - 5, 5, 1); }
+                x += w + 2 + Math.round(r() * 8);
+            }
+            mid.f(night ? '#2c2c48' : '#584c78', 0, mid.base - 2, LW, LH);
+            // Near: chimney pots and roofs, or lamp posts and railings
+            if (biome === 'rooftops') {
+                for (let x = 0; x < LW;) { const w = 34 + Math.round(r() * 34), h = 14 + Math.round(r() * 20); for (let i = 0; i < h; i++) near.f(i % 3 ? '#4c4c6c' : '#3c3c58', x - i * 0.6, near.base - h + i, w + i * 1.2, 1); if (r() < 0.6) { near.f('#8c4830', x + w * 0.6, near.base - h - 8, 5, 8); near.f('#5c2818', x + w * 0.6 - 1, near.base - h - 8, 7, 2); } x += w + 6 + Math.round(r() * 14); }
+                near.f('#3c3c58', 0, near.base, LW, LH);
+            } else {
+                for (let x = 0; x < LW; x += 3) { near.f('#1c1830', x, near.base - 10, 1, 10); }
+                near.f('#1c1830', 0, near.base - 10, LW, 1); near.f('#1c1830', 0, near.base - 3, LW, 1);
+                for (let i = 0; i < 4; i++) { const x = (i + 0.5) * LW / 4; near.f('#1c1830', x, near.base - 34, 2, 34); near.f('#1c1830', x - 3, near.base - 38, 8, 4); near.f('#fce8a8', x - 2, near.base - 37, 6, 2); lights.lamps.push({ li: 2, x: x + 1, y: near.base - 36, r: 12 }); if (xmas) { near.f('#187818', x - 3, near.base - 30, 8, 3); near.f('#e83030', x, near.base - 28, 2, 2); } }
+                near.f('#2c2838', 0, near.base, LW, LH);
+            }
+        }
+    }
+    // The meadow.
+    function paintMeadow({ bank, r, spring, make, leafy, T }) {
+        const far = make(0.1), mid = make(0.3), near = make(0.55);
+        // Blue mountains, green hills with round trees, a castle far off
+        for (let i = 0; i < 6; i++) { const x = i * LW / 6 + r() * 30, h = 62 + r() * 50, w = h * 1.4; for (let k = 0; k < h; k++) { const ww = w * k / h; far.f('#78a0e0', x - ww / 2, far.base - h + k, ww, 1); far.f('#a0c0f0', x - ww / 2, far.base - h + k, ww * 0.35, 1); if (k < h * 0.22) far.f('#fcfcfc', x - ww / 2, far.base - h + k, ww, 1); } }
+        far.f('#78a0e0', 0, far.base, LW, LH);
+        const cx = LW * 0.35; far.f('#98a8c8', cx, far.base - 42, 30, 42); for (let k = 0; k < 30; k += 4) far.f('#98a8c8', cx + k, far.base - 45, 2, 3); for (const tx of [cx - 4, cx + 26]) { far.f('#98a8c8', tx, far.base - 58, 8, 58); for (let k = 0; k < 6; k++) far.f('#3c78d8', tx + 4 - k * 0.8, far.base - 66 + k, k * 1.6, 1); } far.f('#6878a0', cx + 12, far.base - 14, 6, 14);
+        hills(mid.f, LW, mid.base, 22, [[3, 8, 0.5], [7, 3, 0]], 0, '#58b828', '#88e048', r);
+        for (let i = 0; i < 8; i++) roundTree(mid.f, (i + r()) * LW / 8, mid.base - 24 + r() * 8, 20 + r() * 8, ...leafy(['#289818', '#106808', '#58c838']), T.trunk, { blossom: spring ? '#fcfcfc' : null });
+        hills(near.f, LW, near.base, 7, [[5, 3, 0], [11, 2, 1]], 0, '#68c018', '#a0e848', r);
+        for (let i = 0; i < 6; i++) stampImg(near.g, bank.spr('bush'), (i + r()) * LW / 6, near.base - 10, LW);
+        for (let i = 0; i < 50; i++) near.f(['#fcfcfc', '#fcd800', '#e83030', '#78a8fc'][i % 4], r() * LW, near.base - 3 - r() * 5, 1, 1);
+        near.f('#68c018', 0, near.base, LW, LH);
+    }
+    // The deep woods.
+    function paintWoods({ bank, r, oct, autumn, layers, make }) {
+        const far = make(0.1), mid = make(0.3), near = make(0.55);
+        // Deep woods: a dark treeline, big trunks, ferns
+        hills(far.f, LW, far.base, 40, [[4, 10, 0], [9, 6, 1], [17, 3, 2]], 0, '#1c5c34', '#2c7044', r);
+        for (let i = 0; i < 16; i++) pine(far.f, (i + r()) * LW / 16, far.base - 30, 54 + r() * 26, '#1c5c34', '#145028', '#143c20');
+        for (let i = 0; i < 7; i++) { const x = (i + r() * 0.6) * LW / 7, w = 8 + r() * 6; mid.f('#4c3420', x, mid.base - 270, w, 270); mid.f('#5c4028', x + 1, mid.base - 270, 2, 270); mid.f('#3c2814', x + w - 2, mid.base - 270, 2, 270); for (let k = 0; k < 3; k++) mid.f('#3c2814', x + w / 2 - 1 + (k - 1) * 3, mid.base - 200 + k * 50, 2, 6); }
+        layers[1].fillTop = autumn || oct ? '#a85818' : '#186c28';
+        for (let i = 0; i < 18; i++) { const x = r() * LW; blob(mid.f, x, mid.base - 262 + r() * 10, 26 + r() * 12, 14 + r() * 6, autumn || oct ? '#a85818' : '#186c28'); blob(mid.f, x - 4, mid.base - 266 + r() * 6, 14, 7, autumn || oct ? '#e8a020' : '#2c8c38'); }
+        mid.f(autumn || oct ? '#a85818' : '#186c28', 0, 0, LW, mid.base - 268);
+        mid.f('#2c5c2c', 0, mid.base - 4, LW, LH);
+        for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; near.f('#5c3c20', x, near.base - 276, 14, 276); near.f('#7c5430', x + 2, near.base - 276, 3, 276); near.f('#3c2410', x + 11, near.base - 276, 2, 276); }
+        for (let i = 0; i < 20; i++) { const x = r() * LW; for (let k = 0; k < 8; k++) near.f(k % 2 ? '#2c8c38' : '#186c28', x - k, near.base - 8 + k * 0.6, k * 2 + 1, 1); }
+        for (let i = 0; i < 6; i++) stampImg(near.g, bank.spr('mushroom'), r() * LW, near.base - 6, LW);
+        near.f('#1c5c28', 0, near.base, LW, LH);
+    }
+    // Mesas, a pyramid, dunes and an oasis.
+    function paintDesert({ bank, r, make }) {
+        const far = make(0.08), mid = make(0.25), near = make(0.5);
+        for (let i = 0; i < 5; i++) { const x = (i + r()) * LW / 5, w = 46 + r() * 46, h = 34 + r() * 44; far.f('#e09060', x, far.base - h, w, h + 200); far.f('#f0a878', x, far.base - h, w, 3); far.f('#c07848', x + w - 5, far.base - h + 3, 5, h); }
+        const px = LW * 0.6; for (let k = 0; k < 56; k++) { far.f('#e8b070', px - k, far.base - 56 + k, k * 2, 1); far.f('#c88c50', px, far.base - 56 + k, k, 1); }
+        far.f('#e8a070', 0, far.base - 2, LW, LH);
+        hills(mid.f, LW, mid.base, 16, [[3, 8, 0], [7, 3, 1]], 0, '#f8c888', '#fce0b0', r);
+        for (let i = 0; i < 7; i++) { const x = (i + r()) * LW / 7, y = mid.base - 16, h = 20 + r() * 12; mid.f('#58b838', x, y - h, 4, h); mid.f('#287818', x + 3, y - h, 1, h); mid.f('#58b838', x - 4, y - h * 0.6, 4, 2); mid.f('#58b838', x - 4, y - h * 0.8, 2, h * 0.2); mid.f('#58b838', x + 4, y - h * 0.5, 4, 2); mid.f('#58b838', x + 6, y - h * 0.7, 2, h * 0.2); }
+        hills(near.f, LW, near.base, 5, [[5, 3, 0], [12, 2, 1]], 0, '#f0c080', '#fcd8a8', r);
+        for (let i = 0; i < 5; i++) stampImg(near.g, bank.spr('rock'), r() * LW, near.base - 6, LW);
+        // An oasis
+        const ox = LW * 0.2; near.f('#3cbcfc', ox, near.base - 3, 40, 3); palm(near.f, ox + 4, near.base - 2, 26, '#38a838', '#187818', '#a87040', '#7c5028'); palm(near.f, ox + 34, near.base - 2, 20, '#38a838', '#187818', '#a87040', '#7c5028');
+        near.f('#f0c080', 0, near.base, LW, LH);
+    }
+    // The sea to the horizon, with islands, sails and a lighthouse.
+    function paintIslands({ r, lights, make }) {
+        const far = make(0.05), mid = make(0.2), near = make(0.45);
+        // The sea to the horizon, islands on it, sails
+        far.f('#3cb0f0', 0, far.base - 30, LW, LH); far.f('#78d0fc', 0, far.base - 30, LW, 1);
+        for (let i = 0; i < 40; i++) far.f('#a8e8fc', r() * LW, far.base - 28 + r() * 26, 3 + r() * 4, 1);
+        for (let i = 0; i < 3; i++) { r(); const w = 30 + r() * 30; hills(far.f, w, far.base - 30, 6, [[1, 4, 0]], 0, '#58a868', null, r); }
+        for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; for (let k = 0; k < 9; k++) far.f('#fcfcfc', x, far.base - 40 + k, k * 0.7, 1); far.f('#a87040', x - 4, far.base - 31, 10, 2); }
+        mid.f('#28a0e8', 0, mid.base - 18, LW, LH); for (let i = 0; i < 50; i++) mid.f('#a8e8fc', r() * LW, mid.base - 17 + r() * 16, 2 + r() * 4, 1);
+        for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; blob(mid.f, x, mid.base - 18, 30, 6, '#fce8b0'); palm(mid.f, x - 6, mid.base - 20, 24, '#38a838', '#187818', '#a87040', '#7c5028'); palm(mid.f, x + 10, mid.base - 20, 18, '#38a838', '#187818', '#a87040', '#7c5028'); }
+        // a lighthouse
+        const lx = LW * 0.72; mid.f('#fcfcfc', lx, mid.base - 52, 8, 34); for (let k = 0; k < 34; k += 8) mid.f('#e83030', lx, mid.base - 52 + k, 8, 4); mid.f('#2c2838', lx - 1, mid.base - 58, 10, 6); mid.f('#fce890', lx + 2, mid.base - 57, 4, 4); lights.lamps.push({ li: 1, x: lx + 4, y: mid.base - 55, r: 10 });
+        near.f('#1c88d8', 0, near.base - 8, LW, LH); for (let i = 0; i < 40; i++) near.f('#e0fcfc', r() * LW, near.base - 8 + r() * 6, 3 + r() * 5, 1);
+        for (let i = 0; i < 3; i++) { const x = (i + r()) * LW / 3; near.f('#c87838', x, near.base - 12, 22, 4); near.f('#8c4c18', x + 2, near.base - 9, 18, 2); near.f('#fcfcfc', x + 10, near.base - 30, 1, 18); for (let k = 0; k < 14; k++) near.f('#fcfcfc', x + 11, near.base - 30 + k, k * 0.6, 1); }
+    }
+    // Snowy peaks, pines and a cabin or two.
+    function paintWinter({ bank, r, xmas, lights, make, addWins, addBulbs }) {
+        const far = make(0.08), mid = make(0.25), near = make(0.5);
+        for (let i = 0; i < 6; i++) { const x = (i + r()) * LW / 6, h = 76 + r() * 56, w = h * 1.3; for (let k = 0; k < h; k++) { const ww = w * k / h; far.f('#a8b8e0', x - ww / 2, far.base - h + k, ww, 1); far.f('#d8e4fc', x - ww / 2, far.base - h + k, ww * 0.4, 1); if (k < h * 0.4) far.f('#fcfcfc', x - ww / 2, far.base - h + k, ww * 0.6, 1); } }
+        far.f('#a8b8e0', 0, far.base, LW, LH);
+        hills(mid.f, LW, mid.base, 16, [[3, 6, 0], [8, 2, 1]], 0, '#e8f0fc', '#fcfcfc', r);
+        for (let i = 0; i < 12; i++) pine(mid.f, (i + r()) * LW / 12, mid.base - 14 + r() * 4, 32 + r() * 14, '#287848', '#185838', '#5c3c20', '#fcfcfc');
+        for (let i = 0; i < 2; i++) { const x = (i + 0.3) * LW / 2 + r() * 40; const hs = house(mid.f, x, mid.base - 10, 38, 24, { wall: '#a86c38', wall2: '#7c4c20', roof: '#fcfcfc', roof2: '#c8d8e8', frame: '#5c3418', door: '#5c3418' }, { chimney: true, snow: true, wreath: xmas }); addWins(1, hs.wins, 0.05); if (hs.smoke) lights.smoke.push({ li: 1, ...hs.smoke }); if (xmas) addBulbs(1, hs.roof); }
+        hills(near.f, LW, near.base, 6, [[6, 3, 0], [13, 2, 1]], 0, '#fcfcfc', '#ffffff', r);
+        for (let i = 0; i < 5; i++) pine(near.f, (i + r()) * LW / 5, near.base - 4, 40 + r() * 16, '#2c8c58', '#1c6c40', '#5c3c20', '#fcfcfc');
+        stampImg(near.g, bank.spr('snowman_s'), LW * 0.4, near.base - 13, LW);
+        near.f('#fcfcfc', 0, near.base, LW, LH);
+    }
+    // Candy hills, lollipops and gingerbread houses.
+    function paintCandy({ bank, r, lights, make, addWins }) {
+        const far = make(0.08), mid = make(0.25), near = make(0.5);
+        for (let i = 0; i < 6; i++) { const x = (i + r()) * LW / 6, h = 64 + r() * 50, w = h * 1.2; const c = ['#c8b8f0', '#a8e8d0', '#f8e0a0'][i % 3]; for (let k = 0; k < h; k++) { const ww = w * Math.sqrt(k / h); far.f(c, x - ww / 2, far.base - h + k, ww, 1); } for (let k = 0; k < 8; k++) far.f('#fcfcfc', x - (w * Math.sqrt(k / h)) / 2, far.base - h + k, w * Math.sqrt(k / h), 1); }
+        far.f('#c8b8f0', 0, far.base, LW, LH);
+        hills(mid.f, LW, mid.base, 16, [[3, 7, 0], [7, 3, 1]], 0, '#a8e8d0', '#fcfcfc', r);
+        for (let i = 0; i < 7; i++) { const x = (i + r()) * LW / 7, h = 22 + r() * 14, rr = 6 + Math.round(r() * 3); mid.f('#e8e0d0', x, mid.base - 16 - h, 2, h); const cy = mid.base - 16 - h - rr; blob(mid.f, x + 1, cy, rr, rr, ['#fcd800', '#58b8f0', '#78d858', '#f88818'][i % 4]); for (let a = 0; a < 18; a++) { const t = a / 18 * Math.PI * 4, d = a / 18 * rr; mid.f('#fcfcfc', x + 1 + Math.cos(t) * d, cy + Math.sin(t) * d, 1, 1); } }
+        for (let i = 0; i < 2; i++) { const x = (i + 0.3) * LW / 2 + r() * 40; const hs = house(mid.f, x, mid.base - 10, 34, 24, { wall: '#c87838', wall2: '#8c4c18', roof: '#fcfcfc', roof2: '#e8e0d0', frame: '#fcfcfc', door: '#e83030' }, { snow: false }); addWins(1, hs.wins, 0.2); if (hs.smoke) lights.smoke.push({ li: 1, ...hs.smoke }); for (let k = 0; k < 26; k += 4) mid.f(['#e83030', '#58d838', '#fcd800'][k / 4 % 3], x + k, mid.base - 25, 2, 2); }
+        hills(near.f, LW, near.base, 6, [[5, 3, 0], [11, 2, 1]], 0, '#fcfcfc', null, r);
+        for (let i = 0; i < 4; i++) candyTree(near.f, (i + r()) * LW / 4, near.base - 2, 26 + r() * 10, ['#a8f0d8', '#fcd890', '#c8b8f0', '#fce8a8'][i], ['#58b898', '#c8a050', '#9888c8', '#d8b878'][i]);
+        for (let i = 0; i < 6; i++) stampImg(near.g, bank.spr('cane'), (i + r()) * LW / 6, near.base - 12, LW);
+        for (let i = 0; i < 10; i++) { const x = r() * LW, c = ['#58d838', '#fcd800', '#3c78d8', '#f88818', '#a858d8'][i % 5]; blob(near.f, x, near.base - 2, 5, 4, c); near.f('#fcfcfc', x - 2, near.base - 5, 2, 1); }
+        near.f('#a8f0d8', 0, near.base, LW, LH);
+    }
+    // Spooky Hollow: a crooked house, bare trees, gravestones, a railing.
+    function paintHollow({ bank, r, lights, make }) {
+        const far = make(0.08), mid = make(0.25), near = make(0.5);
+        hills(far.f, LW, far.base, 34, [[2, 12, 0], [5, 5, 1]], 0, '#3c2c5c', '#4c3c70', r);
+        const hx = LW * 0.55; far.f('#2c2048', hx, far.base - 62, 36, 46); for (let i = 0; i < 16; i++) far.f('#2c2048', hx + 18 - i * 1.4, far.base - 78 + i, i * 2.8, 1); far.f('#2c2048', hx + 28, far.base - 84, 6, 20); for (let i = 0; i < 6; i++) far.f('#2c2048', hx + 31 - i, far.base - 92 + i, i * 2, 1);
+        for (const [wx, wy] of [[hx + 6, far.base - 54], [hx + 24, far.base - 54], [hx + 15, far.base - 40]]) { far.f('#1c1430', wx, wy, 5, 6); lights.windows.push({ li: 0, x: wx, y: wy, w: 5, h: 6, on: 0, warm: true }); }
+        for (let i = 0; i < 9; i++) deadTree(mid.f, (i + r()) * LW / 9, mid.base - 4, 38 + r() * 24, '#2c2438', '#1c1828');
+        hills(mid.f, LW, mid.base, 6, [[4, 3, 0], [9, 2, 1]], 0, '#2c4c3c', '#3c5c4c', r);
+        for (let i = 0; i < 10; i++) stampImg(mid.g, bank.spr('gravestone'), (i + r()) * LW / 10, mid.base - 12, LW);
+        for (let x = 0; x < LW; x += 4) { near.f('#1c1828', x, near.base - 14, 1, 14); near.f('#1c1828', x, near.base - 16, 1, 1); }
+        near.f('#1c1828', 0, near.base - 12, LW, 1); near.f('#1c1828', 0, near.base - 5, LW, 1);
+        for (let i = 0; i < 4; i++) stampImg(near.g, bank.spr('jack'), (i + r()) * LW / 4, near.base - 7, LW);
+        for (let i = 0; i < 4; i++) lights.lamps.push({ li: 2, x: 0, y: 0, r: 0, jack: true });
+        near.f('#2c3c34', 0, near.base, LW, LH);
+    }
+
     function paintLayers(bank, biome, season, viewH) {
         const r = QA.mulberry32(QA.hash2(biome.length * 97, biome.charCodeAt(0) * 31, 7));
         const xmas = season === 'christmas', oct = season === 'halloween', spring = season === 'spring', autumn = season === 'autumn';
         const snowy = xmas || season === 'winter';
         const lights = { windows: [], bulbs: [], lamps: [], pumpkins: 0, smoke: [] };
-        const H = 320, layers = [];
+        const layers = [];
         // every strip's ground line sits 44 px above its foot; the art stands on it
-        const make = (k) => { const cv = canvas(LW, H), g = cv.getContext('2d'), base = H - 44; layers.push({ cv, k, base, li: layers.length }); return { g, f: painter(g, LW), base, li: layers.length - 1 }; };
+        const make = (k) => { const cv = canvas(LW, LH), g = cv.getContext('2d'), base = LH - 44; layers.push({ cv, k, base, li: layers.length }); return { g, f: painter(g, LW), base, li: layers.length - 1 }; };
         const addWins = (li, wins, from) => { for (const w of wins) lights.windows.push({ ...w, li, on: from + r() * 0.45, warm: r() < 0.8 }); };
         const addBulbs = (li, roof) => {
             // Along both slopes of a gable (or the eave of a flat roof), a bulb every 4 px
@@ -473,186 +671,16 @@ const NineArt = (() => {
         const leafy = (spr) => (autumn || oct ? ['#e8a020', '#c86018', '#fcd060'] : spr);
         const T = { trunk: ['#7c4c20', '#5c3418'] };
         const home = N.BIOMES[biome].group === 'home';
-        // Far, mid, near
-        if (biome === 'garden' || biome === 'fences' || biome === 'park') {
-            const far = make(0.12), mid = make(0.3), near = make(0.55);
-            hills(far.f, LW, far.base, 34, [[2, 10, 0.3], [5, 5, 1.1]], 0, biome === 'park' ? '#98d0a8' : '#a8dca0', '#c8f0c0', r);
-            for (let i = 0; i < 9; i++) { const x = (i + r() * 0.5) * LW / 9; roundTree(far.f, x, far.base - 28 - r() * 10, 14 + r() * 8, '#78b888', '#68a078', '#98d0a8', ['#68806c', '#58705c']); }
-            // Houses, middle distance
-            const nh = biome === 'park' ? 3 : 5;
-            for (let i = 0; i < nh; i++) {
-                const w = 36 + Math.round(r() * 16), h = 28 + Math.round(r() * 14), x = Math.round(i * LW / nh + r() * 16);
-                const hs = house(mid.f, x, mid.base - 2, w, h, HOUSE_COLS[(i + (biome === 'fences' ? 2 : 0)) % HOUSE_COLS.length], { chimney: r() < 0.6, snow: snowy, wreath: xmas });
-                addWins(mid.li, hs.wins, 0.25); if (hs.smoke) lights.smoke.push({ li: mid.li, ...hs.smoke });
-                if (xmas) addBulbs(mid.li, hs.roof);
-                if (oct) { stampImg(mid.g, bank.spr('jack'), x + w / 2 + 4, mid.base - 8, LW); stampImg(mid.g, bank.spr('pumpkin'), x + 2, mid.base - 7, LW); lights.pumpkins += 2; }
-            }
-            if (biome === 'park') for (let i = 0; i < 6; i++) roundTree(mid.f, (i + 0.5) * LW / 6 + r() * 20, mid.base - 1, 28 + r() * 10, ...leafy(['#38a838', '#187818', '#78d858']), T.trunk, { blossom: spring ? '#fcfcfc' : null });
-            mid.f(biome === 'park' ? '#58b848' : '#68c050', 0, mid.base - 2, LW, H);
-            // a picket fence or hedges
-            if (biome === 'garden') { for (let x = 0; x < LW; x += 4) { mid.f('#fcfcfc', x, mid.base - 9, 2, 8); mid.f('#d8d8e0', x + 1, mid.base - 9, 1, 8); } mid.f('#fcfcfc', 0, mid.base - 7, LW, 1); mid.f('#fcfcfc', 0, mid.base - 4, LW, 1); }
-            // Near: hedges, bushes, flowers, a tree or two
-            const hedge = biome === 'fences' ? '#4ca840' : '#38a838';
-            hills(near.f, LW, near.base, 6, [[6, 3, 0], [13, 2, 1]], 0, hedge, '#78d858', r);
-            for (let i = 0; i < 4; i++) roundTree(near.f, (i + 0.3) * LW / 4 + r() * 30, near.base - 4, 34 + r() * 12, ...leafy(['#30a030', '#187818', '#68c848']), T.trunk, { blossom: spring ? '#fcfcfc' : null, fruit: !spring && !autumn && biome === 'garden' && i % 2 ? '#e83030' : null, birch: biome === 'park' && i === 2 });
-            for (let i = 0; i < 40; i++) near.f(['#e83030', '#fcd800', '#fcfcfc', '#78a8fc'][i % 4], r() * LW, near.base - 2 - r() * 6, 1, 1);
-            near.f('#30a030', 0, near.base, LW, H);
-            if (biome === 'fences') {
-                // Washing lines between the houses
-                for (let i = 0; i < 3; i++) { const x = (i + 0.4) * LW / 3; mid.f('#7c5c48', x, mid.base - 30, 1, 28); mid.f('#7c5c48', x + 44, mid.base - 30, 1, 28); mid.f('#e8e8e8', x, mid.base - 29, 44, 1); for (let k = 0; k < 5; k++) mid.f(['#e83030', '#fcfcfc', '#3c78d8', '#fcd800', '#58d838'][(i + k) % 5], x + 4 + k * 8, mid.base - 28, 5, 6 + (k % 2) * 3); }
-            }
-        } else if (biome === 'rooftops' || biome === 'nighttown' || biome === 'market') {
-            const night = biome !== 'market';
-            const far = make(0.1), mid = make(0.28), near = make(0.5);
-            // A skyline far off
-            const sky1 = biome === 'rooftops' ? '#4c4078' : biome === 'nighttown' ? '#2c2c50' : '#a8b8d0';
-            const sky2 = biome === 'rooftops' ? '#3c3060' : biome === 'nighttown' ? '#202040' : '#8898b8';
-            for (let x = 0; x < LW;) {
-                const w = 16 + Math.round(r() * 24), h = 34 + Math.round(r() * 64);
-                far.f(r() < 0.5 ? sky1 : sky2, x, far.base - h, w, h + 200);
-                if (r() < 0.3) far.f(sky2, x + w / 2, far.base - h - 8, 1, 8);
-                for (let wy = far.base - h + 4; wy < far.base - 4; wy += 6) for (let wx = x + 2; wx < x + w - 3; wx += 5) if (r() < 0.35) lights.windows.push({ li: 0, x: wx, y: wy, w: 2, h: 2, on: 0.3 + r() * 0.6, warm: r() < 0.7 });
-                x += w + Math.round(r() * 3);
-            }
-            if (biome === 'nighttown') { const x = LW * 0.62; far.f('#2c2c50', x, far.base - 118, 18, 120); for (let i = 0; i < 12; i++) far.f('#2c2c50', x + 9 - i, far.base - 130 + i, i * 2, 1); far.f('#fce8a8', x + 4, far.base - 108, 10, 10); far.f('#2c2c50', x + 8, far.base - 107, 1, 5); far.f('#2c2c50', x + 9, far.base - 103, 4, 1); lights.lamps.push({ li: 0, x: x + 9, y: far.base - 103, r: 9 }); }
-            // Middle: rooftops or shopfronts
-            if (biome === 'market') {
-                for (let i = 0; i < 6; i++) {
-                    const w = 46 + Math.round(r() * 12), x = Math.round(i * LW / 6), h = 58 + Math.round(r() * 22);
-                    const c = HOUSE_COLS[i % HOUSE_COLS.length];
-                    mid.f(c.wall2, x, mid.base - h, w, h + 100); mid.f(c.wall, x + 1, mid.base - h, w - 2, h);
-                    mid.f(c.roof2, x - 1, mid.base - h - 3, w + 2, 3);
-                    for (let wy = mid.base - h + 5; wy < mid.base - 22; wy += 11) for (let wx = x + 5; wx < x + w - 6; wx += 9) { mid.f('#fcfcfc', wx - 1, wy - 1, 7, 8); mid.f('#5888c0', wx, wy, 5, 6); lights.windows.push({ li: 1, x: wx, y: wy, w: 5, h: 6, on: 0.4 + r() * 0.4, warm: true }); }
-                    // An awning over a shop window
-                    const aw = ['#e83030', '#38a058', '#3c78d8', '#f88818'][i % 4];
-                    for (let k = 0; k < w; k++) mid.f(k % 6 < 3 ? aw : '#fcfcfc', x + k, mid.base - 20, 1, 5);
-                    for (let k = 0; k < w; k += 3) mid.f(k % 6 < 3 ? aw : '#fcfcfc', x + k, mid.base - 15, 2, 1);
-                    mid.f('#283048', x + 4, mid.base - 13, w - 8, 11); mid.f('#fce8a8', x + 6, mid.base - 11, w - 12, 2);
-                    if (xmas) addBulbs(1, { x: x, y: mid.base - h - 3, w });
-                    if (oct) { stampImg(mid.g, bank.spr('jack'), x + 2, mid.base - 8, LW); lights.pumpkins++; }
-                }
-                mid.f('#a89880', 0, mid.base - 2, LW, H);
-                // Near: stalls, crates of fruit, bunting
-                for (let i = 0; i < 4; i++) {
-                    const x = (i + 0.2) * LW / 4 + r() * 20, aw = ['#fcd800', '#e83030', '#38a058', '#3c78d8'][i];
-                    near.f('#8c5c30', x, near.base - 22, 2, 22); near.f('#8c5c30', x + 30, near.base - 22, 2, 22);
-                    for (let k = 0; k < 34; k++) near.f(k % 6 < 3 ? aw : '#fcfcfc', x - 1 + k, near.base - 26, 1, 5);
-                    near.f('#c89058', x, near.base - 9, 32, 9); near.f('#8c5c30', x, near.base - 9, 32, 1);
-                    for (let k = 0; k < 12; k++) near.f(['#e83030', '#f88818', '#fcd800', '#58d838'][(k + i) % 4], x + 2 + (k % 6) * 5, near.base - 12 + Math.floor(k / 6) * 2, 3, 3);
-                }
-                for (let x = 0; x < LW; x += 1) { const y = near.base - 46 + Math.sin(x / LW * Math.PI * 8) * 4; near.f('#3c3c4c', x, y, 1, 1); if (x % 8 === 0) { near.f(['#e83030', '#fcd800', '#3c78d8', '#38a058'][(x / 8) % 4], x, y + 1, 3, 2); near.f(['#e83030', '#fcd800', '#3c78d8', '#38a058'][(x / 8) % 4], x + 1, y + 3, 1, 1); } }
-                near.f('#8c8478', 0, near.base, LW, H);
-            } else {
-                for (let x = 0; x < LW;) {
-                    const w = 32 + Math.round(r() * 24), h = 30 + Math.round(r() * 30), c = night ? { wall: '#3c3c5c', wall2: '#2c2c48', roof: '#2c2840', roof2: '#1c1830' } : HOUSE_COLS[0];
-                    const hs = house(mid.f, x, mid.base - 2, w, h, { ...c, frame: '#4c4c6c', door: '#1c1830' }, { dark: true, chimney: r() < 0.7, snow: snowy, door: biome === 'nighttown' });
-                    addWins(1, hs.wins, biome === 'nighttown' ? 0 : 0.2);
-                    if (xmas) addBulbs(1, hs.roof);
-                    if (biome === 'rooftops' && r() < 0.6) { const ax = x + w * 0.3; mid.f('#1c1830', ax, mid.base - h - w * 0.42 - 10, 1, 10); mid.f('#1c1830', ax - 4, mid.base - h - w * 0.42 - 8, 9, 1); mid.f('#1c1830', ax - 2, mid.base - h - w * 0.42 - 5, 5, 1); }
-                    x += w + 2 + Math.round(r() * 8);
-                }
-                mid.f(night ? '#2c2c48' : '#584c78', 0, mid.base - 2, LW, H);
-                // Near: chimney pots and roofs, or lamp posts and railings
-                if (biome === 'rooftops') {
-                    for (let x = 0; x < LW;) { const w = 34 + Math.round(r() * 34), h = 14 + Math.round(r() * 20); for (let i = 0; i < h; i++) near.f(i % 3 ? '#4c4c6c' : '#3c3c58', x - i * 0.6, near.base - h + i, w + i * 1.2, 1); if (r() < 0.6) { near.f('#8c4830', x + w * 0.6, near.base - h - 8, 5, 8); near.f('#5c2818', x + w * 0.6 - 1, near.base - h - 8, 7, 2); } x += w + 6 + Math.round(r() * 14); }
-                    near.f('#3c3c58', 0, near.base, LW, H);
-                } else {
-                    for (let x = 0; x < LW; x += 3) { near.f('#1c1830', x, near.base - 10, 1, 10); }
-                    near.f('#1c1830', 0, near.base - 10, LW, 1); near.f('#1c1830', 0, near.base - 3, LW, 1);
-                    for (let i = 0; i < 4; i++) { const x = (i + 0.5) * LW / 4; near.f('#1c1830', x, near.base - 34, 2, 34); near.f('#1c1830', x - 3, near.base - 38, 8, 4); near.f('#fce8a8', x - 2, near.base - 37, 6, 2); lights.lamps.push({ li: 2, x: x + 1, y: near.base - 36, r: 12 }); if (xmas) { near.f('#187818', x - 3, near.base - 30, 8, 3); near.f('#e83030', x, near.base - 28, 2, 2); } }
-                    near.f('#2c2838', 0, near.base, LW, H);
-                }
-            }
-        } else if (biome === 'meadow' || biome === 'woods') {
-            const far = make(0.1), mid = make(0.3), near = make(0.55);
-            if (biome === 'meadow') {
-                // Blue mountains, green hills with round trees, a castle far off
-                for (let i = 0; i < 6; i++) { const x = i * LW / 6 + r() * 30, h = 62 + r() * 50, w = h * 1.4; for (let k = 0; k < h; k++) { const ww = w * k / h; far.f('#78a0e0', x - ww / 2, far.base - h + k, ww, 1); far.f('#a0c0f0', x - ww / 2, far.base - h + k, ww * 0.35, 1); if (k < h * 0.22) far.f('#fcfcfc', x - ww / 2, far.base - h + k, ww, 1); } }
-                far.f('#78a0e0', 0, far.base, LW, H);
-                const cx = LW * 0.35; far.f('#98a8c8', cx, far.base - 42, 30, 42); for (let k = 0; k < 30; k += 4) far.f('#98a8c8', cx + k, far.base - 45, 2, 3); for (const tx of [cx - 4, cx + 26]) { far.f('#98a8c8', tx, far.base - 58, 8, 58); for (let k = 0; k < 6; k++) far.f('#3c78d8', tx + 4 - k * 0.8, far.base - 66 + k, k * 1.6, 1); } far.f('#6878a0', cx + 12, far.base - 14, 6, 14);
-                hills(mid.f, LW, mid.base, 22, [[3, 8, 0.5], [7, 3, 0]], 0, '#58b828', '#88e048', r);
-                for (let i = 0; i < 8; i++) roundTree(mid.f, (i + r()) * LW / 8, mid.base - 24 + r() * 8, 20 + r() * 8, ...leafy(['#289818', '#106808', '#58c838']), T.trunk, { blossom: spring ? '#fcfcfc' : null });
-                hills(near.f, LW, near.base, 7, [[5, 3, 0], [11, 2, 1]], 0, '#68c018', '#a0e848', r);
-                for (let i = 0; i < 6; i++) stampImg(near.g, bank.spr('bush'), (i + r()) * LW / 6, near.base - 10, LW);
-                for (let i = 0; i < 50; i++) near.f(['#fcfcfc', '#fcd800', '#e83030', '#78a8fc'][i % 4], r() * LW, near.base - 3 - r() * 5, 1, 1);
-                near.f('#68c018', 0, near.base, LW, H);
-            } else {
-                // Deep woods: a dark treeline, big trunks, ferns
-                hills(far.f, LW, far.base, 40, [[4, 10, 0], [9, 6, 1], [17, 3, 2]], 0, '#1c5c34', '#2c7044', r);
-                for (let i = 0; i < 16; i++) pine(far.f, (i + r()) * LW / 16, far.base - 30, 54 + r() * 26, '#1c5c34', '#145028', '#143c20');
-                for (let i = 0; i < 7; i++) { const x = (i + r() * 0.6) * LW / 7, w = 8 + r() * 6; mid.f('#4c3420', x, mid.base - 270, w, 270); mid.f('#5c4028', x + 1, mid.base - 270, 2, 270); mid.f('#3c2814', x + w - 2, mid.base - 270, 2, 270); for (let k = 0; k < 3; k++) mid.f('#3c2814', x + w / 2 - 1 + (k - 1) * 3, mid.base - 200 + k * 50, 2, 6); }
-                layers[1].fillTop = autumn || oct ? '#a85818' : '#186c28';
-                for (let i = 0; i < 18; i++) { const x = r() * LW; blob(mid.f, x, mid.base - 262 + r() * 10, 26 + r() * 12, 14 + r() * 6, autumn || oct ? '#a85818' : '#186c28'); blob(mid.f, x - 4, mid.base - 266 + r() * 6, 14, 7, autumn || oct ? '#e8a020' : '#2c8c38'); }
-                mid.f(autumn || oct ? '#a85818' : '#186c28', 0, 0, LW, mid.base - 268);
-                mid.f('#2c5c2c', 0, mid.base - 4, LW, H);
-                for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; near.f('#5c3c20', x, near.base - 276, 14, 276); near.f('#7c5430', x + 2, near.base - 276, 3, 276); near.f('#3c2410', x + 11, near.base - 276, 2, 276); }
-                for (let i = 0; i < 20; i++) { const x = r() * LW; for (let k = 0; k < 8; k++) near.f(k % 2 ? '#2c8c38' : '#186c28', x - k, near.base - 8 + k * 0.6, k * 2 + 1, 1); }
-                for (let i = 0; i < 6; i++) stampImg(near.g, bank.spr('mushroom'), r() * LW, near.base - 6, LW);
-                near.f('#1c5c28', 0, near.base, LW, H);
-            }
-        } else if (biome === 'desert') {
-            const far = make(0.08), mid = make(0.25), near = make(0.5);
-            for (let i = 0; i < 5; i++) { const x = (i + r()) * LW / 5, w = 46 + r() * 46, h = 34 + r() * 44; far.f('#e09060', x, far.base - h, w, h + 200); far.f('#f0a878', x, far.base - h, w, 3); far.f('#c07848', x + w - 5, far.base - h + 3, 5, h); }
-            const px = LW * 0.6; for (let k = 0; k < 56; k++) { far.f('#e8b070', px - k, far.base - 56 + k, k * 2, 1); far.f('#c88c50', px, far.base - 56 + k, k, 1); }
-            far.f('#e8a070', 0, far.base - 2, LW, H);
-            hills(mid.f, LW, mid.base, 16, [[3, 8, 0], [7, 3, 1]], 0, '#f8c888', '#fce0b0', r);
-            for (let i = 0; i < 7; i++) { const x = (i + r()) * LW / 7, y = mid.base - 16, h = 20 + r() * 12; mid.f('#58b838', x, y - h, 4, h); mid.f('#287818', x + 3, y - h, 1, h); mid.f('#58b838', x - 4, y - h * 0.6, 4, 2); mid.f('#58b838', x - 4, y - h * 0.8, 2, h * 0.2); mid.f('#58b838', x + 4, y - h * 0.5, 4, 2); mid.f('#58b838', x + 6, y - h * 0.7, 2, h * 0.2); }
-            hills(near.f, LW, near.base, 5, [[5, 3, 0], [12, 2, 1]], 0, '#f0c080', '#fcd8a8', r);
-            for (let i = 0; i < 5; i++) stampImg(near.g, bank.spr('rock'), r() * LW, near.base - 6, LW);
-            // An oasis
-            const ox = LW * 0.2; near.f('#3cbcfc', ox, near.base - 3, 40, 3); palm(near.f, ox + 4, near.base - 2, 26, '#38a838', '#187818', '#a87040', '#7c5028'); palm(near.f, ox + 34, near.base - 2, 20, '#38a838', '#187818', '#a87040', '#7c5028');
-            near.f('#f0c080', 0, near.base, LW, H);
-        } else if (biome === 'islands') {
-            const far = make(0.05), mid = make(0.2), near = make(0.45);
-            // The sea to the horizon, islands on it, sails
-            far.f('#3cb0f0', 0, far.base - 30, LW, H); far.f('#78d0fc', 0, far.base - 30, LW, 1);
-            for (let i = 0; i < 40; i++) far.f('#a8e8fc', r() * LW, far.base - 28 + r() * 26, 3 + r() * 4, 1);
-            for (let i = 0; i < 3; i++) { r(); const w = 30 + r() * 30; hills(far.f, w, far.base - 30, 6, [[1, 4, 0]], 0, '#58a868', null, r); }
-            for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; for (let k = 0; k < 9; k++) far.f('#fcfcfc', x, far.base - 40 + k, k * 0.7, 1); far.f('#a87040', x - 4, far.base - 31, 10, 2); }
-            mid.f('#28a0e8', 0, mid.base - 18, LW, H); for (let i = 0; i < 50; i++) mid.f('#a8e8fc', r() * LW, mid.base - 17 + r() * 16, 2 + r() * 4, 1);
-            for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; blob(mid.f, x, mid.base - 18, 30, 6, '#fce8b0'); palm(mid.f, x - 6, mid.base - 20, 24, '#38a838', '#187818', '#a87040', '#7c5028'); palm(mid.f, x + 10, mid.base - 20, 18, '#38a838', '#187818', '#a87040', '#7c5028'); }
-            // a lighthouse
-            const lx = LW * 0.72; mid.f('#fcfcfc', lx, mid.base - 52, 8, 34); for (let k = 0; k < 34; k += 8) mid.f('#e83030', lx, mid.base - 52 + k, 8, 4); mid.f('#2c2838', lx - 1, mid.base - 58, 10, 6); mid.f('#fce890', lx + 2, mid.base - 57, 4, 4); lights.lamps.push({ li: 1, x: lx + 4, y: mid.base - 55, r: 10 });
-            near.f('#1c88d8', 0, near.base - 8, LW, H); for (let i = 0; i < 40; i++) near.f('#e0fcfc', r() * LW, near.base - 8 + r() * 6, 3 + r() * 5, 1);
-            for (let i = 0; i < 3; i++) { const x = (i + r()) * LW / 3; near.f('#c87838', x, near.base - 12, 22, 4); near.f('#8c4c18', x + 2, near.base - 9, 18, 2); near.f('#fcfcfc', x + 10, near.base - 30, 1, 18); for (let k = 0; k < 14; k++) near.f('#fcfcfc', x + 11, near.base - 30 + k, k * 0.6, 1); }
-        } else if (biome === 'winter') {
-            const far = make(0.08), mid = make(0.25), near = make(0.5);
-            for (let i = 0; i < 6; i++) { const x = (i + r()) * LW / 6, h = 76 + r() * 56, w = h * 1.3; for (let k = 0; k < h; k++) { const ww = w * k / h; far.f('#a8b8e0', x - ww / 2, far.base - h + k, ww, 1); far.f('#d8e4fc', x - ww / 2, far.base - h + k, ww * 0.4, 1); if (k < h * 0.4) far.f('#fcfcfc', x - ww / 2, far.base - h + k, ww * 0.6, 1); } }
-            far.f('#a8b8e0', 0, far.base, LW, H);
-            hills(mid.f, LW, mid.base, 16, [[3, 6, 0], [8, 2, 1]], 0, '#e8f0fc', '#fcfcfc', r);
-            for (let i = 0; i < 12; i++) pine(mid.f, (i + r()) * LW / 12, mid.base - 14 + r() * 4, 32 + r() * 14, '#287848', '#185838', '#5c3c20', '#fcfcfc');
-            for (let i = 0; i < 2; i++) { const x = (i + 0.3) * LW / 2 + r() * 40; const hs = house(mid.f, x, mid.base - 10, 38, 24, { wall: '#a86c38', wall2: '#7c4c20', roof: '#fcfcfc', roof2: '#c8d8e8', frame: '#5c3418', door: '#5c3418' }, { chimney: true, snow: true, wreath: xmas }); addWins(1, hs.wins, 0.05); if (hs.smoke) lights.smoke.push({ li: 1, ...hs.smoke }); if (xmas) addBulbs(1, hs.roof); }
-            hills(near.f, LW, near.base, 6, [[6, 3, 0], [13, 2, 1]], 0, '#fcfcfc', '#ffffff', r);
-            for (let i = 0; i < 5; i++) pine(near.f, (i + r()) * LW / 5, near.base - 4, 40 + r() * 16, '#2c8c58', '#1c6c40', '#5c3c20', '#fcfcfc');
-            stampImg(near.g, bank.spr('snowman_s'), LW * 0.4, near.base - 13, LW);
-            near.f('#fcfcfc', 0, near.base, LW, H);
-        } else if (biome === 'candy') {
-            const far = make(0.08), mid = make(0.25), near = make(0.5);
-            for (let i = 0; i < 6; i++) { const x = (i + r()) * LW / 6, h = 64 + r() * 50, w = h * 1.2; const c = ['#c8b8f0', '#a8e8d0', '#f8e0a0'][i % 3]; for (let k = 0; k < h; k++) { const ww = w * Math.sqrt(k / h); far.f(c, x - ww / 2, far.base - h + k, ww, 1); } for (let k = 0; k < 8; k++) far.f('#fcfcfc', x - (w * Math.sqrt(k / h)) / 2, far.base - h + k, w * Math.sqrt(k / h), 1); }
-            far.f('#c8b8f0', 0, far.base, LW, H);
-            hills(mid.f, LW, mid.base, 16, [[3, 7, 0], [7, 3, 1]], 0, '#a8e8d0', '#fcfcfc', r);
-            for (let i = 0; i < 7; i++) { const x = (i + r()) * LW / 7, h = 22 + r() * 14, rr = 6 + Math.round(r() * 3); mid.f('#e8e0d0', x, mid.base - 16 - h, 2, h); const cy = mid.base - 16 - h - rr; blob(mid.f, x + 1, cy, rr, rr, ['#fcd800', '#58b8f0', '#78d858', '#f88818'][i % 4]); for (let a = 0; a < 18; a++) { const t = a / 18 * Math.PI * 4, d = a / 18 * rr; mid.f('#fcfcfc', x + 1 + Math.cos(t) * d, cy + Math.sin(t) * d, 1, 1); } }
-            for (let i = 0; i < 2; i++) { const x = (i + 0.3) * LW / 2 + r() * 40; const hs = house(mid.f, x, mid.base - 10, 34, 24, { wall: '#c87838', wall2: '#8c4c18', roof: '#fcfcfc', roof2: '#e8e0d0', frame: '#fcfcfc', door: '#e83030' }, { snow: false }); addWins(1, hs.wins, 0.2); if (hs.smoke) lights.smoke.push({ li: 1, ...hs.smoke }); for (let k = 0; k < 26; k += 4) mid.f(['#e83030', '#58d838', '#fcd800'][k / 4 % 3], x + k, mid.base - 25, 2, 2); }
-            hills(near.f, LW, near.base, 6, [[5, 3, 0], [11, 2, 1]], 0, '#fcfcfc', null, r);
-            for (let i = 0; i < 4; i++) candyTree(near.f, (i + r()) * LW / 4, near.base - 2, 26 + r() * 10, ['#a8f0d8', '#fcd890', '#c8b8f0', '#fce8a8'][i], ['#58b898', '#c8a050', '#9888c8', '#d8b878'][i]);
-            for (let i = 0; i < 6; i++) stampImg(near.g, bank.spr('cane'), (i + r()) * LW / 6, near.base - 12, LW);
-            for (let i = 0; i < 10; i++) { const x = r() * LW, c = ['#58d838', '#fcd800', '#3c78d8', '#f88818', '#a858d8'][i % 5]; blob(near.f, x, near.base - 2, 5, 4, c); near.f('#fcfcfc', x - 2, near.base - 5, 2, 1); }
-            near.f('#a8f0d8', 0, near.base, LW, H);
-        } else {
-            // Spooky Hollow
-            const far = make(0.08), mid = make(0.25), near = make(0.5);
-            hills(far.f, LW, far.base, 34, [[2, 12, 0], [5, 5, 1]], 0, '#3c2c5c', '#4c3c70', r);
-            const hx = LW * 0.55; far.f('#2c2048', hx, far.base - 62, 36, 46); for (let i = 0; i < 16; i++) far.f('#2c2048', hx + 18 - i * 1.4, far.base - 78 + i, i * 2.8, 1); far.f('#2c2048', hx + 28, far.base - 84, 6, 20); for (let i = 0; i < 6; i++) far.f('#2c2048', hx + 31 - i, far.base - 92 + i, i * 2, 1);
-            for (const [wx, wy] of [[hx + 6, far.base - 54], [hx + 24, far.base - 54], [hx + 15, far.base - 40]]) { far.f('#1c1430', wx, wy, 5, 6); lights.windows.push({ li: 0, x: wx, y: wy, w: 5, h: 6, on: 0, warm: true }); }
-            for (let i = 0; i < 9; i++) deadTree(mid.f, (i + r()) * LW / 9, mid.base - 4, 38 + r() * 24, '#2c2438', '#1c1828');
-            hills(mid.f, LW, mid.base, 6, [[4, 3, 0], [9, 2, 1]], 0, '#2c4c3c', '#3c5c4c', r);
-            for (let i = 0; i < 10; i++) stampImg(mid.g, bank.spr('gravestone'), (i + r()) * LW / 10, mid.base - 12, LW);
-            for (let x = 0; x < LW; x += 4) { near.f('#1c1828', x, near.base - 14, 1, 14); near.f('#1c1828', x, near.base - 16, 1, 1); }
-            near.f('#1c1828', 0, near.base - 12, LW, 1); near.f('#1c1828', 0, near.base - 5, LW, 1);
-            for (let i = 0; i < 4; i++) stampImg(near.g, bank.spr('jack'), (i + r()) * LW / 4, near.base - 7, LW);
-            for (let i = 0; i < 4; i++) lights.lamps.push({ li: 2, x: 0, y: 0, r: 0, jack: true });
-            near.f('#2c3c34', 0, near.base, LW, H);
-        }
+        const scene = { bank, biome, r, xmas, oct, spring, autumn, snowy, lights, layers, make, addWins, addBulbs, leafy, T };
+        if (biome === 'garden' || biome === 'fences' || biome === 'park') paintHomes(scene);
+        else if (biome === 'rooftops' || biome === 'nighttown' || biome === 'market') paintTown(scene);
+        else if (biome === 'meadow') paintMeadow(scene);
+        else if (biome === 'woods') paintWoods(scene);
+        else if (biome === 'desert') paintDesert(scene);
+        else if (biome === 'islands') paintIslands(scene);
+        else if (biome === 'winter') paintWinter(scene);
+        else if (biome === 'candy') paintCandy(scene);
+        else paintHollow(scene);
         for (const l of layers) bank.fix(l.cv);
         lights.windows = lights.windows.filter(w => w.on <= 1);
         return { layers, lights, home };

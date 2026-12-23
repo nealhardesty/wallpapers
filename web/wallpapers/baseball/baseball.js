@@ -555,6 +555,95 @@ class BaseballAnimationManager {
 
     // ---- Drawing --------------------------------------------------------------------------------
 
+    // The umpire, the batter, the man on deck, and whoever is on base.
+    // put(x, y, how, lift): stands somebody on the field (see drawPeople).
+    putLive(put) {
+        const A = BaseballArt, play = this.play, phase = this.phase, kits = this.kits, half = this.view.half;
+        const ump = { kit: A.UMPIRE, skin: 1, back: true, pose: phase === 'call' && this.pt < 0.45 && (play?.call === 'called' || play?.call === 'swinging') ? 'punch' : 'stand' };
+        put(0, -12, ump);
+        const v = this.view, bat = half, batter = this.man(play?.kind === 'pitch' ? play.batter : v.batter), mover = id => play?.kind === 'pitch' && play.runs.find(m => m.id === id);
+        if (batter && !(play?.kind === 'pitch' && (mover(batter.id) || play.result) && (phase === 'play' || phase === 'result'))) {
+            const side = batter.bats === 'R' ? -1 : 1, swing = phase === 'pitch' && play.swing && this.pt > this.dur * 0.6;
+            put(side * 4.5, 0.5, { kit: kits[bat], skin: batter.skin, back: true, face: -side, pose: swing || (phase === 'call' && play.swing && this.pt < 0.3) ? 'swing' : 'bat', t: swing ? (this.pt / this.dur - 0.6) / 0.4 : 1 });
+        }
+        const deck = this.man(v.deck);
+        if (deck) put(bat ? 42 : -42, 2, { kit: kits[bat], skin: deck.skin, pose: 'bat', face: bat ? -1 : 1, back: true });
+        const before = play?.kind === 'pitch' ? play.before.bases : this.game.bases;
+        before.forEach((id, i) => {
+            if (!id || mover(id)) return;
+            const [bx, by] = this.onPath(i + 1, i + 2, 0.08);
+            put(bx, by, { kit: kits[bat], skin: this.man(id).skin, pose: 'stand', face: i === 2 ? 1 : -1 });
+        });
+        if (play?.kind === 'pitch') for (const m of play.runs) {
+            const t = this.tl, q = (t - m.t0) / Math.max(0.01, m.t - m.t0), runner = this.man(m.id);
+            if (q >= 1 && (m.out || m.to >= 4 || (m.from === 0 && m.to === 0))) {
+                if (!m.gone) { m.gone = true; const [ox, oy] = this.onPath(m.from, Math.max(m.to, m.from), 1); this.puffs.push({ x: ox, y: oy, age: 0, out: m.out }); }
+                continue;
+            }
+            if (m.from === 0 && m.to === 0) { if (q < 1 && (phase === 'play')) put((runner.bats === 'R' ? -1 : 1) * 4.5 + 2 * Math.max(0, t), 0.5 + 9 * Math.max(0, Math.min(t, 3)), { kit: kits[bat], skin: runner.skin, pose: 'run', t: this.clock, face: 1, back: true }); continue; }
+            const [rx, ry] = this.onPath(m.from, m.to, q), sliding = q > 0.86 && q < 1 && play.throws.some(p => p.base === m.to) && m.to < 4;
+            put(rx, ry, { kit: kits[bat], skin: runner.skin, pose: q <= 0 || q >= 1 ? 'stand' : sliding ? 'slide' : 'run', t: this.clock * 1.3, face: [1, -1, -1, 1][Math.min(3, Math.floor(m.from + (m.to - m.from) * Math.max(0, Math.min(0.999, q))))], back: q > 0 && q < 1 && m.from + (m.to - m.from) * q < 2 });
+        }
+    }
+
+    // Everybody on the field and on the benches, the furthest first. X, Y: from feet to pixels; live: whether a game is going on out there.
+    drawPeople(c, X, Y, live) {
+        const G = this.G, A = BaseballArt;
+        const phase = this.phase, list = [], kits = this.kits;
+        const put = (x, y, o, lift = 0) => list.push({ sy: A.py(G, y), draw: () => A.man(c, X(x), Y(y) - lift, o) });
+        for (const f of this.fielders) {
+            if (f.hidden || (phase === 'change' && f.idx === 0 && !f.shown) || (phase === 'trophy' && f.side !== this.winner)) continue;
+            put(f.x, f.y, { kit: kits[f.side], skin: f.p.skin, pose: f.pose, t: f.pose === 'windup' ? f.t : this.clock + f.idx, face: f.face, back: f.idx === 1, glove: true }, f.lift || 0);
+            f.lift = 0;
+        }
+        if (this.swap && phase === 'change') put(this.swap.x, this.swap.y, { kit: kits[this.swap.out.side], skin: this.swap.out.p.skin, pose: 'run', t: this.clock, face: this.swap.to[0] > 0 ? 1 : -1 });
+        if (this.leaving && this.pt < 2.6) {
+            const q = Math.min(1, this.pt / 2.4);
+            for (const f of this.leaving) put(f.hx + (f.to[0] - f.hx) * q, f.hy + (f.to[1] - f.hy) * q, { kit: kits[f.side], skin: f.p.skin, pose: 'run', t: this.clock + f.idx, face: f.to[0] > f.hx ? 1 : -1 });
+        }
+        if (live) this.putLive(put);
+        if (phase === 'final' || phase === 'trophy') {
+            // The winners, all over each other by the mound.
+            const team = this.sides[this.winner];
+            if (team) for (let i = 0; i < 8; i++) { const p = team.players[i], a = i / 8 * Math.PI * 2; put(Math.cos(a) * (phase === 'trophy' ? 30 : 15), 40 + Math.sin(a) * (phase === 'trophy' ? 22 : 12), { kit: kits[this.winner], skin: p.skin, pose: 'cheer', t: this.clock + i * 0.37, face: Math.cos(a) > 0 ? -1 : 1 }); }
+        }
+        // Both benches, and the mascot on the home one.
+        for (const side of [0, 1]) {
+            const team = this.sides[side];
+            for (let i = 0; i < 4; i++) { const [bx, by] = this.bench(side, i); list.push({ sy: -1, draw: () => A.man(c, X(bx), Y(by) + 2, { kit: kits[side], skin: team.players[(i * 3 + side) % 13].skin, pose: 'sit' }) }); }
+        }
+        const glad = this.cheer > 0.5 || phase === 'stretch', [mx, my] = phase === 'stretch' ? [Math.sin(this.clock * 0.9) * 26, -16] : this.bench(1, 4);
+        list.push({ sy: A.py(G, my), draw: () => A.mascot(c, X(mx) + (phase === 'stretch' ? 0 : 7), Y(my) + 1, this.sides[1], this.clock, glad && !this.still) });
+        list.sort((p, q) => p.sy - q.sy);
+        for (const item of list) item.draw();
+    }
+
+    // The ball, its shadow and its trail.
+    drawBall(c, X, Y) {
+        const phase = this.phase;
+        const ball = this.ballNow();
+        this.trailed = ball ? [...(this.trailed || []), [X(ball.x), Y(ball.y, ball.z) - 1]].slice(-5) : null;
+        if (ball) {
+            c.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            if (phase === 'play' || phase === 'pitch') for (const [tx, ty] of this.trailed.slice(0, -1)) c.fillRect(tx, ty, 1, 1);
+            c.fillStyle = 'rgba(0, 0, 0, 0.35)'; c.fillRect(X(ball.x), Y(ball.y), 2, 1);
+            c.fillStyle = '#ffffff'; c.fillRect(X(ball.x), Y(ball.y, ball.z) - 1, 2, 2);
+        }
+    }
+
+    // What flies about in front: sparks, rain, hot dogs and beach balls.
+    drawLoose(c) {
+        for (const s of this.sparks) { const big = !s.g || s.life < s.max * 0.5 ? 2 : 1; c.fillStyle = s.g && s.life > s.max * 0.75 ? '#8a8a9a' : s.colour; c.fillRect(Math.round(s.x), Math.round(s.y), big, big); }
+        c.fillStyle = '#bcd8f4';
+        for (const d of this.drops) c.fillRect(Math.round(d.x), Math.round(d.y), 1, 3);
+        for (const d of this.dogs) { c.fillStyle = '#e8c070'; c.fillRect(Math.round(d.x) - 2, Math.round(d.y), 4, 2); c.fillStyle = '#b0402f'; c.fillRect(Math.round(d.x) - 2, Math.round(d.y), 4, 1); }
+        for (const b of this.balls) {
+            const x = Math.round(b.x), y = Math.round(b.y);
+            c.fillStyle = '#ffffff'; c.fillRect(x - 2, y - 3, 4, 6); c.fillRect(x - 3, y - 2, 6, 4);
+            c.fillStyle = '#e8443a'; c.fillRect(x - 2, y - 2, 2, 2); c.fillStyle = '#3a8ae8'; c.fillRect(x, y, 2, 2); c.fillStyle = '#f2d24a'; c.fillRect(x, y - 2, 2, 2);
+        }
+    }
+
     draw() {
         const c = this.ctx, G = this.G, A = BaseballArt, B = this.baked, shift = Math.round(G.pan + this.cam);
         const X = x => Math.round(A.px(G, x)) - shift, Y = (y, z = 0) => Math.round(A.py(G, y, z));
@@ -572,86 +661,17 @@ class BaseballAnimationManager {
         if (this.phase === 'rain') this.tarp(c, X, Y);
 
         this.place();
-        const play = this.play, phase = this.phase, list = [], kits = this.kits, half = this.view.half;
-        const put = (x, y, o, lift = 0) => list.push({ sy: A.py(G, y), draw: () => A.man(c, X(x), Y(y) - lift, o) });
-        for (const f of this.fielders) {
-            if (f.hidden || (phase === 'change' && f.idx === 0 && !f.shown) || (phase === 'trophy' && f.side !== this.winner)) continue;
-            put(f.x, f.y, { kit: kits[f.side], skin: f.p.skin, pose: f.pose, t: f.pose === 'windup' ? f.t : this.clock + f.idx, face: f.face, back: f.idx === 1, glove: true }, f.lift || 0);
-            f.lift = 0;
-        }
-        if (this.swap && phase === 'change') put(this.swap.x, this.swap.y, { kit: kits[this.swap.out.side], skin: this.swap.out.p.skin, pose: 'run', t: this.clock, face: this.swap.to[0] > 0 ? 1 : -1 });
-        if (this.leaving && this.pt < 2.6) {
-            const q = Math.min(1, this.pt / 2.4);
-            for (const f of this.leaving) put(f.hx + (f.to[0] - f.hx) * q, f.hy + (f.to[1] - f.hy) * q, { kit: kits[f.side], skin: f.p.skin, pose: 'run', t: this.clock + f.idx, face: f.to[0] > f.hx ? 1 : -1 });
-        }
+        const phase = this.phase;
         const live = ['set', 'windup', 'pitch', 'call', 'play', 'result', 'change'].includes(phase);
-        if (live) {
-            // The umpire, the batter, the man on deck, and whoever is on base.
-            const ump = { kit: A.UMPIRE, skin: 1, back: true, pose: phase === 'call' && this.pt < 0.45 && (play?.call === 'called' || play?.call === 'swinging') ? 'punch' : 'stand' };
-            put(0, -12, ump);
-            const v = this.view, bat = half, batter = this.man(play?.kind === 'pitch' ? play.batter : v.batter), mover = id => play?.kind === 'pitch' && play.runs.find(m => m.id === id);
-            if (batter && !(play?.kind === 'pitch' && (mover(batter.id) || play.result) && (phase === 'play' || phase === 'result'))) {
-                const side = batter.bats === 'R' ? -1 : 1, swing = phase === 'pitch' && play.swing && this.pt > this.dur * 0.6;
-                put(side * 4.5, 0.5, { kit: kits[bat], skin: batter.skin, back: true, face: -side, pose: swing || (phase === 'call' && play.swing && this.pt < 0.3) ? 'swing' : 'bat', t: swing ? (this.pt / this.dur - 0.6) / 0.4 : 1 });
-            }
-            const deck = this.man(v.deck);
-            if (deck) put(bat ? 42 : -42, 2, { kit: kits[bat], skin: deck.skin, pose: 'bat', face: bat ? -1 : 1, back: true });
-            const before = play?.kind === 'pitch' ? play.before.bases : this.game.bases;
-            before.forEach((id, i) => {
-                if (!id || mover(id)) return;
-                const [bx, by] = this.onPath(i + 1, i + 2, 0.08);
-                put(bx, by, { kit: kits[bat], skin: this.man(id).skin, pose: 'stand', face: i === 2 ? 1 : -1 });
-            });
-            if (play?.kind === 'pitch') for (const m of play.runs) {
-                const t = this.tl, q = (t - m.t0) / Math.max(0.01, m.t - m.t0), runner = this.man(m.id);
-                if (q >= 1 && (m.out || m.to >= 4 || (m.from === 0 && m.to === 0))) {
-                    if (!m.gone) { m.gone = true; const [ox, oy] = this.onPath(m.from, Math.max(m.to, m.from), 1); this.puffs.push({ x: ox, y: oy, age: 0, out: m.out }); }
-                    continue;
-                }
-                if (m.from === 0 && m.to === 0) { if (q < 1 && (phase === 'play')) put((runner.bats === 'R' ? -1 : 1) * 4.5 + 2 * Math.max(0, t), 0.5 + 9 * Math.max(0, Math.min(t, 3)), { kit: kits[bat], skin: runner.skin, pose: 'run', t: this.clock, face: 1, back: true }); continue; }
-                const [rx, ry] = this.onPath(m.from, m.to, q), sliding = q > 0.86 && q < 1 && play.throws.some(p => p.base === m.to) && m.to < 4;
-                put(rx, ry, { kit: kits[bat], skin: runner.skin, pose: q <= 0 || q >= 1 ? 'stand' : sliding ? 'slide' : 'run', t: this.clock * 1.3, face: [1, -1, -1, 1][Math.min(3, Math.floor(m.from + (m.to - m.from) * Math.max(0, Math.min(0.999, q))))], back: q > 0 && q < 1 && m.from + (m.to - m.from) * q < 2 });
-            }
-        }
-        if (phase === 'final' || phase === 'trophy') {
-            // The winners, all over each other by the mound.
-            const team = this.sides[this.winner];
-            if (team) for (let i = 0; i < 8; i++) { const p = team.players[i], a = i / 8 * Math.PI * 2; put(Math.cos(a) * (phase === 'trophy' ? 30 : 15), 40 + Math.sin(a) * (phase === 'trophy' ? 22 : 12), { kit: kits[this.winner], skin: p.skin, pose: 'cheer', t: this.clock + i * 0.37, face: Math.cos(a) > 0 ? -1 : 1 }); }
-        }
-        // Both benches, and the mascot on the home one.
-        for (const side of [0, 1]) {
-            const team = this.sides[side];
-            for (let i = 0; i < 4; i++) { const [bx, by] = this.bench(side, i); list.push({ sy: -1, draw: () => A.man(c, X(bx), Y(by) + 2, { kit: kits[side], skin: team.players[(i * 3 + side) % 13].skin, pose: 'sit' }) }); }
-        }
-        const glad = this.cheer > 0.5 || phase === 'stretch', [mx, my] = phase === 'stretch' ? [Math.sin(this.clock * 0.9) * 26, -16] : this.bench(1, 4);
-        list.push({ sy: A.py(G, my), draw: () => A.mascot(c, X(mx) + (phase === 'stretch' ? 0 : 7), Y(my) + 1, this.sides[1], this.clock, glad && !this.still) });
-        list.sort((p, q) => p.sy - q.sy);
-        for (const item of list) item.draw();
-
-        // The ball and its shadow.
-        const ball = this.ballNow();
-        this.trailed = ball ? [...(this.trailed || []), [X(ball.x), Y(ball.y, ball.z) - 1]].slice(-5) : null;
-        if (ball) {
-            c.fillStyle = 'rgba(255, 255, 255, 0.35)';
-            if (phase === 'play' || phase === 'pitch') for (const [tx, ty] of this.trailed.slice(0, -1)) c.fillRect(tx, ty, 1, 1);
-            c.fillStyle = 'rgba(0, 0, 0, 0.35)'; c.fillRect(X(ball.x), Y(ball.y), 2, 1);
-            c.fillStyle = '#ffffff'; c.fillRect(X(ball.x), Y(ball.y, ball.z) - 1, 2, 2);
-        }
+        this.drawPeople(c, X, Y, live);
+        this.drawBall(c, X, Y);
         for (const p of this.puffs) {
             const r = Math.round(1 + p.age * 4), x = X(p.x), y = Y(p.y);
             c.fillStyle = p.out ? '#ffffff' : '#d8b48a';
             c.fillRect(x - r, y - 1, 1, 1); c.fillRect(x + r, y - 1, 1, 1); c.fillRect(x, y - 1 - r, 1, 1); c.fillRect(x - r + 1, y - r, 1, 1); c.fillRect(x + r - 1, y - r, 1, 1);
         }
         if (phase === 'trophy') A.trophy(c, G.bw / 2 + 1, Y(40) - 8 - Math.round(Math.abs(Math.sin(this.clock * 2)) * 3), 2);
-        for (const s of this.sparks) { const big = !s.g || s.life < s.max * 0.5 ? 2 : 1; c.fillStyle = s.g && s.life > s.max * 0.75 ? '#8a8a9a' : s.colour; c.fillRect(Math.round(s.x), Math.round(s.y), big, big); }
-        c.fillStyle = '#bcd8f4';
-        for (const d of this.drops) c.fillRect(Math.round(d.x), Math.round(d.y), 1, 3);
-        for (const d of this.dogs) { c.fillStyle = '#e8c070'; c.fillRect(Math.round(d.x) - 2, Math.round(d.y), 4, 2); c.fillStyle = '#b0402f'; c.fillRect(Math.round(d.x) - 2, Math.round(d.y), 4, 1); }
-        for (const b of this.balls) {
-            const x = Math.round(b.x), y = Math.round(b.y);
-            c.fillStyle = '#ffffff'; c.fillRect(x - 2, y - 3, 4, 6); c.fillRect(x - 3, y - 2, 6, 4);
-            c.fillStyle = '#e8443a'; c.fillRect(x - 2, y - 2, 2, 2); c.fillStyle = '#3a8ae8'; c.fillRect(x, y, 2, 2); c.fillStyle = '#f2d24a'; c.fillRect(x, y - 2, 2, 2);
-        }
+        this.drawLoose(c);
         if (this.pop && this.config.captions) {
             const big = this.pop.big && G.bw > 250 ? 2 : 1, y = this.pop.big ? Y(128) - 26 : Y(0) - 26;
             if (this.pop.big || this.pop.t < 0.7) A.text(c, this.pop.text, G.bw / 2, y - Math.min(4, this.pop.t * 12), this.pop.big ? '#fff2a8' : '#ffffff', { scale: big, align: 'center', shadow: '#10142a', small: !this.pop.big });
