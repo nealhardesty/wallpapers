@@ -249,7 +249,7 @@ docker-run: ## Run the container at http://localhost:8000 (PORT= to change)
 
 # ESLint, the only npm package here, and only for development: nothing in web/ uses it.
 node_modules: package-lock.json
-	npm ci --no-fund --no-audit --silent
+	@npm ci --no-fund --no-audit --loglevel=error || { rm -rf node_modules; exit 1; }
 	@touch node_modules
 
 lint: node_modules ## Check every script for syntax and unused code (ESLint), and parse every JSON file
