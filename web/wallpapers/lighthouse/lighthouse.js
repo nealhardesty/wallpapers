@@ -127,7 +127,7 @@ class LighthouseAnimationManager {
     // ---- The sea's state ---------------------------------------------------------
 
     // Height, period and storminess from the live swell or the setting,
-    // turned into three wave trains: swell, wind sea and chop.
+    // turned into four wave trains: swell, wind sea and two of chop.
     targetSea() {
         const preset = LighthouseSea.STATES[this.config.sea] || LighthouseSea.STATES.moderate;
         const live = this.config.liveSwell && this.swell;

@@ -2,7 +2,7 @@
 // northern lights: its windows warm, their light lying in pools on the snow,
 // smoke from the stone chimney drifting off over the frozen lake, the aurora's
 // rayed curtains in green and teal over the open ridge beyond, and now and
-// then reindeer along that ridge against it, a fox mousing in the meadow, a
+// then reindeer crossing by the lake, a fox mousing in the meadow, a
 // raccoon at the porch or a red squirrel in the day.
 //
 // One canvas. The painting (cabin-art.js) is four layers in plates (the
@@ -369,7 +369,7 @@ class AuroraCabinAnimationManager {
     // columns from curtainAt, in WebGL (rays per pixel) or, without it, as
     // baked strips in 2D. Restrained: a quiet glow most of the time (lvl
     // saturates, so a storm or a surge is brighter but never blazes), rays
-    // that shade the sheet, and a fold turned edge-on brighter (at most 2.5×).
+    // that shade the sheet, and a fold turned edge-on brighter (at most 1.8×).
     drawAurora(act) {
         const c = this.aur, g = c.getContext('2d'), w = c.width, h = c.height;
         g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
@@ -742,7 +742,7 @@ class AuroraCabinAnimationManager {
         }
         g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
         g.drawImage(this.landC, 0, 0);
-        // Reindeer on the ridge, then the lights, the smoke and the near visitors.
+        // Reindeer by the lake, then the lights, the smoke and the near visitors.
         this.drawPrints(g, true);
         for (const a of this.animals) if (a.kind === 'reindeer' && !a.done) this.drawAnimal(g, a, act, house);
         g.globalCompositeOperation = 'lighter';
@@ -860,7 +860,7 @@ class AuroraCabinAnimationManager {
     }
 }
 
-// The visitors' paths: the depth (m) each walks at. The reindeer along the
-// open ridge's crest, the raccoon just in front of the porch, the fox across
+// The visitors' paths: the depth (m) each walks at. The reindeer by
+// the lake, the raccoon just in front of the porch, the fox across
 // the meadow, the squirrel nearer still.
 const AC_PATHS = { reindeer: 40, raccoon: 22.6, fox: 18.5, squirrel: 17.5 };

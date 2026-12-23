@@ -2,7 +2,7 @@
 // Im-paw-sible Tower (SPEC §10.49): a single-screen climbing game in a
 // giant house, in the spirit of Pixel Quest. A villain has run off with the
 // treats and climbed to the top of something tall; a hero climbs after it,
-// collecting treats, and every treat brings a friend to the trail behind.
+// collecting treats, and every full bowl brings a friend to the trail behind.
 // It plays itself; arrows or WASD and Space, a tap and a drag, or Pixel
 // Quest's on-screen controller take over at once, and the autoplay comes
 // back after ten quiet seconds. Enter or the controller's button pauses.

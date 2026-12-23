@@ -1,11 +1,11 @@
 // Wayfarer (SPEC §10.38): the world's own logic, with no browser in it. An
-// endless road, the land it crosses (eight kinds of country, in a shuffled
+// endless road, the land it crosses (nine kinds of country, in a shuffled
 // round so the walk always arrives somewhere new), the villages, cities and
 // landmarks along it, the sky by the hour, the weather, and the traveller's
 // own journey. tools/tests/wayfarer.test.mjs walks it for days.
 //
 // The world is laid out along the road. The road runs on in +z for ever,
-// wandering in x; every 360 m of it is a "leg" of one country, with a place
+// wandering in x; every 360 m of it is a "leg" (a country lasts two), with a place
 // (a village, a walled city, a landmark) at its middle. Everything is a pure
 // function of the seed and of where you ask, so nothing is stored and
 // nothing repeats; z is only ever a JavaScript double, and the renderer is
@@ -290,7 +290,7 @@ const WayLogic = (() => {
         const lateral = (x, z) => { const r = at(z); return (x - r.x) * r.cos; };
         const heading = z => Math.atan(at(z).slope);
 
-        // The season the road is passing through: it turns every dozen legs.
+        // The season the road is passing through: it turns every eleven legs.
         function season(z) {
             if (fixedSeason >= 0) return { index: fixedSeason, next: fixedSeason, t: 0, snow: fixedSeason === 3 ? 1 : 0 };
             const u = z / (SLOT * 11) + hash(1, 2, s(11)) * 4, k = Math.floor(u), index = ((k % 4) + 4) % 4, t = smooth(0.7, 1, u - k);

@@ -320,7 +320,7 @@ const LoneLogic = (() => {
     }
 
     // How much of the tree's light reaches a point d metres from its middle:
-    // a soft inverse square, gone by about 20 m.
+    // a soft inverse square, nearly gone by 20 m.
     const warmAt = d => clamp(1 / (1 + Math.pow(d / 5.5, 2)) - 0.03, 0, 1) / 0.97;
 
     // ---- The hours and the days ------------------------------------------------------------------

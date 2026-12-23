@@ -12,7 +12,7 @@
 // blocks what is behind it. A frame adds the plates at their levels.
 //
 // Four layers, far to near: sky (gradient, stars, moon), hills (the far
-// peaks, wooded hills and the open ridge the reindeer walk), land (the lake,
+// peaks, wooded hills and the open ridge), land (the lake,
 // the woods, the cabin and its knoll, the meadow) and near (a drift with a
 // wind-carved cornice and a big spruce at the side).
 
@@ -266,7 +266,7 @@ const CabinArt = (() => {
             farFir(g, R, x, y, h, h * 0.36, css(lerp(forest, look.haze, R() * 0.1)), css(snowC, 0.6));
             gS.fillStyle = BLACK; gS.fillRect(x - h * 0.18, y - h, h * 0.36, h);
         }
-        // The open ridge, at its depth: crest to foot, the crest from CabinLogic so the reindeer walk it.
+        // The open ridge, at its depth: crest to foot, the crest from CabinLogic.
         const zr = C.RIDGE_Z, crest = x => C.crestPx(cam, x, lay.seed);
         const foot = C.sy(cam, C.baseGround(96) - 0.2, 96);
         const hzr = haze(look, zr) * 0.8, rb = new Path2D();

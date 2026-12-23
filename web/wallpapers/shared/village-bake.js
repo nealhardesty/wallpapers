@@ -1,4 +1,4 @@
-// Christmas Village's brushwork and light (SPEC §10.41.3).
+// Christmas Village's brushwork and light (SPEC §10.41.2).
 //
 // bake() turns an underpainting (village-plates.js) into a Painting, a
 // little at a time (it is a generator: the manager runs it in slices):
@@ -399,7 +399,6 @@ const VillageBake = (() => {
                     g.globalAlpha = 0.22; g.strokeStyle = `rgb(${clamp(r * 0.84) * 255 | 0},${clamp(gg * 0.84) * 255 | 0},${clamp(b * 0.88) * 255 | 0})`;
                     g.beginPath(); g.moveTo(x0 - ox, y0 - oy); g.quadraticCurveTo(mx - ox, my - oy, x1 - ox, y1 - oy); g.stroke();
                 }
-                // The air goes with the stroke, so that a far thing's edge is not a fringe.
                 // The air goes with the stroke, and whether it is sky: each stroke owns its
                 // place in every plate, so that no edge is a fringe of one thing lit as another.
                 hzc.lineWidth = sw; hzc.strokeStyle = grey(p.t); hzc.beginPath(); hzc.moveTo(x0, y0); hzc.quadraticCurveTo(mx, my, x1, y1); hzc.stroke();

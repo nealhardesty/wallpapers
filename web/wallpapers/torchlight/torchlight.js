@@ -78,7 +78,7 @@ class TorchlightAnimationManager extends PaintedOutdoors {
         this.stepLight(performance.now(), true);
     }
 
-    // A half-size copy of the painting, for the fireworks' flash.
+    // A quarter-size copy of the painting, for the fireworks' flash.
     painted() {
         const T = this.scene, c = VillagePlates.canvas(Math.ceil(T.pw / 4), Math.ceil(T.ph / 4));
         c.getContext('2d').drawImage(T.paint, 0, 0, c.width, c.height);

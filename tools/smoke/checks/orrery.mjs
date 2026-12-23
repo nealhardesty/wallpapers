@@ -70,7 +70,7 @@ export default [
         if (back.speed !== 'live' || back.gap > 5000 || !back.said.includes('now')) record(`0 gave ${JSON.stringify(back)}`);
         return true;
     }],
-    ['far dates: clamped to 1000–3000, flagged approximate, never NaN', async () => {
+    ['far dates: clamped to 1000–2999, flagged approximate, never NaN', async () => {
         await bootStage('w=orrery&date=1650-06-01T00:00:00Z');
         await sleep(300);
         const early = await counts('({ line: m.debugPositions().readout[0], finite: Object.values(m.debugPositions().bodies).every(p => Number.isFinite(p.x + p.y)) })');

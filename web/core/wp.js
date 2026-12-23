@@ -11,7 +11,8 @@
     // Seasonal: the wallpapers for each calendar month (0 = January). They
     // take turns, one a day: the month's own wallpaper on the 1st, then
     // Sky Island (which dresses itself for the season and the holiday)
-    // every other day; December's Christmas wallpapers in turn.
+    // every other day; December's Christmas wallpapers in turn. 31 December
+    // and 1 January are NEW_YEAR's, below.
     WP.SEASONS = [
         ['snow', 'sky-island'], ['snow', 'sky-island'], ['snow', 'sky-island'], ['snow', 'sky-island'],   // Jan–Apr
         ['fishtank', 'sky-island'],                                                                     // May
@@ -19,7 +20,7 @@
         ['leaves', 'sky-island'],                                                                       // Sep
         ['halloween', 'sky-island'],                                                                    // Oct
         ['harvest', 'sky-island'],                                                                      // Nov
-        ['advent', 'cat-ornament', 'last-bulb', 'bokeh-christmas', 'frost', 'christmas-village', 'lone-tree', 'small-christmas', 'sky-island'],   // Dec (wins over snow), a different one each day: the village has Christmas Eve, Lone Tree Christmas Day, Bokeh Christmas New Year's Eve
+        ['advent', 'cat-ornament', 'last-bulb', 'bokeh-christmas', 'frost', 'christmas-village', 'lone-tree', 'small-christmas', 'sky-island'],   // Dec (wins over snow), a different one each day: the village has Christmas Eve, Lone Tree Christmas Day
     ];
 
     // New Year's Eve and New Year's Day are First Light's, the midnight

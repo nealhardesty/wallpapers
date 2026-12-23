@@ -4,7 +4,7 @@
 // with its log cabin, and the island; the lake: black ice swept and
 // polished, snow lying in drifts and wind-streaks, the rink and the trail
 // swept clear with snow banked along them, cracks; the bank at our feet
-// with its reeds and rocks; the spruces we look past; and the ice lanterns,
+// with its tufts of dry grass; the spruces we look past; and the ice lanterns,
 // each a standing thing with a light of its own (a group, so that each can
 // be lit and put out alone). Flat local colour only: the brushwork and the
 // light come after (village-bake.js). Placed in metres (IceLogic.camera).

@@ -226,7 +226,7 @@ class HarvestAnimationManager {
     }
 
     // The orchard: three rows in perspective, kept off the road and out of
-    // the way of the pumpkins and corn; three rows of trees in perspective.
+    // the way of the pumpkins and corn.
     buildOrchard(random) {
         const { L, config } = this;
         this.trees = [];
@@ -685,7 +685,6 @@ class HarvestAnimationManager {
         this.gust = Math.max(this.gust, 0.4);
     }
 
-    // Keys, declared in the catalog.
     // Now and then (catChases an hour, on average, never in the first
     // three-quarters of a minute, or the first half-interval when they're
     // more often than that) a cat goes after a squirrel.

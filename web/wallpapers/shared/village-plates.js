@@ -1,4 +1,4 @@
-// Christmas Village's underpainting (SPEC §10.41.3, step 1). Every shape is
+// Christmas Village's underpainting (SPEC §10.41.2, step 1). Every shape is
 // filled into several plates at once:
 //   alb     its local colour, as it would be in flat daylight
 //   geo     how it stands: the row of its foot (its depth), which way it

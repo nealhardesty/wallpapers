@@ -2,8 +2,7 @@
 // metres seen from the side, on Lone Tree's IK gaits (lone-animals.js) where
 // one fits, so a foot bearing weight stays where it was put:
 //
-//   - reindeer: a small herd in single file along the ridge, against the
-//     aurora; a deer's four-beat walk on a reindeer's proportions (a.K),
+//   - reindeer: a small herd in single file by the lake; a deer's four-beat walk on a reindeer's proportions (a.K),
 //     antlered, the leader stopping to look about and to dig for lichen,
 //     the rest keeping their spacing behind it;
 //   - a red fox: Lone Tree's trot, and the mousing pounce: it listens, head

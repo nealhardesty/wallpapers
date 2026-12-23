@@ -298,13 +298,13 @@ class WayfarerAnimationManager {
         return 'Only the druid and the rogue have a craft to use';
     }
     nextWeather() { return `Weather: ${this.cycle('weather', WAY_WEATHER_ORDER, WAY_WEATHER_NAMES)}`; }
-    // On down the road to just short of the next place, as if an hour had passed.
     // How a far beast keeps step with its near model: the near rig's stride and own gait, and its gait in turns of it.
     farGait(kind, metres) {
         const q = WayCompanions.KINDS[kind], g = this._farGait || (this._farGait = { gait: 0, stride: 1, base: 'walk' });
         g.stride = q ? q.stride : 1.3; g.base = q ? q.gait : 'walk'; g.gait = metres / g.stride;
         return g;
     }
+    // On down the road to just short of the next place, as if an hour had passed.
     skipAhead() {
         const L = WayLogic, j = this.journey, short = l => l.zc - (l.radius || 30) - 70;
         let next = this.world.leg(Math.floor(j.z / L.SLOT));
@@ -1050,7 +1050,7 @@ class WayfarerAnimationManager {
     // Those who live here. Close to the eye they are the finer figures; further off, and on Low, the plainer.
     drawResidents(eye) {
         const A = WayActors, { inView } = eye;
-        // The finest figures are dear: the traveller, and the few people nearest the eye (four on High, two on Medium).
+        // The finest figures are dear: the traveller, and the few people nearest the eye (four on High, one on Medium).
         eye.fineFolk = this.detail > 1 ? 4 : this.detail ? 1 : 0;
         const sight = this.detail > 1 ? 160 : this.detail ? 55 : 30;           // how far off somebody is still drawn
         for (const group of this.actors.values()) {

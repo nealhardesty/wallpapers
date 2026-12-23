@@ -30,7 +30,7 @@ const ReadingLogic = (() => {
     // it, one to a bay each side, win0 to win1 high and winW wide; then the
     // cornice at `spring`, where the vault starts: half an ellipse `vault`
     // high, with a round skylight (an oculus) at its crown in every bay.
-    // Down the middle of the hall, in every bay but the first and the last,
+    // Down the middle of the hall, in every bay but the last,
     // a low bookcase either side of the runner (the `spine`), its books
     // facing the middle aisle, a gap at every pier; the aisles people walk
     // are the middle one, between the spine and the tables (aisleIn), and
@@ -49,7 +49,7 @@ const ReadingLogic = (() => {
     const pierZ = k => ROOM.z0 + ROOM.bay * k;                       // the pier before bay k
     // The vault's height at x (metres from the middle), and its slope there.
     const vaultY = x => ROOM.spring + ROOM.vault * Math.sqrt(Math.max(0, 1 - (x / ROOM.hw) ** 2));
-    // The spine down the middle: a low case each side of the runner in each of bays 1 to 7, and in the
+    // The spine down the middle: a low case each side of the runner in each of bays 0 to 7, and in the
     // middle aisle, at the piers, a lectern with the great dictionary, the big globe, an armillary sphere
     // and a glass case of treasures.
     // (The first starts a little way down its bay, leaving the runner the foreground.)

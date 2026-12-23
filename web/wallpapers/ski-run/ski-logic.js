@@ -3,7 +3,7 @@
 //
 //   course    an endless run stitched from sections (groomed piste, powder,
 //             glades, a half-pipe, a park, rollers, a frozen lake, a cliff, a
-//             gully, a cat track, a hut), and height(x, z) in metres: the one
+//             gully, a cat track, a hut, a grand lodge), and height(x, z) in metres: the one
 //             ground the riders ski and the renderer's mesh is sampled from
 //   trees     where they stand, never in anybody's way
 //   riders    a lead and friends, strangers, a ski school: their lines, their

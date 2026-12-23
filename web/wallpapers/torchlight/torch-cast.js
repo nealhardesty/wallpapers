@@ -79,7 +79,7 @@ class TorchCast {
 
     // ---- The descent ------------------------------------------------------------
 
-    // Send a procession down. o.grand: New Year's Eve's, twice the torches, spelling the year.
+    // Send a procession down. o.grand: New Year's Eve's, half as many torches again, spelling the year.
     start(o = {}) {
         if (this.proc && !this.proc.done) return null;
         const m = this.m, cfg = m.config, grand = !!o.grand;

@@ -1,7 +1,7 @@
 // Fresh Tracks (SPEC §10.39): a ski run that never ends. A lead rider and
 // their friends down a mountain stitched from groomed pistes, powder, glades,
-// a half-pipe, a park, rollers, a frozen lake, a cliff, a gully, a cat track
-// and a hut; strangers, a ski school and a chairlift; tracks, spray, long
+// a half-pipe, a park, rollers, a frozen lake, a cliff, a gully, a cat
+// track, a hut and a grand lodge; strangers, a ski school and a chairlift; tracks, spray, long
 // shadows, snow that comes and goes; a floodlit run at night.
 //
 //   ski-logic.js    the mountain, the riders, the camera, sky and weather (pure)

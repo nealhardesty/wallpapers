@@ -316,7 +316,7 @@ class LoneTreeAnimationManager {
         if (this.tap && this.clock < this.tap.until) return this.tap.depth;
         const mode = this.config.focus;
         if (mode === 'foreground') return near;
-        if (mode === 'breathing') return LoneLogic.focusAt(T, near, LoneLogic.breath(this.clock + (this.host.params.thumb ? 0 : 0), this.config.breathMinutes * 120));
+        if (mode === 'breathing') return LoneLogic.focusAt(T, near, LoneLogic.breath(this.clock, this.config.breathMinutes * 120));
         return T;
     }
     lens(focus = this.focus) { return LoneLogic.lens(this.scene.cam, focus, this.config.aperture); }

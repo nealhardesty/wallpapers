@@ -461,7 +461,6 @@ const WayPeople = (() => {
         }),
     };
 
-    // What a look wears, worked out once: which variant of each part.
     const BRONZE = Object.assign([176, 136, 84], { shine: 0.7 });
     // What a look wears, worked out once: which variant of each part.
     const kits = new WeakMap();

@@ -4,7 +4,7 @@
 // in a Node vm (tools/tests/aurora-cabin.test.mjs).
 //
 // The world, as Lone Tree's (LoneLogic): x to the right, y up, z away from
-// the camera, metres. The camera stands on the snow 1.7 m up and looks level
+// the camera, metres. The camera stands 3.4 m up and looks level
 // (north, at the aurora); a point lands at
 //   sx = cx + fpx · x / z,   sy = hY − fpx · (y − camH) / z.
 // Lone Tree's helpers (the seeded generator, the hours, the moon's phase,
@@ -57,7 +57,7 @@ const CabinLogic = (() => {
     // ---- The camera ------------------------------------------------------------------------------
 
     const CAM_H = 3.4;
-    const RIDGE_Z = 110;          // the open ridge's crest: the reindeer walk it, against the sky
+    const RIDGE_Z = 110;          // the open ridge's crest, against the sky
     // The cabin: L along its front, D deep, walls hw to the eaves, a steep
     // roof (pitch, rad), turned theta so we see its front and its left gable.
     const CABIN = { z: 26, L: 8.2, D: 6.0, hw: 2.75, pitch: 0.86, theta: 0.38, base: 0.55 };
@@ -126,7 +126,6 @@ const CabinLogic = (() => {
         return Math.max(0.035, left * env);
     }
     const crestPx = (cam, px, seed) => cam.hY - crestRise(cam, px / cam.W, seed) * cam.Hu;
-    // The crest's height in the world at x (m), at its depth: where the reindeer walk.
 
     // ---- The cabin, in the world -----------------------------------------------------------------
     // A point on the cabin in its own frame: u along the front (0 at the

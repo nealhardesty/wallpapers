@@ -175,7 +175,7 @@ test('the tree: bulbs on its cone, the back ones behind it, the star on top and 
     assert.ok(mean(low) < mean(high));
 });
 
-test('light: falls off with distance, gone by about 20 m; lights up bulb by bulb', () => {
+test('light: falls off with distance, nearly gone by 20 m; lights up bulb by bulb', () => {
     assert.equal(L.warmAt(0), 1);
     let last = 1;
     for (let d = 0.5; d < 30; d += 0.5) { const w = L.warmAt(d); assert.ok(w <= last); last = w; }

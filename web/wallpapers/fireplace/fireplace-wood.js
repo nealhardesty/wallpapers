@@ -193,7 +193,7 @@ const FireplaceWood = {
     // Where the wood goes: a heap (the old rows), a log cabin (long logs
     // with end-on logs laid across), a teepee, top-down (big rounds, then
     // splits, then kindling on top), a lean-to (splits leaning on one big
-    // log), a backlog (one great round at the back with two in front) or
+    // log), a backlog (one great round at the back with two or three in front) or
     // kindling alone. Pure: shapes for makeLog, back to front.
     // o: { width, ground, count, baseRadius, baseLength, random, pieces }.
     stack(kind, o) {

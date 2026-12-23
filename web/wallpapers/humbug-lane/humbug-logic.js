@@ -466,7 +466,7 @@ const HumbugLogic = (() => {
     // ---- The street ------------------------------------------------------------------
     // Lots in order, made as they are needed and never changed afterwards.
     // `config`: cheer, shops, pubs, works, setPieces (how often), far (the
-    // back street: plainer, and no set pieces but the church).
+    // back street: plainer, and only a few set pieces).
     class Street {
         constructor(seed, config = {}) {
             this.seed = seed >>> 0; this.config = config; this.r = rng(this.seed);
