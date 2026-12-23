@@ -16,8 +16,8 @@ themselves are now unit tests and smoke checks.
 - **7.2** Switch over from the old homepage: save its settings with the
   README's console snippet, turn its extension off, load this one, Import
   the file, and archive the private repo once nothing is missed.
-- **Phase 8** Try touch, home-screen swipes and location by hand on a real
-  phone.
+- **Phase 8** Try touch, home-screen swipes, location and Jellyfin by hand on a
+  real phone.
 - **Windows** The by-hand passes (§10.25.16) and the two-monitor pass, W6.
 
 ### Phases

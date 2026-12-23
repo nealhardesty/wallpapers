@@ -104,9 +104,8 @@ The core (`core/perf.js` for the logic, `core/stage.js` and
   memory into the starting quality.
 - **Power.** The player gathers the signals and posts the policy to the
   stage (`power` message); the stage re-plans.
-- **Reports.** The stage posts `quality` on every change and `stats` once
-  a second (fps, ms per frame, rung, idle, power reasons) for the panel's
-  readout and `?hud=1`.
+- **Reports.** The stage posts `stats` once a second (fps, ms per frame,
+  tier, rung, idle, power reasons) for the panel's readout and `?hud=1`.
 
 What a wallpaper implements (all optional):
 - **`host.quality`**: `{ tier, label, fps, renderScale, dpr, density,
@@ -263,7 +262,11 @@ run that wasn't recorded, or there is none.
   - Every wallpaper at every pinned tier in the real player, fresh
     settings, seed 7, 6 s each after a 1.5 s settle (`BENCH_SECONDS=`), at
     a phone viewport (412×915, dpr 2.625). `node tools/bench.mjs <ids>`
-    re-measures a few and keeps the rest. Jellyfin plays from the mock
+    re-measures a few and keeps the rest of `bench/results.json`. But
+    `costs.js` is written from that file alone, so the ⚡ badges set by hand
+    for wallpapers it lacks (cat-ornament, flip-clock, frost, last-bulb,
+    sky-island, small-christmas) go: put them back, or bench those too.
+    Jellyfin plays from the mock
     server, and Satellites runs with CelesTrak blocked.
   - 4× CPU throttling (`Emulation.setCPUThrottlingRate`).
   - Records p50/p95 callback ms (the stage keeps the last 240 frames in

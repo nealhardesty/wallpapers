@@ -95,8 +95,8 @@ since:
 The settings screen is the same page with the panel open. It shares
 `localStorage` with the wallpaper's WebView, and the wallpaper follows
 changes through `storage` events (the player listens for `wp:current`,
-`wp:<id>` and `wp:performance`; the same code keeps several browser tabs
-in step). The panel adds **Set as wallpaper** there, which opens the
+`wp:<id>`, `wp:performance`, `wp:clock` and the shared location; the same
+code keeps several browser tabs in step). The panel adds **Set as wallpaper** there, which opens the
 system picker on our component. No native settings UI.
 
 ### 6.4 Android-only extras
