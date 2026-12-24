@@ -305,7 +305,7 @@ One object, passed to every wallpaper's constructor and also available as
 
 ```js
 host = {
-  kind: 'standalone' | 'extension' | 'android' | 'windows' | 'windows-saver',
+  kind: 'standalone' | 'extension' | 'android' | 'windows' | 'windows-saver' | 'mac' | 'mac-saver',
   id: 'fishtank',                         // this stage's wallpaper
   params: { date, theme, … },             // URL parameters (§4.2)
   insets: { top, right, bottom, left },   // px kept clear: ?insets= (Windows' taskbar), Android's gesture bar; else 0
@@ -323,8 +323,8 @@ host = {
 }
 ```
 
-The kind comes from the page's protocol (the extension) and `?host=`; the
-Mac app and its saver run as `standalone`. `?host=android` lets a desktop
+The kind comes from the page's protocol (the extension) and `?host=`
+(the native apps). `?host=android` lets a desktop
 browser simulate the Android host (a 48 px bottom inset and the Medium
 ceiling) for testing.
 

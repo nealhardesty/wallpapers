@@ -76,9 +76,10 @@ mac/
   build.sh  release.sh  saver-live.sh
 ```
 
-- **The page** gets `?host=mac` (the saver `?host=mac-saver`). Neither is a
-  host kind of its own in `WP.hostKind`: both get the browser defaults (Auto,
-  ceiling High, battery-aware; Medium on battery, Low under 20%).
+- **The page** gets `?host=mac` (the saver `?host=mac-saver`). Both are
+  host kinds (`WP.hostKind`) with no corner buttons, since nothing there can
+  click them, and otherwise the browser defaults (Auto, ceiling High,
+  battery-aware; Medium on battery, Low under 20%).
 - **Serving `web/`:** a custom scheme, `wp://app/`, not `file://`, so every web
   view shares one `localStorage` origin and the CSP (§5) holds. No local
   server, no open port. `web/` is copied into the bundle at build time;
