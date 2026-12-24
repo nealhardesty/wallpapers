@@ -55,8 +55,8 @@ balloon comes up unasked.
   Update X and Restart** (above a separator), and the icon wears a dot: on the
   Mac a dot in the template image's lower right with a clear ring around it
   (amber in the colour style); on Windows a white-ringed amber dot drawn on
-  the tray icon. The Mac's tooltip says so too; Windows' does only until the
-  tray next writes what's showing over it. **Updates ▸** holds a status row
+  the tray icon. The tooltip says so too, in place of what's showing.
+  **Updates ▸** holds a status row
   (*Up to date (0.36.5), checked 2 h ago*, *Downloading 0.37.0…*, *Couldn't
   check: …*), **Check Now**, **Check Automatically** (Mac `checkForUpdates`
   in UserDefaults; Windows `checkForUpdates` in settings.json, last check

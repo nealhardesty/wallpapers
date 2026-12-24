@@ -52,14 +52,14 @@
 
     // Where the page runs (SPEC §4.3). The extension is told by its protocol,
     // whatever ?host= says; the native apps say who they are with ?host=.
-    WP.HOST_KINDS = ['android', 'windows', 'windows-saver'];
+    WP.HOST_KINDS = ['android', 'windows', 'windows-saver', 'mac', 'mac-saver'];
     WP.hostKind = (params, protocol) => protocol === 'chrome-extension:' ? 'extension'
         : WP.HOST_KINDS.includes(params.host) ? params.host : 'standalone';
 
     // The player's corner buttons (gear, full screen) need a pointer that can
-    // press them. Android has touch pages of its own; a Windows desktop page
-    // gets forwarded moves, not clicks on the player (SPEC §10.25.7).
-    WP.cornerButtons = kind => !['android', 'windows', 'windows-saver'].includes(kind);
+    // press them. Android has touch pages of its own; a Windows or Mac desktop
+    // page gets forwarded moves, not clicks on the player (SPEC §10.25.7).
+    WP.cornerButtons = kind => !WP.HOST_KINDS.includes(kind);
 
     // Where this page keeps its wallpaper choice (SPEC §4.2): ?display=<key>
     // gives one monitor its own; a malformed key is ignored.

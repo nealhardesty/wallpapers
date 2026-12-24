@@ -56,7 +56,8 @@ Android 17 emulator; the Mac and iOS rows are later):
 - **Autoplay:** muted autoplay works in the stage iframe on every host.
   Unmuted is refused without a gesture (`NotAllowedError`) except in the
   extension, which may play sound from the start. Android allows it once
-  `mediaPlaybackRequiresUserGesture` is off.
+  `mediaPlaybackRequiresUserGesture` is off, and the Windows app should with
+  its autoplay argument (§10.25.9; not yet heard on a real PC).
 
 **Signing in**
 - **Server:** the user types its address (`http://…:8096` or an https
@@ -89,10 +90,10 @@ Android 17 emulator; the Mac and iOS rows are later):
   `/Items?ParentId=&IncludeItemTypes=Movie,Episode,MusicVideo,Video&Recursive=true&SortBy=Random&Limit=50`,
   fetched again whenever the batch runs out. `libraryFilter` narrows it:
   everything, unwatched only, or family-friendly (PG and under).
-- `favorites`: the user's favourite videos, across every library, in the same
-  random batches.
-- **Order (`order`):** `shuffle` is the default; `inOrder` applies to a
-  playlist only (favourites and libraries always shuffle). Shuffle uses a shuffle bag: each item plays once before
+- `favorites`: the user's favourite videos, across every library: in the same
+  random batches, or with `inOrder` all of them by name (`SortBy=SeriesSortName,SortName`).
+- **Order (`order`):** `shuffle` is the default; `inOrder` applies to
+  playlists and favourites (libraries always shuffle). Shuffle uses a shuffle bag: each item plays once before
   any repeats, the bag is reshuffled each round, and the last item of one
   round never opens the next. The bag lives in `host.storage`, so a new
   tab carries on through the same round.

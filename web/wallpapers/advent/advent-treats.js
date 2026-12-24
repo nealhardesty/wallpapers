@@ -1084,7 +1084,7 @@ const AdvArt = {
         hedgehog: { name: 'Hedgie', fur: '#f3d9b8', belly: '#fff0dc', ears: 'spiky', spikes: '#8a6248', nose: '#3b2a2a' },
         squirrel: { name: 'Squirrel', fur: '#c97a45', belly: '#f6dfc4', ears: 'pointy', inner: '#f6b39a', tail: 'squirrel', nose: '#5a3328' },
         reindeer: { name: 'Reindeer', fur: '#b07b4b', belly: '#ecd2b4', ears: 'pointy', inner: '#ecd2b4', antlers: true, muzzle: '#ecd2b4', nose: '#e8384f' },
-        alien:    { name: 'Zib', fur: '#9be37a', belly: '#d4f7c0', ears: 'antenna' },
+        alien:    { name: 'Zib', fur: '#9be37a', belly: '#d4f7c0', ears: 'antenna', eyes3: true },
         dragon:   { name: 'Dragon', fur: '#7fd39b', belly: '#fff0b8', ears: 'horns', inner: '#ffd447', spinesColor: '#4fae76', tail: 'dragon' },
         monster:  { name: 'Mo', fur: '#a785e8', belly: '#d9c8ff', ears: 'horns', inner: '#fff3c4', cyclops: true, mouth: 'grin' },
         sheep:    { name: 'Lamb', fur: '#f3dcc8', belly: '#ffffff', ears: 'droop', wool: '#fffaf2', inner: '#ffc1cc' },
@@ -1292,6 +1292,7 @@ const AdvArt = {
             AdvArt.face(ctx, 0, s * 0.1, s, { eyes: 'none', mouth: faceOpts.mouth, eyeSpread: 0.45 });
         } else {
             AdvArt.face(ctx, 0, 0.02 * s, s, faceOpts);
+            if (def.eyes3) AdvArt.face(ctx, 0, -s * 0.34, s, { ...faceOpts, oneEye: true, blush: false, mouth: 'none', eyeSize: 0.13 });
         }
         if (def.whiskers) {
             for (const side of [-1, 1]) {

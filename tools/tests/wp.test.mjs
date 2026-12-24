@@ -59,13 +59,15 @@ test('seasons: every seasonal wallpaper exists and can be shown', () => {
     for (const id of new Set([...WP.SEASONS.flat(), WP.NEW_YEAR.id, WP.NEW_YEAR.countdown])) assert.ok(showable.includes(id), id);
 });
 
-test('host kind: android, windows, the saver, the extension, else standalone', () => {
+test('host kind: android, windows, the mac, their savers, the extension, else standalone', () => {
     assert.equal(WP.hostKind({ host: 'android' }, 'file:'), 'android');
     assert.equal(WP.hostKind({ host: 'windows' }, 'https:'), 'windows');
     assert.equal(WP.hostKind({ host: 'windows-saver' }, 'https:'), 'windows-saver');
     assert.equal(WP.hostKind({ host: 'windows' }, 'chrome-extension:'), 'extension');
     assert.equal(WP.hostKind({}, 'file:'), 'standalone');
-    assert.equal(WP.hostKind({ host: 'mac' }, 'https:'), 'standalone');
+    assert.equal(WP.hostKind({ host: 'mac' }, 'wallpapers:'), 'mac');
+    assert.equal(WP.hostKind({ host: 'mac-saver' }, 'wallpapers:'), 'mac-saver');
+    assert.equal(WP.hostKind({ host: 'toaster' }, 'https:'), 'standalone');
 });
 
 test('corner buttons: hosts that can\'t click the player get none', () => {
@@ -74,6 +76,8 @@ test('corner buttons: hosts that can\'t click the player get none', () => {
     assert.equal(WP.cornerButtons('android'), false);
     assert.equal(WP.cornerButtons('windows'), false);
     assert.equal(WP.cornerButtons('windows-saver'), false);
+    assert.equal(WP.cornerButtons('mac'), false);
+    assert.equal(WP.cornerButtons('mac-saver'), false);
 });
 
 test('insets: t,r,b,l in CSS px on any host; Android keeps its 48 px default', () => {

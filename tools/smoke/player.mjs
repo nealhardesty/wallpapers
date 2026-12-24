@@ -375,6 +375,21 @@ export async function playerSuite(catalog) {
         return true;
     });
 
+    await check('the Mac app: no gear on the desktop, where nothing can click it, but one in its settings window', async () => {
+        const near = async query => {
+            await fresh(`${WEB}/index.html?w=rain&host=mac${query}`);
+            await playerReady();
+            await evaluate('WP.panel.close()');
+            await sleep(400);
+            await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 200, y: 300 });
+            await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: await evaluate('innerWidth') - 20, y: 20 });
+            return !!await waitFor(() => evaluate(`document.getElementById('gear').classList.contains('show')`), 1500);
+        };
+        if (await near('')) record('the desktop shows the gear');
+        if (!await near('&panel=open')) record('no gear in the settings window');
+        return true;
+    });
+
     await check('?tier=low halves the pixel ratio, not the layout, and caps the frame rate', async () => {
         await fresh(`${WEB}/index.html?w=starfield&tier=low`);
         await playerReady();

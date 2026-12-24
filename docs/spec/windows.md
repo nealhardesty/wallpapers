@@ -340,7 +340,8 @@ keeps two choices apart.
    near a corner would show the gear and full-screen buttons, but a desktop
    click goes into the stage, not the player, so they could never be pressed.
    `,` still opens the panel in *Play in a Window*, and the settings window
-   opens with `panel=open`.
+   opens with `panel=open`, which gives it the buttons back: clicks arrive
+   there, and the gear reopens a closed panel.
 
 #### 10.25.8 The mouse (`Pointer.cs`)
 
@@ -483,15 +484,18 @@ Valley, W0.2).
 usually the one driving the display. To force the power-saving GPU: Settings →
 System → Display → Graphics, add `Wallpapers.exe`.
 
-**Sound:** desktop and saver pages are always muted (`IsMuted`): a desktop
-that talks unexpectedly is a failure. An *Allow Sound* tray row was part of
-the design and **isn't built**; it would matter once Jellyfin arrives. Play in
-a Window has sound.
+**Sound:** desktop pages are muted (`IsMuted`) until *Allow Sound* in the
+tray is ticked (`allowSound`, off by default): a desktop that talks
+unexpectedly is a failure. The saver's are always muted. Play in a Window
+and the settings window have sound, whatever the wallpaper's own setting
+asks for. `WebFactory.BrowserArgs` lifts Chromium's autoplay rule, since a
+desktop press is replayed by script and never counts as a gesture. (Not yet
+heard on a real PC.)
 
 #### 10.25.10 The tray (`Tray.cs`)
 
 Our icon (`app.ico`, from `web/icons/icon.svg` by `make icons`); its tooltip
-says what's showing. Left or right click opens the same menu (left click calls
+says what's showing, or that an update waits. Left or right click opens the same menu (left click calls
 `NotifyIcon`'s private `ShowContextMenu` by reflection, which also makes the
 menu close on a click elsewhere). Everything is here, since there are no
 hotkeys:
@@ -508,6 +512,7 @@ Monitor 1 · <name> (main)             ▸  Wallpaper ▸ · Surprise Me · Next
 Pause / Resume
 Wallpaper Follows the Mouse           ✓
 Clicks on the Desktop Play            ✓
+Allow Sound                              (off by default)
 Play in a Window…
 ───
 Monitors                              ▸  ● Same on All · ○ Different per Monitor ── Identify Monitors
@@ -705,8 +710,8 @@ is under `HKCU` and the user's profile.
 
 #### 10.25.14 Web view details (`WebFactory.cs`)
 
-- One `CoreWebView2Environment` for the app, with no browser arguments
-  (§10.25.3, §10.25.12). DevTools and the page's context menu only with
+- One `CoreWebView2Environment` for the app, with one browser argument, for
+  sound (`BrowserArgs`; §10.25.3, §10.25.9, §10.25.12). DevTools and the page's context menu only with
   `WP_DEBUG=1`.
 - **Serving `web/`:** pages load from `https://wallpapers.example/`: one
   origin for every web view (shared storage), a secure context (battery API,
@@ -962,7 +967,7 @@ Quit; an RDP resize and reconnect.
 - Covered = 97% of a monitor's work area; pause after 300 ms.
 - Moves are forwarded even over app windows; clicks only from bare desktop,
   left button only; keys never.
-- Desktop pages are always muted.
+- Desktop pages are muted until *Allow Sound*.
 - `Wallpapers.scr` is a full copy of the exe. `SCRNSAVE.EXE` holds the 8.3
   path: if the install folder were deleted and recreated while selected, it
   could point at a sibling (theoretical: updates keep the folder and uninstall

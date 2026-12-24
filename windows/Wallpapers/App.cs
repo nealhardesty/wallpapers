@@ -53,7 +53,7 @@ sealed class App : ApplicationContext
         Layer = new DesktopLayer(Log.Info) { DrawAboveIcons = Settings.DrawAboveIcons };
         Layer.EndSession += () => Cleanup("logoff");
         Power.Start();
-        Desktop = new Desktop(paths, Layer, Settings.Monitors, Power, Settings.FollowMouse, Settings.DesktopClicks);
+        Desktop = new Desktop(paths, Layer, Settings.Monitors, Power, Settings.FollowMouse, Settings.DesktopClicks) { AllowSound = Settings.AllowSound };
         Power.Changed += () => _ = Desktop.ApplyPowerAsync();
         Problem = paths.CheckWebRoot();
         if (Problem != null) Log.Error(Problem);
@@ -157,6 +157,13 @@ sealed class App : ApplicationContext
         Desktop.Pointer.Clicks = on;
         Desktop.Pointer.Update();
         Log.Info($"tray: clicks on the desktop {(on ? "on" : "off")}");
+    }
+
+    public void SetAllowSound(bool on)
+    {
+        SaveSettings(Settings with { AllowSound = on });
+        Desktop.AllowSound = on;
+        Log.Info($"tray: sound {(on ? "on" : "off")}");
     }
 
     public void Quit()

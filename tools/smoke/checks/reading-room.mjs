@@ -52,7 +52,10 @@ export default [
         if (!book) return record('no cat on the gallery rail');
         const seen = new Set();
         for (let i = 0; i < 80 && !seen.has('rise'); i++) { await sleep(150); const s = await evaluate(`(m => { const b = m.cast.cats.find(c => c.role === 'shelf').book; if (b.state === 'floor') b.t = Math.min(b.t, 0.3); return b.state; })(WP.stage.manager)`); seen.add(s); }
-        if (!['fall', 'floor', 'rise'].every(s => seen.has(s))) record(`the book: ${[...seen].join(', ')}`);
+        // (A good five seconds up; a slow machine takes longer.)
+        let back = false;
+        for (let i = 0; i < 120 && seen.has('rise') && !back; i++) { await sleep(150); back = await evaluate(`WP.stage.manager.cast.cats.find(c => c.role === 'shelf').book.state === 'rail'`); }
+        if (!['fall', 'floor', 'rise'].every(s => seen.has(s)) || !back) record(`the book: ${[...seen].join(', ')}, ${back ? 'and back' : 'and never back on the rail'}`);
         // The clock, tapped.
         // (Its top: in December the tree stands in front of the bottom of it, and takes a tap there.)
         const clock = await evaluate(`(m => m.scene.spots.clock)(WP.stage.manager)`);

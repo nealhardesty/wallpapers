@@ -125,7 +125,7 @@ nothing else matters, and nothing is drawn.
 | `motion` | select | `static` | `static`, `drift`, `bounce`, `teleport`, `follow`; see *Position and motion* |
 | `size` | range | `7` | % of the short side (CSS `vmin`), 2–30, step 0.5. Scales with the screen, so the same setting suits a phone and a desktop |
 | `colorMode` | select | `solid` | `solid`, `adaptive`, `gradient`, `daylight`, `drift` (hue), `invert`; see *Colour* |
-| `color` | color | `#ffffff` | shown for `solid`; also where `gradient` starts |
+| `color` | color | `#ffffff` | shown for `solid` and `gradient` (where it starts) |
 
 **🕰️ Format**
 
