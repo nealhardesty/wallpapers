@@ -600,7 +600,10 @@ const NineArt = (() => {
         // The sea to the horizon, islands on it, sails
         far.f('#3cb0f0', 0, far.base - 30, LW, LH); far.f('#78d0fc', 0, far.base - 30, LW, 1);
         for (let i = 0; i < 40; i++) far.f('#a8e8fc', r() * LW, far.base - 28 + r() * 26, 3 + r() * 4, 1);
-        for (let i = 0; i < 3; i++) { r(); const w = 30 + r() * 30; hills(far.f, w, far.base - 30, 6, [[1, 4, 0]], 0, '#58a868', null, r); }
+        for (let i = 0; i < 3; i++) {
+            const x0 = (i + r()) * LW / 3, w = Math.round(30 + r() * 30), sea = far.base - 30;
+            for (let k = 0; k < w; k++) { const h = Math.round(Math.sin((k + 0.5) / w * Math.PI) * 9); far.f('#58a868', x0 + k, sea - h, 1, h); }
+        }
         for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; for (let k = 0; k < 9; k++) far.f('#fcfcfc', x, far.base - 40 + k, k * 0.7, 1); far.f('#a87040', x - 4, far.base - 31, 10, 2); }
         mid.f('#28a0e8', 0, mid.base - 18, LW, LH); for (let i = 0; i < 50; i++) mid.f('#a8e8fc', r() * LW, mid.base - 17 + r() * 16, 2 + r() * 4, 1);
         for (let i = 0; i < 4; i++) { const x = (i + r()) * LW / 4; blob(mid.f, x, mid.base - 18, 30, 6, '#fce8b0'); palm(mid.f, x - 6, mid.base - 20, 24, '#38a838', '#187818', '#a87040', '#7c5028'); palm(mid.f, x + 10, mid.base - 20, 18, '#38a838', '#187818', '#a87040', '#7c5028'); }

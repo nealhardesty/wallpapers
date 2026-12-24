@@ -771,6 +771,7 @@ class HarvestAnimationManager {
         wg.setTransform(dpr, 0, 0, dpr, 0, 0);
         this.drawMist(wg);
         this.drawMill(wg);
+        this.drawVanes(wg);
         if (config.village && config.bunting) this.drawBunting(wg);
         this.drawSmoke(wg);
         this.wash(wg);
@@ -993,6 +994,28 @@ class HarvestAnimationManager {
         g.arc(0, 0, len * 0.06, 0, Math.PI * 2);
         g.fill();
         g.restore();
+    }
+
+    // The rooster on each barn's ridge, his beak to the wind: seen side on he is
+    // at his widest, and a gust swings him a little away.
+    drawVanes(g) {
+        g.fillStyle = g.strokeStyle = '#2a201c';
+        for (const v of this.L.vanes) {
+            const u = v.u, turn = -Math.max(-1, Math.min(1, this.windPush * 3 + Math.sin(this.time * 0.9 + v.x) * 0.25));
+            g.save();
+            g.translate(v.x, v.y);
+            g.lineWidth = Math.max(0.8, 0.9 * u);
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -8 * u); g.stroke();
+            g.translate(0, -8 * u);
+            g.scale(turn, 1);
+            g.fillRect(-6 * u, -0.5 * u, 12 * u, u);
+            g.beginPath();                                  // the arrow's head, then the rooster: tail, breast, comb, beak
+            g.moveTo(8 * u, 0); g.lineTo(5 * u, -1.8 * u); g.lineTo(5 * u, 1.8 * u); g.closePath();
+            g.moveTo(-4.5 * u, -7 * u); g.quadraticCurveTo(-1.5 * u, -5.5 * u, 0.5 * u, -4.5 * u); g.lineTo(1.5 * u, -7.5 * u); g.lineTo(2.6 * u, -8.4 * u); g.lineTo(3 * u, -7.2 * u);
+            g.lineTo(4.4 * u, -6.6 * u); g.lineTo(3 * u, -6.1 * u); g.quadraticCurveTo(3.2 * u, -2 * u, 0, -1.4 * u); g.quadraticCurveTo(-3.4 * u, -2 * u, -4.5 * u, -7 * u);
+            g.fill();
+            g.restore();
+        }
     }
 
     // Flags between two roofs; in Thanksgiving week they spell out a message.

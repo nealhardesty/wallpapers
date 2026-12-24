@@ -166,9 +166,14 @@ class ParallaxCloudsAnimationManager {
         return clouds;
     }
 
+    // One of a cloud's pixels, on screen: whole, so they meet without seams.
+    pixelSize() {
+        return Math.max(1, Math.round(this.config.pixelSize * this.config.cloudScale));
+    }
+
     // Generate pixelated cloud shape
     generateCloudPixels(type) {
-        const pixels = [];
+        const pixels = [], size = this.pixelSize();
 
         // Different cloud shapes
         const shapes = [
@@ -207,9 +212,9 @@ class ParallaxCloudsAnimationManager {
             for (let x = 0; x < shape[y].length; x++) {
                 if (shape[y][x] === '█') {
                     pixels.push({
-                        x: x * this.config.pixelSize,
-                        y: y * this.config.pixelSize,
-                        size: this.config.pixelSize
+                        x: x * size,
+                        y: y * size,
+                        size
                     });
                 }
             }
@@ -236,8 +241,8 @@ class ParallaxCloudsAnimationManager {
         this.ctx.fillStyle = `rgba(${shadowColor.r}, ${shadowColor.g}, ${shadowColor.b}, 0.3)`;
         for (const pixel of pixels) {
             this.ctx.fillRect(
-                x + pixel.x + this.config.pixelSize,
-                y + pixel.y + this.config.pixelSize,
+                x + pixel.x + pixel.size,
+                y + pixel.y + pixel.size,
                 pixel.size,
                 pixel.size
             );
