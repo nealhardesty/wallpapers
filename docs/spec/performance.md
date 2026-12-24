@@ -262,12 +262,9 @@ run that wasn't recorded, or there is none.
   - Every wallpaper at every pinned tier in the real player, fresh
     settings, seed 7, 6 s each after a 1.5 s settle (`BENCH_SECONDS=`), at
     a phone viewport (412×915, dpr 2.625). `node tools/bench.mjs <ids>`
-    re-measures a few and keeps the rest of `bench/results.json`. But
-    `costs.js` is written from that file alone, so the ⚡ badges set by hand
-    for wallpapers it lacks (cat-ornament, flip-clock, frost, last-bulb,
-    sky-island, small-christmas) go: put them back, or bench those too.
-    Jellyfin plays from the mock
-    server, and Satellites runs with CelesTrak blocked.
+    re-measures a few and keeps the rest of `bench/results.json`.
+    `costs.js` follows that file; a wallpaper not in it keeps the ⚡ badge
+    it has (set by hand). Jellyfin plays from the mock server, and Satellites runs with CelesTrak blocked.
   - 4× CPU throttling (`Emulation.setCPUThrottlingRate`).
   - Records p50/p95 callback ms (the stage keeps the last 240 frames in
     `host.frames.recent`), effective fps and main-thread busy %
