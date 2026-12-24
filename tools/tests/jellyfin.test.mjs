@@ -119,6 +119,15 @@ test('shuffle bag: everything once per round, no repeat across the seam, carried
     assert.ok(seen.slice(0, 5).join() !== seen.slice(5, 10).join() || seen.slice(5, 10).join() !== seen.slice(10, 15).join(), 'reshuffled each round');
 });
 
+test('favourites: fifty at random, or in order all of them by name', async () => {
+    const api = vm.runInContext(`${readFileSync(join(WEB, 'wallpapers/jellyfin/jellyfin-api.js'), 'utf8')}; new JellyfinApi({ server: 'http://jellyfin.invalid:8096', userId: 'u' })`, context);
+    const asked = [];
+    api.request = async path => { asked.push(new URL(path, 'http://jellyfin.invalid').searchParams); return { Items: [] }; };
+    await api.items({ source: 'favorites' });
+    await api.items({ source: 'favorites', inOrder: true });
+    assert.deepEqual(asked.map(q => [q.get('Filters'), q.get('SortBy'), q.get('Limit')]), [['IsFavorite', 'Random', '50'], ['IsFavorite', 'SortName', null]]);
+});
+
 test('shuffle bag: in order is the list order; a changed list starts a new round; p steps back', () => {
     let state = null;
     const order = [];
