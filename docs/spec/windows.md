@@ -483,15 +483,15 @@ Valley, W0.2).
 usually the one driving the display. To force the power-saving GPU: Settings →
 System → Display → Graphics, add `Wallpapers.exe`.
 
-**Sound:** desktop and saver pages are always muted (`IsMuted`): a desktop
-that talks unexpectedly is a failure. An *Allow Sound* tray row was part of
-the design and **isn't built**; it would matter once Jellyfin arrives. Play in
-a Window has sound.
+**Sound:** desktop pages are muted (`IsMuted`) until *Allow Sound* in the
+tray is ticked (`allowSound`, off by default): a desktop that talks
+unexpectedly is a failure. The saver's are always muted. Play in a Window
+has sound.
 
 #### 10.25.10 The tray (`Tray.cs`)
 
 Our icon (`app.ico`, from `web/icons/icon.svg` by `make icons`); its tooltip
-says what's showing. Left or right click opens the same menu (left click calls
+says what's showing, or that an update waits. Left or right click opens the same menu (left click calls
 `NotifyIcon`'s private `ShowContextMenu` by reflection, which also makes the
 menu close on a click elsewhere). Everything is here, since there are no
 hotkeys:
@@ -508,6 +508,7 @@ Monitor 1 · <name> (main)             ▸  Wallpaper ▸ · Surprise Me · Next
 Pause / Resume
 Wallpaper Follows the Mouse           ✓
 Clicks on the Desktop Play            ✓
+Allow Sound                              (off by default)
 Play in a Window…
 ───
 Monitors                              ▸  ● Same on All · ○ Different per Monitor ── Identify Monitors

@@ -24,6 +24,18 @@ sealed class Surface : IDisposable
             catch (Exception e) when (e is COMException or InvalidOperationException) { return false; }
         }
     }
+    /// Silent unless told otherwise (the tray's Allow Sound; the saver never does).
+    public bool Muted
+    {
+        get => muted;
+        set
+        {
+            muted = value;
+            try { if (Web is { } web) web.IsMuted = value; }
+            catch (Exception e) when (e is COMException or InvalidOperationException) { }   // its browser is gone: Desktop makes another
+        }
+    }
+    bool muted = true;
     /// The browser process is gone: this surface can't recover by itself; Desktop rebuilds it.
     public event Action<Surface>? Lost;
     /// The page finished loading (first load and every reload): it can answer scripts now.
@@ -68,6 +80,7 @@ sealed class Surface : IDisposable
         controller.IsVisible = true;
         await WebFactory.SetUpAsync(controller.CoreWebView2, paths, bing, desktop: true);
         if (disposed) return;   // Dispose closed it
+        controller.CoreWebView2.IsMuted = muted;
         controller.CoreWebView2.ProcessFailed += OnProcessFailed;
         controller.CoreWebView2.NavigationCompleted += (_, e) =>
         {

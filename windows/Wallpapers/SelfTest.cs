@@ -193,6 +193,7 @@ sealed class SelfTest
         // 6 (W3). The pointer, fed to the forwarder (never real input), and the classifier on the real desktop.
         await PointerAsync(first);
         await PointerTogglesAsync(first);
+        SoundToggle(first);
         await ClassifyAsync(first);
 
         // 5 (W2). Coverage: another window over monitor 1 hides that surface only, and closing it shows it again.
@@ -593,6 +594,19 @@ sealed class SelfTest
             if (app.Settings.FollowMouse != f) app.Tray.ClickPointerForTest("follow");
             if (app.Settings.DesktopClicks != c) app.Tray.ClickPointerForTest("clicks");
         }
+    }
+
+    /// Allow Sound: off to begin with, and each click reaches every page and settings.json.
+    void SoundToggle(Surface first)
+    {
+        bool Muted() => app.Desktop.Surfaces.All(s => s.Web?.IsMuted == true);
+        bool Saved() => AppSettings.Load(app.Paths.SettingsFile).AllowSound;
+        var before = Muted() && !app.Settings.AllowSound;
+        app.Tray.ClickSoundForTest();
+        var on = app.Desktop.Surfaces.All(s => s.Web?.IsMuted == false) && Saved();
+        app.Tray.ClickSoundForTest();
+        var off = Muted() && !Saved();
+        Check("allow sound", before && on && off, $"muted at first: {before}; on: {on}; off again: {off} ({first.Plan.Key})");
     }
 
     /// The real classifier (nothing is clicked) on monitor 1's real desktop: each icon UI Automation

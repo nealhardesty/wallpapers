@@ -56,7 +56,7 @@ static class WebFactory
         {
             // "Press , for settings" is wrong on a desktop that ignores keys (as on the Mac).
             await web.AddScriptToExecuteOnDocumentCreatedAsync("try { localStorage.setItem('wp:hinted', 'true'); } catch (e) {}");
-            web.IsMuted = true;   // a desktop that talks unexpectedly is a failure (§10.25.9)
+            web.IsMuted = true;   // a desktop that talks unexpectedly is a failure (§10.25.9); Surface.Muted lifts it
         }
     }
 
