@@ -56,7 +56,8 @@ Android 17 emulator; the Mac and iOS rows are later):
 - **Autoplay:** muted autoplay works in the stage iframe on every host.
   Unmuted is refused without a gesture (`NotAllowedError`) except in the
   extension, which may play sound from the start. Android allows it once
-  `mediaPlaybackRequiresUserGesture` is off.
+  `mediaPlaybackRequiresUserGesture` is off, and the Windows app should with
+  its autoplay argument (§10.25.9; not yet heard on a real PC).
 
 **Signing in**
 - **Server:** the user types its address (`http://…:8096` or an https
