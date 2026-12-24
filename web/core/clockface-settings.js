@@ -91,7 +91,7 @@
         { key: 'size', label: 'Size', type: 'range', min: 2, max: 30, step: 0.5, unit: '%', digits: 1, when: on, help: 'Of the screen’s shorter side.' },
         { key: 'colorMode', label: 'Colour', type: 'select', when: on,
           options: [['solid', '🎨 One colour'], ['adaptive', '🌗 Adaptive: light or dark to suit the wallpaper'], ['gradient', '🌈 Gradient'], ['daylight', '🌅 Follows the time of day'], ['drift', '🎡 Slowly shifting hue'], ['invert', '⚡ Inverted against what’s behind']] },
-        { key: 'color', label: 'Colour', type: 'color', when: c => on(c) && c.colorMode === 'solid' },
+        { key: 'color', label: 'Colour', type: 'color', when: c => on(c) && ['solid', 'gradient'].includes(c.colorMode) },
 
         { group: '🕰️ Format', collapsed: true, when: on,
           summary: c => [c.hour12 === 'auto' ? null : `${c.hour12}h`, c.seconds ? 'seconds' : null, c.extras.length ? `${c.extras.length} extra${c.extras.length === 1 ? '' : 's'}` : null, c.zone === 'local' ? null : C.city(c.zone)].filter(Boolean).join(' · ') },
