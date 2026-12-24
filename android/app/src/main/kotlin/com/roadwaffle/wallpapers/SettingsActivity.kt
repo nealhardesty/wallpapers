@@ -29,13 +29,18 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        open()
+        if (state != null) web.restoreState(state) else web.loadUrl(PAGE)
+    }
+
+    private fun open() {
         web = webView(
             Bridge(onSetWallpaper = ::setAsWallpaper, onLocate = ::locate, localNetwork = ::localNetwork, onVibrate = { buzz(this, it) }),
             onLoaded = { web.js("WP.power({ hidden: false })") },
+            onGone = { web.destroy(); open(); web.loadUrl(PAGE) },
             external = { uri -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) } },
         )
         setContentView(web)
-        if (state != null) web.restoreState(state) else web.loadUrl("$ORIGIN/index.html?host=android&panel=open")
     }
 
     private fun setAsWallpaper() {
@@ -110,6 +115,7 @@ class SettingsActivity : Activity() {
     }
 
     private companion object {
+        const val PAGE = "$ORIGIN/index.html?host=android&panel=open"
         const val LOCATE = 1
         const val ASK_LOCAL_NETWORK = 2
         const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
