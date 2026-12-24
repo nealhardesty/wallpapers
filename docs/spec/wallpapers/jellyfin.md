@@ -90,7 +90,7 @@ Android 17 emulator; the Mac and iOS rows are later):
   fetched again whenever the batch runs out. `libraryFilter` narrows it:
   everything, unwatched only, or family-friendly (PG and under).
 - `favorites`: the user's favourite videos, across every library: in the same
-  random batches, or with `inOrder` all of them by name (`SortBy=SortName`).
+  random batches, or with `inOrder` all of them by name (`SortBy=SeriesSortName,SortName`).
 - **Order (`order`):** `shuffle` is the default; `inOrder` applies to
   playlists and favourites (libraries always shuffle). Shuffle uses a shuffle bag: each item plays once before
   any repeats, the bag is reshuffled each round, and the last item of one

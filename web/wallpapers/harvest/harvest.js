@@ -28,6 +28,7 @@ class HarvestAnimationManager {
         this.time = 0;
         this.wind = 1;
         this.windPush = 0;
+        this.vane = -1;      // which way the weathervane points: -1 left, 1 right
         this.gust = 0;
         this.pointer = { x: 0, y: 0, active: false, speed: 0, type: 'mouse' };
         this.apples = [];
@@ -468,6 +469,7 @@ class HarvestAnimationManager {
         if (Math.random() < dt / 22) this.gust = Math.max(this.gust, 0.8 + Math.random() * 0.8);
         this.wind = config.wind * (0.65 + 0.25 * Math.sin(t * 0.13) + 0.15 * Math.sin(t * 0.37 + 1)) * (1 + this.gust);
         this.windPush = Math.min(1, this.wind * 0.8) * Math.sign(Math.sin(t * 0.021 + 0.7) + 0.4);
+        this.vane += ((this.windPush > 0 ? -1 : 1) - this.vane) * (1 - Math.exp(-dt * 0.8));
         this.updateSky();
         const k = harvestEase(0.9, dt);
         for (const name of ['mist', 'beams']) this.fx[name] += (this.fxTarget[name] - this.fx[name]) * k;
@@ -996,12 +998,12 @@ class HarvestAnimationManager {
         g.restore();
     }
 
-    // The rooster on each barn's ridge, his beak to the wind: seen side on he is
-    // at his widest, and a gust swings him a little away.
+    // The rooster on each barn's ridge, his beak to the wind, never quite still,
+    // and coming round when it changes.
     drawVanes(g) {
         g.fillStyle = g.strokeStyle = '#2a201c';
         for (const v of this.L.vanes) {
-            const u = v.u, turn = -Math.max(-1, Math.min(1, this.windPush * 3 + Math.sin(this.time * 0.9 + v.x) * 0.25));
+            const u = v.u, turn = this.vane * (0.88 + 0.12 * Math.sin(this.time * 1.3 + v.x));
             g.save();
             g.translate(v.x, v.y);
             g.lineWidth = Math.max(0.8, 0.9 * u);

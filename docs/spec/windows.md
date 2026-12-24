@@ -486,7 +486,9 @@ System → Display → Graphics, add `Wallpapers.exe`.
 **Sound:** desktop pages are muted (`IsMuted`) until *Allow Sound* in the
 tray is ticked (`allowSound`, off by default): a desktop that talks
 unexpectedly is a failure. The saver's are always muted. Play in a Window
-has sound.
+has sound. `WebFactory.BrowserArgs` lifts Chromium's autoplay rule, since a
+desktop press is replayed by script and never counts as a gesture. (Not yet
+heard on a real PC.)
 
 #### 10.25.10 The tray (`Tray.cs`)
 
@@ -963,7 +965,7 @@ Quit; an RDP resize and reconnect.
 - Covered = 97% of a monitor's work area; pause after 300 ms.
 - Moves are forwarded even over app windows; clicks only from bare desktop,
   left button only; keys never.
-- Desktop pages are always muted.
+- Desktop pages are muted until *Allow Sound*.
 - `Wallpapers.scr` is a full copy of the exe. `SCRNSAVE.EXE` holds the 8.3
   path: if the install folder were deleted and recreated while selected, it
   could point at a sibling (theoretical: updates keep the folder and uninstall

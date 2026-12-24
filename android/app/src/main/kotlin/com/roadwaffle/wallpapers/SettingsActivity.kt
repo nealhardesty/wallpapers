@@ -11,6 +11,8 @@ import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.webkit.WebView
 import java.util.Locale
 
@@ -26,18 +28,34 @@ import java.util.Locale
  */
 class SettingsActivity : Activity() {
     private lateinit var web: WebView
+    private val handler = Handler(Looper.getMainLooper())
+    private var resumed = false
+    /** The page's process went and [web] is a new, empty view: load() fills it. */
+    private var empty = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         open()
-        if (state != null) web.restoreState(state) else web.loadUrl(PAGE)
+        if (state == null || web.restoreState(state) == null) web.loadUrl(PAGE)
+    }
+
+    private fun load() {
+        if (!empty) return
+        empty = false
+        web.loadUrl(PAGE)
     }
 
     private fun open() {
         web = webView(
             Bridge(onSetWallpaper = ::setAsWallpaper, onLocate = ::locate, localNetwork = ::localNetwork, onVibrate = { buzz(this, it) }),
             onLoaded = { web.js("WP.power({ hidden: false })") },
-            onGone = { web.destroy(); open(); web.loadUrl(PAGE) },
+            onGone = {
+                web.destroy()
+                open()
+                empty = true
+                // Out of sight, onResume does it; the pause keeps a page that crashes every time from spinning.
+                if (resumed) handler.postDelayed(::load, 2000)
+            },
             external = { uri -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) } },
         )
         setContentView(web)
@@ -101,15 +119,20 @@ class SettingsActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        resumed = false
+        handler.removeCallbacksAndMessages(null)
         web.js("WP.power({ hidden: true })")
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
+        load()
         web.js("WP.power({ hidden: false })")
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         web.destroy()
         super.onDestroy()
     }

@@ -7,10 +7,11 @@ namespace Wallpapers;
 /// Every web view the app makes, and the one environment they share (SPEC §10.25.14).
 static class WebFactory
 {
-    /// The browser arguments. None are needed (W0.2: Chromium never throttles our hosts). The screen
+    /// The browser arguments: sound without a real click first, which a desktop page never gets
+    /// (Allow Sound; a muted page stays muted). Nothing against throttling is needed (W0.2). The screen
     /// saver (W5) shares this user data folder, and a second process with different options fails
     /// CreateAsync (0x8007139F, W0.3), so this is the one place they're decided.
-    public const string BrowserArgs = "";
+    public const string BrowserArgs = "--autoplay-policy=no-user-gesture-required";
 
     public static Task<CoreWebView2Environment> CreateAsync(AppPaths paths) =>
         CoreWebView2Environment.CreateAsync(null, paths.UserData, new CoreWebView2EnvironmentOptions(BrowserArgs));

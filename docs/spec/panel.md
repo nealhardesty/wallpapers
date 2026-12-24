@@ -139,7 +139,8 @@ directly (storage is shared) and tells the player to apply them:
 - **With a mouse,** a ⚙︎ gear fades in when the pointer nears either
   right-hand corner, and a ⛶ button near the left-hand ones, for
   fullscreen. Android and the Windows and Mac desktops get neither (`WP.cornerButtons`):
-  nothing there can click them.
+  nothing there can click them. A page opened with `?panel=`, as the apps'
+  settings windows are, does.
 - **On a touch screen,** a long press in either right-hand corner opens it
   (the top can sit under Safari's status bar), and in a left-hand one goes
   fullscreen: 500 ms, within 72 px of the corner, moving less than 12 px. A

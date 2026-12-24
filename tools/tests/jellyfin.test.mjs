@@ -125,7 +125,7 @@ test('favourites: fifty at random, or in order all of them by name', async () =>
     api.request = async path => { asked.push(new URL(path, 'http://jellyfin.invalid').searchParams); return { Items: [] }; };
     await api.items({ source: 'favorites' });
     await api.items({ source: 'favorites', inOrder: true });
-    assert.deepEqual(asked.map(q => [q.get('Filters'), q.get('SortBy'), q.get('Limit')]), [['IsFavorite', 'Random', '50'], ['IsFavorite', 'SortName', null]]);
+    assert.deepEqual(asked.map(q => [q.get('Filters'), q.get('SortBy'), q.get('Limit')]), [['IsFavorite', 'Random', '50'], ['IsFavorite', 'SeriesSortName,SortName', null]]);
 });
 
 test('shuffle bag: in order is the list order; a changed list starts a new round; p steps back', () => {

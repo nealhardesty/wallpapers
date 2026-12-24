@@ -285,7 +285,8 @@ class ParallaxCloudsAnimationManager {
                 cloud.x += windEffect * frames;
 
                 // Wrap around when cloud goes off screen
-                if (cloud.x < -cloud.size - 200) {
+                // (The widest is 14 pixels and its shadow; the rest is room to swipe.)
+                if (cloud.x < -Math.max(cloud.size, this.pixelSize() * 15) - 200) {
                     cloud.x = this.canvas.width + cloud.size + Math.random() * 400;
                     cloud.y = Math.random() * this.canvas.height * 0.6;
                 }

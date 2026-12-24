@@ -77,8 +77,8 @@ mac/
 ```
 
 - **The page** gets `?host=mac` (the saver `?host=mac-saver`). Both are
-  host kinds (`WP.hostKind`) with no corner buttons, since nothing there can
-  click them, and otherwise the browser defaults (Auto, ceiling High,
+  host kinds (`WP.hostKind`) with no corner buttons on the desktop, where
+  nothing can click them (the settings window has them), and otherwise the browser defaults (Auto, ceiling High,
   battery-aware; Medium on battery, Low under 20%).
 - **Serving `web/`:** a custom scheme, `wp://app/`, not `file://`, so every web
   view shares one `localStorage` origin and the CSP (§5) holds. No local
