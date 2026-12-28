@@ -16,7 +16,7 @@ DOTNET ?= $(shell command -v dotnet 2>/dev/null || echo $(HOME)/.dotnet/dotnet)
 DOTNET_FOUND := $(shell command -v $(DOTNET) 2>/dev/null)
 export DOTNET
 
-.PHONY: help first-light-data kotoba-data wayfarer-sight wayfarer-gait wayfarer-models wayfarer-budget hooks open serve serve-http serve-https cert bing-json thumbnails ski-filmstrip world-land world-atlas icons screenshots extension site android-build android-install android-logcat android-emulator android-release android-keystore android-bench jellyfin-media jellyfin-fixtures jellyfin-dev jellyfin-stop jellyfin-mock mac-build mac-run mac-dev mac-test mac-install mac-uninstall mac-release mac-saver-test mac-saver-live mac-saver-log win-build win-release win-sign win-sign-tools win-unit win-ci win-run win-dev win-reload win-test win-test-zip win-install win-uninstall win-saver win-log update-key release-sign docker-build docker-run lint audit audit-staged audit-history test smoke smoke-clock smoke-player smoke-live deploy bench bench-clock ci clean
+.PHONY: help first-light-data kotoba-data wayfarer-sight wayfarer-gait wayfarer-models wayfarer-budget hooks open serve serve-http serve-https cert bing-json thumbnails ski-filmstrip world-land world-atlas icons screenshots extension-tools extension site android-build android-install android-logcat android-emulator android-release android-keystore android-bench jellyfin-media jellyfin-fixtures jellyfin-dev jellyfin-stop jellyfin-mock mac-build mac-run mac-dev mac-test mac-install mac-uninstall mac-release mac-saver-test mac-saver-live mac-saver-log win-build win-release win-sign win-sign-tools win-unit win-ci win-run win-dev win-reload win-test win-test-zip win-install win-uninstall win-saver win-log update-key release-sign docker-build docker-run lint audit audit-staged audit-history test smoke smoke-clock smoke-player smoke-live deploy bench bench-clock ci clean
 
 help: ## List every target
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  \033[36m%-17s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -66,7 +66,10 @@ icons: ## Render web/icons/icon.svg to the extension's and web app's PNGs (commi
 screenshots: ## Render the README's screenshots into docs/ (committed; review the changes)
 	@node tools/screenshots.mjs
 
-extension: ## Build the Chrome extension: dist/extension/ (load unpacked) and a zip
+extension-tools: ## Install zip, which extension needs, if it's missing (Debian, Ubuntu and WSL: through apt and sudo)
+	@command -v zip >/dev/null || { command -v apt-get >/dev/null || { echo "extension-tools: install zip, then try again" >&2; exit 1; }; sudo apt-get update -qq && sudo apt-get install -y -qq zip; }
+
+extension: extension-tools ## Build the Chrome extension: dist/extension/ (load unpacked) and a zip
 	@node tools/build.mjs extension
 
 site: ## Build the GitHub Pages site in dist/site/, with a fresh bing.json
