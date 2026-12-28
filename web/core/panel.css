@@ -107,6 +107,8 @@
 
 .panel-scroll { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 20px; scrollbar-width: thin; }
 
+/* The arrow keys scroll a tile clear of the bar stuck over the grid. */
+.panel.browsing .panel-scroll { scroll-padding: 120px 0 10px; }
 .panel-scroll > [hidden] { display: none; }
 /* The header's own rule is the line above the first section. */
 .clock-host > .settings-group:first-child { border-top: 0; }
@@ -160,7 +162,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
     gap: 10px;
-    scroll-padding: 120px 0 10px;
 }
 .picker .tile[hidden] { display: none; }
 .tile {

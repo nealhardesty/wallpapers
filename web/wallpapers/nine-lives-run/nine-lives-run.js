@@ -797,7 +797,7 @@ class NineLivesRunAnimationManager {
             this.px('#3c3c4c', hx, hy - 30, 1, 12);
             g.drawImage(bl, hx - 3, hy - 42 + Math.round(Math.sin(t * 2) * 1.5));
         }
-        if (h.flat) { g.drawImage(img, hx - 10, hy - 7, 20, 7); this.drawStars(hx, hy - 10, t); return; }
+        if (h.flat) { g.drawImage(img, hx - 10, hy - 7, 20, 7); this.drawDaze(hx, hy - 10, t); return; }
         if (G.phase === 'nap' || h.act === 'nap') {
             // Curled up in a loaf, breathing (on the cushion, at a nap)
             const breathe = Math.round((Math.sin(t * 2) + 1) / 2);
@@ -996,6 +996,8 @@ class NineLivesRunAnimationManager {
         }
         return owner.darkCv;
     }
+    // Three little stars going round a flattened head.
+    drawDaze(x, y, t) { for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; this.px('#fcd800', x + Math.cos(a) * 7, y + Math.sin(a) * 2, 1, 1); } }
     drawStars(b, dark, t) {
         const g = this.g, hz = this.horizon();
         if (dark <= 0.45) return;

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.util.Log
 import android.webkit.ConsoleMessage
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.graphics.Color
 import android.net.Uri
@@ -27,9 +28,12 @@ const val ORIGIN = "https://$HOST"
  * link (Bing's photo credit, say) goes to [external] instead. The page's
  * bing.json is made on the spot from Bing (see [BingJson]), so the Bing
  * wallpaper works the way it does on a served site.
+ *
+ * Android may kill the page's process, for memory or because it crashed. This
+ * WebView is no use after that: [onGone] has to destroy it and make another.
  */
 @SuppressLint("SetJavaScriptEnabled")
-fun Context.webView(bridge: Bridge, onLoaded: () -> Unit, external: (Uri) -> Unit): WebView {
+fun Context.webView(bridge: Bridge, onLoaded: () -> Unit, onGone: () -> Unit, external: (Uri) -> Unit): WebView {
     val assets = WebViewAssetLoader.Builder()
         .setDomain(HOST)
         .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -82,6 +86,13 @@ fun Context.webView(bridge: Bridge, onLoaded: () -> Unit, external: (Uri) -> Uni
             }
 
             override fun onPageFinished(view: WebView, url: String) = onLoaded()
+
+            // Unless this says it was dealt with, Android ends the whole app.
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                Log.w("Wallpapers", "the page's process is gone (${if (detail.didCrash()) "it crashed" else "killed for memory"})")
+                onGone()
+                return true
+            }
         }
     }
 }

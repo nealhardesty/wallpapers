@@ -55,6 +55,14 @@ sealed class Desktop : IDisposable
     /// The mouse, replayed into the visible surfaces (§10.25.8).
     public Pointer Pointer { get; }
 
+    /// The tray's Allow Sound (§10.25.9).
+    public bool AllowSound
+    {
+        get => allowSound;
+        set { allowSound = value; foreach (var s in surfaces) s.Muted = !value; }
+    }
+    bool allowSound;
+
     public Desktop(AppPaths paths, DesktopLayer layer, MonitorMode mode, Power power, bool followMouse = true, bool desktopClicks = true)
     {
         this.paths = paths;
@@ -258,7 +266,7 @@ sealed class Desktop : IDisposable
         foreach (var plan in change.Added)
         {
             var placement = where[plan.Key];
-            var surface = new Surface(plan, placement, hostsFake ? layer.CreateFakeHost(plan, placement) : layer.CreateHost(plan));
+            var surface = new Surface(plan, placement, hostsFake ? layer.CreateFakeHost(plan, placement) : layer.CreateHost(plan)) { Muted = !allowSound };
             surface.Lost += s => { Log.Warn($"surface {s.Plan.Key}: browser process lost; rebuilding"); ScheduleRebuild(); };
             surface.Loaded += _ => PageReady?.Invoke();
             surfaces.Add(surface);

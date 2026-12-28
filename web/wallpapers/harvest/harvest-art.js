@@ -82,6 +82,7 @@ const HarvestArt = {
         L.lamps = [];
         L.windows = [];
         L.chimneys = [];
+        L.vanes = [];
         L.bunting = [];
         return L;
     },
@@ -89,12 +90,12 @@ const HarvestArt = {
     // ---- The land ---------------------------------------------------------------------------
 
     // Everything static, drawn at full daylight colour on a transparent
-    // canvas (sky not included). Records where the windows, chimneys and
-    // lamps are, so the manager can light and smoke them.
+    // canvas (sky not included). Records where the windows, chimneys,
+    // lamps and weathervanes are, so the manager can light, smoke and turn them.
     land(L, config, dpr, random) {
         const { c, g } = this.canvas(L.W, L.H, dpr);
         const foliage = this.palette(config);
-        L.windows.length = L.chimneys.length = L.lamps.length = L.bunting.length = 0;
+        L.windows.length = L.chimneys.length = L.vanes.length = L.lamps.length = L.bunting.length = 0;
 
         this.hills(g, L, foliage, random);
         if (config.fields) this.quilt(g, L, random);
@@ -322,6 +323,7 @@ const HarvestArt = {
                 const out = h.kind === 'barn' ? this.barn(g, h, random, foliage) : h.kind === 'church' ? this.church(g, h, random, foliage) : this.cottage(g, h, random, foliage);
                 for (const w of out.windows) L.windows.push(w);
                 if (out.chimney) L.chimneys.push(out.chimney);
+                if (out.vane) L.vanes.push(out.vane);
                 if (random() < 0.8) this.fence(g, h.x - h.w * 0.6, h.x + h.w * 0.6, h.base + 3, u);
             } });
         }
@@ -600,6 +602,7 @@ const HarvestArt = {
             g.fillStyle = 'rgba(60,40,10,0.35)';
             g.fillRect(bx - 5 * u, by - 3 * u, 10 * u, 0.7);
         }
+        out.vane = { x, y: top - ht * 0.38, u };
         return out;
     },
 

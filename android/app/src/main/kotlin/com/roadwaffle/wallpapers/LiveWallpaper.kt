@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.service.wallpaper.WallpaperService
 import android.view.MotionEvent
 import android.view.SurfaceHolder
@@ -31,6 +33,7 @@ class LiveWallpaper : WallpaperService() {
         private var power: Power? = null
         private var accent: Int? = null
         private var loaded = false
+        private val handler = Handler(Looper.getMainLooper())
 
         override fun onCreate(holder: SurfaceHolder) {
             setTouchEventsEnabled(true)
@@ -52,12 +55,22 @@ class LiveWallpaper : WallpaperService() {
             val virtual = getSystemService(DisplayManager::class.java)
                 .createVirtualDisplay("wallpapers", width, height, dpi, holder.surface, 0)
             display = virtual
+            open(virtual)
+        }
+
+        private fun open(virtual: VirtualDisplay) {
             val view = webView(
                 Bridge(onAccent = ::setAccent, onVibrate = { buzz(this@LiveWallpaper, it) }),
                 onLoaded = {
                     loaded = true
                     power?.let { push("WP.power(${it.state()})") }
                     push("WP.power({ hidden: ${!isVisible}, preview: $isPreview })")
+                },
+                onGone = {
+                    closePage()
+                    // While it's hidden, the next look at the home screen brings it back; the pause keeps a page
+                    // that crashes every time from spinning.
+                    if (isVisible) handler.postDelayed(::reopen, 2000)
                 },
                 external = { uri ->
                     // A tap on a link on the home screen opens the browser.
@@ -75,7 +88,15 @@ class LiveWallpaper : WallpaperService() {
             view.loadUrl("$ORIGIN/index.html?host=android")
         }
 
-        override fun onVisibilityChanged(visible: Boolean) = push("WP.power({ hidden: ${!visible} })")
+        /** The page again, if its process went (see onGone). */
+        private fun reopen() {
+            if (web == null) display?.let(::open)
+        }
+
+        override fun onVisibilityChanged(visible: Boolean) {
+            if (visible) reopen()
+            push("WP.power({ hidden: ${!visible} })")
+        }
 
         // The home screen's touches, on the wallpaper's own coordinates.
         override fun onTouchEvent(event: MotionEvent) {
@@ -105,14 +126,19 @@ class LiveWallpaper : WallpaperService() {
             if (Build.VERSION.SDK_INT >= 27) notifyColorsChanged()
         }
 
-        private fun release() {
+        private fun closePage() {
+            handler.removeCallbacksAndMessages(null)
             presentation?.dismiss()
             web?.destroy()
-            display?.release()
             presentation = null
             web = null
-            display = null
             loaded = false
+        }
+
+        private fun release() {
+            closePage()
+            display?.release()
+            display = null
         }
     }
 }

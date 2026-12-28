@@ -225,7 +225,7 @@ final class WallpapersSaverView: ScreenSaverView, WKNavigationDelegate {
 
     override var configureSheet: NSWindow? {
         let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 150), styleMask: [.titled], backing: .buffered, defer: false)
-        let text = NSTextField(wrappingLabelWithString: "Choose this screen saver's wallpaper, rotation and clock from the ✨ menu bar item of the Wallpapers app (Screen Saver).")
+        let text = NSTextField(wrappingLabelWithString: "Choose this screen saver's wallpaper, rotation and clock from the Wallpapers app's menu bar icon, under Screen Saver.")
         text.frame = NSRect(x: 20, y: 60, width: 380, height: 70)
         let done = NSButton(title: "OK", target: self, action: #selector(closeSheet(_:)))
         done.frame = NSRect(x: 320, y: 16, width: 80, height: 30)

@@ -553,7 +553,8 @@ class JellyfinAnimationManager {
     source() {
         const { source, playlistId, libraryId, libraryFilter } = this.config;
         if (source === 'playlist') return { source, id: playlistId || this.feed.options?.playlists?.[0]?.[0] || null };
-        return { source, id: source === 'library' ? libraryId : null, filter: libraryFilter };
+        if (source === 'favorites') return { source, inOrder: this.config.order === 'inOrder' };
+        return { source, id: libraryId, filter: libraryFilter };
     }
 
     // The next item (step 1) or the one before (-1), and play it.
@@ -576,11 +577,12 @@ class JellyfinAnimationManager {
             }
             if (generation !== this.generation) return;
             if (!this.items.length) return this.set('empty');
-            const shuffle = spec.source !== 'playlist' || this.config.order === 'shuffle';
+            const random = spec.source !== 'playlist' && !spec.inOrder;
+            const shuffle = random || this.config.order === 'shuffle';
             const ids = this.items.map(item => item.Id);
             const step1 = step < 0 ? JellyfinLogic.previous(this.bag) : JellyfinLogic.next(this.bag, ids, { shuffle });
-            // A random batch from a library runs out: fetch another next time.
-            if (spec.source !== 'playlist' && step > 0 && step1.state?.at === 0 && this.bag?.at > 0) this.items = [];
+            // A random batch runs out: fetch another next time.
+            if (random && step > 0 && step1.state?.at === 0 && this.bag?.at > 0) this.items = [];
             this.bag = step1.state;
             this.host.storage.set('bag', this.bag);
             const item = this.items.find(i => i.Id === step1.id) || this.items[0];

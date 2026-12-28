@@ -478,7 +478,7 @@ const WayModels = (() => {
                 }
             }
             // Windows: across the front, one at the back, one in each end wall.
-            const n = Math.max(1, Math.floor(w / 2.3)), doorX = barn || w < 6.5 ? 0 : (r(52) < 0.5 ? -1 : 1) * w * 0.22;
+            const n = Math.max(1, Math.floor(w / 2.3)), doorX = stone || barn || w < 6.5 ? 0 : (r(52) < 0.5 ? -1 : 1) * w * 0.22;
             for (let i = 0; i < n; i++) {
                 const x = (i - (n - 1) / 2) * (2 * x1 - 1.3) / n;
                 if (f === 0 && Math.abs(x - doorX) < 0.95) continue;
@@ -493,7 +493,7 @@ const WayModels = (() => {
         }
         // The door, under a lintel, up a step; a barn's is a pair.
         AT(null);
-        const dx = barn || w < 6.5 ? 0 : (r(52) < 0.5 ? -1 : 1) * w * 0.22, dw = barn ? 1.3 : 0.52, dh = barn ? 2.4 : 1.95, e = hd + (rich ? 0.08 : 0.07), f = hd + (rich ? 0.15 : 0.05), top = 0.5 + dh;
+        const dx = stone || barn || w < 6.5 ? 0 : (r(52) < 0.5 ? -1 : 1) * w * 0.22, dw = barn ? 1.3 : 0.52, dh = barn ? 2.4 : 1.95, e = hd + (rich ? 0.08 : 0.07), f = hd + (rich ? 0.15 : 0.05), top = 0.5 + dh;
         if (!lite && !rich) {
             s.fx(0).paint(C.white, 2).quad([dx - dw - 0.1, 0.4, f], [dx + dw + 0.1, 0.4, f], [dx + dw + 0.1, top + 0.1, f], [dx - dw - 0.1, top + 0.1, f], [0, 0, 1]);
             s.paint(C.white, 3).quad([dx - dw, 0.45, e], [dx + dw, 0.45, e], [dx + dw, top, e], [dx - dw, top, e], [0, 0, 1], [0.6, 0.6, 1, 1]);

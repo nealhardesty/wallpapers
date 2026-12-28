@@ -420,7 +420,8 @@
             rebuild();
         } else if (message.wp === 'corner') {
             const gear = document.getElementById('gear'), full = document.getElementById('fullscreen');
-            const c = WP.cornerButtons(host) ? message.near : null;
+            // (An app's settings window is this page too, opened on the panel, and there a click arrives.)
+            const c = WP.cornerButtons(host) || (params.panel && host !== 'android') ? message.near : null;
             gear.classList.toggle('bottom', c === 'br');
             full.classList.toggle('bottom', c === 'bl');
             gear.classList.toggle('show', settingsScreen || c === 'tr' || c === 'br');

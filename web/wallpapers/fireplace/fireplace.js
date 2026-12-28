@@ -765,7 +765,7 @@ class FireplaceAnimationManager {
         const mode = this.config.decorations;
         if (mode !== 'auto') return mode;
 
-        const month = new Date().getMonth(); // 0-based
+        const month = this.host.now().getMonth(); // 0-based
         if (month === 9) return 'halloween';               // October
         if (month === 10 || month === 11) return 'holiday'; // Nov / Dec
         return 'none';

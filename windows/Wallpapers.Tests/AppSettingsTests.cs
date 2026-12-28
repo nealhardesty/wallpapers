@@ -57,6 +57,17 @@ public class AppSettingsTests
     }
 
     [Fact]
+    public void Sound_is_off_until_allowed_and_remembered()
+    {
+        using var dir = new TempDir();
+        File.WriteAllText(dir.File("settings.json"), "{ \"drawAboveIcons\": true }");
+        var s = AppSettings.Load(dir.File("settings.json"));
+        Assert.False(s.AllowSound);
+        (s with { AllowSound = true }).Save(dir.File("settings.json"));
+        Assert.True(AppSettings.Load(dir.File("settings.json")).AllowSound);
+    }
+
+    [Fact]
     public void Corrupt_file_gives_defaults_and_is_kept_aside()
     {
         using var dir = new TempDir();

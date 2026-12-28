@@ -44,11 +44,6 @@ the owner's hands rather than an answer is in [history](history.md) (§9).
   saver's own native *Show a Clock*. *Recommendation:* when the native clock
   is on, the saver loads the page with `?clock=off`, and the Mac menu says
   so.
-- **Windows: sound on the desktop** (§10.25.9). Desktop and saver pages are
-  always muted, Jellyfin included; only *Play in a Window* has sound. An
-  *Allow Sound* item in the tray, off by default, was specified and isn't
-  built. *Recommendation:* build it if anyone wants Jellyfin on the desktop
-  to be heard.
 
 ### Built as recommended, never confirmed
 

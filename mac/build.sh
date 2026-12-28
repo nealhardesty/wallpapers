@@ -75,7 +75,9 @@ mkdir -p "$ICONS"
 for size in 16 32 128 256 512; do
   sips -z $size $size web/icons/icon-512.png --out "$ICONS/icon_${size}x${size}.png" >/dev/null
 done
-for size in 16 32 128 256; do cp "$ICONS/icon_$((size*2))x$((size*2)).png" "$ICONS/icon_${size}x${size}@2x.png" 2>/dev/null || true; done
+for size in 16 32 128 256; do
+  sips -z $((size*2)) $((size*2)) web/icons/icon-512.png --out "$ICONS/icon_${size}x${size}@2x.png" >/dev/null
+done
 iconutil -c icns "$ICONS" -o "$APP/Contents/Resources/Wallpapers.icns"
 
 # The app, last. Ad-hoc runs on the Mac that built it, and elsewhere once the

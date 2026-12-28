@@ -14,6 +14,9 @@ public sealed record AppSettings(bool DrawAboveIcons = false, Rect? SettingsBoun
     /// The screen saver's options (SPEC §10.25.12).
     public SaverSettings Saver { get; init; } = new();
 
+    /// Let the desktop's pages make a sound. The screen saver's never do (SPEC §10.25.9).
+    public bool AllowSound { get; init; }
+
     /// Look for a new release about once a day and download it, ready to install from the tray (SPEC §4.10).
     public bool CheckForUpdates { get; init; } = true;
 

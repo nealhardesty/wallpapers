@@ -18,7 +18,7 @@ sealed class Tray : IDisposable
     readonly App app;
     readonly NotifyIcon icon;
     readonly ContextMenuStrip menu = new();
-    readonly ToolStripMenuItem header, wallpaper, surprise, next, previous, pause, follow, clicks, play, same, different, identify, settings, reload, drawAbove, devTools, startWithWindows, install, about, quit;
+    readonly ToolStripMenuItem header, wallpaper, surprise, next, previous, pause, follow, clicks, sound, play, same, different, identify, settings, reload, drawAbove, devTools, startWithWindows, install, about, quit;
     readonly Dictionary<string, Bitmap> thumbs = [];          // 128×72 from the page, by id
     readonly Dictionary<string, Bitmap> scaledThumbs = [];    // at the menu's device size
     readonly HashSet<string> balloonsShown = [];
@@ -43,6 +43,7 @@ sealed class Tray : IDisposable
     Size scaledSize;
     Task? refreshing;
     bool thumbsAsked, disposed;
+    string showing = "Wallpapers";
     DateTime lastHover;
 
     public Tray(App app)
@@ -57,6 +58,7 @@ sealed class Tray : IDisposable
         pause = Item("Pause", () => app.Desktop.SetPausedAsync(!app.Desktop.Paused));
         follow = Item("Wallpaper Follows the Mouse", () => { app.SetFollowMouse(!app.Settings.FollowMouse); Sync(); return Task.CompletedTask; });
         clicks = Item("Clicks on the Desktop Play", () => { app.SetDesktopClicks(!app.Settings.DesktopClicks); Sync(); return Task.CompletedTask; });
+        sound = Item("Allow Sound", () => { app.SetAllowSound(!app.Settings.AllowSound); Sync(); return Task.CompletedTask; });
         // In Different mode: monitor 1's (App.OpenPlay picks it).
         play = Item("Play in a Window…", () => { app.OpenPlay(); return Task.CompletedTask; });
         same = Item("Same on All", () => app.SetMonitorModeAsync(MonitorMode.Same));
@@ -128,7 +130,7 @@ sealed class Tray : IDisposable
         menu.Items.AddRange([
             updateNow, updateSeparator,
             header, wallpaper, surprise, next, previous, new ToolStripSeparator(),
-            pause, follow, clicks, play, new ToolStripSeparator(),
+            pause, follow, clicks, sound, play, new ToolStripSeparator(),
             monitors, performanceMenu, settings, saverMenu, new ToolStripSeparator(),
             startWithWindows, install, updatesMenu, troubleshooting, about, quit,
         ]);
@@ -172,7 +174,7 @@ sealed class Tray : IDisposable
         checkAuto.Checked = updater.Supported && updater.Enabled;
         releaseNotes.Visible = updater.Page != null;
         icon.Icon = updater.Waiting ? badgedIcon : plainIcon;
-        icon.Text = updater.Waiting ? $"Wallpapers: {version} {(updater.State == Updater.Phase.Ready ? "is ready to install" : "is out")}" : "Wallpapers";
+        SetTooltip(showing);
     }
 
     /// The tray icon with a dot in its lower right (white ring, amber fill), like a badge on a phone's app.
@@ -431,6 +433,7 @@ sealed class Tray : IDisposable
     /// The self-test clicks the real rows (SPEC §10.25.15).
     internal void ClickPerformanceForTest(string? mode) => (mode == null ? batteryAware : modeRows[mode]).PerformClick();
     internal void ClickPointerForTest(string which) => (which == "follow" ? follow : clicks).PerformClick();
+    internal void ClickSoundForTest() => sound.PerformClick();
     internal string PerformanceStatusForTest => performanceStatus.Text ?? "";
 
     /// Runs script on monitor 1's page (a performance pick: the other pages follow through storage).
@@ -514,6 +517,7 @@ sealed class Tray : IDisposable
         pause.Text = paused ? "Resume" : "Pause";
         follow.Checked = app.Settings.FollowMouse;
         clicks.Checked = app.Settings.DesktopClicks;
+        sound.Checked = app.Settings.AllowSound;
         play.Enabled = live && app.Problem == null && catalog != null;
         drawAbove.Checked = app.Settings.DrawAboveIcons;
         devTools.Enabled = live;
@@ -521,8 +525,13 @@ sealed class Tray : IDisposable
         SyncSaverChoices();
     }
 
+    /// What's showing, or the update that waits: never over a problem, which matters more.
     void SetTooltip(string text)
     {
+        showing = text;
+        var updater = app.Updater;
+        if (updater.Waiting && app.Problem == null && app.Desktop.Problem == null)
+            text = $"Wallpapers: {updater.Version?.Display} {(updater.State == Updater.Phase.Ready ? "is ready to install" : "is out")}";
         if (icon != null && icon.Text != text) icon.Text = text;
     }
 

@@ -105,8 +105,10 @@ class JellyfinApi {
         return Items.filter(view => !['music', 'books', 'photos', 'playlists', 'livetv', 'boxsets'].includes(view.CollectionType)).map(view => [view.Id, view.Name]);
     }
 
-    // The items for a source: { source: 'playlist'|'library'|'favorites', id, filter }.
-    async items({ source, id, filter = 'all' }) {
+    // The items for a source: { source: 'playlist'|'library'|'favorites', id, filter, inOrder }.
+    // Fifty at random, or (favourites in order) all of them by name,
+    // a series' episodes together (an episode's own SortName is its number).
+    async items({ source, id, filter = 'all', inOrder = false }) {
         const user = `userId=${this.userId}`;
         if (source === 'playlist') {
             const { Items = [] } = await this.request(`/Playlists/${encodeURIComponent(id)}/Items?${user}&${JellyfinApi.FIELDS}`);
@@ -115,7 +117,7 @@ class JellyfinApi {
         const only = source === 'favorites' ? '&Filters=IsFavorite'
             : filter === 'unplayed' ? '&Filters=IsUnplayed' : filter === 'family' ? '&MaxOfficialRating=PG' : '';
         const parent = source === 'library' && id ? `&ParentId=${encodeURIComponent(id)}` : '';
-        const { Items = [] } = await this.request(`/Items?${user}${parent}&IncludeItemTypes=${JellyfinApi.VIDEO_TYPES}&Recursive=true&SortBy=Random&Limit=50${only}&${JellyfinApi.FIELDS}`);
+        const { Items = [] } = await this.request(`/Items?${user}${parent}&IncludeItemTypes=${JellyfinApi.VIDEO_TYPES}&Recursive=true&SortBy=${inOrder ? 'SeriesSortName,SortName' : 'Random&Limit=50'}${only}&${JellyfinApi.FIELDS}`);
         return Items;
     }
 

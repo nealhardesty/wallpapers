@@ -28,6 +28,10 @@ since:
   crashes in a row and Android puts its default wallpaper back
   (2026-11-20, a Galaxy Z Fold on Android 17: every crash of ours since
   11-05 was this). `onSurfaceChanged` returns until the real size follows.
+- **The page's process can go without us** (killed for memory, or a crash),
+  and unless `onRenderProcessGone` returns true Android ends the whole app.
+  `Web.kt` hands it to `onGone`: the engine and settings each open a new
+  page, after 2 s if they're on screen, else when next seen.
 - Not yet measured: frame rate, CPU and battery on a real phone (the
   emulator was software-rendered on an overloaded host, at 2–5 fps, and
   its battery numbers mean nothing). `make android-bench` (§4.8) does it;
