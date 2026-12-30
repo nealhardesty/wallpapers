@@ -569,6 +569,23 @@
               { keys: ['t'], label: 'Next hat', run: m => m.nextHat() },
               { keys: ['p'], label: 'Next palette', run: m => m.nextPalette() },
           ] },
+        // Gravity Sucks (SPEC §10.56): autonomous & playable toroidal gravity arena, dwarf planet to black hole collapse.
+        { id: 'gravity-sucks', name: 'Gravity Sucks', icon: '🕳️', accent: '#7aa8ff', background: '#05091c',
+          scripts: ['gravity-sucks/gravity-logic.js', 'gravity-sucks/gravity-art.js', 'gravity-sucks/gravity-sucks.js'],
+          make: host => new GravitySucksAnimationManager(host), cost: 'medium', interactive: true,
+          effects: [['nebula', 'medium'], ['glows', 'medium']],
+          keys: [
+              { keys: ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
+                label: 'Take over and steer your planet (Shift or Left click boosts; Esc returns to autopilot)',
+                run: (g, { key }) => g.nudge(key) },
+              { keys: ['1', ' '], label: 'Deploy asteroid shield (−10% mass)', run: g => g.ringKey() },
+              { keys: ['e'], label: 'Trigger a cosmic event now', run: g => g.triggerEventKey() },
+              { keys: ['b'], label: 'Trigger a black hole & universe collapse', run: g => g.triggerCollapseKey() },
+              { keys: ['v'], label: 'Next autopilot camera (your planet, leader, director)', run: g => g.cycleCamera() },
+              { keys: ['h'], label: 'Next HUD mode (adaptive, minimal, full, hidden)', run: g => g.cycleHud() },
+              { keys: ['t'], label: 'Next universe theme (indigo, ember, emerald, retro CRT)', run: g => g.cycleTheme() },
+              { keys: ['n'], label: 'Seed a fresh universe', run: g => g.newUniverseKey() },
+          ] },
     ];
 
     // Helpers for the declared keys above; they run in the stage.
