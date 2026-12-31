@@ -5,11 +5,11 @@ A single-player, self-playing gravitational space arena inspired by
 procedural pixel art baked at startup, and zero network or audio
 dependencies. By default, multi-archetype NPCs pilot every planet in the
 universe — including your own — while battles, gravitational slingshots,
-cosmic events, and black-hole collapses unfold. Clicking, dragging, pressing
-WASD/Arrows, or tapping the on-screen **Take Over** button on phones and
-tablets hands control to you, expanding the adaptive HUD into a full game
-interface; pressing `Esc` or going idle returns control smoothly to
-autopilot.
+cosmic events, and black-hole collapses unfold. Clicking, tapping or
+dragging, or pressing WASD/Arrows hands control to you, expanding the
+adaptive HUD into a full game interface (and surfacing Shield / Boost / Auto
+buttons on phones and tablets); pressing `Esc`, tapping **Auto**, or going
+idle returns control cleanly to autopilot with zero on-screen buttons.
 
 **Files.**
 - `gravity-logic.js`: pure, deterministic toroidal simulation (`GravityLogic`,
@@ -38,7 +38,7 @@ autopilot.
 - `gravity-sucks.js`: manager (`GravitySucksAnimationManager`), fixed 60 Hz
   accumulator (clamped at 100 ms), intentional takeover controls (WASD/Arrows,
   mouse steering/boost/shield, touch finger-down steering via `host.gestures`,
-  and multi-touch on-screen Take Over / Shield / Boost / Auto buttons),
+  and multi-touch on-screen Shield / Boost / Auto buttons while playing),
   `host.storage` records (`wp:gravity-sucks:records`), and catalog shortcuts.
 - `defaults.js`, `settings.js`, `thumb.webp`.
 
@@ -83,10 +83,11 @@ archetype mix, reaction cadence, and aggressiveness.
   `Esc` returns to autopilot.
 - Mouse: left-click engages manual control and boosts while held; moving the
   cursor steers; right-click deploys Asteroid Shield.
-- Phone / tablet: automatic translucent **Take Over** button (above
-  `host.insets.bottom`, clear of corner holds) expands into multi-touch
-  **Shield**, **Boost**, and **Auto** buttons while finger-down anywhere on
-  the canvas steers smoothly.
+- Phone / tablet: zero buttons in autopilot; tapping or dragging anywhere
+  (respecting Android launcher page swipes and 72 px corner holds) takes
+  over immediately and surfaces translucent **Shield**, **Boost**, and
+  **Auto** buttons (above `host.insets.bottom`) while finger-down anywhere
+  on the canvas steers continuously.
 - Catalog keys: `1`/`Space` Shield, `E` cosmic event, `B` black-hole collapse,
   `V` camera mode (Your planet / Leader / Director), `H` HUD mode (Adaptive /
   Minimal / Full / Hidden), `T` universe theme (Classic Indigo / Ember Nebula

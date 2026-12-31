@@ -106,6 +106,20 @@ export default [
             if (!(m.world.manualInput.x < -0.5) || m.touchPoint !== null) return 'mouse hover did not steer smoothly';
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
+            // On non-Android web (iPad/tablet browser), touching inside a 72 px corner does NOT hijack corner-hold,
+            // while pressing down anywhere else in autopilot takes over immediately and steers continuously while held.
+            document.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 20, pointerType: 'touch', clientX: 20, clientY: 20, bubbles: true }));
+            if (m.world.manual) return 'corner hold press unexpectedly engaged manual mode';
+            document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 20, pointerType: 'touch', clientX: 20, clientY: 20, bubbles: true }));
+            document.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 21, pointerType: 'touch', clientX: cx + 140, clientY: cy, bubbles: true }));
+            m._pushInputToWorld();
+            if (!m.world.manual || m.steerPointerId !== 21 || !(m.world.manualInput.x > 0.5)) return 'web finger-down in autopilot did not take over immediately';
+            document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 21, pointerType: 'touch', clientX: cx, clientY: cy - 140, bubbles: true }));
+            m._pushInputToWorld();
+            if (!(m.world.manualInput.y < -0.5)) return 'web held-finger drag did not steer continuously';
+            document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 21, pointerType: 'touch', clientX: cx, clientY: cy - 140, bubbles: true }));
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
             m.triggerCollapseKey();
             if (!m.world.collapse) return 'black hole collapse did not start';
             for (let i = 0; i < 120; i++) m.world.step();
@@ -116,15 +130,17 @@ export default [
         await shoot('gravity-sucks-collapse');
         return true;
     }],
-    ['phone/tablet on-screen Take Over, Shield, Boost and continuous held-finger steering', async () => {
+    ['phone/tablet clean autopilot, tap/drag takeover, Shield, Boost and continuous held-finger steering', async () => {
         if (!await stageWith('gravity-sucks', { configVersion: 1 }, '&seed=7&host=android')) return record('did not boot on android');
         const touchRes = await evaluate(`(() => {
             const m = WP.stage.manager;
             if (document.documentElement.style.touchAction !== 'none') return 'touch-action: none not set on documentElement';
             const root = document.getElementById('gravity-touch');
-            if (!root) return 'missing on-screen touch controls on android';
-            const { takeOverBtn, shieldBtn, boostBtn, autoBtn } = m.touchUi;
-            if (takeOverBtn.hidden || !shieldBtn.hidden || !boostBtn.hidden) return 'wrong initial button visibility';
+            if (!root) return 'missing on-screen touch controls container on android';
+            const { shieldBtn, boostBtn, autoBtn } = m.touchUi;
+            if (!root.hidden || root.style.display !== 'none' || !shieldBtn.hidden || !boostBtn.hidden || !autoBtn.hidden) {
+                return 'touch controls should be hidden in autopilot (zero cruft)';
+            }
             m.world._setMass(m.world.getPlayer(), 1500);
 
             // Drag directly from autopilot (vertical drag, not a horizontal Android launcher swipe) takes over and locks steerPointerId
@@ -133,13 +149,16 @@ export default [
             document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, pointerType: 'touch', clientX: cx, clientY: cy - 140, bubbles: true }));
             m._pushInputToWorld();
             if (!m.world.manual || m.steerPointerId !== 9 || !(m.world.manualInput.y < -0.5)) return 'drag takeover from autopilot did not lock steerPointerId';
+            if (root.hidden || root.style.display !== 'flex') return 'touch controls did not appear after drag takeover';
             document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', clientX: cx, clientY: cy - 140, bubbles: true }));
             autoBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 8, pointerType: 'touch', bubbles: true }));
-            if (m.world.manual) return 'Auto button did not return to autopilot after drag takeover';
+            if (m.world.manual || !root.hidden || root.style.display !== 'none') return 'Auto button did not return to clean autopilot';
 
-            takeOverBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', bubbles: true }));
-            if (!m.world.manual || !takeOverBtn.hidden || shieldBtn.hidden || boostBtn.hidden || autoBtn.hidden) {
-                return 'Take Over button did not expand Shield/Boost/Auto buttons';
+            // Tap directly from autopilot takes over and reveals Shield/Boost/Auto buttons
+            document.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: cx + 100, clientY: cy, bubbles: true }));
+            document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: cx + 100, clientY: cy, bubbles: true }));
+            if (!m.world.manual || root.hidden || shieldBtn.hidden || boostBtn.hidden || autoBtn.hidden) {
+                return 'tap takeover did not engage manual and show Shield/Boost/Auto buttons';
             }
             // Held finger steers continuously across directions while a second thumb presses Boost & Shield
             document.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 10, pointerType: 'touch', clientX: cx + 140, clientY: cy, bubbles: true }));
@@ -168,7 +187,7 @@ export default [
             document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 10, pointerType: 'touch', bubbles: true }));
             if (m.steerPointerId !== null || m.touchPoint !== null) return 'lifting finger did not clear steerPointerId';
             m.touchUi.autoBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, pointerType: 'touch', bubbles: true }));
-            return m.world.manual ? 'Auto button did not release manual mode' : '';
+            return (m.world.manual || !m.touchUi.root.hidden) ? 'Auto button did not release manual mode and hide controls' : '';
         })()`);
         if (autoRes) return record(autoRes);
         return true;
