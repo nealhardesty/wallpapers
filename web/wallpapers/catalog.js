@@ -586,6 +586,58 @@
               { keys: ['t'], label: 'Next universe theme (indigo, ember, emerald, retro CRT)', run: g => g.cycleTheme() },
               { keys: ['n'], label: 'Seed a fresh universe', run: g => g.newUniverseKey() },
           ] },
+        // Flurry (SPEC §10.57): authentic Mac OS X 10.2 Jaguar Flurry ribbons in WebGL.
+        { id: 'flurry', name: 'Flurry', icon: '🎇', accent: '#ff70c8', background: '#000000',
+          scripts: ['flurry/flurry-sim.js', 'flurry/flurry-gl.js', 'flurry/flurry.js'],
+          make: host => new FlurryAnimationManager(host), cost: 'medium', interactive: true,
+          keys: [
+              { keys: ['p'], label: 'Next Flurry preset (Classic, RGB, Water, Fire, Psychedelic, Insane)', run: m => m.nextPreset() },
+              { keys: ['l'], label: 'Next color mode', run: m => m.nextColor() },
+              { keys: [' '], label: 'Pulse an outward aurora surge', run: m => m.burstKey() },
+          ] },
+        // Sky Kitchen (SPEC §10.58): expanded Flying Toasters tribute with mugs, toast darkness, croissants & waffles.
+        { id: 'sky-kitchen', name: 'Sky Kitchen', icon: '🍞', accent: '#f4b860', background: '#000000',
+          scripts: ['sky-kitchen/kitchen-logic.js', 'sky-kitchen/kitchen-art.js', 'sky-kitchen/kitchen.js'],
+          make: host => new SkyKitchenAnimationManager(host), cost: 'low', interactive: true,
+          keys: [
+              { keys: ['v'], label: 'Next flock cast (Sky Kitchen, Purist Toasters, Baby Toasterettes, Full Brunch)', run: m => m.nextCast() },
+              { keys: ['d'], label: 'Cycle toast darkness (pale to charred)', run: m => m.cycleDarkness() },
+              { keys: ['b'], label: 'Next sky backdrop', run: m => m.nextBackdrop() },
+              { keys: [' '], label: 'Pop a fresh wave of toast', run: m => m.popWaveKey() },
+          ] },
+        // Fuzzball Alert (SPEC §10.59): Tribbles tribute — multiplying purring fuzzballs and transporter beam-outs.
+        { id: 'fuzzball-alert', name: 'Fuzzball Alert', icon: '🧶', accent: '#e8a86b', background: '#121c22',
+          scripts: ['fuzzball-alert/fuzzball-logic.js', 'fuzzball-alert/fuzzball-art.js', 'fuzzball-alert/fuzzball-alert.js'],
+          make: host => new FuzzballAlertAnimationManager(host), cost: 'medium', interactive: true,
+          keys: [
+              { keys: ['b'], label: 'Energize transporter and beam the pile away', run: m => m.beamKey() },
+              { keys: ['d'], label: 'Open overhead grain chute', run: m => m.ventKey() },
+              { keys: ['p'], label: 'Next fur palette', run: m => m.nextPalette() },
+              { keys: ['r'], label: 'Next starship compartment', run: m => m.nextRoom() },
+          ] },
+        // Starship Patrol (SPEC §10.60): animated retro sci-fi mission encounters & warp jumps.
+        { id: 'starship-patrol', name: 'Starship Patrol', icon: '🚀', accent: '#6ecbff', background: '#03050d',
+          scripts: ['starship-patrol/starship-logic.js', 'starship-patrol/starship-patrol-art.js', 'starship-patrol/starship-patrol.js'],
+          make: host => new StarshipPatrolAnimationManager(host), cost: 'low', interactive: true,
+          keys: [
+              { keys: ['n', ' '], label: 'Engage warp jump to the next encounter', run: m => m.nextEncounterKey() },
+              { keys: ['s'], label: 'Sweep deflector sensor scan', run: m => m.scanKey() },
+              { keys: ['v'], label: 'Cycle viewscreen frame (minimal, bridge bezel, borderless)', run: m => m.cycleViewscreen() },
+              { keys: ['l'], label: 'Cycle display style (vivid, warm CRT, amber monitor)', run: m => m.cycleStyle() },
+          ] },
+        // Fringe Patrol (SPEC §10.61): faithful 1991 Lunatic Fringe space shooter with autopilot & touch.
+        { id: 'fringe-patrol', name: 'Fringe Patrol', icon: '👾', accent: '#66f0c8', background: '#030510',
+          scripts: ['fringe-patrol/fringe-logic.js', 'fringe-patrol/fringe-art.js', 'fringe-patrol/fringe-patrol.js'],
+          make: host => new FringePatrolAnimationManager(host), cost: 'low', interactive: true,
+          keys: [
+              { keys: ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
+                label: 'Take over and fly your interceptor (Space fires, Shift turbo, Esc autopilot)',
+                run: (m, { key }) => m.nudge(key) },
+              { keys: ['e'], label: 'Emergency hyper-jump', run: m => m.hyperKey() },
+              { keys: ['h'], label: 'Cycle HUD & radar (adaptive, minimal, full, hidden)', run: m => m.cycleHud() },
+              { keys: ['l'], label: 'Cycle display look (1991 color, CRT, green phosphor)', run: m => m.cyclePalette() },
+              { keys: ['n'], label: 'Launch a fresh wave 1 patrol', run: m => m.newGameKey() },
+          ] },
     ];
 
     // Helpers for the declared keys above; they run in the stage.
