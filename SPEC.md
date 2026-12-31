@@ -661,3 +661,4 @@ Wallpapers with a chapter of their own (the rest are in
 | [ice-lanterns](docs/spec/wallpapers/ice-lanterns.md) | §10.52 |
 | [aurora-cabin](docs/spec/wallpapers/aurora-cabin.md) | §10.53 |
 | [flip-clock](docs/spec/wallpapers/flip-clock.md) | §10.54 |
+| [gravity-sucks](docs/spec/wallpapers/gravity-sucks.md) | §10.56 |

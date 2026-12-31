@@ -19,6 +19,7 @@ ported from elsewhere. None was found.
 | quest | Classic top-down 8-bit adventure games | Original sprites, tiles, font and world generator. A few affectionate parody lines and names ("IT'S A SECRET TO EVERYBODY", Lonk, Zelderp). No game assets. |
 | matrix | The "digital rain" from the film *The Matrix* | Our own strokes for the title sequence's glyphs (mirrored half-width katakana, numerals), in `matrix-logic.js`. No font and no film assets. |
 | wiki-pond | Hatnote's *Listen to Wikipedia* (Stephen LaPorte and Mahmoud Hashemi) | The idea of edits as rings coloured by who made them. Our own pond, lotuses and sounds, drawn and synthesised in code; no Hatnote code, sounds or assets. |
+| gravity-sucks | *Space Pulls* (Alex Gyurov) | Inspired by its toroidal gravity arena, evolution stages, slingshot physics and cosmic events. Our own single-player simulation, multi-archetype NPC AI and procedural pixel-art planet/nebula baker drawn purely in code; no copied code, sprites or audio. |
 
 ## Public-domain art
 

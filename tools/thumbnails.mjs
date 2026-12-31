@@ -94,6 +94,9 @@ OVERRIDES.kotoba = { configVersion: 1, katakana: 0, words: 0, phrases: 0, signs:
 // Nine Lives Run: sunset over the rooftops, the lights coming on, friends trailing along behind.
 OVERRIDES['nine-lives-run'] = { configVersion: 1, route: 'rooftops', weather: false };
 PARAMS['nine-lives-run'] = '&date=2026-06-20T19:10&seed=7';
+// Gravity Sucks: dense colourful planets, rings, nebula and asteroids without tiny HUD clutter in the tile.
+OVERRIDES['gravity-sucks'] = { configVersion: 1, hud: 'off', names: false, chevrons: false, planets: 112, camera: 'leader' };
+SETTLE_MS['gravity-sucks'] = 2500;
 
 const browser = await launch({ width: 1280, height: 800 }), { cdp } = browser;
 try {

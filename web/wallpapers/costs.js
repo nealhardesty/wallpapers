@@ -18,6 +18,7 @@ WP.costs = {
     'flip-clock': 1,
     'fractal-explorer': 3,
     'girih': 1,
+    'gravity-sucks': 3,
     'halloween': 2,
     'harmonograph': 1,
     'harvest': 2,
