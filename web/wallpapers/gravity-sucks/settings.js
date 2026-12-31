@@ -80,7 +80,7 @@ WP.schema('gravity-sucks', [
     { group: '🎮 Controls', advanced: true },
     { key: 'keyboard', label: 'WASD / Arrows, Shift (Boost), 1/Space (Shield)', type: 'toggle' },
     { key: 'touch', label: 'Pointer / touch takeover and finger-down steering', type: 'toggle' },
-    { key: 'touchControls', label: 'On-screen Take Over, Shield & Boost buttons', type: 'select', options: [
+    { key: 'touchControls', label: 'On-screen Shield, Boost & Auto buttons (when playing)', type: 'select', options: [
         ['auto', '📱 Automatic (phones & tablets)'],
         ['on', '✅ Always show'],
         ['off', '🚫 Hidden'],

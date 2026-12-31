@@ -3,8 +3,7 @@
 //
 // Single-player autonomous + playable Space Pulls–inspired gravitational arena:
 //   - All planets (including yours) are piloted by multi-archetype NPCs until
-//     you intentionally take over via WASD/Arrows, mouse click, or the
-//     on-screen Take Over button on phones/tablets.
+//     you take over via WASD/Arrows, mouse click, or touch tap/drag.
 //   - Fixed 60 Hz simulation accumulator (dt clamped at 100 ms).
 //   - Zero audio, zero network, zero external images.
 // ============================================================================
@@ -319,6 +318,7 @@ class GravitySucksAnimationManager {
     }
 
     _steerFromScreenPoint(clientX, clientY) {
+        this.nudgeDir.until = 0;
         const cx = this.width * 0.5;
         const cy = this.height * 0.5;
         const dx = clientX - cx;
@@ -419,14 +419,20 @@ class GravitySucksAnimationManager {
         // once engaged, moving cursor steers, right-click raises Asteroid Shield.
         // Touch finger-down steering: while engaged, holding a finger on the canvas steers!
         const isUiTarget = el => !!(el && el.closest && el.closest('#gravity-touch, button, input, select, textarea, a'));
+        const isCornerHold = (x, y) => (x < 72 || x > this.width - 72) && (y < 72 || y > this.height - 72);
 
         on(document, 'pointerdown', e => {
             this.lastPointerType = e.pointerType;
             if (!this.config.touch || isUiTarget(e.target)) return;
             if (e.pointerType === 'touch') {
                 if (this._trySkipRespawn()) return;
-                // While manual control is active, holding a finger anywhere steers continuously
-                if (this.world?.manual && this.steerPointerId === null) {
+                // In manual mode (or on non-Android web outside the 72 px corner-hold zones),
+                // pressing a finger down takes over immediately and steers continuously while held.
+                // On Android live wallpaper (and in corner-hold zones), host.gestures filters out
+                // launcher page swipes and 500 ms corner holds first.
+                const instant = this.world?.manual || (this.host.kind !== 'android' && !isCornerHold(e.clientX, e.clientY));
+                if (instant && this.steerPointerId === null) {
+                    if (!this.world?.manual) this._engageManual(false);
                     this.steerPointerId = e.pointerId;
                     this.touchPoint = { x: e.clientX, y: e.clientY };
                     this._steerFromScreenPoint(e.clientX, e.clientY);
@@ -495,9 +501,20 @@ class GravitySucksAnimationManager {
             }
         });
 
-        // Android-safe gestures: dragging on touch screen from autopilot (when not a launcher page swipe) engages manual steering!
+        // Android-safe gestures: tapping or dragging on touch screen from autopilot
+        // (when not a launcher page swipe or corner hold) engages manual control.
         // Scoped strictly to touch pointers so mouse click-drag-release never shows the touch reticle or drops follow-the-mouse.
         this.listeners.push(this.host.gestures({
+            tap: (x, y) => {
+                if (this.lastPointerType !== 'touch' || !this.config.touch || this.world?.manual || isCornerHold(x, y)) return;
+                this._engageManual(false);
+                const dx = x - this.width * 0.5, dy = y - this.height * 0.5;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 6) {
+                    this.nudgeDir = { x: dx / dist, y: dy / dist, until: this.time + 0.45 };
+                }
+                this.lastInputAt = this.time;
+            },
             start: (x, y) => {
                 if (this.lastPointerType !== 'touch' || !this.config.touch || this.steerPointerId !== null) return;
                 this._engageManual(false);
@@ -525,7 +542,7 @@ class GravitySucksAnimationManager {
         }));
     }
 
-    // ---- Phone / Tablet On-Screen Take Over, Shield & Boost Buttons ---------
+    // ---- Phone / Tablet On-Screen Shield, Boost & Auto Buttons (manual only) -
     _wantsTouchUi() {
         if (this.host.params.thumb) return false;
         const pref = this.config.touchControls || 'auto';
@@ -604,13 +621,6 @@ class GravitySucksAnimationManager {
             return btn;
         };
 
-        const takeOverBtn = makeBtn({
-            label: '🎮 Take Over',
-            aria: 'Take over planet control',
-            accent: th.hudAccent,
-            onDown: () => this._engageManual(true),
-        });
-
         const shieldBtn = makeBtn({
             label: '🛡️ Shield',
             aria: 'Activate asteroid shield',
@@ -642,9 +652,9 @@ class GravitySucksAnimationManager {
         });
         autoBtn.style.padding = '0 13px';
 
-        root.append(takeOverBtn, shieldBtn, boostBtn, autoBtn);
+        root.append(shieldBtn, boostBtn, autoBtn);
         document.body.appendChild(root);
-        this.touchUi = { root, takeOverBtn, shieldBtn, boostBtn, autoBtn };
+        this.touchUi = { root, shieldBtn, boostBtn, autoBtn };
         this._syncTouchUiPosition();
         this._syncTouchUi();
     }
@@ -657,9 +667,10 @@ class GravitySucksAnimationManager {
 
     _syncTouchUi() {
         if (!this.touchUi || !this.world) return;
-        const { takeOverBtn, shieldBtn, boostBtn, autoBtn } = this.touchUi;
+        const { root, shieldBtn, boostBtn, autoBtn } = this.touchUi;
         const manual = this.world.manual;
-        takeOverBtn.hidden = manual;
+        root.hidden = !manual;
+        root.style.display = manual ? 'flex' : 'none';
         shieldBtn.hidden = !manual;
         boostBtn.hidden = !manual;
         autoBtn.hidden = !manual;
