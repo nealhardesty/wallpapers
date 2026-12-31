@@ -10,9 +10,15 @@ const GravityLogic = (() => {
 
     const TAU = Math.PI * 2;
     const BASE_RADIUS = 40;
-    const WORLD_SIZE = 7200;
-    const CELL_SIZE = 450;
+    const WORLD_SIZES = {
+        compact: 6500,
+        medium: 9600,
+        large: 13200,
+        colossal: 18000,
+    };
+    const WORLD_SIZE = WORLD_SIZES.large;
     const STEP_DT = 1 / 60;
+    const SPIN_RATE = 0.42; // constant calm rotation (~15 s per full turn)
 
     // Seven evolution stages (mass thresholds, visual & mechanical milestones)
     const STAGES = [
@@ -28,13 +34,13 @@ const GravityLogic = (() => {
     const SURFACES = ['ocean', 'gas', 'lava', 'crater'];
     const PALETTES = ['azure', 'jade', 'violet', 'rose', 'amber', 'frost'];
     const EVENT_KINDS = ['shower', 'comet', 'gates', 'nova', 'anomaly'];
+    const PERSONALITIES = ['aggressive', 'slingshotter', 'opportunist', 'learning', 'avoidant', 'passive'];
     const DIFFICULTIES = {
-        chill:  { thinkBase: 0.16, aggroMul: 0.55, fleeMul: 1.25, boostChance: 0.14, ringChance: 0.22, weights: [0.08, 0.12, 0.34, 0.24, 0.14, 0.08] },
-        normal: { thinkBase: 0.10, aggroMul: 1.00, fleeMul: 1.00, boostChance: 0.32, ringChance: 0.45, weights: [0.22, 0.18, 0.16, 0.14, 0.16, 0.14] },
-        spicy:  { thinkBase: 0.07, aggroMul: 1.45, fleeMul: 0.90, boostChance: 0.52, ringChance: 0.65, weights: [0.34, 0.24, 0.06, 0.08, 0.14, 0.14] },
-        chaos:  { thinkBase: 0.05, aggroMul: 1.85, fleeMul: 0.78, boostChance: 0.72, ringChance: 0.80, weights: [0.46, 0.24, 0.02, 0.04, 0.10, 0.14] },
+        chill:  { thinkBase: 0.160, aggroMul: 0.65, fleeMul: 1.25, boostChance: 0.16, ringChance: 0.25, weights: [0.10, 0.14, 0.10, 0.16, 0.22, 0.28] },
+        normal: { thinkBase: 0.075, aggroMul: 1.38, fleeMul: 0.96, boostChance: 0.48, ringChance: 0.56, weights: [0.34, 0.22, 0.16, 0.12, 0.09, 0.07] },
+        spicy:  { thinkBase: 0.055, aggroMul: 1.75, fleeMul: 0.86, boostChance: 0.66, ringChance: 0.72, weights: [0.44, 0.24, 0.16, 0.08, 0.05, 0.03] },
+        chaos:  { thinkBase: 0.040, aggroMul: 2.20, fleeMul: 0.74, boostChance: 0.84, ringChance: 0.86, weights: [0.54, 0.24, 0.14, 0.04, 0.03, 0.01] },
     };
-    const PERSONALITIES = ['aggressive', 'slingshotter', 'passive', 'avoidant', 'learning', 'opportunist'];
     const EVENT_META = {
         shower:  { name: 'Meteor shower',   color: '#79f8cf' },
         comet:   { name: 'Golden comet',    color: '#ffdc68' },
@@ -129,10 +135,10 @@ const GravityLogic = (() => {
         return 2.75 * Math.pow(BASE_RADIUS / Math.max(BASE_RADIUS, radius), 0.17);
     }
 
-    // Required center-to-center overlap to eat a smaller planet:
-    // grows linearly from 25% of the smaller diameter at 100 mass to 50% at 500+.
+    // Required outer-edge overlap to eat a smaller planet:
+    // snappy outer-edge contact (6% of smaller diameter at 100 mass, up to 16% at 500+).
     function overlapRequired(smallerMass, smallerRadius) {
-        const frac = clamp(0.25 + 0.25 * ((smallerMass - 100) / 400), 0.25, 0.50);
+        const frac = clamp(0.06 + 0.10 * ((smallerMass - 100) / 400), 0.06, 0.16);
         return frac * (2 * smallerRadius);
     }
 
@@ -296,13 +302,16 @@ const GravityLogic = (() => {
                 palette: 'azure',
                 pace: 1.2,
                 planets: 90,
+                worldSize: 'large',
+                equalStart: false,
                 difficulty: 'normal',
+                aiTypes: [...PERSONALITIES],
                 events: 'normal',
                 camera: 'player',
                 ...config,
             };
             this.density = clamp(density, 0.35, 1);
-            this.size = WORLD_SIZE;
+            this.size = WORLD_SIZES[this.config.worldSize] || WORLD_SIZE;
             this.time = 0;
             this.round = 1;
             this.nextId = 1;
@@ -311,16 +320,19 @@ const GravityLogic = (() => {
 
             this.planets = [];
             this.asteroids = [];
-            this.vfx = [];          // transient visual events: eat, shatter, warp, evolve, collapse-boom
+            this.vfx = [];          // transient visual events: eat, player-eat, shatter, warp, evolve, collapse-boom
             this.cosmic = null;     // active cosmic event
             this.nextCosmicAt = 16;
             this.collapse = null;   // active black hole collapse state
-            this.roundOver = null;  // brief celebration card after collapse
-            this.deathCard = null;  // brief non-blocking summary when manual player dies
+            this.roundOver = null;  // brief celebration postcard after collapse
+            this.deathCard = null;  // Cosmic Postcard during post-elimination downtime
+            this.playerRespawn = null; // { left, killerId } downtime timer before player reappears
+            this.shake = 0;         // camera impact shake (0..1)
             this.recordsQueue = []; // completed runs waiting for manager to merge into host.storage
 
-            this.planetGrid = new SpatialGrid(this.size, CELL_SIZE);
-            this.rockGrid = new SpatialGrid(this.size, CELL_SIZE);
+            const cell = Math.max(450, Math.round(this.size / 18));
+            this.planetGrid = new SpatialGrid(this.size, cell);
+            this.rockGrid = new SpatialGrid(this.size, cell);
 
             // Player takeover & camera state
             this.playerId = null;
@@ -340,7 +352,8 @@ const GravityLogic = (() => {
         }
 
         targetAsteroidCount() {
-            return Math.max(140, Math.round(520 * (0.35 + 0.65 * this.density)));
+            const areaScale = clamp(this.size / 9600, 0.75, 1.65);
+            return Math.max(150, Math.round(520 * areaScale * (0.35 + 0.65 * this.density)));
         }
 
         _pickSurface(setting) {
@@ -370,6 +383,8 @@ const GravityLogic = (() => {
             this.collapse = null;
             this.roundOver = null;
             this.deathCard = null;
+            this.playerRespawn = null;
+            this.shake = 0;
             this.time = 0;
             this.nextCosmicAt = this._eventInterval() * 0.55;
 
@@ -393,12 +408,16 @@ const GravityLogic = (() => {
             this.camY = player.y;
 
             const total = this.targetPlanetCount();
+            const equalStart = !!this.config.equalStart;
             for (let i = 1; i < total; i++) {
-                // Seed a gentle spread of initial masses so the early universe already has predators & prey
-                const roll = this.rng();
-                const startMass = roll < 0.72 ? 100 + Math.floor(this.rng() * 140)
-                    : roll < 0.92 ? 320 + Math.floor(this.rng() * 480)
-                    : 1100 + Math.floor(this.rng() * 1600);
+                // Either an equal 100-mass race or a lively mixed-size starting ecosystem
+                let startMass = 100;
+                if (!equalStart) {
+                    const roll = this.rng();
+                    startMass = roll < 0.70 ? 100 + Math.floor(this.rng() * 140)
+                        : roll < 0.90 ? 320 + Math.floor(this.rng() * 480)
+                        : 1100 + Math.floor(this.rng() * 1600);
+                }
                 this._spawnPlanet({
                     isPlayer: false,
                     name: this._pickNpcName(usedNames),
@@ -441,14 +460,38 @@ const GravityLogic = (() => {
             return [bestX, bestY];
         }
 
+        _enabledPersonalities() {
+            const list = Array.isArray(this.config.aiTypes)
+                ? this.config.aiTypes.filter(k => PERSONALITIES.includes(k))
+                : [];
+            return list.length ? list : PERSONALITIES;
+        }
+
         _pickPersonality() {
             const prof = DIFFICULTIES[this.config.difficulty] || DIFFICULTIES.normal;
-            let r = this.rng();
-            for (let i = 0; i < PERSONALITIES.length; i++) {
-                r -= prof.weights[i];
-                if (r <= 0) return PERSONALITIES[i];
+            const enabled = this._enabledPersonalities();
+            let totalW = 0;
+            for (let i = 0; i < enabled.length; i++) {
+                totalW += prof.weights[PERSONALITIES.indexOf(enabled[i])] || 0.1;
             }
-            return PERSONALITIES[0];
+            let r = this.rng() * totalW;
+            for (let i = 0; i < enabled.length; i++) {
+                r -= prof.weights[PERSONALITIES.indexOf(enabled[i])] || 0.1;
+                if (r <= 0) return enabled[i];
+            }
+            return enabled[0];
+        }
+
+        applyAiSettings() {
+            const enabled = new Set(this._enabledPersonalities());
+            for (let i = 0; i < this.planets.length; i++) {
+                const p = this.planets[i];
+                if (p.isPlayer) continue;
+                if (!enabled.has(p.personality)) {
+                    p.personality = this._pickPersonality();
+                    p.skill = p.personality === 'learning' ? 0.25 : 0.85;
+                }
+            }
         }
 
         _spawnPlanet(opts) {
@@ -476,6 +519,8 @@ const GravityLogic = (() => {
                 pullRadius: pullRadiusFor(radius, stage),
                 stage,
                 pulsarMix: stage === 5 ? 1 : 0,
+                spin: this.rng() * TAU,
+                moonAngle: this.rng() * TAU,
                 life: (opts.life || 1),
                 bornAt: this.time,
                 eaten: 0,
@@ -500,7 +545,7 @@ const GravityLogic = (() => {
             return p;
         }
 
-        _spawnAsteroid(kind = 0, x = null, y = null, mass = null, vx = null, vy = null) {
+        _spawnAsteroid(kind = 0, x = null, y = null, mass = null, vx = null, vy = null, ownerId = 0) {
             const rich = kind === 0 && this.rng() < 0.08;
             const m = mass != null ? mass
                 : kind === 2 ? 95 + Math.floor(this.rng() * 145)
@@ -518,6 +563,8 @@ const GravityLogic = (() => {
                 kind, // 0 = stone, 1 = ember trail, 2 = meteor shower
                 radius: 3 + Math.min(10, Math.sqrt(m) * 0.2),
                 life: kind === 1 ? 16 : kind === 2 ? 22 : Infinity,
+                ownerId,
+                ownerSafe: ownerId ? 0.85 : 0,
                 dead: false,
             };
             this.asteroids.push(rock);
@@ -548,6 +595,11 @@ const GravityLogic = (() => {
         }
 
         getCameraTarget() {
+            if (this.playerRespawn) {
+                const killer = this.getPlanetById(this.playerRespawn.killerId);
+                if (killer && !killer.dead) return killer;
+                return this.getLeader();
+            }
             if (this.manual) return this.getPlayer() || this.getLeader();
             const mode = this.config.camera || 'player';
             if (mode === 'leader') return this.getLeader() || this.getPlayer();
@@ -557,6 +609,28 @@ const GravityLogic = (() => {
                 return this.getLeader() || this.getPlayer();
             }
             return this.getPlayer() || this.getLeader();
+        }
+
+        respawnNow() {
+            if (!this.playerRespawn) return false;
+            this.playerRespawn = null;
+            this.deathCard = null;
+            this._respawnPlayer();
+            return true;
+        }
+
+        _respawnPlayer() {
+            const player = this._spawnPlanet({
+                isPlayer: true,
+                name: (this.config.playerName || 'Voyager').trim() || 'Voyager',
+                surface: this._pickSurface(this.config.surface),
+                palette: this._pickPalette(this.config.palette),
+                mass: 100,
+                protect: 5.0,
+            });
+            this.playerId = player.id;
+            if (this.manual || this.config.camera === 'player') this.cameraTargetId = player.id;
+            return player;
         }
 
         applyPlayerAppearance() {
@@ -726,7 +800,17 @@ const GravityLogic = (() => {
                 return;
             }
 
-            if (this.deathCard) {
+            if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.2);
+
+            if (this.playerRespawn) {
+                this.playerRespawn.left -= dt;
+                if (this.deathCard) this.deathCard.left = Math.max(0, this.playerRespawn.left);
+                if (this.playerRespawn.left <= 0) {
+                    this.playerRespawn = null;
+                    this.deathCard = null;
+                    if (!this.collapse) this._respawnPlayer();
+                }
+            } else if (this.deathCard) {
                 this.deathCard.left -= dt;
                 if (this.deathCard.left <= 0) this.deathCard = null;
             }
@@ -757,6 +841,9 @@ const GravityLogic = (() => {
             // Step planets: AI / input, gravity, integration, abilities
             for (let i = 0; i < this.planets.length; i++) {
                 const p = this.planets[i];
+                // Constant, calm, silky-smooth spin independent of mass growth
+                p.spin = (p.spin + SPIN_RATE * dt) % TAU;
+                p.moonAngle = (p.moonAngle + 0.55 * dt) % TAU;
                 if (p.protect > 0) p.protect = Math.max(0, p.protect - dt);
                 if (p.ringCooldown > 0) p.ringCooldown = Math.max(0, p.ringCooldown - dt);
                 if (p.warpCooldown > 0) p.warpCooldown = Math.max(0, p.warpCooldown - dt);
@@ -947,9 +1034,9 @@ const GravityLogic = (() => {
                 const ad = Math.hypot(aimX, aimY) || 1;
                 tx = aimX / ad;
                 ty = aimY / ad;
-                const huntBoostOdds = prof.boostChance * (kind === 'aggressive' ? 1.35 : kind === 'learning' ? skill : 0.85);
-                if (prey.gap < 170 && p.mass > prey.other.mass * 1.3 && p.mass > 190 && p.aiBoostTimer <= 0 && this.rng() < huntBoostOdds) {
-                    p.aiBoostTimer = 0.38 + this.rng() * 0.38;
+                const huntBoostOdds = prof.boostChance * (kind === 'aggressive' ? 1.45 : kind === 'slingshotter' ? 1.15 : kind === 'learning' ? skill : 0.9);
+                if (prey.gap < 260 && p.mass > prey.other.mass * 1.22 && p.mass > 180 && p.aiBoostTimer <= 0 && this.rng() < huntBoostOdds) {
+                    p.aiBoostTimer = 0.44 + this.rng() * 0.42;
                 }
             } else {
                 // Forage for asteroids (opportunists prioritize ember trails & shower meteors!)
@@ -1065,7 +1152,8 @@ const GravityLogic = (() => {
                         this._spawnAsteroid(
                             1, bx, by, emberMass,
                             -Math.cos(p.boostAngle) * 55 + (this.rng() - 0.5) * 28,
-                            -Math.sin(p.boostAngle) * 55 + (this.rng() - 0.5) * 28
+                            -Math.sin(p.boostAngle) * 55 + (this.rng() - 0.5) * 28,
+                            p.id
                         );
                     }
                 } else {
@@ -1127,10 +1215,13 @@ const GravityLogic = (() => {
                     if (a.life <= 0) { a.dead = true; continue; }
                 }
 
+                if (a.ownerSafe > 0) a.ownerSafe = Math.max(0, a.ownerSafe - dt);
+
                 // Pull asteroids into nearby planets (and collapse black holes)
                 let eatenBy = null;
                 const checkPlanet = p => {
                     if (p.dead || eatenBy) return;
+                    if (a.ownerSafe > 0 && p.id === a.ownerId) return;
                     const dx = delta(p.x - a.x, size);
                     const dy = delta(p.y - a.y, size);
                     const dist = Math.hypot(dx, dy);
@@ -1231,34 +1322,56 @@ const GravityLogic = (() => {
         }
 
         _consumePlanet(eater, victim, pace) {
+            // Compute victim's rank before removal for the Cosmic Postcard
+            let rank = 1;
+            let total = 0;
+            if (victim.isPlayer) {
+                for (let i = 0; i < this.planets.length; i++) {
+                    const o = this.planets[i];
+                    if (o.dead) continue;
+                    total++;
+                    if (o.mass > victim.mass) rank++;
+                }
+            }
+
             victim.dead = true;
             eater.eaten++;
             if (eater.personality === 'learning') eater.skill = Math.min(1, eater.skill + 0.14);
             const bonus = 1 + 0.12 * Math.max(0, pace - 1);
             this._setMass(eater, eater.mass + victim.mass * bonus);
             this.vfx.push({
-                kind: 'eat',
+                kind: victim.isPlayer ? 'player-eat' : 'eat',
                 x: victim.x,
                 y: victim.y,
                 radius: victim.radius,
                 seed: victim.id,
+                palette: victim.palette,
                 age: 0,
-                dur: 0.85,
+                dur: victim.isPlayer ? 1.15 : 0.85,
             });
 
-            if (victim.isPlayer) {
+            if (victim.isPlayer && !this.collapse) {
+                const duration = this.manual ? 3.8 : 2.8;
                 const run = {
                     peakMass: victim.peakMass,
                     eaten: victim.eaten,
                     timeAlive: this.time - victim.bornAt,
                     blackHoleTime: victim.blackHoleTime,
                     eatenBy: eater.name,
+                    killerStage: STAGES[eater.stage].name,
+                    rank,
+                    total: Math.max(rank, total),
+                    victimName: victim.name,
+                    victimSurface: victim.surface,
+                    victimPalette: victim.palette,
                     manual: this.manual,
                 };
-                if (this.manual) {
-                    this.deathCard = { ...run, left: 4.0 };
-                    this.recordsQueue.push(run);
+                this.shake = 1.0;
+                this.playerRespawn = { left: duration, killerId: eater.id };
+                if (this.manual || this.config.camera === 'player') {
+                    this.deathCard = { ...run, left: duration, duration };
                 }
+                if (this.manual) this.recordsQueue.push(run);
             }
         }
 
@@ -1403,31 +1516,24 @@ const GravityLogic = (() => {
                             winnerName: winner.name,
                             winnerMass: winner.mass,
                             winnerEaten: winner.eaten,
+                            winnerSurface: winner.surface,
                             winnerPalette: winner.palette,
                             isPlayer: winner.isPlayer,
                             round: this.round,
                             left: 4.5,
+                            duration: 4.5,
                         };
                     } else {
-                        this.roundOver = { winnerName: 'The Void', winnerMass: 0, winnerEaten: 0, winnerPalette: 0, isPlayer: false, round: this.round, left: 3.5 };
+                        this.roundOver = { winnerName: 'The Void', winnerMass: 0, winnerEaten: 0, winnerSurface: 3, winnerPalette: 0, isPlayer: false, round: this.round, left: 3.5, duration: 3.5 };
                     }
                     this.collapse.done = true;
                 }
                 return;
             }
 
-            // Respawn main planet if eaten
-            if (!playerAlive) {
-                const player = this._spawnPlanet({
-                    isPlayer: true,
-                    name: (this.config.playerName || 'Voyager').trim() || 'Voyager',
-                    surface: this._pickSurface(this.config.surface),
-                    palette: this._pickPalette(this.config.palette),
-                    mass: 100,
-                    protect: 5.0,
-                });
-                this.playerId = player.id;
-                if (this.manual || this.config.camera === 'player') this.cameraTargetId = player.id;
+            // Respawn main planet only once post-death downtime expires
+            if (!playerAlive && !this.playerRespawn) {
+                this._respawnPlayer();
             }
 
             // Maintain NPC population
@@ -1541,7 +1647,7 @@ const GravityLogic = (() => {
     }
 
     return {
-        TAU, BASE_RADIUS, WORLD_SIZE, STEP_DT,
+        TAU, BASE_RADIUS, WORLD_SIZE, WORLD_SIZES, STEP_DT, SPIN_RATE,
         STAGES, SURFACES, PALETTES, EVENT_KINDS, EVENT_META, NPC_NAMES,
         DIFFICULTIES, PERSONALITIES,
         makeRng, wrap, delta, clamp,
