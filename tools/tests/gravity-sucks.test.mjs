@@ -1,7 +1,8 @@
 // Unit tests for Gravity Sucks' pure simulation (web/wallpapers/gravity-sucks/gravity-logic.js):
-// toroidal math, 7 evolution stages, overlap consumption, boost & asteroid shield,
-// slingshot retention, all 5 cosmic events, black-hole collapse, multi-personality
-// NPC AI + difficulty levels, and persistent records formatting.
+// toroidal math, configurable universe sizes, equalStart toggle, 7 evolution stages,
+// outer-edge consumption, elimination downtime + postcard, boost & asteroid shield,
+// slingshot retention, constant spin, all 5 cosmic events, black-hole collapse,
+// toggleable multi-personality NPC AI + difficulty levels, and records formatting.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,6 +36,16 @@ test('toroidal geometry: wrap stays in [0, size) and delta takes shortest signed
     assert.equal(G.delta(200, 1000), 200);
 });
 
+test('universe size and equalStart options configure initial world cleanly', () => {
+    for (const [key, expected] of Object.entries(G.WORLD_SIZES)) {
+        assert.equal(makeWorld({ worldSize: key }).size, expected);
+    }
+    const equal = makeWorld({ equalStart: true, planets: 40 });
+    assert.ok(equal.planets.every(p => p.mass === 100), 'equalStart gives every planet 100 mass');
+    const mixed = makeWorld({ equalStart: false, planets: 40 });
+    assert.ok(mixed.planets.some(p => p.mass > 200), 'mixed start includes larger planets');
+});
+
 test('evolution stages: all 7 thresholds map monotonically and grow radius', () => {
     const thresholds = [100, 500, 2500, 10000, 50000, 150000, 500000];
     let prevR = 0;
@@ -50,21 +61,62 @@ test('evolution stages: all 7 thresholds map monotonically and grow radius', () 
     assert.equal(G.stageProgress(500000, 6), 1);
 });
 
-test('consumption overlap: scales from 25% at 100 mass to 50% at 500+, respects protection and equality', () => {
+test('outer-edge consumption: eats on rim contact, respects protection and equal-mass pass-through', () => {
     const small100 = { mass: 100, radius: 40, protect: 0 };
-    assert.ok(Math.abs(G.overlapRequired(100, 40) - 20) < 1e-6, '25% of 80 = 20');
-    assert.ok(Math.abs(G.overlapRequired(500, 70) - 70) < 1e-6, '50% of 140 = 70');
-    assert.ok(Math.abs(G.overlapRequired(5000, 70) - 70) < 1e-6, 'capped at 50%');
+    assert.ok(Math.abs(G.overlapRequired(100, 40) - 4.8) < 1e-6, '6% of 80 = 4.8');
+    assert.ok(Math.abs(G.overlapRequired(500, 70) - 22.4) < 1e-6, '16% of 140 = 22.4');
+    assert.ok(Math.abs(G.overlapRequired(5000, 70) - 22.4) < 1e-6, 'capped at 16%');
 
     const big = { mass: 300, radius: 60, protect: 0 };
-    assert.equal(G.canConsume(big, small100, 81, false), false, 'overlap 19 < 20');
-    assert.equal(G.canConsume(big, small100, 79, false), true, 'overlap 21 >= 20');
+    // Rims touching at 100 distance; slight 6 u bite eats immediately!
+    assert.equal(G.canConsume(big, small100, 96, false), false, 'overlap 4 < 4.8');
+    assert.equal(G.canConsume(big, small100, 94, false), true, 'overlap 6 >= 4.8 (outer edge contact)');
 
-    // Equal mass passes through
     assert.equal(G.canConsume({ mass: 300, radius: 60, protect: 0 }, { mass: 300, radius: 60, protect: 0 }, 0, false), false);
-    // Spawn protection blocks eating until collapse
     assert.equal(G.canConsume(big, { ...small100, protect: 2 }, 10, false), false);
     assert.equal(G.canConsume(big, { ...small100, protect: 2 }, 10, true), true, 'collapse ignores spawn protection');
+});
+
+test('player elimination triggers hoopla VFX, shake, downtime, killer camera and postcard', () => {
+    const w = makeWorld({ planets: 32, events: 'off', worldSize: 'compact' });
+    const player = w.getPlayer();
+    const killer = w.planets.find(p => !p.isPlayer);
+    w._setMass(player, 400);
+    w._setMass(killer, 2000);
+    player.protect = 0;
+    killer.protect = 0;
+    w.setManual(true);
+
+    w._consumePlanet(killer, player, 1.2);
+    w._maintainPopulation(1.2);
+
+    assert.equal(w.getPlayer(), null, 'player stays absent during elimination downtime');
+    assert.ok(w.playerRespawn && w.playerRespawn.left > 3, 'downtime timer active');
+    assert.ok(w.deathCard && w.deathCard.eatenBy === killer.name && w.deathCard.rank >= 1, 'Cosmic Postcard populated');
+    assert.ok(w.shake > 0.5, 'impact shake triggered');
+    assert.ok(w.vfx.some(v => v.kind === 'player-eat'), 'player-eat shockwave emitted');
+    assert.equal(w.getCameraTarget(), killer, 'camera watches the killer during downtime');
+
+    // Manual skip respawn works cleanly
+    assert.equal(w.respawnNow(), true);
+    assert.ok(w.getPlayer(), 'player respawned immediately');
+    assert.equal(w.deathCard, null);
+});
+
+test('constant spin: planets rotate steadily at the same slow rate regardless of mass growth', () => {
+    const w = makeWorld({ planets: 30, events: 'off' });
+    const small = w.getPlayer();
+    const big = w.planets.find(p => !p.isPlayer);
+    w._setMass(small, 100);
+    w._setMass(big, 80000);
+    small.spin = 1.0;
+    big.spin = 1.0;
+    w.step();
+    assert.ok(Math.abs(small.spin - big.spin) < 1e-9, 'same constant angular velocity');
+    const spinAfter1 = small.spin;
+    w._setMass(small, 25000);
+    w.step();
+    assert.ok(Math.abs((small.spin - spinAfter1) - (G.SPIN_RATE * G.STEP_DT)) < 1e-9, 'mass jump causes zero spin stutter');
 });
 
 test('slingshot momentum retention: giants retain more excess velocity than dwarfs', () => {
@@ -75,25 +127,29 @@ test('slingshot momentum retention: giants retain more excess velocity than dwar
 });
 
 test('boost spends 5% mass/s and drops glowing ember trail asteroids', () => {
-    const w = makeWorld({ planets: 30, events: 'off' });
+    const w = makeWorld({ planets: 30, events: 'off', worldSize: 'compact' });
     const p = w.getPlayer();
     w._setMass(p, 1000);
     p.protect = 0;
+    // Isolate player in open space so asteroid/rival pickups don't mask the 5%/s boost drain
+    w.asteroids.length = 0;
+    w.planets = [p];
+    w.targetAsteroidCount = () => 0;
+    w.targetPlanetCount = () => 1;
     w.setManual(true);
     w.setManualInput({ x: 1, y: 0, boost: true });
 
     const beforeMass = p.mass;
-    const beforeEmbers = w.asteroids.filter(a => a.kind === 1).length;
     for (let i = 0; i < 60; i++) w.step();
     const afterEmbers = w.asteroids.filter(a => a.kind === 1).length;
 
-    assert.ok(p.mass < beforeMass, 'boost drains mass');
+    assert.ok(p.mass < beforeMass - 35, 'boost drains ~5% mass/s');
     assert.ok(p.boostAngle !== null, 'boostAngle is active');
-    assert.ok(afterEmbers > beforeEmbers, 'boost sheds ember trail asteroids');
+    assert.ok(afterEmbers > 0, 'boost sheds ember trail asteroids');
 });
 
 test('asteroid shield: costs 10% mass, knocks back rivals and shatters hit rocks', () => {
-    const w = makeWorld({ planets: 30, events: 'off' });
+    const w = makeWorld({ planets: 30, events: 'off', worldSize: 'compact' });
     const p = w.getPlayer();
     w._setMass(p, 1000);
     p.protect = 0;
@@ -103,7 +159,6 @@ test('asteroid shield: costs 10% mass, knocks back rivals and shatters hit rocks
     assert.ok(p.ring && p.ring.mask === (1 << 10) - 1, '10 intact rocks');
     assert.equal(w.triggerRingNow(), false, 'cooldown blocks immediate re-trigger');
 
-    // Place a rival directly on top of rock #0
     const rival = w.planets.find(o => !o.isPlayer);
     const ang = p.ring.angle;
     rival.x = G.wrap(p.x + Math.cos(ang) * p.ring.orbit, w.size);
@@ -120,7 +175,7 @@ test('asteroid shield: costs 10% mass, knocks back rivals and shatters hit rocks
 
 test('all five cosmic events execute cleanly', () => {
     for (const kind of G.EVENT_KINDS) {
-        const w = makeWorld({ planets: 36, events: 'off' });
+        const w = makeWorld({ planets: 36, events: 'off', worldSize: 'compact' });
         const ev = w.triggerCosmicEvent(kind);
         assert.equal(ev.kind, kind);
 
@@ -157,12 +212,11 @@ test('all five cosmic events execute cleanly', () => {
 });
 
 test('black hole showcase triggers collapse, records winner, and resets into round 2', () => {
-    const w = makeWorld({ planets: 32, events: 'off' });
+    const w = makeWorld({ planets: 32, events: 'off', worldSize: 'compact' });
     const c = w.triggerBlackHoleShowcase();
     assert.ok(c, 'collapse started');
     assert.ok(w.planets.some(p => p.stage === 6), 'black hole present');
 
-    // Run until roundOver triggers
     let sawRoundOver = false;
     for (let i = 0; i < 60 * 24; i++) {
         w.step();
@@ -171,14 +225,22 @@ test('black hole showcase triggers collapse, records winner, and resets into rou
     assert.ok(sawRoundOver, 'universe collapse finished with a winner');
     assert.ok(w.recordsQueue.length >= 1, 'collapse queued a record');
 
-    // Run past celebration card to verify fresh round 2 starts automatically
     for (let i = 0; i < 60 * 6; i++) w.step();
     assert.equal(w.round, 2, 'advanced to round 2');
     assert.equal(w.collapse, null, 'collapse cleared');
     assert.ok(w.planets.length >= 24, 'fresh universe populated');
 });
 
-test('NPC personalities & difficulty: mixes archetypes, learning NPCs improve, zero NaNs over long run', () => {
+test('NPC personalities, toggles & difficulty: restricts to enabled archetypes, learners improve, zero NaNs', () => {
+    const restricted = makeWorld({ planets: 48, aiTypes: ['passive', 'avoidant'] });
+    const npcs = restricted.planets.filter(p => !p.isPlayer);
+    assert.ok(npcs.every(p => p.personality === 'passive' || p.personality === 'avoidant'), 'only enabled AI types spawn');
+
+    // Live toggle reassigns disabled personalities
+    restricted.config.aiTypes = ['aggressive'];
+    restricted.applyAiSettings();
+    assert.ok(restricted.planets.filter(p => !p.isPlayer).every(p => p.personality === 'aggressive'), 'applyAiSettings updates live NPCs');
+
     const wChill = makeWorld({ difficulty: 'chill', planets: 60 });
     const wChaos = makeWorld({ difficulty: 'chaos', planets: 60 });
     const countKind = (w, k) => w.planets.filter(p => !p.isPlayer && p.personality === k).length;

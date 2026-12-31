@@ -1,17 +1,29 @@
 // ============================================================================
-// Gravity Sucks — procedural pixel-art sprite baker, deep-space Bayer-dithered
-// nebula, VFX, and adaptive HUD renderer (SPEC §10.56).
+// Gravity Sucks — high-detail procedural pixel-art sprite baker, deep-space
+// Bayer-dithered nebula, smooth 32-frame spinning planets, Cosmic Postcard,
+// VFX, and adaptive HUD renderer (SPEC §10.56).
 //
-// Zero external image assets. Every planet, ringed giant, star, pulsar,
-// galaxy, comet, asteroid, and glow is baked lazily onto offscreen canvases
-// once per look/theme — never per-frame getImageData, shadowBlur, or
-// per-particle radial gradients.
+// Zero external image assets. Every planet (96×96 × 32 frames), ringed giant
+// (224×224 split rings), plasma star (144×144 × 24), neutron pulsar
+// (160×160 × 24), asteroid, galaxy, and glow is baked lazily onto offscreen
+// canvases using fast equirectangular textures + precomputed sphere LUTs —
+// never per-frame getImageData, shadowBlur, or per-particle radial gradients.
 // ============================================================================
 
 const GravityArt = (() => {
     'use strict';
 
     const TAU = Math.PI * 2;
+    const PLANET_SZ = 96;
+    const PLANET_RAD = 44;
+    const PLANET_FRAMES = 32;
+    const STAR_SZ = 144;
+    const STAR_RAD = 48;
+    const STAR_FRAMES = 24;
+    const NEUTRON_SZ = 160;
+    const NEUTRON_RAD = 44;
+    const NEUTRON_FRAMES = 24;
+
     const BAYER4 = [
         0, 8, 2, 10,
         12, 4, 14, 6,
@@ -103,10 +115,10 @@ const GravityArt = (() => {
 
     // Ring style per surface type for Giant planets (stage 3)
     const GIANT_RINGS = [
-        { name: 'ice',    tilt: -0.32, inner: 1.24, outer: 1.98, cols: ['#36588c', '#589ad6', '#8de0ff', '#dffbff'] },
-        { name: 'ochre',  tilt: -0.48, inner: 1.26, outer: 2.05, cols: ['#543326', '#8d5538', '#c68352', '#f3c78d'] },
-        { name: 'gold',   tilt: -0.26, inner: 1.24, outer: 1.96, cols: ['#6b272c', '#b34634', '#f29a44', '#ffe999'] },
-        { name: 'violet', tilt:  0.42, inner: 1.28, outer: 2.15, cols: ['#3b2468', '#6e45b8', '#b086ff', '#f0d8ff'] },
+        { name: 'ice',    tilt: -0.32, inner: 1.24, outer: 2.02, cols: ['#243f6b', '#417ab5', '#6bc8f5', '#c8f6ff', '#ffffff'] },
+        { name: 'ochre',  tilt: -0.46, inner: 1.26, outer: 2.08, cols: ['#3d231a', '#704028', '#a86740', '#dfab72', '#f7dfb2'] },
+        { name: 'gold',   tilt: -0.25, inner: 1.24, outer: 1.98, cols: ['#541e26', '#9a3a2c', '#df7d38', '#ffd26b', '#fff5bd'] },
+        { name: 'violet', tilt:  0.40, inner: 1.28, outer: 2.16, cols: ['#2b1952', '#59369c', '#9568e8', '#d4b3ff', '#f7ecff'] },
     ];
 
     // ---- Fast Deterministic Noise Helpers -----------------------------------
@@ -146,7 +158,7 @@ const GravityArt = (() => {
         for (let i = 0; i < octaves; i++) {
             sum += amp * noise3(x, y, z, seed + i * 31);
             norm += amp;
-            x *= 2.02; y *= 2.02; z *= 2.02;
+            x *= 2.03; y *= 2.03; z *= 2.03;
             amp *= 0.5;
         }
         return sum / norm;
@@ -165,6 +177,33 @@ const GravityArt = (() => {
         return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
 
+    // Build a reusable spherical projection lookup table for fast 24–32 frame baking.
+    // Every pixel inside the sphere stores (px, py, u0 [0..texW-1], v [0..texH-1], light, ndotl, nz, rim).
+    function buildSphereLut(sz, rad, texW, texH) {
+        const half = sz / 2;
+        const lx = -0.52, ly = -0.42, lz = 0.74;
+        const pixels = [];
+        for (let py = 0; py < sz; py++) {
+            const ny = (py + 0.5 - half) / rad;
+            const ny2 = ny * ny;
+            for (let px = 0; px < sz; px++) {
+                const nx = (px + 0.5 - half) / rad;
+                const r2 = nx * nx + ny2;
+                if (r2 > 1.0) continue;
+                const nz = Math.sqrt(Math.max(0, 1 - r2));
+                const lon = Math.atan2(nx, nz); // [-PI/2, PI/2]
+                const lat = Math.asin(Math.max(-1, Math.min(1, ny))); // [-PI/2, PI/2]
+                const u0 = ((Math.floor(((lon / TAU) + 1) * texW) % texW) + texW) % texW;
+                const v = Math.min(texH - 1, Math.max(0, Math.floor((lat / Math.PI + 0.5) * texH)));
+                const ndotl = nx * lx + ny * ly + nz * lz;
+                const dith = (BAYER4[(px & 3) + 4 * (py & 3)] / 16 - 0.5) * 0.14;
+                const light = Math.max(0, Math.min(1, 0.50 + 0.64 * ndotl + dith));
+                pixels.push({ px, py, u0, v, light, ndotl, nz, r2, dith });
+            }
+        }
+        return pixels;
+    }
+
     // ---- Procedural Pixel-Art Sprite Bank -----------------------------------
     class SpriteBank {
         constructor() {
@@ -179,6 +218,12 @@ const GravityArt = (() => {
             this.events = new Map();
             this.dustSprite = null;
             this.crtPattern = null;
+
+            this.texW = 256;
+            this.texH = 128;
+            this.planetLut = buildSphereLut(PLANET_SZ, PLANET_RAD, this.texW, this.texH);
+            this.starLut = buildSphereLut(STAR_SZ, STAR_RAD, 192, 96);
+            this.neutronLut = buildSphereLut(NEUTRON_SZ, NEUTRON_RAD, 192, 96);
             this._buildBaseNoise();
         }
 
@@ -311,155 +356,208 @@ const GravityArt = (() => {
             return c;
         }
 
-        // ---- 12-frame 48x48 spinning pixel planet strip ---------------------
+        // ---- High-Detail 32-frame 96×96 Smooth Spinning Planet Strip --------
+        // Bakes a rich 256×128 seamless equirectangular surface texture once per
+        // (surface, palette), then stamps all 32 smooth rotation frames via LUT.
         getPlanetStrip(surface, palette) {
             const key = `${surface}:${palette}`;
             let strip = this.planets.get(key);
             if (strip) return strip;
 
-            const frames = 12;
-            const sz = 48;
-            const half = sz / 2;
-            const rad = 21.5;
+            const tw = this.texW, th = this.texH;
             const ramp = PALETTE_RGB[palette] || PALETTE_RGB[0];
-            strip = makeCanvas(sz * frames, sz);
-            const ctx = strip.getContext('2d');
-            const img = ctx.createImageData(sz * frames, sz);
-            const data = img.data;
+            const seed = 4129 + surface * 733 + palette * 191;
 
-            // Precompute deterministic 3D crater centers for Cratered planets
+            // Surface codes per equirectangular texel:
+            //   mat[i]: 0 = primary water/crust/gas, 1 = land (ocean), 2 = cloud/ice, 3 = self-lit magma
+            //   val[i]: detail offset / elevation [0..1]
+            const mat = new Uint8Array(tw * th);
+            const val = new Float32Array(tw * th);
+            const clouds = surface === 0 ? new Uint8Array(tw * th) : null;
+
+            // Multi-scale craters for Cratered worlds
             const craters = [];
             if (surface === 3) {
                 const crng = lcg(9101 + palette * 97);
-                for (let i = 0; i < 11; i++) {
+                for (let i = 0; i < 18; i++) {
                     const lon = crng() * TAU;
-                    const lat = (crng() - 0.5) * 2.2;
+                    const lat = (crng() - 0.5) * 2.5;
                     craters.push({
                         x: Math.cos(lat) * Math.cos(lon),
                         y: Math.sin(lat),
                         z: Math.cos(lat) * Math.sin(lon),
-                        r: 0.16 + crng() * 0.20,
+                        r: i < 4 ? 0.22 + crng() * 0.14 : i < 10 ? 0.12 + crng() * 0.10 : 0.06 + crng() * 0.06,
                     });
                 }
             }
 
-            const seed = 4129 + surface * 733 + palette * 191;
-            const lx = -0.52, ly = -0.44, lz = 0.73;
+            // Two storm eyes for Gas giants
+            const storm1 = { x: 0.74, y: 0.28, z: 0.61, rx: 0.34, ry: 0.17 };
+            const storm2 = { x: -0.68, y: -0.34, z: -0.65, rx: 0.24, ry: 0.13 };
 
-            for (let f = 0; f < frames; f++) {
-                const spin = (TAU * f) / frames;
-                const cs = Math.cos(spin), sn = Math.sin(spin);
-                const xOff = f * sz;
+            for (let ty = 0; ty < th; ty++) {
+                const lat = ((ty + 0.5) / th - 0.5) * Math.PI;
+                const clat = Math.cos(lat), slat = Math.sin(lat);
+                const row = ty * tw;
+                for (let tx = 0; tx < tw; tx++) {
+                    const lon = (tx / tw) * TAU;
+                    const rx = clat * Math.sin(lon);
+                    const ry = slat;
+                    const rz = clat * Math.cos(lon);
+                    const idx = row + tx;
 
-                for (let py = 0; py < sz; py++) {
-                    const ny = (py + 0.5 - half) / rad;
-                    const ny2 = ny * ny;
-                    for (let px = 0; px < sz; px++) {
-                        const nx = (px + 0.5 - half) / rad;
-                        const r2 = nx * nx + ny2;
-                        if (r2 > 1.0) continue;
-                        const nz = Math.sqrt(Math.max(0, 1 - r2));
+                    if (surface === 0) {
+                        // Ocean: crisp continents, highlands, coastal shelves, polar caps & clouds
+                        const cont = fbm3(rx * 2.5 + 4, ry * 2.5 + 4, rz * 2.5 + 4, seed, 5);
+                        const detail = fbm3(rx * 6.2 + 9, ry * 6.2 + 3, rz * 6.2 + 7, seed + 19, 3);
+                        const cloud = fbm3(rx * 3.4 + 13, ry * 4.8 + 2, rz * 3.4 + 8, seed + 55, 4);
+                        const polar = Math.abs(ry) + (cont - 0.5) * 0.22 > 0.85;
+                        clouds[idx] = cloud > 0.64 ? 1 : 0;
 
-                        // Rotate point into planet-local coordinates for smooth spin
-                        const rx = nx * cs + nz * sn;
-                        const ry = ny;
-                        const rz = -nx * sn + nz * cs;
-
-                        const ndotl = nx * lx + ny * ly + nz * lz;
-                        const dith = (BAYER4[(px & 3) + 4 * (py & 3)] / 16 - 0.5) * 0.16;
-                        const light = Math.max(0, Math.min(1, 0.52 + 0.62 * ndotl + dith));
-
-                        let col;
-                        if (surface === 0) {
-                            // Ocean: continents + deep ocean + drifting clouds + polar ice
-                            const cont = fbm3(rx * 2.3 + 4, ry * 2.3 + 4, rz * 2.3 + 4, seed, 4);
-                            const cloudAngle = spin * 1.25;
-                            const cx = nx * Math.cos(cloudAngle) + nz * Math.sin(cloudAngle);
-                            const cz = -nx * Math.sin(cloudAngle) + nz * Math.cos(cloudAngle);
-                            const cloud = fbm3(cx * 3.1 + 11, ry * 4.2 + 2, cz * 3.1 + 7, seed + 55, 3);
-                            const polar = Math.abs(ry) + (cont - 0.5) * 0.25 > 0.84;
-
-                            if (cloud > 0.66 && light > 0.22) {
-                                const ci = Math.min(7, Math.max(4, Math.floor(4 + light * 3.8)));
-                                col = ramp[ci];
-                            } else if (polar) {
-                                col = light > 0.45 ? ramp[7] : ramp[5];
-                            } else if (cont > 0.53) {
-                                // Land uses secondary accent stops (indices 8..11)
-                                const li = Math.min(11, Math.max(8, 8 + Math.floor(light * 3.8)));
-                                col = ramp[li];
-                            } else {
-                                // Ocean water uses primary stops (0..6)
-                                const depth = cont > 0.47 ? 1 : 0;
-                                const wi = Math.min(6, Math.max(0, Math.floor(light * 5.2) + depth));
-                                col = ramp[wi];
-                            }
-                        } else if (surface === 1) {
-                            // Gas giant: warped horizontal bands + oval storm eye
-                            const warp = (fbm3(rx * 2.6 + 2, ry * 2.6 + 2, rz * 2.6 + 2, seed, 3) - 0.5) * 0.45;
-                            const band = Math.sin((ry * 8.5 + warp * 5.2) * Math.PI * 0.5) * 0.5 + 0.5;
-                            const stormD = Math.hypot((rx - 0.42) * 1.4, (ry - 0.22) * 2.4, (rz - 0.86) * 1.4);
-                            let shade = light * 0.72 + band * 0.34;
-                            if (stormD < 0.34) shade += 0.28 * (1 - stormD / 0.34);
-                            const idx = Math.min(7, Math.max(0, Math.floor(shade * 7.2)));
-                            col = ramp[idx];
-                        } else if (surface === 2) {
-                            // Lava: dark obsidian crust with glowing bright magma fissures
-                            const n1 = fbm3(rx * 3.4 + 5, ry * 3.4 + 5, rz * 3.4 + 5, seed, 4);
-                            const ridge = 1 - Math.abs(n1 - 0.5) * 2;
-                            if (ridge > 0.76) {
-                                // Glowing magma crack (ignores shadow so it pops even on the dark side!)
-                                const hot = (ridge - 0.76) / 0.24;
-                                col = hot > 0.55 ? ramp[7] : hot > 0.25 ? ramp[6] : ramp[5];
-                            } else {
-                                const crust = Math.min(3, Math.max(0, Math.floor(light * 3.2 + (ridge > 0.66 ? 1 : 0))));
-                                col = ramp[crust];
-                            }
+                        if (polar) {
+                            mat[idx] = 2;
+                            val[idx] = 0.85;
+                        } else if (cont > 0.515) {
+                            mat[idx] = 1;
+                            val[idx] = Math.min(1, (cont - 0.515) * 3.2 + (detail - 0.5) * 0.45);
                         } else {
-                            // Cratered: shaded regolith with circular impact craters
-                            const grain = (fbm3(rx * 4.5, ry * 4.5, rz * 4.5, seed, 3) - 0.5) * 0.16;
-                            let shade = light + grain;
-                            for (let ci = 0; ci < craters.length; ci++) {
-                                const cr = craters[ci];
-                                const d = Math.hypot(rx - cr.x, ry - cr.y, rz - cr.z);
-                                if (d < cr.r) {
-                                    // Inside crater: darkened floor, bright far rim
-                                    const edge = d / cr.r;
-                                    shade = edge > 0.78 ? shade + 0.18 : shade - 0.28;
-                                    break;
-                                }
+                            mat[idx] = 0;
+                            // Shallow turquoise shelf right along coastlines
+                            val[idx] = cont > 0.46 ? 0.72 + (cont - 0.46) * 4.2 : 0.25 + detail * 0.35;
+                        }
+                    } else if (surface === 1) {
+                        // Gas giant: rich marbled Jupiter/Neptune zonal jets + turbulent curls + oval storms
+                        const curl1 = fbm3(rx * 2.8 + 2, ry * 2.8 + 2, rz * 2.8 + 2, seed, 4) - 0.5;
+                        const curl2 = fbm3(rx * 6.5 + curl1 * 2.4, ry * 8.5 + curl1 * 1.8, rz * 6.5 + 4, seed + 41, 3) - 0.5;
+                        const yWarp = ry + curl1 * 0.24 + curl2 * 0.09;
+                        const jets = Math.sin(yWarp * 15.5) * 0.32
+                                   + Math.cos(yWarp * 27.0 + curl1 * 4.0) * 0.16
+                                   + Math.sin(yWarp * 7.2) * 0.22;
+                        let shade = 0.50 + jets + curl2 * 0.30;
+
+                        // Swirled oval storm eyes with inner ring contrast
+                        for (const st of [storm1, storm2]) {
+                            const d = Math.hypot((rx - st.x) / st.rx, (ry - st.y) / st.ry, (rz - st.z) / st.rx);
+                            if (d < 1.0) {
+                                const ring = d > 0.65 ? -0.18 : 0.34 * (1 - d * 0.7);
+                                shade += ring;
                             }
-                            const idx = Math.min(7, Math.max(0, Math.floor(shade * 6.8)));
-                            col = ramp[idx];
                         }
-
-                        // Subtle 1-px bright rim on lit limb
-                        if (r2 > 0.86 && ndotl > 0.35 && surface !== 2) {
-                            col = ramp[Math.min(7, surface === 0 ? 6 : 7)];
+                        mat[idx] = 0;
+                        val[idx] = Math.max(0, Math.min(1, shade));
+                    } else if (surface === 2) {
+                        // Lava: volcanic basalt crust + multi-scale glowing magma rivers & calderas
+                        const n1 = fbm3(rx * 3.1 + 5, ry * 3.1 + 5, rz * 3.1 + 5, seed, 4);
+                        const n2 = fbm3(rx * 7.4 + 1, ry * 7.4 + 8, rz * 7.4 + 2, seed + 73, 3);
+                        const vein1 = 1 - Math.abs(n1 - 0.5) * 2;
+                        const vein2 = 1 - Math.abs(n2 - 0.5) * 2;
+                        const magma = Math.max(vein1, vein2 * 0.88);
+                        if (magma > 0.78) {
+                            mat[idx] = 3;
+                            val[idx] = (magma - 0.78) / 0.22;
+                        } else {
+                            mat[idx] = 0;
+                            val[idx] = Math.max(0, Math.min(1, n2 * 0.55 + (magma > 0.68 ? 0.35 : 0)));
                         }
-
-                        const off = (py * (sz * frames) + xOff + px) * 4;
-                        data[off] = col[0];
-                        data[off + 1] = col[1];
-                        data[off + 2] = col[2];
-                        data[off + 3] = 255;
+                    } else {
+                        // Cratered: lunar maria + highlands + 18 multi-scale 3D craters with bright rims
+                        const maria = fbm3(rx * 2.2 + 3, ry * 2.2 + 3, rz * 2.2 + 3, seed, 4);
+                        const grit = (fbm3(rx * 9.0, ry * 9.0, rz * 9.0, seed + 29, 3) - 0.5) * 0.22;
+                        let elev = (maria > 0.54 ? 0.62 : 0.42) + grit;
+                        for (let ci = 0; ci < craters.length; ci++) {
+                            const cr = craters[ci];
+                            const d = Math.hypot(rx - cr.x, ry - cr.y, rz - cr.z);
+                            if (d < cr.r * 1.18) {
+                                const e = d / cr.r;
+                                if (e > 0.82 && e <= 1.18) elev += 0.22 * (1 - Math.abs(e - 0.96) / 0.22);
+                                else if (e <= 0.82) elev -= 0.32 * (1 - e * 0.35);
+                                break;
+                            }
+                        }
+                        mat[idx] = 0;
+                        val[idx] = Math.max(0, Math.min(1, elev));
                     }
                 }
             }
+
+            // Stamp 32 silky-smooth rotation frames into horizontal strip
+            const stripW = PLANET_SZ * PLANET_FRAMES;
+            strip = makeCanvas(stripW, PLANET_SZ);
+            const ctx = strip.getContext('2d');
+            const img = ctx.createImageData(stripW, PLANET_SZ);
+            const out = img.data;
+            const lut = this.planetLut;
+            const uStep = tw / PLANET_FRAMES;
+
+            for (let f = 0; f < PLANET_FRAMES; f++) {
+                const xOff = f * PLANET_SZ;
+                const shift = Math.round(f * uStep);
+                const cloudShift = Math.round(f * uStep * 1.25);
+
+                for (let k = 0; k < lut.length; k++) {
+                    const pt = lut[k];
+                    const u = (pt.u0 + shift) & 255;
+                    const idx = pt.v * tw + u;
+                    const m = mat[idx];
+                    const v = val[idx];
+                    const l = pt.light;
+                    let col;
+
+                    if (surface === 0) {
+                        const cu = (pt.u0 + cloudShift) & 255;
+                        if (clouds[pt.v * tw + cu] && l > 0.20) {
+                            col = ramp[Math.min(7, Math.max(4, Math.floor(4 + l * 3.8)))];
+                        } else if (m === 2) {
+                            col = l > 0.42 ? ramp[7] : ramp[5];
+                        } else if (m === 1) {
+                            const li = Math.min(11, Math.max(8, 8 + Math.floor((l * 0.78 + v * 0.28) * 3.9)));
+                            col = ramp[li];
+                        } else {
+                            const wi = Math.min(6, Math.max(0, Math.floor((l * 0.76 + v * 0.34) * 5.8)));
+                            col = ramp[wi];
+                        }
+                    } else if (surface === 1) {
+                        const gi = Math.min(7, Math.max(0, Math.floor((l * 0.58 + v * 0.56) * 7.1)));
+                        col = ramp[gi];
+                    } else if (surface === 2) {
+                        if (m === 3) {
+                            col = v > 0.58 ? ramp[7] : v > 0.26 ? ramp[6] : ramp[5];
+                        } else {
+                            const ci = Math.min(3, Math.max(0, Math.floor((l * 0.7 + v * 0.45) * 3.5)));
+                            col = ramp[ci];
+                        }
+                    } else {
+                        const ci = Math.min(7, Math.max(0, Math.floor((l * 0.62 + v * 0.52) * 6.9)));
+                        col = ramp[ci];
+                    }
+
+                    // Crisp atmospheric rim highlight on the sunlit crescent limb
+                    if (pt.r2 > 0.89 && pt.ndotl > 0.32 && surface !== 2) {
+                        col = ramp[Math.min(7, surface === 0 ? 6 : 7)];
+                    }
+
+                    const off = (pt.py * stripW + xOff + pt.px) * 4;
+                    out[off] = col[0];
+                    out[off + 1] = col[1];
+                    out[off + 2] = col[2];
+                    out[off + 3] = 255;
+                }
+            }
+
             ctx.putImageData(img, 0, 0);
             this.planets.set(key, strip);
             return strip;
         }
 
-        // ---- Tilted 3D Ring halves for Giant planets (stage 3) --------------
+        // ---- High-Detail 224×224 Tilted Split Rings for Giant Planets -------
         getGiantRing(surface) {
             let entry = this.giantRings.get(surface);
             if (entry) return entry;
 
             const style = GIANT_RINGS[surface] || GIANT_RINGS[0];
-            const sz = 112;
+            const sz = 224;
             const mid = sz / 2;
-            const baseR = 24;
+            const baseR = PLANET_RAD;
             const back = makeCanvas(sz, sz), bCtx = back.getContext('2d');
             const front = makeCanvas(sz, sz), fCtx = front.getContext('2d');
             const bImg = bCtx.createImageData(sz, sz);
@@ -471,26 +569,31 @@ const GravityArt = (() => {
                 for (let x = 0; x < sz; x++) {
                     const dx = (x + 0.5 - mid) / baseR;
                     const dy = (y + 0.5 - mid) / baseR;
-                    // Rotate into ring plane, then un-squash Y (perspective tilt ~ 0.34)
                     const rx = dx * ct - dy * st;
-                    const ry = (dx * st + dy * ct) / 0.34;
+                    const ry = (dx * st + dy * ct) / 0.33;
                     const rr = Math.hypot(rx, ry);
                     if (rr < style.inner || rr > style.outer) continue;
 
                     const t = (rr - style.inner) / (style.outer - style.inner);
-                    // Cassini-style pixel gaps
-                    if ((t > 0.38 && t < 0.44) || (t > 0.74 && t < 0.78)) continue;
+                    // Cassini & Encke division gaps
+                    if ((t > 0.37 && t < 0.43) || (t > 0.74 && t < 0.775) || (t > 0.14 && t < 0.158)) continue;
 
-                    const dith = (BAYER4[(x & 3) + 4 * (y & 3)] / 16 - 0.5) * 0.2;
-                    const band = Math.sin(t * 20) * 0.3 + 0.55 - (rx > 0.2 && ry < 0 ? 0.35 : 0) + dith;
-                    const ci = Math.min(cols.length - 1, Math.max(0, Math.floor(band * cols.length)));
+                    const ang = Math.atan2(ry, rx);
+                    const grit = (hash3(Math.floor(rr * 24), Math.floor((ang + Math.PI) * 14), surface, 77) - 0.5) * 0.24;
+                    const ringlets = Math.sin(t * 42) * 0.22 + Math.cos(t * 17) * 0.18 + Math.sin(t * 88) * 0.08;
+                    const dith = (BAYER4[(x & 3) + 4 * (y & 3)] / 16 - 0.5) * 0.16;
+
+                    // Realistic shadow cast by the planet onto the back-right quadrant of the ring
+                    const inShadow = ry < 0 && rx > 0.12 && rx < 1.25 && Math.abs(ry) < 1.1;
+                    let shade = 0.54 + ringlets + grit + dith - (inShadow ? 0.46 : 0);
+                    const ci = Math.min(cols.length - 1, Math.max(0, Math.floor(shade * cols.length)));
                     const col = cols[ci];
                     const target = ry < 0 ? bImg.data : fImg.data;
                     const off = (y * sz + x) * 4;
                     target[off] = col[0];
                     target[off + 1] = col[1];
                     target[off + 2] = col[2];
-                    target[off + 3] = 240;
+                    target[off + 3] = t < 0.05 || t > 0.96 ? 165 : 242;
                 }
             }
             bCtx.putImageData(bImg, 0, 0);
@@ -500,112 +603,201 @@ const GravityArt = (() => {
             return entry;
         }
 
-        // ---- 12-frame 64x64 Animated Plasma Star (stage 4) ------------------
+        // ---- High-Detail 24-frame 144×144 Boiling Plasma Star (stage 4) -----
         getStarStrip(palette) {
             let strip = this.stars.get(palette);
             if (strip) return strip;
 
-            const frames = 12, sz = 64, half = sz / 2, rad = 22;
+            const tw = 192, th = 96;
             const ramp = PALETTE_RGB[palette] || PALETTE_RGB[4];
-            strip = makeCanvas(sz * frames, sz);
-            const ctx = strip.getContext('2d');
-            const img = ctx.createImageData(sz * frames, sz);
-            const data = img.data;
             const seed = 7701 + palette * 211;
+            const plasma = new Float32Array(tw * th);
 
-            for (let f = 0; f < frames; f++) {
-                const ph = (TAU * f) / frames;
-                const xOff = f * sz;
-                for (let py = 0; py < sz; py++) {
-                    const dy = (py + 0.5 - half) / rad;
-                    for (let px = 0; px < sz; px++) {
-                        const dx = (px + 0.5 - half) / rad;
+            // Bake rich cellular solar granulation & dark sunspot convection lanes
+            for (let ty = 0; ty < th; ty++) {
+                const lat = ((ty + 0.5) / th - 0.5) * Math.PI;
+                const clat = Math.cos(lat), slat = Math.sin(lat);
+                const row = ty * tw;
+                for (let tx = 0; tx < tw; tx++) {
+                    const lon = (tx / tw) * TAU;
+                    const rx = clat * Math.sin(lon), ry = slat, rz = clat * Math.cos(lon);
+                    const macro = fbm3(rx * 3.8 + 2, ry * 3.8 + 2, rz * 3.8 + 2, seed, 4);
+                    const fine = fbm3(rx * 10.5 + 7, ry * 10.5 + 4, rz * 10.5 + 9, seed + 53, 3);
+                    const cell = 1 - Math.abs(fine - 0.5) * 2.0; // bright convective ridges
+                    const spot = macro < 0.28 ? -0.35 : 0;
+                    plasma[row + tx] = Math.max(0, Math.min(1, 0.28 + macro * 0.45 + cell * 0.42 + spot));
+                }
+            }
+
+            const stripW = STAR_SZ * STAR_FRAMES;
+            strip = makeCanvas(stripW, STAR_SZ);
+            const ctx = strip.getContext('2d');
+            const img = ctx.createImageData(stripW, STAR_SZ);
+            const out = img.data;
+            const lut = this.starLut;
+            const uStep = tw / STAR_FRAMES;
+            const half = STAR_SZ / 2;
+
+            for (let f = 0; f < STAR_FRAMES; f++) {
+                const xOff = f * STAR_SZ;
+                const shift = Math.round(f * uStep);
+                const ph = (TAU * f) / STAR_FRAMES;
+
+                // 1. Corona & arched solar prominence loops around the limb
+                for (let py = 0; py < STAR_SZ; py++) {
+                    const dy = (py + 0.5 - half) / STAR_RAD;
+                    for (let px = 0; px < STAR_SZ; px++) {
+                        const dx = (px + 0.5 - half) / STAR_RAD;
                         const r = Math.hypot(dx, dy);
+                        if (r <= 0.99 || r > 1.44) continue;
                         const ang = Math.atan2(dy, dx);
-                        const off = (py * (sz * frames) + xOff + px) * 4;
-
-                        if (r <= 1.0) {
-                            const nz = Math.sqrt(Math.max(0, 1 - r * r));
-                            const boil = fbm3(dx * 3.8 + Math.cos(ph) * 0.7, dy * 3.8 + Math.sin(ph) * 0.7, nz * 3.8, seed, 3);
-                            const limb = Math.pow(nz, 0.35);
-                            const dith = (BAYER4[(px & 3) + 4 * (py & 3)] / 16 - 0.5) * 0.14;
-                            const val = Math.min(1, Math.max(0, 0.32 + boil * 0.65 * limb + (1 - r) * 0.25 + dith));
-                            const ci = Math.min(7, Math.max(2, Math.floor(2 + val * 5.8)));
-                            const col = ramp[ci];
-                            data[off] = col[0]; data[off + 1] = col[1]; data[off + 2] = col[2]; data[off + 3] = 255;
-                        } else if (r < 1.38) {
-                            // Flaring solar prominences & corona tongues
-                            const wave = Math.sin(ang * 7 + ph) * 0.5 + Math.cos(ang * 11 - ph * 2) * 0.5;
-                            const reach = 1.06 + Math.max(0, wave) * 0.28;
-                            if (r < reach) {
-                                const ci = r < 1.14 ? 6 : 4;
-                                const col = ramp[ci];
-                                data[off] = col[0]; data[off + 1] = col[1]; data[off + 2] = col[2]; data[off + 3] = 215;
+                        // Delicate solar flare tongues + 3 magnetic prominence arches
+                        const flare = Math.sin(ang * 9 + ph) * 0.45 + Math.cos(ang * 15 - ph * 2) * 0.35;
+                        const reach = 1.07 + Math.max(0, flare) * 0.22;
+                        let hit = r < reach;
+                        let hot = r < 1.13;
+                        if (!hit) {
+                            for (let p = 0; p < 3; p++) {
+                                const pa = p * 2.1 + ph * 0.5;
+                                const da = Math.abs(Math.atan2(Math.sin(ang - pa), Math.cos(ang - pa)));
+                                if (da < 0.32) {
+                                    const archR = 1.02 + Math.cos((da / 0.32) * Math.PI * 0.5) * 0.34;
+                                    if (Math.abs(r - archR) < 0.055) { hit = true; hot = true; break; }
+                                }
                             }
+                        }
+                        if (hit) {
+                            const col = ramp[hot ? 6 : 4];
+                            const off = (py * stripW + xOff + px) * 4;
+                            out[off] = col[0]; out[off + 1] = col[1]; out[off + 2] = col[2]; out[off + 3] = hot ? 235 : 185;
                         }
                     }
                 }
+
+                // 2. Boiling granulated photosphere with crisp limb brightening
+                for (let k = 0; k < lut.length; k++) {
+                    const pt = lut[k];
+                    const u = (pt.u0 + shift) % tw;
+                    const pVal = plasma[pt.v * tw + u];
+                    const limb = Math.pow(pt.nz, 0.32);
+                    const shade = Math.min(1, Math.max(0, pVal * (0.68 + 0.42 * limb) + pt.dith));
+                    const ci = Math.min(7, Math.max(2, Math.floor(2 + shade * 5.9)));
+                    const col = ramp[ci];
+                    const off = (pt.py * stripW + xOff + pt.px) * 4;
+                    out[off] = col[0]; out[off + 1] = col[1]; out[off + 2] = col[2]; out[off + 3] = 255;
+                }
             }
+
             ctx.putImageData(img, 0, 0);
             this.stars.set(palette, strip);
             return strip;
         }
 
-        // ---- 12-frame 64x64 Spinning Neutron Star / Pulsar (stage 5) --------
+        // ---- High-Detail 24-frame 160×160 Neutron Star / Pulsar (stage 5) ---
+        // Intricate turbulent magnetic plasma vortex + twin tilted energy rings
+        // (zero flat horizontal banding!).
         getNeutronStrip(palette) {
             let strip = this.neutrons.get(palette);
             if (strip) return strip;
 
-            const frames = 12, sz = 64, half = sz / 2, rad = 18;
+            const tw = 192, th = 96;
             const ramp = PALETTE_RGB[palette] || PALETTE_RGB[0];
-            strip = makeCanvas(sz * frames, sz);
+            const seed = 9341 + palette * 257;
+            const storm = new Float32Array(tw * th);
+
+            // Domain-warped swirling magnetic storm filaments
+            for (let ty = 0; ty < th; ty++) {
+                const lat = ((ty + 0.5) / th - 0.5) * Math.PI;
+                const clat = Math.cos(lat), slat = Math.sin(lat);
+                const row = ty * tw;
+                for (let tx = 0; tx < tw; tx++) {
+                    const lon = (tx / tw) * TAU;
+                    const rx = clat * Math.sin(lon), ry = slat, rz = clat * Math.cos(lon);
+                    const w1 = fbm3(rx * 3.6 + 1, ry * 3.6 + 5, rz * 3.6 + 3, seed, 3) - 0.5;
+                    const w2 = fbm3(rx * 3.6 + 8, ry * 3.6 + 2, rz * 3.6 + 6, seed + 29, 3) - 0.5;
+                    const swirl = fbm3((rx + w1 * 1.05) * 5.6, (ry + w2 * 1.05) * 5.6, (rz - w1 * 0.85) * 5.6, seed + 71, 4);
+                    const crackle = Math.pow(1 - Math.abs(swirl - 0.5) * 2.1, 1.5);
+                    // High-contrast electric storm filaments over deep dark magnetic basins
+                    const polarGlow = Math.pow(Math.abs(ry), 3.6) * 0.35;
+                    const contrast = Math.max(0, Math.min(1, (swirl - 0.22) * 0.95 + crackle * 0.62 + polarGlow));
+                    storm[row + tx] = contrast;
+                }
+            }
+
+            const stripW = NEUTRON_SZ * NEUTRON_FRAMES;
+            strip = makeCanvas(stripW, NEUTRON_SZ);
             const ctx = strip.getContext('2d');
-            const img = ctx.createImageData(sz * frames, sz);
-            const data = img.data;
+            const img = ctx.createImageData(stripW, NEUTRON_SZ);
+            const out = img.data;
+            const lut = this.neutronLut;
+            const uStep = tw / NEUTRON_FRAMES;
+            const half = NEUTRON_SZ / 2;
 
-            for (let f = 0; f < frames; f++) {
-                const ph = (TAU * f) / frames;
-                const xOff = f * sz;
-                for (let py = 0; py < sz; py++) {
-                    const dy = (py + 0.5 - half) / rad;
-                    for (let px = 0; px < sz; px++) {
-                        const dx = (px + 0.5 - half) / rad;
+            for (let f = 0; f < NEUTRON_FRAMES; f++) {
+                const xOff = f * NEUTRON_SZ;
+                const shift = Math.round(f * uStep);
+                const ph = (TAU * f) / NEUTRON_FRAMES;
+
+                // 1. Twin tilted glowing energy/magnetic flux rings + faint polar jets (back & outer)
+                for (let py = 0; py < NEUTRON_SZ; py++) {
+                    const dy = (py + 0.5 - half) / NEUTRON_RAD;
+                    for (let px = 0; px < NEUTRON_SZ; px++) {
+                        const dx = (px + 0.5 - half) / NEUTRON_RAD;
                         const r = Math.hypot(dx, dy);
-                        const off = (py * (sz * frames) + xOff + px) * 4;
+                        if (r <= 0.98 || r > 1.78) continue;
 
-                        if (r <= 1.0) {
-                            const swirl = Math.sin(dy * 9 + Math.atan2(dy, dx) * 2 + ph * 2) * 0.5 + 0.5;
-                            const core = 1 - r;
-                            const ci = core > 0.45 ? 7 : swirl > 0.52 ? 6 : 4;
-                            const col = ramp[ci];
-                            data[off] = col[0]; data[off + 1] = col[1]; data[off + 2] = col[2]; data[off + 3] = 255;
-                        } else if (r < 1.72) {
-                            // Twin tilted glowing pulsar energy rings
-                            let hit = false;
-                            for (const tilt of [-0.55, 0.55]) {
-                                const ct = Math.cos(tilt), st = Math.sin(tilt);
-                                const rx = dx * ct - dy * st;
-                                const ry = (dx * st + dy * ct) / 0.30;
-                                const er = Math.hypot(rx, ry);
-                                if (Math.abs(er - 1.38) < 0.14) {
-                                    const arc = Math.sin(Math.atan2(ry, rx) * 2 + ph * (tilt > 0 ? 1 : -1));
-                                    if (arc > -0.25) { hit = true; break; }
+                        let ringCol = null;
+                        let alpha = 0;
+                        // Twin crossed magnetic rings with traveling bright energy arcs
+                        for (const [tilt, radius, dir] of [[-0.52, 1.40, 1], [0.52, 1.50, -1]]) {
+                            const ct = Math.cos(tilt), st = Math.sin(tilt);
+                            const rx = dx * ct - dy * st;
+                            const ry = (dx * st + dy * ct) / 0.30;
+                            const er = Math.hypot(rx, ry);
+                            const dist = Math.abs(er - radius);
+                            if (dist < 0.11) {
+                                const arc = Math.sin(Math.atan2(ry, rx) * 2 + ph * dir);
+                                if (arc > -0.35) {
+                                    ringCol = dist < 0.045 || arc > 0.65 ? ramp[7] : ramp[5];
+                                    alpha = Math.max(alpha, dist < 0.05 ? 245 : 195);
                                 }
                             }
-                            if (hit) {
-                                const col = r < 1.32 ? ramp[7] : ramp[5];
-                                data[off] = col[0]; data[off + 1] = col[1]; data[off + 2] = col[2]; data[off + 3] = 235;
+                        }
+                        // Crisp thin crackling electric rim right outside core
+                        if (!ringCol && r < 1.12) {
+                            const a = Math.atan2(dy, dx);
+                            if (Math.sin(a * 12 + ph * 2) > 0.35) {
+                                ringCol = ramp[6];
+                                alpha = 190;
                             }
+                        }
+                        if (ringCol) {
+                            const off = (py * stripW + xOff + px) * 4;
+                            out[off] = ringCol[0]; out[off + 1] = ringCol[1]; out[off + 2] = ringCol[2]; out[off + 3] = alpha;
                         }
                     }
                 }
+
+                // 2. Intricate high-contrast swirling magnetic storm core
+                for (let k = 0; k < lut.length; k++) {
+                    const pt = lut[k];
+                    const u = (pt.u0 + shift) % tw;
+                    const sVal = storm[pt.v * tw + u];
+                    const limbGlow = pt.r2 > 0.87 ? 0.28 : 0;
+                    const val = Math.min(1, Math.max(0, sVal * 0.95 + limbGlow + pt.dith));
+                    const ci = Math.min(7, Math.max(0, Math.floor(val * 7.8)));
+                    const col = ramp[ci];
+                    const off = (pt.py * stripW + xOff + pt.px) * 4;
+                    out[off] = col[0]; out[off + 1] = col[1]; out[off + 2] = col[2]; out[off + 3] = 255;
+                }
             }
+
             ctx.putImageData(img, 0, 0);
             this.neutrons.set(palette, strip);
             return strip;
         }
 
-        // ---- 12-frame 16x16 Faceted Pixel Asteroids (stone, ember, ice) -----
+        // ---- 12-frame 16×16 Faceted Pixel Asteroids (stone, ember, ice) -----
         getAsteroidStrip(kind) {
             let strip = this.asteroids.get(kind);
             if (strip) return strip;
@@ -631,7 +823,6 @@ const GravityArt = (() => {
                         const dx = (px + 0.5 - half) / 6.2;
                         const r = Math.hypot(dx, dy);
                         const a = Math.atan2(dy, dx) - ang0;
-                        // Lumpy asteroid outline
                         const edge = 0.86 + 0.14 * Math.cos(a * 3) + 0.08 * Math.sin(a * 5 + 1.1);
                         if (r > edge) continue;
                         const shade = 0.55 + (-dx * 0.55 - dy * 0.55) * 0.65 - (r > edge - 0.14 ? 0.25 : 0);
@@ -647,13 +838,13 @@ const GravityArt = (() => {
             return strip;
         }
 
-        // ---- Spinning Galaxy / Anomaly / Nova / Comet Event Sprites ---------
+        // ---- Spinning Galaxy / Anomaly / Comet Event Sprites ----------------
         getEventSprite(kind) {
             let strip = this.events.get(kind);
             if (strip) return strip;
 
             if (kind === 'galaxy' || kind === 'anomaly') {
-                const frames = 12, sz = 64, half = sz / 2;
+                const frames = 16, sz = 72, half = sz / 2;
                 const cols = kind === 'galaxy'
                     ? ['#2c4ba8', '#5c9eff', '#8cf5ff', '#f2ffff'].map(parseHex)
                     : ['#46247d', '#8b4fe0', '#d2a3ff', '#fff0ff'].map(parseHex);
@@ -665,9 +856,9 @@ const GravityArt = (() => {
                     const ph = (TAU * f) / frames * (kind === 'galaxy' ? 1 : -1);
                     const xOff = f * sz;
                     for (let py = 0; py < sz; py++) {
-                        const dy = (py + 0.5 - half) / 28;
+                        const dy = (py + 0.5 - half) / 32;
                         for (let px = 0; px < sz; px++) {
-                            const dx = (px + 0.5 - half) / 28;
+                            const dx = (px + 0.5 - half) / 32;
                             const r = Math.hypot(dx, dy);
                             if (r > 1.0) continue;
                             const a = Math.atan2(dy, dx);
@@ -706,6 +897,8 @@ const GravityArt = (() => {
             this.zoom = 1;
             this.skyX = 0;
             this.skyY = 0;
+            this.nebX = 0;
+            this.nebY = 0;
             this.prevCamX = null;
             this.prevCamY = null;
             this.warpSnap = null;
@@ -717,14 +910,19 @@ const GravityArt = (() => {
 
         _makeStars() {
             const rnd = lcg(88317);
-            const list = new Array(680);
+            // 960 layered stars: indices 0..559 are near/mid stars (always visible),
+            // indices 560..959 are deep galactic background stars that shimmer into view
+            // as your planet grows and the camera zooms out to interstellar/galactic scale!
+            const list = new Array(960);
             for (let i = 0; i < list.length; i++) {
+                const deep = i >= 560;
                 list[i] = {
                     x: rnd(),
                     y: rnd(),
-                    r: 0.25 + Math.pow(rnd(), 8) * 1.6,
-                    a: 0.25 + rnd() * 0.72,
-                    sparkle: i % 37 === 0,
+                    r: deep ? 0.14 + Math.pow(rnd(), 5) * 0.65 : 0.28 + Math.pow(rnd(), 8) * 1.65,
+                    a: deep ? 0.22 + rnd() * 0.62 : 0.26 + rnd() * 0.72,
+                    sparkle: !deep && i % 37 === 0,
+                    deep,
                     tint: i % 4,
                     alt: (i % 3) === 0 ? 1 : 0,
                 };
@@ -735,11 +933,11 @@ const GravityArt = (() => {
         _makeExplosionSeeds() {
             const rnd = lcg(21871);
             const colors = ['#ffe687', '#ff9149', '#ff6349'];
-            return Array.from({ length: 40 }, (_, i) => ({
+            return Array.from({ length: 64 }, (_, i) => ({
                 angle: i * 2.39996 + rnd() * 0.3,
-                reach: 1.2 + rnd() * 2.5,
-                life: 0.52 + rnd() * 0.48,
-                size: 0.8 + rnd() * 1.85,
+                reach: 1.2 + rnd() * 2.8,
+                life: 0.48 + rnd() * 0.52,
+                size: 0.8 + rnd() * 1.95,
                 color: colors[i % 3],
             }));
         }
@@ -787,24 +985,37 @@ const GravityArt = (() => {
             const pullback = world.collapse ? 1 + (world.collapse.elapsed / world.collapse.duration) * 3.8 : null;
             this.zoom = GravityLogic.targetZoom(W, H, focusRadius, world.size, this.prevCamX == null ? null : this.zoom, dt, pullback);
 
-            // Accumulate parallax sky travel smoothly across toroidal wraps
             if (!reducedMotion && this.prevCamX != null) {
                 const dcx = GravityLogic.delta(world.camX - this.prevCamX, world.size);
                 const dcy = GravityLogic.delta(world.camY - this.prevCamY, world.size);
                 if (Math.hypot(dcx, dcy) < world.size * 0.2) {
                     this.skyX += dcx * this.zoom;
                     this.skyY += dcy * this.zoom;
+                    this.nebX += dcx * this.zoom * 0.015;
+                    this.nebY += dcy * this.zoom * 0.015;
                 }
             }
             this.prevCamX = world.camX;
             this.prevCamY = world.camY;
 
+            // Compute normalized cosmic scale [0 = intimate Dwarf scale → 1 = galactic Star/Black Hole scale]
+            const refZoom = Math.min(W / 1340, H / 860, 1.25);
+            const zoomNorm = GravityLogic.clamp(this.zoom / Math.max(0.15, refZoom), 0.06, 1.25);
+            const cosmicScale = GravityLogic.clamp(Math.log(1 / zoomNorm) / Math.log(7.5), 0, 1);
+
+            // Camera impact shake on player elimination
+            let shakeX = 0, shakeY = 0;
+            if (!reducedMotion && world.shake > 0.01) {
+                const amp = 13 * world.shake * world.shake;
+                shakeX = Math.sin(time * 58) * amp;
+                shakeY = Math.cos(time * 49) * amp;
+            }
+
             const z = this.zoom;
             const size = world.size;
-            const toSX = wx => W * 0.5 + GravityLogic.delta(wx - world.camX, size) * z;
-            const toSY = wy => H * 0.5 + GravityLogic.delta(wy - world.camY, size) * z;
+            const toSX = wx => W * 0.5 + shakeX + GravityLogic.delta(wx - world.camX, size) * z;
+            const toSY = wy => H * 0.5 + shakeY + GravityLogic.delta(wy - world.camY, size) * z;
 
-            // Trigger iris-warp snapshot on fresh warp of focused planet
             if (focus && !reducedMotion) {
                 for (let i = 0; i < world.vfx.length; i++) {
                     const e = world.vfx[i];
@@ -816,10 +1027,10 @@ const GravityArt = (() => {
                 }
             }
 
-            // 1. Deep-space background, parallax Bayer-dithered nebula & starfield
-            this._drawSpace(ctx, W, H, time, th, quality.density, reducedMotion);
+            // 1. Deep-space background, scale-responsive Bayer-dithered nebula & multi-depth starfield
+            this._drawSpace(ctx, W, H, time, th, quality.density, reducedMotion, zoomNorm, cosmicScale);
 
-            // 2. Gather visible planets sorted smallest → largest so giants loom on top
+            // 2. Gather visible planets sorted smallest → largest
             const visible = [];
             for (let i = 0; i < world.planets.length; i++) {
                 const p = world.planets[i];
@@ -831,7 +1042,7 @@ const GravityArt = (() => {
             }
             visible.sort((a, b) => a.sr - b.sr);
 
-            // 3. Soft ambient planet halos (drawn behind cosmic events & planets)
+            // 3. Soft ambient planet halos
             for (let i = 0; i < visible.length; i++) {
                 const { p, sx, sy, sr } = visible[i];
                 if (p.stage === 6) continue;
@@ -872,7 +1083,7 @@ const GravityArt = (() => {
                 }
             }
 
-            // 7. Transient VFX (eat explosions, shatter bursts, evolutions, warp iris, collapse boom)
+            // 7. Transient VFX (eat explosions, player elimination hoopla, shatter bursts, warp iris, collapse)
             this._drawVfx(ctx, world.vfx, focus, toSX, toSY, z, W, H, reducedMotion);
 
             // 8. Planet names, mass & threat chevrons
@@ -880,7 +1091,7 @@ const GravityArt = (() => {
                 this._drawLabels(ctx, visible, focus, W, H, config, insets);
             }
 
-            // 9. Adaptive HUD overlay
+            // 9. Adaptive HUD & Cosmic Postcards
             this._drawHud(ctx, world, focus, toSX, toSY, z, W, H, th, config, insets, manualIdleLeft, showTouchHint);
 
             // 10. Optional CRT scanlines for Retro CRT theme
@@ -892,53 +1103,74 @@ const GravityArt = (() => {
             }
         }
 
-        _drawSpace(ctx, W, H, time, th, density, reducedMotion) {
+        _drawSpace(ctx, W, H, time, th, density, reducedMotion, zoomNorm = 1, cosmicScale = 0) {
             ctx.fillStyle = th.bg;
             ctx.fillRect(0, 0, W, H);
 
             const sx = this.skyX + this.scrollPan;
             const sy = this.skyY;
             const t = reducedMotion ? 0 : time;
+            const themeKey = Object.keys(THEMES).find(k => THEMES[k] === th) || 'classic';
+
+            // Universe appearance scales smoothly with planet size / camera zoom:
+            // Dwarf planet = intimate close-up nebula clouds; Giant/Star/Black Hole = zoomed-out
+            // sweeping multi-band galactic nebula & rich deep-field star tapestry.
+            const bgZoom = 0.50 + 0.78 * Math.pow(GravityLogic.clamp(zoomNorm, 0.08, 1.2), 0.38);
 
             if (this.nebulaAlpha > 0.01) {
-                const neb = this.bank.getNebula(Object.keys(THEMES).find(k => THEMES[k] === th) || 'classic');
-                const scale = Math.max(W / this.bank.nebW, H / this.bank.nebH);
-                const drawLayer = (pat, sc, ox, oy, a) => {
+                const neb = this.bank.getNebula(themeKey);
+                const baseScale = Math.max(W / this.bank.nebW, H / this.bank.nebH) * bgZoom;
+                // Zoom radially around screen center so growing/shrinking never jumps sideways
+                const drawLayer = (pat, sc, tx, ty, a) => {
                     ctx.save();
                     ctx.globalAlpha = a * this.nebulaAlpha;
                     ctx.imageSmoothingEnabled = false;
-                    ctx.translate(-ox, -oy);
+                    ctx.translate(W * 0.5, H * 0.5);
                     ctx.scale(sc, sc);
+                    ctx.translate(-tx, -ty);
                     ctx.fillStyle = pat;
-                    ctx.fillRect(ox / sc, oy / sc, W / sc, H / sc);
+                    ctx.fillRect(tx - (W * 0.5) / sc, ty - (H * 0.5) / sc, W / sc, H / sc);
                     ctx.restore();
                 };
-                drawLayer(neb.gas, scale * 1.12, sx * 0.045 + t * 3 - W * 0.07, sy * 0.045 - t * 1.5 + H * 0.05, 0.62);
-                drawLayer(neb.dust, scale, sx * 0.12 + t * 7 + W * 0.32, sy * 0.12 + 20 * Math.sin(t * 0.1) - H * 0.37, 0.50);
+                const panTex = this.scrollPan * 0.04;
+                drawLayer(neb.gas,  baseScale * 1.16, this.nebX * 1.0 + panTex + t * 0.6,  this.nebY * 1.0 - t * 0.3, 0.58 + 0.14 * cosmicScale);
+                drawLayer(neb.dust, baseScale * 0.94, this.nebX * 2.5 + panTex * 2.2 + t * 1.3 + 48, this.nebY * 2.5 + 4 * Math.sin(t * 0.1) - 24, 0.44 + 0.14 * cosmicScale);
             }
 
-            // Parallax starfield (scaled by density)
-            const starLimit = Math.max(180, Math.round(this.stars.length * (0.35 + 0.65 * density)));
+            // Multi-depth starfield: foreground stars tighten subtly as you zoom out,
+            // while deep galactic stars fade in from the void at Star / Neutron / Black Hole scale.
+            const nearCount = Math.max(160, Math.round(560 * (0.35 + 0.65 * density)));
+            const deepCount = cosmicScale > 0.05 ? Math.round(400 * cosmicScale * density) : 0;
             const pad = 16;
             const spanW = W + 2 * pad, spanH = H + 2 * pad;
-            const themeKey = Object.keys(THEMES).find(k => THEMES[k] === th) || 'classic';
             const sparkles = this.bank.getSparkles(themeKey);
 
             ctx.save();
-            for (let i = 0; i < starLimit; i++) {
-                const st = this.stars[i];
-                const par = st.r * 0.25;
-                const px = Math.round(GravityLogic.wrap(st.x * spanW - (sx + t * 14) * par, spanW) - pad);
-                const py = Math.round(GravityLogic.wrap(st.y * spanH - (sy - t * 7) * par, spanH) - pad);
-                ctx.globalAlpha = st.a * 0.64;
+            const drawStar = (st, i, alphaMul) => {
+                const par = st.r * 0.25 * (0.55 + 0.45 * bgZoom);
+                // Radially contract star field subtly around center as universe zooms out
+                const rawX = GravityLogic.wrap(st.x * spanW - (sx + t * 14) * par, spanW) - pad;
+                const rawY = GravityLogic.wrap(st.y * spanH - (sy - t * 7) * par, spanH) - pad;
+                const px = Math.round(rawX);
+                const py = Math.round(rawY);
+                ctx.globalAlpha = st.a * alphaMul;
                 if (st.sparkle) {
                     const pulse = 0.72 + 0.28 * Math.sin(t * 1.4 + i);
-                    const ds = Math.round(24 * pulse);
+                    const ds = Math.round(24 * pulse * (0.68 + 0.36 * bgZoom));
                     ctx.drawImage(sparkles[st.tint], px - ds / 2, py - ds / 2, ds, ds);
                 } else {
-                    const s = st.r > 1 ? 2 : 1;
+                    const s = (!st.deep && st.r > (1.0 + 0.45 * cosmicScale)) ? 2 : 1;
                     ctx.fillStyle = th.stars[st.alt];
                     ctx.fillRect(px, py, s, s);
+                }
+            };
+
+            for (let i = 0; i < nearCount; i++) drawStar(this.stars[i], i, 0.64);
+            if (deepCount > 0) {
+                const deepAlpha = 0.56 * smoothstep(cosmicScale);
+                for (let i = 0; i < deepCount; i++) {
+                    const idx = 560 + i;
+                    drawStar(this.stars[idx], idx, deepAlpha);
                 }
             }
             ctx.restore();
@@ -965,7 +1197,6 @@ const GravityArt = (() => {
                 if (sx < -ext || sy < -ext || sx > W + ext || sy > H + ext) continue;
 
                 if (a.kind === 2) {
-                    // Meteor shower mint streak + glow
                     ctx.fillStyle = '#87ffcf';
                     this._pixelLine(ctx, sx, sy, -a.vx * 0.045 * z, -a.vy * 0.045 * z, 2);
                     this._glow(ctx, sx, sy, vr * 2.2, '#5affbd', 0.55);
@@ -976,7 +1207,7 @@ const GravityArt = (() => {
                 }
 
                 const strip = a.kind === 2 ? stripIce : a.kind === 1 ? stripEmber : stripStone;
-                const spinRate = ((a.id % 5) - 2) * 0.55;
+                const spinRate = ((a.id % 5) - 2) * 0.38;
                 const frame = ((Math.floor(a.id + time * spinRate * 3) % 12) + 12) % 12;
                 const d = Math.round(vr * 2);
                 ctx.drawImage(strip, frame * 16, 0, 16, 16, Math.round(sx - d / 2), Math.round(sy - d / 2), d, d);
@@ -1054,28 +1285,27 @@ const GravityArt = (() => {
 
         _drawPlanetBody(ctx, p, sx, sy, sr, time, reducedMotion) {
             const prot = this._protectAlpha(p.protect, time, reducedMotion);
-            const spinSpeed = Math.sqrt(GravityLogic.BASE_RADIUS / Math.max(GravityLogic.BASE_RADIUS, p.radius));
-            const frameIdx = Math.floor((time * 6 * spinSpeed + p.id * 3.7)) % 12;
+            // Constant, calm, silky-smooth rotation from p.spin (never stutters as mass changes)
+            const spinFrac = reducedMotion ? 0 : GravityLogic.wrap(p.spin, TAU) / TAU;
+            const frameIdx = Math.floor(spinFrac * PLANET_FRAMES) % PLANET_FRAMES;
 
             ctx.save();
             ctx.globalAlpha = prot;
             ctx.imageSmoothingEnabled = false;
 
             if (p.stage === 3) {
-                // Giant planet with 3D back-ring → planet → front-ring
                 const ring = this.bank.getGiantRing(p.surface);
                 const ringDraw = (sr / ring.baseR) * ring.size;
                 ctx.drawImage(ring.back, sx - ringDraw / 2, sy - ringDraw / 2, ringDraw, ringDraw);
                 const strip = this.bank.getPlanetStrip(p.surface, p.palette);
-                const ps = sr * (48 / 21.5);
-                ctx.drawImage(strip, frameIdx * 48, 0, 48, 48, sx - ps / 2, sy - ps / 2, ps, ps);
+                const ps = sr * (PLANET_SZ / PLANET_RAD);
+                ctx.drawImage(strip, frameIdx * PLANET_SZ, 0, PLANET_SZ, PLANET_SZ, sx - ps / 2, sy - ps / 2, ps, ps);
                 ctx.drawImage(ring.front, sx - ringDraw / 2, sy - ringDraw / 2, ringDraw, ringDraw);
             } else if (p.stage === 4 || (p.stage === 5 && p.pulsarMix < 1)) {
-                // Star or Star → Neutron pulsar transition
                 const starStrip = this.bank.getStarStrip(p.palette);
-                const sf = Math.floor((time * 9 + p.id * 5)) % 12;
-                const ss = sr * (64 / 22);
-                ctx.drawImage(starStrip, sf * 64, 0, 64, 64, sx - ss / 2, sy - ss / 2, ss, ss);
+                const sf = Math.floor(spinFrac * STAR_FRAMES) % STAR_FRAMES;
+                const ss = sr * (STAR_SZ / STAR_RAD);
+                ctx.drawImage(starStrip, sf * STAR_SZ, 0, STAR_SZ, STAR_SZ, sx - ss / 2, sy - ss / 2, ss, ss);
                 if (p.pulsarMix > 0) {
                     const mix = p.pulsarMix;
                     const waveR = sr * 2.1 * smoothstep(Math.max(0, (mix - 0.05) / 0.95));
@@ -1084,11 +1314,10 @@ const GravityArt = (() => {
                     ctx.arc(sx, sy, waveR, 0, TAU);
                     ctx.clip();
                     const nStrip = this.bank.getNeutronStrip(p.palette);
-                    const nf = Math.floor((time * 14 + p.id * 7)) % 12;
-                    const ns = sr * (64 / 18);
-                    ctx.drawImage(nStrip, nf * 64, 0, 64, 64, sx - ns / 2, sy - ns / 2, ns, ns);
+                    const nf = Math.floor(spinFrac * NEUTRON_FRAMES) % NEUTRON_FRAMES;
+                    const ns = sr * (NEUTRON_SZ / NEUTRON_RAD);
+                    ctx.drawImage(nStrip, nf * NEUTRON_SZ, 0, NEUTRON_SZ, NEUTRON_SZ, sx - ns / 2, sy - ns / 2, ns, ns);
                     ctx.restore();
-                    // Expanding pulsar shockwave sparkles
                     const pulseA = Math.sin(mix * Math.PI);
                     this._glow(ctx, sx, sy, sr * 1.9, PALETTE_ACCENTS[p.palette], 0.65 * pulseA);
                     const dot = Math.max(2, Math.round(sr / 36));
@@ -1102,23 +1331,22 @@ const GravityArt = (() => {
                 }
             } else if (p.stage === 5) {
                 const nStrip = this.bank.getNeutronStrip(p.palette);
-                const nf = Math.floor((time * 14 + p.id * 7)) % 12;
-                const ns = sr * (64 / 18);
-                ctx.drawImage(nStrip, nf * 64, 0, 64, 64, sx - ns / 2, sy - ns / 2, ns, ns);
+                const nf = Math.floor(spinFrac * NEUTRON_FRAMES) % NEUTRON_FRAMES;
+                const ns = sr * (NEUTRON_SZ / NEUTRON_RAD);
+                ctx.drawImage(nStrip, nf * NEUTRON_SZ, 0, NEUTRON_SZ, NEUTRON_SZ, sx - ns / 2, sy - ns / 2, ns, ns);
             } else {
-                // Dwarf (0), Rocky (1 + 1 moon), Terrestrial (2 + 2 moons)
                 const strip = this.bank.getPlanetStrip(p.surface, p.palette);
-                const ps = sr * (48 / 21.5);
-                ctx.drawImage(strip, frameIdx * 48, 0, 48, 48, sx - ps / 2, sy - ps / 2, ps, ps);
+                const ps = sr * (PLANET_SZ / PLANET_RAD);
+                ctx.drawImage(strip, frameIdx * PLANET_SZ, 0, PLANET_SZ, PLANET_SZ, sx - ps / 2, sy - ps / 2, ps, ps);
                 if (p.stage === 1 || p.stage === 2) {
                     for (let m = 0; m < p.stage; m++) {
-                        const orbitA = (time + (p.id % 41)) * (m ? 0.92 : 0.65) + m * 2.7;
+                        const orbitA = (p.moonAngle || 0) * (m ? 1.35 : 1.0) + m * 2.7;
                         const mx = sx + Math.cos(orbitA) * sr * 1.24;
                         const my = sy + Math.sin(orbitA) * sr * 1.24;
                         const mr = Math.max(4, sr * (m ? 0.14 : 0.20));
                         const moonStrip = this.bank.getPlanetStrip(3, m ? p.palette : 5);
-                        const ms = mr * (48 / 21.5);
-                        ctx.drawImage(moonStrip, 0, 0, 48, 48, mx - ms / 2, my - ms / 2, ms, ms);
+                        const ms = mr * (PLANET_SZ / PLANET_RAD);
+                        ctx.drawImage(moonStrip, 0, 0, PLANET_SZ, PLANET_SZ, mx - ms / 2, my - ms / 2, ms, ms);
                     }
                 }
             }
@@ -1154,7 +1382,6 @@ const GravityArt = (() => {
             ctx.arc(sx, sy, sr, 0, TAU);
             ctx.fill();
 
-            // Crisp bright photon ring outlining the event horizon
             ctx.save();
             ctx.strokeStyle = accent;
             ctx.globalAlpha = 0.82;
@@ -1209,11 +1436,11 @@ const GravityArt = (() => {
 
             if (ev.kind === 'gates') {
                 const strip = this.bank.getEventSprite('galaxy');
-                const f = Math.floor(time * 12) % 12;
+                const f = Math.floor(time * 10) % 16;
                 for (const g of [ev, ev.other]) {
                     const gx = toSX(g.x), gy = toSY(g.y);
                     this._glow(ctx, gx, gy, sr * 1.9, '#668dff', 0.72);
-                    ctx.drawImage(strip, f * 64, 0, 64, 64, gx - sr, gy - sr, sr * 2, sr * 2);
+                    ctx.drawImage(strip, f * 72, 0, 72, 72, gx - sr, gy - sr, sr * 2, sr * 2);
                 }
             } else if (ev.kind === 'comet' && !ev.winner) {
                 const dx = ev.vx / 440, dy = ev.vy / 440;
@@ -1235,8 +1462,8 @@ const GravityArt = (() => {
                 if (coreR > 1) {
                     this._glow(ctx, sx, sy, coreR * 2.6, '#ff5b2e', 0.9);
                     const star = this.bank.getStarStrip(4);
-                    const sf = Math.floor(time * 14) % 12;
-                    ctx.drawImage(star, sf * 64, 0, 64, 64, sx - coreR * 1.4, sy - coreR * 1.4, coreR * 2.8, coreR * 2.8);
+                    const sf = Math.floor(time * 12) % STAR_FRAMES;
+                    ctx.drawImage(star, sf * STAR_SZ, 0, STAR_SZ, STAR_SZ, sx - coreR * 1.5, sy - coreR * 1.5, coreR * 3.0, coreR * 3.0);
                 }
                 const ringR = charging ? coreR + 12 : sr;
                 const dots = Math.min(220, Math.max(40, Math.round(ringR * 0.35)));
@@ -1248,9 +1475,9 @@ const GravityArt = (() => {
             } else if (ev.kind === 'anomaly') {
                 this._glow(ctx, sx, sy, sr, meta.color, 0.25);
                 const strip = this.bank.getEventSprite('anomaly');
-                const f = Math.floor(time * 9) % 12;
+                const f = Math.floor(time * 8) % 16;
                 ctx.globalAlpha = 0.65;
-                ctx.drawImage(strip, f * 64, 0, 64, 64, sx - sr * 0.55, sy - sr * 0.55, sr * 1.1, sr * 1.1);
+                ctx.drawImage(strip, f * 72, 0, 72, 72, sx - sr * 0.55, sy - sr * 0.55, sr * 1.1, sr * 1.1);
                 ctx.globalAlpha = 0.85;
                 ctx.fillStyle = meta.color;
                 const dots = Math.min(140, Math.max(48, Math.round(sr * 0.22)));
@@ -1278,18 +1505,19 @@ const GravityArt = (() => {
                 const e = vfx[i];
                 const t = GravityLogic.clamp(e.age / e.dur, 0, 1);
 
-                if (e.kind === 'eat') {
+                if (e.kind === 'eat' || e.kind === 'player-eat') {
+                    const isPlayerBoom = e.kind === 'player-eat';
                     const sx = toSX(e.x), sy = toSY(e.y);
-                    const c = Math.max(24, Math.min(92, e.radius * z));
+                    const c = Math.max(isPlayerBoom ? 48 : 24, Math.min(isPlayerBoom ? 135 : 92, e.radius * z * (isPlayerBoom ? 1.35 : 1)));
                     if (reducedMotion) {
-                        this._glow(ctx, sx, sy, c * 1.8, '#ffb065', Math.pow(1 - t, 3));
+                        this._glow(ctx, sx, sy, c * 1.9, '#ffb065', Math.pow(1 - t, 3));
                         continue;
                     }
                     const h = Math.pow(1 - t, 2);
                     const d = 1 - Math.pow(1 - t, 3);
                     const u = Math.max(2, Math.round(c / 12));
-                    const rad = Math.round(c * (0.32 + 2.45 * d));
-                    this._glow(ctx, sx, sy, c * (1.4 + d), '#ff5330', h * 0.92);
+                    const rad = Math.round(c * (0.32 + (isPlayerBoom ? 3.2 : 2.45) * d));
+                    this._glow(ctx, sx, sy, c * (1.6 + d), isPlayerBoom ? '#ff7738' : '#ff5330', h * 0.96);
                     ctx.save();
                     ctx.translate(Math.round(sx), Math.round(sy));
                     ctx.globalAlpha = h;
@@ -1299,29 +1527,45 @@ const GravityArt = (() => {
                     ctx.arc(0, 0, rad, 0, TAU);
                     ctx.stroke();
 
-                    const flash = Math.max(0, 1 - 2.8 * t);
+                    // Extra dramatic secondary shockwave ring & palette tint on player elimination
+                    if (isPlayerBoom) {
+                        ctx.globalAlpha = h * 0.85;
+                        ctx.strokeStyle = PALETTE_ACCENTS[e.palette || 0];
+                        ctx.lineWidth = Math.max(2, u * 0.7);
+                        ctx.beginPath();
+                        ctx.arc(0, 0, Math.round(rad * 0.68), 0, TAU);
+                        ctx.stroke();
+                    }
+
+                    const flash = Math.max(0, 1 - 2.6 * t);
                     if (flash > 0.02) {
                         const cols = ['#ff6238', '#ffb433', '#fff8c0'];
                         for (let k = 0; k < 3; k++) {
                             ctx.globalAlpha = flash;
                             ctx.fillStyle = cols[k];
                             ctx.beginPath();
-                            ctx.arc(0, 0, Math.max(2, (12 - k * 3) * u * 0.7 * flash), 0, TAU);
+                            ctx.arc(0, 0, Math.max(2, (13 - k * 3) * u * 0.75 * flash), 0, TAU);
                             ctx.fill();
                         }
                     }
-                    for (let k = 0; k < this.explosionSeeds.length; k++) {
+
+                    const count = isPlayerBoom ? this.explosionSeeds.length : 38;
+                    const victimTint = PALETTE_ACCENTS[e.palette || 0];
+                    for (let k = 0; k < count; k++) {
                         const m = this.explosionSeeds[k];
                         const b = t / m.life;
                         if (b >= 1) continue;
                         const a = m.angle + (e.seed || 1) * 2.4;
                         const cs = Math.cos(a), sn = Math.sin(a);
-                        const dist = c * (0.15 + m.reach * (1 - Math.pow(1 - b, 2)));
-                        const len = c * (0.1 + m.size * 0.14) * (1 - b);
-                        const px = Math.max(2, Math.round(u * m.size * (1 - 0.7 * b)));
+                        const dist = c * (0.15 + m.reach * (isPlayerBoom ? 1.25 : 1) * (1 - Math.pow(1 - b, 2)));
+                        const len = c * (0.1 + m.size * 0.15) * (1 - b);
+                        const px = Math.max(2, Math.round(u * m.size * (1 - 0.65 * b)));
                         ctx.globalAlpha = 1 - b * b;
-                        ctx.fillStyle = m.color;
+                        ctx.fillStyle = isPlayerBoom && (k % 3 === 0) ? victimTint : m.color;
                         this._pixelLine(ctx, cs * dist, sn * dist, -len * cs, -len * sn, px);
+                        if (isPlayerBoom && m.size > 1.9) {
+                            ctx.drawImage(dust, cs * dist - px, sn * dist - px, px * 2.2, px * 2.2);
+                        }
                     }
                     ctx.restore();
                 } else if (e.kind === 'shatter' || e.kind === 'evolve') {
@@ -1345,7 +1589,6 @@ const GravityArt = (() => {
                     }
                     ctx.restore();
                 } else if (e.kind === 'warp') {
-                    // Iris-collapse screen warp for focused planet + arrival cyan ring burst
                     if (focus && e.planetId === focus.id && this.warpSnap && !reducedMotion && e.age < 0.20) {
                         const r = e.age / 0.20;
                         const irisR = Math.hypot(W, H) * 0.5 * Math.pow(1 - r, 2);
@@ -1491,16 +1734,15 @@ const GravityArt = (() => {
 
             ctx.save();
 
-            // 1. Cosmic Event directional pill (shown in Minimal and Full when an event is active)
+            // 1. Cosmic Event directional pill
             if (world.cosmic && !world.roundOver) {
                 this._drawEventPill(ctx, world.cosmic, toSX, toSY, z, W, H, topPad, th, full);
             }
 
-            // 2. Full Space Pulls HUD (Evolution card, Top-5 Leaderboard, Coordinates, Controls bar)
+            // 2. Full HUD
             if (full && focus) {
                 const lb = world.leaderboard(5);
 
-                // Top-left: Evolution progress bar + rank
                 const evoW = Math.min(230, W * 0.42);
                 const evoH = 54;
                 const evoX = 14, evoY = topPad;
@@ -1524,7 +1766,6 @@ const GravityArt = (() => {
                     : nextM ? `→ ${GravityLogic.formatMass(nextM)}` : 'MAX';
                 ctx.fillText(rightTxt, evoX + evoW - 12, evoY + 11);
 
-                // Progress bar track
                 const barX = evoX + 12, barY = evoY + 33, barW = evoW - 24, barH = 8;
                 ctx.fillStyle = 'rgba(255,255,255,0.12)';
                 ctx.beginPath();
@@ -1535,13 +1776,12 @@ const GravityArt = (() => {
                 ctx.roundRect(barX, barY, Math.max(6, barW * pct), barH, 4);
                 ctx.fill();
 
-                // Top-right: Compact Top-5 Leaderboard (keep clear of top-right corner gear by 48px)
                 if (W >= 540) {
                     const lbW = 208;
                     const rows = lb.top.length;
                     const lbH = 30 + rows * 20 + (lb.rank > rows ? 22 : 0) + 10;
                     const lbX = W - lbW - 14;
-                    const lbY = topPad + 44; // clear of player's corner gear button
+                    const lbY = topPad + 44;
                     this._glassRect(ctx, lbX, lbY, lbW, lbH, 12, th);
 
                     ctx.textAlign = 'left';
@@ -1562,16 +1802,14 @@ const GravityArt = (() => {
                     }
                 }
 
-                // Bottom-left: Coordinates
                 ctx.font = '500 12px ui-monospace, SFMono-Regular, Menlo, monospace';
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'bottom';
                 ctx.fillStyle = th.hudMuted;
-                const coord = `X ${String(Math.round(focus.x)).padStart(4, ' ')}   Y ${String(Math.round(focus.y)).padStart(4, ' ')}`;
+                const coord = `X ${String(Math.round(focus.x)).padStart(5, ' ')}   Y ${String(Math.round(focus.y)).padStart(5, ' ')}`;
                 ctx.fillText(coord, 14, H - botPad);
 
-                // Bottom-center: Ability & Manual status pill (only on wider desktop where touch cluster isn't occupying bottom)
-                if (!showTouchHint && W >= 560) {
+                if (!showTouchHint && W >= 560 && !world.playerRespawn) {
                     const boostReady = focus.stage < 6 && focus.mass >= 115;
                     const ringReady = focus.stage < 6 && focus.ringCooldown <= 0 && focus.mass >= 130;
                     const ringLabel = focus.ring ? 'Shield ACTIVE'
@@ -1592,18 +1830,6 @@ const GravityArt = (() => {
                     ctx.fillStyle = th.hudText;
                     ctx.fillText(txt, W / 2, py + 15, tw - 16);
                 }
-            } else if (!full && !showTouchHint && !world.roundOver) {
-                // Minimal autopilot subtle corner pill (bottom-left, quiet & unobtrusive)
-                const camLabel = config.camera === 'leader' ? 'Leader Cam'
-                    : config.camera === 'director' ? 'Director Cam' : 'Autopilot';
-                const hint = `${camLabel} · Click or WASD to play`;
-                ctx.font = '500 11px system-ui, -apple-system, sans-serif';
-                ctx.textAlign = 'left';
-                ctx.textBaseline = 'bottom';
-                ctx.globalAlpha = 0.52;
-                ctx.fillStyle = th.hudMuted;
-                ctx.fillText(hint, 14, H - botPad);
-                ctx.globalAlpha = 1;
             }
 
             // 3. Live Universe Collapse caption
@@ -1620,22 +1846,175 @@ const GravityArt = (() => {
                 ctx.fillText(txt, W / 2, py + 17);
             }
 
-            // 4. Non-blocking Death or Round-Over celebration card
+            // 4. Space Pulls–style "COSMIC MAIL" Postcard on elimination or universe collapse!
             if (world.roundOver) {
-                this._drawBannerCard(
-                    ctx, W, H, th,
-                    `UNIVERSE #${world.roundOver.round} COLLAPSED`,
-                    `${world.roundOver.winnerName} consumed everything`,
-                    `Final mass ${GravityLogic.formatMass(world.roundOver.winnerMass)} · ${world.roundOver.winnerEaten} swallowed · Next universe in ${Math.max(1, Math.ceil(world.roundOver.left))}s`
-                );
+                this._drawPostcard(ctx, W, H, {
+                    header: `UNIVERSE #${world.roundOver.round} COLLAPSED`,
+                    title: world.roundOver.winnerName,
+                    rank: 1,
+                    total: world.targetPlanetCount(),
+                    surface: world.roundOver.winnerSurface ?? 0,
+                    palette: world.roundOver.winnerPalette ?? 0,
+                    stats: [
+                        ['FINAL MASS', GravityLogic.formatMass(world.roundOver.winnerMass)],
+                        ['SWALLOWED', String(world.roundOver.winnerEaten)],
+                        ['STATUS', 'SINGULARITY'],
+                    ],
+                    footer: `Seeding Universe #${world.roundOver.round + 1} in ${Math.max(1, Math.ceil(world.roundOver.left))}s…`,
+                    progress: 1 - (world.roundOver.left / (world.roundOver.duration || 4.5)),
+                    duration: world.roundOver.duration || 4.5,
+                });
             } else if (world.deathCard) {
-                this._drawBannerCard(
-                    ctx, W, H, th,
-                    `SWALLOWED BY ${world.deathCard.eatenBy.toUpperCase()}`,
-                    `Peak mass ${GravityLogic.formatMass(world.deathCard.peakMass)} · ${world.deathCard.eaten} eaten`,
-                    `Survived ${GravityLogic.formatDuration(world.deathCard.timeAlive)} · Respawned with shield protection`
-                );
+                const dc = world.deathCard;
+                const skipHint = dc.manual ? ' · Space or click to respawn' : '';
+                this._drawPostcard(ctx, W, H, {
+                    header: `SWALLOWED BY ${dc.eatenBy.toUpperCase()} (${dc.killerStage.toUpperCase()})`,
+                    title: dc.victimName || 'Voyager',
+                    rank: dc.rank || 1,
+                    total: dc.total || world.planets.length,
+                    surface: dc.victimSurface ?? 0,
+                    palette: dc.victimPalette ?? 0,
+                    stats: [
+                        ['PEAK MASS', GravityLogic.formatMass(dc.peakMass)],
+                        ['EATEN', String(dc.eaten)],
+                        ['TIME ALIVE', GravityLogic.formatDuration(dc.timeAlive)],
+                    ],
+                    footer: `Respawning in ${Math.max(1, Math.ceil(dc.left))}s${skipHint}`,
+                    progress: 1 - (dc.left / (dc.duration || 3.8)),
+                    duration: dc.duration || 3.8,
+                });
             }
+
+            ctx.restore();
+        }
+
+        // ---- Vintage "COSMIC MAIL" Postcard (inspired by spacepulls.io) -----
+        _drawPostcard(ctx, W, H, card) {
+            const cw = Math.min(430, W - 28);
+            const ch = 176;
+            const cx = Math.round((W - cw) / 2);
+            const cy = Math.round(Math.max(66, Math.min(H * 0.19, H - ch - 96)));
+            const elapsed = GravityLogic.clamp(card.progress, 0, 1);
+            const dur = card.duration || 3.8;
+            // Crisp 0.22 s pop-in and gentle 0.28 s fade-out
+            const fadeIn = Math.min(1, (elapsed * dur) / 0.22);
+            const fadeOut = Math.min(1, ((1 - elapsed) * dur) / 0.28);
+            const alpha = Math.min(fadeIn, fadeOut) * 0.97;
+            if (alpha <= 0.02) return;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const lift = (1 - smoothstep(fadeIn)) * 12;
+            ctx.translate(cx, cy + lift);
+
+            // Soft outer shadow + vintage cream postcard paper
+            ctx.fillStyle = 'rgba(4, 6, 22, 0.56)';
+            ctx.beginPath();
+            ctx.roundRect(4, 8, cw, ch, 14);
+            ctx.fill();
+
+            ctx.fillStyle = '#fff5e3';
+            ctx.beginPath();
+            ctx.roundRect(0, 0, cw, ch, 12);
+            ctx.fill();
+            ctx.strokeStyle = '#d9cbb4';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Top dark-space ribbon banner
+            ctx.fillStyle = '#181930';
+            ctx.beginPath();
+            ctx.roundRect(10, 10, cw - 20, 26, 6);
+            ctx.fill();
+            ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillStyle = '#ffa86d';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(card.header, 20, 23, cw - 115);
+
+            // Perforated postage stamp in top-right showing your planet + wavy postmark!
+            const sx = cw - 68, sy = 14, sw = 54, sh = 64;
+            ctx.save();
+            ctx.translate(sx + sw / 2, sy + sh / 2);
+            ctx.rotate(0.08);
+            ctx.fillStyle = '#fff9ee';
+            ctx.fillRect(-sw / 2, -sh / 2, sw, sh);
+            ctx.strokeStyle = '#cfc1ab';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([3, 3]);
+            ctx.strokeRect(-sw / 2, -sh / 2, sw, sh);
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#24294d';
+            ctx.fillRect(-sw / 2 + 5, -sh / 2 + 5, sw - 10, sh - 20);
+            ctx.imageSmoothingEnabled = false;
+            const strip = this.bank.getPlanetStrip(card.surface, card.palette);
+            ctx.drawImage(strip, 0, 0, PLANET_SZ, PLANET_SZ, -18, -24, 36, 36);
+            ctx.font = '700 7px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillStyle = '#181930';
+            ctx.textAlign = 'center';
+            ctx.fillText('COSMIC MAIL', 0, sh / 2 - 7);
+            // Wavy orange postmark lines crossing left edge of stamp
+            ctx.strokeStyle = 'rgba(255, 136, 72, 0.72)';
+            ctx.lineWidth = 1.6;
+            for (let k = -1; k <= 1; k++) {
+                const wy = k * 5 - 4;
+                ctx.beginPath();
+                ctx.moveTo(-sw / 2 - 22, wy);
+                ctx.bezierCurveTo(-sw / 2 - 12, wy - 6, -sw / 2 - 4, wy + 6, -sw / 2 + 6, wy);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Planet Name + Big Crimson Rank (#Rank / Total)
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#181930';
+            ctx.fillText(card.title, 18, 46, cw - 170);
+
+            const rankStr = `#${card.rank}`;
+            const totStr = ` / ${card.total}`;
+            ctx.textAlign = 'right';
+            ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+            ctx.fillStyle = '#6c667a';
+            ctx.fillText(totStr, cw - 82, 53);
+            const totW = ctx.measureText(totStr).width;
+            ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#bf461f';
+            ctx.fillText(rankStr, cw - 82 - totW, 46);
+
+            // Hairline divider
+            ctx.fillStyle = '#d4c6b0';
+            ctx.fillRect(18, 82, cw - 36, 1.5);
+
+            // 3 Stats columns
+            const colW = (cw - 36) / card.stats.length;
+            ctx.textAlign = 'left';
+            for (let i = 0; i < card.stats.length; i++) {
+                const [lbl, val] = card.stats[i];
+                const colX = 18 + i * colW;
+                ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+                ctx.fillStyle = '#736c80';
+                ctx.fillText(lbl, colX, 93, colW - 8);
+                ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+                ctx.fillStyle = '#181930';
+                ctx.fillText(val, colX, 108, colW - 8);
+            }
+
+            // Respawn countdown text + subtle bottom progress strip
+            ctx.font = '600 11px system-ui, -apple-system, sans-serif';
+            ctx.fillStyle = '#6b6478';
+            ctx.textAlign = 'center';
+            ctx.fillText(card.footer, cw / 2, 142, cw - 28);
+
+            ctx.fillStyle = 'rgba(24, 25, 48, 0.12)';
+            ctx.beginPath();
+            ctx.roundRect(18, ch - 12, cw - 36, 4, 2);
+            ctx.fill();
+            ctx.fillStyle = '#e06636';
+            ctx.beginPath();
+            ctx.roundRect(18, ch - 12, Math.max(4, (cw - 36) * (1 - elapsed)), 4, 2);
+            ctx.fill();
 
             ctx.restore();
         }
@@ -1678,7 +2057,6 @@ const GravityArt = (() => {
             const py = full && W < 680 ? topPad + 62 : topPad + 4;
             this._glassRect(ctx, px, py, pw, 34, 17, th);
 
-            // Directional arrow pointing toward event
             ctx.save();
             ctx.translate(px + 20, py + 17);
             if (ev.kind === 'comet' && ev.winner) {
@@ -1702,28 +2080,6 @@ const GravityArt = (() => {
             ctx.textBaseline = 'middle';
             ctx.fillStyle = th.hudText;
             ctx.fillText(text, px + 36, py + 17, pw - 46);
-        }
-
-        _drawBannerCard(ctx, W, H, th, kicker, title, sub) {
-            const cw = Math.min(420, W - 32);
-            const ch = 96;
-            const cx = Math.round((W - cw) / 2);
-            const cy = Math.round(H * 0.22);
-            this._glassRect(ctx, cx, cy, cw, ch, 16, th);
-
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'top';
-            ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-            ctx.fillStyle = th.hudAccent;
-            ctx.fillText(kicker, W / 2, cy + 14, cw - 24);
-
-            ctx.font = '700 18px system-ui, -apple-system, sans-serif';
-            ctx.fillStyle = th.hudText;
-            ctx.fillText(title, W / 2, cy + 34, cw - 24);
-
-            ctx.font = '500 12px system-ui, -apple-system, sans-serif';
-            ctx.fillStyle = th.hudMuted;
-            ctx.fillText(sub, W / 2, cy + 64, cw - 24);
         }
 
         _glassRect(ctx, x, y, w, h, r, th) {

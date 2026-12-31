@@ -1,7 +1,7 @@
 import { record, evaluate, waitFor, stageWith, shoot } from '../harness.mjs';
 
 export default [
-    ['autopilot, WASD takeover, asteroid shield, cosmic events and black-hole collapse', async () => {
+    ['autopilot, WASD takeover, asteroid shield, cosmic postcard, high-stage art and collapse', async () => {
         if (!await stageWith('gravity-sucks', { configVersion: 1 }, '&seed=7')) return record('did not boot');
         if (!await waitFor(() => evaluate('WP.stage.manager?.world?.planets.length >= 24'), 5000)) return record('universe empty');
 
@@ -21,24 +21,78 @@ export default [
         await waitFor(() => evaluate('WP.host.frames.count >= 12'), 3000);
         await shoot('gravity-sucks-manual');
 
-        // Escape returns cleanly to autopilot
-        const escCheck = await evaluate(`(() => {
-            document.dispatchEvent(new KeyboardEvent('keyup', { key: 'd', bubbles: true }));
-            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-            return WP.stage.manager.world.manual ? 'Escape did not return to autopilot' : '';
-        })()`);
-        if (escCheck) return record(escCheck);
+        // Showcase high-detail Giant (ringed), Star, and Neutron Star sprites side by side
+        const stageCheck = await evaluate(`(() => {
+            const m = WP.stage.manager;
+            const w = m.world;
+            const p = w.getPlayer();
+            w._setMass(p, 160000); // Neutron star
+            p.pulsarMix = 1;
+            p.ring = null;
+            const rivals = w.planets.filter(o => !o.isPlayer);
+            if (rivals.length >= 3) {
+                w._setMass(rivals[0], 24000); // Ringed Giant
+                rivals[0].surface = 1; rivals[0].palette = 4;
+                rivals[0].x = GravityLogic.wrap(p.x - 1050, w.size);
+                rivals[0].y = GravityLogic.wrap(p.y - 120, w.size);
+                rivals[0].vx = rivals[0].vy = 0;
 
-        // Trigger black hole collapse showcase and capture frame
+                w._setMass(rivals[1], 80000); // Plasma Star
+                rivals[1].palette = 4;
+                rivals[1].x = GravityLogic.wrap(p.x + 1100, w.size);
+                rivals[1].y = GravityLogic.wrap(p.y - 80, w.size);
+                rivals[1].vx = rivals[1].vy = 0;
+
+                w._setMass(rivals[2], 18000); // Ringed Ice Giant
+                rivals[2].surface = 0; rivals[2].palette = 0;
+                rivals[2].x = GravityLogic.wrap(p.x + 120, w.size);
+                rivals[2].y = GravityLogic.wrap(p.y + 820, w.size);
+                rivals[2].vx = rivals[2].vy = 0;
+            }
+            w.camX = p.x; w.camY = p.y;
+            m.renderer.prevCamX = null;
+            return '';
+        })()`);
+        if (stageCheck) return record(stageCheck);
+        await waitFor(() => evaluate('WP.host.frames.count >= 20'), 3000);
+        await shoot('gravity-sucks-stages');
+
+        // Elimination hoopla + downtime + Cosmic Mail Postcard
+        const postcardCheck = await evaluate(`(() => {
+            const m = WP.stage.manager;
+            const w = m.world;
+            const p = w.getPlayer();
+            const killer = w.planets.find(o => !o.isPlayer);
+            w._setMass(p, 1800);
+            w._setMass(killer, 24000);
+            p.protect = 0; killer.protect = 0;
+            p.eaten = 4;
+            w._consumePlanet(killer, p, 1.2);
+            w._maintainPopulation(1.2);
+            if (!w.playerRespawn || !w.deathCard) return 'elimination postcard did not appear';
+            if (w.getPlayer() !== null) return 'player respawned immediately instead of waiting';
+            // Advance 0.35 s so postcard is fully popped in
+            for (let i = 0; i < 22; i++) w.step();
+            return '';
+        })()`);
+        if (postcardCheck) return record(postcardCheck);
+        await waitFor(() => evaluate('WP.host.frames.count >= 28'), 3000);
+        await shoot('gravity-sucks-postcard');
+
+        // Escape returns cleanly to autopilot + trigger black hole collapse
         const bhCheck = await evaluate(`(() => {
             const m = WP.stage.manager;
+            m.world.respawnNow();
+            document.dispatchEvent(new KeyboardEvent('keyup', { key: 'd', bubbles: true }));
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            if (m.world.manual) return 'Escape did not return to autopilot';
             m.triggerCollapseKey();
             if (!m.world.collapse) return 'black hole collapse did not start';
             for (let i = 0; i < 120; i++) m.world.step();
             return m.world.planets.some(p => p.stage === 6) ? '' : 'no black hole planet present';
         })()`);
         if (bhCheck) return record(bhCheck);
-        await waitFor(() => evaluate('WP.host.frames.count >= 20'), 3000);
+        await waitFor(() => evaluate('WP.host.frames.count >= 36'), 3000);
         await shoot('gravity-sucks-collapse');
         return true;
     }],

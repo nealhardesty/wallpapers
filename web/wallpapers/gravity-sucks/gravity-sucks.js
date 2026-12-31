@@ -105,8 +105,15 @@ class GravitySucksAnimationManager {
         const prev = this.config;
         this.config = config;
         if (!this.world) return;
+        if (prev.worldSize !== config.worldSize || prev.equalStart !== config.equalStart) {
+            this._seedUniverse();
+            return;
+        }
         this.world.config = { ...this.world.config, ...config };
         this.world.applyPlayerAppearance();
+        if (JSON.stringify(prev.aiTypes) !== JSON.stringify(config.aiTypes) || prev.difficulty !== config.difficulty) {
+            this.world.applyAiSettings();
+        }
         if (prev.camera !== config.camera && !this.world.manual) {
             this.world.directorHold = 0;
         }
@@ -138,11 +145,16 @@ class GravitySucksAnimationManager {
             config: this.config,
             density: this.host.quality?.density ?? 1,
         });
-        // Warm up 15 s so frame 1 is immediately rich with Rocky/Terrestrial planets & motion
-        for (let i = 0; i < 60 * 15; i++) this.world.step(GravityLogic.STEP_DT);
+        // Warm up 12 s in mixed-start mode so frame 1 is immediately lively;
+        // in equal-start mode keep everyone at 100 mass from the starting gun.
+        const warmupTicks = this.config.equalStart ? 12 : 60 * 12;
+        for (let i = 0; i < warmupTicks; i++) this.world.step(GravityLogic.STEP_DT);
         this.world.vfx.length = 0;
         this.world.recordsQueue.length = 0;
         this.world.deathCard = null;
+        this.world.playerRespawn = null;
+        this.world.shake = 0;
+        if (!this.world.getPlayer()) this.world._respawnPlayer();
         this.renderer.prevCamX = null;
         this.renderer.prevCamY = null;
         this.renderer.zoom = 1;
@@ -267,6 +279,15 @@ class GravitySucksAnimationManager {
         if (announce) this.host.toast?.('🤖 Autopilot resumed');
     }
 
+    _trySkipRespawn() {
+        const dc = this.world?.deathCard;
+        if (!this.world?.playerRespawn || !dc || !this.world.manual) return false;
+        if ((dc.duration - dc.left) < 0.7) return false;
+        this.world.respawnNow();
+        this.lastInputAt = this.time;
+        return true;
+    }
+
     _clearPointerInputs() {
         this.mouseBoost = false;
         this.touchBoost = false;
@@ -358,6 +379,7 @@ class GravitySucksAnimationManager {
             if (e.key === ' ') {
                 e.preventDefault();
                 if (!e.repeat) {
+                    if (this._trySkipRespawn()) return;
                     this._engageManual(false);
                     this.world?.triggerRingNow();
                 }
@@ -394,6 +416,7 @@ class GravitySucksAnimationManager {
                 return;
             }
             if (e.button === 0) {
+                if (this._trySkipRespawn()) return;
                 this._engageManual(false);
                 this.mouseBoost = true;
                 this._steerFromScreenPoint(e.clientX, e.clientY);

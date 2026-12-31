@@ -20,12 +20,28 @@ WP.schema('gravity-sucks', [
     ] },
 
     { group: '🌌 Universe' },
+    { key: 'worldSize', label: 'Universe size', type: 'select', options: [
+        ['compact', '🔹 Compact (6,500 u — tight brawls)'],
+        ['medium', '🪐 Standard (9,600 u)'],
+        ['large', '🌌 Large (13,200 u — roomy deep space)'],
+        ['colossal', '✨ Colossal (18,000 u — vast expanse)'],
+    ] },
+    { key: 'equalStart', label: 'Everyone starts equal (100 mass)', type: 'toggle',
+      help: 'On: every planet begins a new universe at 100 mass for a fair race. Off: starts with a mixed ecosystem of sizes' },
     { key: 'difficulty', label: 'NPC difficulty', type: 'select', options: [
-        ['chill', '😌 Chill (mostly peaceful & learning)'],
-        ['normal', '⚖️ Normal (balanced mix of personalities)'],
-        ['spicy', '🔥 Spicy (more hunters & slingshotters)'],
+        ['chill', '😌 Chill (relaxed, mostly peaceful)'],
+        ['normal', '⚖️ Normal (sharp hunters & tricksters)'],
+        ['spicy', '🔥 Spicy (aggressive & fast)'],
         ['chaos', '💀 Cosmic Chaos (relentless brawls)'],
-    ], help: 'NPCs span six archetypes: aggressive hunters, slingshotters, passive grazers, avoidant dodgers, adaptive learners and scavengers' },
+    ] },
+    { key: 'aiTypes', label: 'NPC personalities', type: 'multi', options: [
+        ['aggressive', '🦈 Aggressive'],
+        ['slingshotter', '🌀 Slingshotter'],
+        ['opportunist', '🦅 Opportunist'],
+        ['learning', '🧠 Learning'],
+        ['avoidant', '💨 Avoidant'],
+        ['passive', '🌿 Passive'],
+    ], help: 'Pick which AI archetypes roam the universe' },
     { key: 'pace', label: 'Game pace', type: 'range', min: 0.5, max: 2.5, step: 0.1, unit: '×', digits: 1 },
     { key: 'planets', label: 'Planets in universe', type: 'range', min: 30, max: 124, step: 2 },
     { key: 'events', label: 'Cosmic events', type: 'select', options: [
