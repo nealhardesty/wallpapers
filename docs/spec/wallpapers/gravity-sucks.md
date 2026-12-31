@@ -28,7 +28,10 @@ autopilot.
   spinning planets (4 surfaces × 6 palettes), `224×224` tilted split rings
   with planet-cast shadows, 24-frame `144×144` granulated plasma stars with
   solar prominence arches, 24-frame `160×160` turbulent magnetic-vortex
-  neutron pulsars, faceted asteroids, Bayer-dithered parallax nebula,
+  neutron pulsars, faceted asteroids, scale-responsive Bayer-dithered
+  parallax nebula & multi-depth starfield (smoothly zooming from intimate
+  close-up planetary clouds at Dwarf size out to sweeping multi-band
+  galactic vistas as you grow toward Star, Neutron, and Black Hole scale),
   sparkle and glow sprites, elimination camera shake & shockwaves, the
   vintage **COSMIC MAIL** postcard on elimination/collapse, and the adaptive
   HUD across four universe themes.

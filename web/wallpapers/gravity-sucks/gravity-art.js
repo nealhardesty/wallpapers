@@ -897,6 +897,8 @@ const GravityArt = (() => {
             this.zoom = 1;
             this.skyX = 0;
             this.skyY = 0;
+            this.nebX = 0;
+            this.nebY = 0;
             this.prevCamX = null;
             this.prevCamY = null;
             this.warpSnap = null;
@@ -908,14 +910,19 @@ const GravityArt = (() => {
 
         _makeStars() {
             const rnd = lcg(88317);
-            const list = new Array(680);
+            // 960 layered stars: indices 0..559 are near/mid stars (always visible),
+            // indices 560..959 are deep galactic background stars that shimmer into view
+            // as your planet grows and the camera zooms out to interstellar/galactic scale!
+            const list = new Array(960);
             for (let i = 0; i < list.length; i++) {
+                const deep = i >= 560;
                 list[i] = {
                     x: rnd(),
                     y: rnd(),
-                    r: 0.25 + Math.pow(rnd(), 8) * 1.6,
-                    a: 0.25 + rnd() * 0.72,
-                    sparkle: i % 37 === 0,
+                    r: deep ? 0.14 + Math.pow(rnd(), 5) * 0.65 : 0.28 + Math.pow(rnd(), 8) * 1.65,
+                    a: deep ? 0.22 + rnd() * 0.62 : 0.26 + rnd() * 0.72,
+                    sparkle: !deep && i % 37 === 0,
+                    deep,
                     tint: i % 4,
                     alt: (i % 3) === 0 ? 1 : 0,
                 };
@@ -984,10 +991,17 @@ const GravityArt = (() => {
                 if (Math.hypot(dcx, dcy) < world.size * 0.2) {
                     this.skyX += dcx * this.zoom;
                     this.skyY += dcy * this.zoom;
+                    this.nebX += dcx * this.zoom * 0.015;
+                    this.nebY += dcy * this.zoom * 0.015;
                 }
             }
             this.prevCamX = world.camX;
             this.prevCamY = world.camY;
+
+            // Compute normalized cosmic scale [0 = intimate Dwarf scale → 1 = galactic Star/Black Hole scale]
+            const refZoom = Math.min(W / 1340, H / 860, 1.25);
+            const zoomNorm = GravityLogic.clamp(this.zoom / Math.max(0.15, refZoom), 0.06, 1.25);
+            const cosmicScale = GravityLogic.clamp(Math.log(1 / zoomNorm) / Math.log(7.5), 0, 1);
 
             // Camera impact shake on player elimination
             let shakeX = 0, shakeY = 0;
@@ -1013,8 +1027,8 @@ const GravityArt = (() => {
                 }
             }
 
-            // 1. Deep-space background, parallax Bayer-dithered nebula & starfield
-            this._drawSpace(ctx, W, H, time, th, quality.density, reducedMotion);
+            // 1. Deep-space background, scale-responsive Bayer-dithered nebula & multi-depth starfield
+            this._drawSpace(ctx, W, H, time, th, quality.density, reducedMotion, zoomNorm, cosmicScale);
 
             // 2. Gather visible planets sorted smallest → largest
             const visible = [];
@@ -1089,7 +1103,7 @@ const GravityArt = (() => {
             }
         }
 
-        _drawSpace(ctx, W, H, time, th, density, reducedMotion) {
+        _drawSpace(ctx, W, H, time, th, density, reducedMotion, zoomNorm = 1, cosmicScale = 0) {
             ctx.fillStyle = th.bg;
             ctx.fillRect(0, 0, W, H);
 
@@ -1098,43 +1112,65 @@ const GravityArt = (() => {
             const t = reducedMotion ? 0 : time;
             const themeKey = Object.keys(THEMES).find(k => THEMES[k] === th) || 'classic';
 
+            // Universe appearance scales smoothly with planet size / camera zoom:
+            // Dwarf planet = intimate close-up nebula clouds; Giant/Star/Black Hole = zoomed-out
+            // sweeping multi-band galactic nebula & rich deep-field star tapestry.
+            const bgZoom = 0.50 + 0.78 * Math.pow(GravityLogic.clamp(zoomNorm, 0.08, 1.2), 0.38);
+
             if (this.nebulaAlpha > 0.01) {
                 const neb = this.bank.getNebula(themeKey);
-                const scale = Math.max(W / this.bank.nebW, H / this.bank.nebH);
-                const drawLayer = (pat, sc, ox, oy, a) => {
+                const baseScale = Math.max(W / this.bank.nebW, H / this.bank.nebH) * bgZoom;
+                // Zoom radially around screen center so growing/shrinking never jumps sideways
+                const drawLayer = (pat, sc, tx, ty, a) => {
                     ctx.save();
                     ctx.globalAlpha = a * this.nebulaAlpha;
                     ctx.imageSmoothingEnabled = false;
-                    ctx.translate(-ox, -oy);
+                    ctx.translate(W * 0.5, H * 0.5);
                     ctx.scale(sc, sc);
+                    ctx.translate(-tx, -ty);
                     ctx.fillStyle = pat;
-                    ctx.fillRect(ox / sc, oy / sc, W / sc, H / sc);
+                    ctx.fillRect(tx - (W * 0.5) / sc, ty - (H * 0.5) / sc, W / sc, H / sc);
                     ctx.restore();
                 };
-                drawLayer(neb.gas, scale * 1.12, sx * 0.045 + t * 3 - W * 0.07, sy * 0.045 - t * 1.5 + H * 0.05, 0.62);
-                drawLayer(neb.dust, scale, sx * 0.12 + t * 7 + W * 0.32, sy * 0.12 + 20 * Math.sin(t * 0.1) - H * 0.37, 0.50);
+                const panTex = this.scrollPan * 0.04;
+                drawLayer(neb.gas,  baseScale * 1.16, this.nebX * 1.0 + panTex + t * 0.6,  this.nebY * 1.0 - t * 0.3, 0.58 + 0.14 * cosmicScale);
+                drawLayer(neb.dust, baseScale * 0.94, this.nebX * 2.5 + panTex * 2.2 + t * 1.3 + 48, this.nebY * 2.5 + 4 * Math.sin(t * 0.1) - 24, 0.44 + 0.14 * cosmicScale);
             }
 
-            const starLimit = Math.max(180, Math.round(this.stars.length * (0.35 + 0.65 * density)));
+            // Multi-depth starfield: foreground stars tighten subtly as you zoom out,
+            // while deep galactic stars fade in from the void at Star / Neutron / Black Hole scale.
+            const nearCount = Math.max(160, Math.round(560 * (0.35 + 0.65 * density)));
+            const deepCount = cosmicScale > 0.05 ? Math.round(400 * cosmicScale * density) : 0;
             const pad = 16;
             const spanW = W + 2 * pad, spanH = H + 2 * pad;
             const sparkles = this.bank.getSparkles(themeKey);
 
             ctx.save();
-            for (let i = 0; i < starLimit; i++) {
-                const st = this.stars[i];
-                const par = st.r * 0.25;
-                const px = Math.round(GravityLogic.wrap(st.x * spanW - (sx + t * 14) * par, spanW) - pad);
-                const py = Math.round(GravityLogic.wrap(st.y * spanH - (sy - t * 7) * par, spanH) - pad);
-                ctx.globalAlpha = st.a * 0.64;
+            const drawStar = (st, i, alphaMul) => {
+                const par = st.r * 0.25 * (0.55 + 0.45 * bgZoom);
+                // Radially contract star field subtly around center as universe zooms out
+                const rawX = GravityLogic.wrap(st.x * spanW - (sx + t * 14) * par, spanW) - pad;
+                const rawY = GravityLogic.wrap(st.y * spanH - (sy - t * 7) * par, spanH) - pad;
+                const px = Math.round(rawX);
+                const py = Math.round(rawY);
+                ctx.globalAlpha = st.a * alphaMul;
                 if (st.sparkle) {
                     const pulse = 0.72 + 0.28 * Math.sin(t * 1.4 + i);
-                    const ds = Math.round(24 * pulse);
+                    const ds = Math.round(24 * pulse * (0.68 + 0.36 * bgZoom));
                     ctx.drawImage(sparkles[st.tint], px - ds / 2, py - ds / 2, ds, ds);
                 } else {
-                    const s = st.r > 1 ? 2 : 1;
+                    const s = (!st.deep && st.r > (1.0 + 0.45 * cosmicScale)) ? 2 : 1;
                     ctx.fillStyle = th.stars[st.alt];
                     ctx.fillRect(px, py, s, s);
+                }
+            };
+
+            for (let i = 0; i < nearCount; i++) drawStar(this.stars[i], i, 0.64);
+            if (deepCount > 0) {
+                const deepAlpha = 0.56 * smoothstep(cosmicScale);
+                for (let i = 0; i < deepCount; i++) {
+                    const idx = 560 + i;
+                    drawStar(this.stars[idx], idx, deepAlpha);
                 }
             }
             ctx.restore();
