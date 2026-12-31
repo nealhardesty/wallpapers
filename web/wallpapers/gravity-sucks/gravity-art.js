@@ -968,7 +968,7 @@ const GravityArt = (() => {
         }
 
         draw(ctx, canvas, world, opts) {
-            const { width: W, height: H, dt, time, config, quality, insets, reducedMotion, scrollX, manualIdleLeft, showTouchHint } = opts;
+            const { width: W, height: H, dt, time, config, quality, insets, reducedMotion, scrollX, manualIdleLeft, showTouchHint, touchPoint } = opts;
             if (!W || !H) return;
 
             const themeKey = THEMES[config.theme] ? config.theme : 'classic';
@@ -1091,7 +1091,10 @@ const GravityArt = (() => {
                 this._drawLabels(ctx, visible, focus, W, H, config, insets);
             }
 
-            // 9. Adaptive HUD & Cosmic Postcards
+            // 9. Adaptive HUD, touch steering reticle & Cosmic Postcards
+            if (touchPoint && world.manual) {
+                this._drawTouchReticle(ctx, W, H, touchPoint, th);
+            }
             this._drawHud(ctx, world, focus, toSX, toSY, z, W, H, th, config, insets, manualIdleLeft, showTouchHint);
 
             // 10. Optional CRT scanlines for Retro CRT theme
@@ -2080,6 +2083,37 @@ const GravityArt = (() => {
             ctx.textBaseline = 'middle';
             ctx.fillStyle = th.hudText;
             ctx.fillText(text, px + 36, py + 17, pw - 46);
+        }
+
+        _drawTouchReticle(ctx, W, H, pt, th) {
+            const cx = W * 0.5, cy = H * 0.5;
+            const dx = pt.x - cx, dy = pt.y - cy;
+            const dist = Math.hypot(dx, dy);
+            ctx.save();
+            if (dist > 28) {
+                const ux = dx / dist, uy = dy / dist;
+                ctx.strokeStyle = th.hudAccent;
+                ctx.globalAlpha = 0.24;
+                ctx.lineWidth = 2;
+                ctx.setLineDash([4, 6]);
+                ctx.beginPath();
+                ctx.moveTo(cx + ux * 26, cy + uy * 26);
+                ctx.lineTo(pt.x - ux * 18, pt.y - uy * 18);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            }
+            ctx.globalAlpha = 0.36;
+            ctx.strokeStyle = th.hudText;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 18, 0, TAU);
+            ctx.stroke();
+            ctx.globalAlpha = 0.65;
+            ctx.fillStyle = th.hudAccent;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 4, 0, TAU);
+            ctx.fill();
+            ctx.restore();
         }
 
         _glassRect(ctx, x, y, w, h, r, th) {

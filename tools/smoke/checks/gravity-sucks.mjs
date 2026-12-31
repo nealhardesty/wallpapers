@@ -79,13 +79,33 @@ export default [
         await waitFor(() => evaluate('WP.host.frames.count >= 28'), 3000);
         await shoot('gravity-sucks-postcard');
 
-        // Escape returns cleanly to autopilot + trigger black hole collapse
+        // Escape returns cleanly to autopilot + mouse follow-the-cursor (click-drag-release + hover) + trigger black hole collapse
         const bhCheck = await evaluate(`(() => {
             const m = WP.stage.manager;
             m.world.respawnNow();
             document.dispatchEvent(new KeyboardEvent('keyup', { key: 'd', bubbles: true }));
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             if (m.world.manual) return 'Escape did not return to autopilot';
+
+            // Verify follow-the-mouse: left-click boosts & takes over, drag doesn't show touch reticle,
+            // mouse-up keeps pointerSteer.active so follow-the-mouse continues seamlessly on hover.
+            const cx = innerWidth / 2, cy = innerHeight / 2;
+            document.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: cx + 140, clientY: cy, bubbles: true }));
+            m._pushInputToWorld();
+            if (!m.world.manual || !m.world.manualInput.boost || !(m.world.manualInput.x > 0.5)) return 'mouse click did not take over and boost';
+            document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 1, clientX: cx, clientY: cy + 140, bubbles: true }));
+            m._pushInputToWorld();
+            if (m.touchPoint !== null) return 'mouse drag unexpectedly showed touch reticle';
+            if (!(m.world.manualInput.y > 0.5 && m.world.manualInput.boost)) return 'mouse drag did not steer while boosting';
+            document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'mouse', button: 0, clientX: cx, clientY: cy + 140, bubbles: true }));
+            m._pushInputToWorld();
+            if (m.world.manualInput.boost) return 'mouse up did not release boost';
+            if (!m.pointerSteer.active || !(m.world.manualInput.y > 0.5)) return 'mouse up dropped follow-the-mouse steering';
+            document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'mouse', buttons: 0, clientX: cx - 140, clientY: cy, bubbles: true }));
+            m._pushInputToWorld();
+            if (!(m.world.manualInput.x < -0.5) || m.touchPoint !== null) return 'mouse hover did not steer smoothly';
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
             m.triggerCollapseKey();
             if (!m.world.collapse) return 'black hole collapse did not start';
             for (let i = 0; i < 120; i++) m.world.step();
@@ -96,20 +116,47 @@ export default [
         await shoot('gravity-sucks-collapse');
         return true;
     }],
-    ['phone/tablet on-screen Take Over, Shield and Boost controls', async () => {
+    ['phone/tablet on-screen Take Over, Shield, Boost and continuous held-finger steering', async () => {
         if (!await stageWith('gravity-sucks', { configVersion: 1 }, '&seed=7&host=android')) return record('did not boot on android');
         const touchRes = await evaluate(`(() => {
             const m = WP.stage.manager;
+            if (document.documentElement.style.touchAction !== 'none') return 'touch-action: none not set on documentElement';
             const root = document.getElementById('gravity-touch');
             if (!root) return 'missing on-screen touch controls on android';
             const { takeOverBtn, shieldBtn, boostBtn, autoBtn } = m.touchUi;
             if (takeOverBtn.hidden || !shieldBtn.hidden || !boostBtn.hidden) return 'wrong initial button visibility';
             m.world._setMass(m.world.getPlayer(), 1500);
-            takeOverBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, bubbles: true }));
+
+            // Drag directly from autopilot (vertical drag, not a horizontal Android launcher swipe) takes over and locks steerPointerId
+            const cx = innerWidth / 2, cy = innerHeight / 2;
+            document.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', clientX: cx, clientY: cy - 100, bubbles: true }));
+            document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 9, pointerType: 'touch', clientX: cx, clientY: cy - 140, bubbles: true }));
+            m._pushInputToWorld();
+            if (!m.world.manual || m.steerPointerId !== 9 || !(m.world.manualInput.y < -0.5)) return 'drag takeover from autopilot did not lock steerPointerId';
+            document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', clientX: cx, clientY: cy - 140, bubbles: true }));
+            autoBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 8, pointerType: 'touch', bubbles: true }));
+            if (m.world.manual) return 'Auto button did not return to autopilot after drag takeover';
+
+            takeOverBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', bubbles: true }));
             if (!m.world.manual || !takeOverBtn.hidden || shieldBtn.hidden || boostBtn.hidden || autoBtn.hidden) {
                 return 'Take Over button did not expand Shield/Boost/Auto buttons';
             }
-            shieldBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 2, bubbles: true }));
+            // Held finger steers continuously across directions while a second thumb presses Boost & Shield
+            document.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 10, pointerType: 'touch', clientX: cx + 140, clientY: cy, bubbles: true }));
+            m._pushInputToWorld();
+            if (!(m.world.manualInput.x > 0.5 && Math.abs(m.world.manualInput.y) < 0.2)) return 'initial finger-down did not steer right';
+
+            boostBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 11, pointerType: 'touch', bubbles: true }));
+            document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 10, pointerType: 'touch', clientX: cx, clientY: cy + 140, bubbles: true }));
+            m._pushInputToWorld();
+            if (!(m.world.manualInput.y > 0.5 && m.world.manualInput.boost)) return 'held finger did not steer down while boosting';
+
+            boostBtn.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, pointerType: 'touch', bubbles: true }));
+            document.dispatchEvent(new PointerEvent('pointermove', { pointerId: 10, pointerType: 'touch', clientX: cx - 140, clientY: cy, bubbles: true }));
+            m._pushInputToWorld();
+            if (!(m.world.manualInput.x < -0.5 && !m.world.manualInput.boost)) return 'held finger lost steering after Boost thumb lifted';
+
+            shieldBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 12, pointerType: 'touch', bubbles: true }));
             if (!m.world.getPlayer().ring) return 'Shield button did not deploy asteroid shield';
             return '';
         })()`);
@@ -118,7 +165,9 @@ export default [
         await shoot('gravity-sucks-touch');
         const autoRes = await evaluate(`(() => {
             const m = WP.stage.manager;
-            m.touchUi.autoBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, bubbles: true }));
+            document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 10, pointerType: 'touch', bubbles: true }));
+            if (m.steerPointerId !== null || m.touchPoint !== null) return 'lifting finger did not clear steerPointerId';
+            m.touchUi.autoBtn.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 3, pointerType: 'touch', bubbles: true }));
             return m.world.manual ? 'Auto button did not release manual mode' : '';
         })()`);
         if (autoRes) return record(autoRes);

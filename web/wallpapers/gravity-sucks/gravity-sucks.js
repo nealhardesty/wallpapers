@@ -31,6 +31,9 @@ class GravitySucksAnimationManager {
         this.mouseBoost = false;
         this.touchBoost = false;
         this.steerPointerId = null;
+        this.pendingTouchId = null;
+        this.lastPointerType = null;
+        this.touchPoint = null;
         this.pointerSteer = { x: 0, y: 0, active: false };
         this.lastInputAt = 0;
         this.touchUi = null;
@@ -60,6 +63,7 @@ class GravitySucksAnimationManager {
 
         this._seedUniverse();
         this._resize();
+        this._syncTouchAction();
         this._setupTouchUi();
         this._listen();
         this._pushRecordsFeed();
@@ -77,6 +81,8 @@ class GravitySucksAnimationManager {
         for (const off of this.listeners) off();
         this.listeners.length = 0;
         this._destroyTouchUi();
+        document.documentElement.style.touchAction = '';
+        document.body.style.touchAction = '';
         this.canvas?.remove();
         this.canvas = null;
         this.ctx = null;
@@ -121,6 +127,7 @@ class GravitySucksAnimationManager {
             this.world.nextCosmicAt = this.world.time + 10;
         }
         if (!config.touch) this._clearPointerInputs();
+        this._syncTouchAction();
         if (!config.keyboard) { this.heldKeys.clear(); this.shiftBoost = false; }
         if (prev.touchControls !== config.touchControls || prev.theme !== config.theme) {
             this._setupTouchUi();
@@ -229,6 +236,7 @@ class GravitySucksAnimationManager {
             scrollX: this.scrollX,
             manualIdleLeft,
             showTouchHint: !!this.touchUi,
+            touchPoint: this.touchPoint,
         });
     }
 
@@ -288,10 +296,18 @@ class GravitySucksAnimationManager {
         return true;
     }
 
+    _syncTouchAction() {
+        const val = !this.host.params.thumb && this.config.touch ? 'none' : '';
+        document.documentElement.style.touchAction = val;
+        document.body.style.touchAction = val;
+    }
+
     _clearPointerInputs() {
         this.mouseBoost = false;
         this.touchBoost = false;
         this.steerPointerId = null;
+        this.pendingTouchId = null;
+        this.touchPoint = null;
         this.pointerSteer.active = false;
     }
 
@@ -405,13 +421,18 @@ class GravitySucksAnimationManager {
         const isUiTarget = el => !!(el && el.closest && el.closest('#gravity-touch, button, input, select, textarea, a'));
 
         on(document, 'pointerdown', e => {
+            this.lastPointerType = e.pointerType;
             if (!this.config.touch || isUiTarget(e.target)) return;
             if (e.pointerType === 'touch') {
-                // On touch, only hijack on finger-down if already taken over (or let host.gestures handle drag-takeover safely)
+                if (this._trySkipRespawn()) return;
+                // While manual control is active, holding a finger anywhere steers continuously
                 if (this.world?.manual && this.steerPointerId === null) {
                     this.steerPointerId = e.pointerId;
+                    this.touchPoint = { x: e.clientX, y: e.clientY };
                     this._steerFromScreenPoint(e.clientX, e.clientY);
                     this.lastInputAt = this.time;
+                } else if (this.pendingTouchId === null) {
+                    this.pendingTouchId = e.pointerId;
                 }
                 return;
             }
@@ -431,7 +452,11 @@ class GravitySucksAnimationManager {
         on(document, 'pointermove', e => {
             if (!this.config.touch || !this.world?.manual) return;
             if (e.pointerType === 'touch') {
+                if (this.steerPointerId === null && !isUiTarget(e.target)) {
+                    this.steerPointerId = e.pointerId;
+                }
                 if (e.pointerId === this.steerPointerId) {
+                    this.touchPoint = { x: e.clientX, y: e.clientY };
                     this._steerFromScreenPoint(e.clientX, e.clientY);
                     this.lastInputAt = this.time;
                 }
@@ -441,10 +466,20 @@ class GravitySucksAnimationManager {
             this.lastInputAt = this.time;
         });
 
+        // Belt-and-suspenders for iOS/iPadOS Safari & Android Chrome: prevent scroll/pull-to-refresh
+        // from hijacking a held finger while steering (or dragging to take over).
+        on(document, 'touchmove', e => {
+            if (this.config.touch && e.cancelable && !isUiTarget(e.target)) {
+                e.preventDefault();
+            }
+        }, { passive: false });
+
         const endPointer = e => {
             if (e.pointerType === 'touch') {
+                if (e.pointerId === this.pendingTouchId) this.pendingTouchId = null;
                 if (e.pointerId === this.steerPointerId) {
                     this.steerPointerId = null;
+                    this.touchPoint = null;
                     this.pointerSteer.active = false;
                 }
             } else if (e.button === 0 || e.type === 'pointercancel') {
@@ -460,21 +495,32 @@ class GravitySucksAnimationManager {
             }
         });
 
-        // Android-safe gestures: dragging on touch screen (when not a launcher page swipe) engages manual steering!
+        // Android-safe gestures: dragging on touch screen from autopilot (when not a launcher page swipe) engages manual steering!
+        // Scoped strictly to touch pointers so mouse click-drag-release never shows the touch reticle or drops follow-the-mouse.
         this.listeners.push(this.host.gestures({
             start: (x, y) => {
-                if (!this.config.touch) return;
+                if (this.lastPointerType !== 'touch' || !this.config.touch || this.steerPointerId !== null) return;
                 this._engageManual(false);
+                if (this.pendingTouchId !== null) {
+                    this.steerPointerId = this.pendingTouchId;
+                    this.pendingTouchId = null;
+                }
+                this.touchPoint = { x, y };
                 this._steerFromScreenPoint(x, y);
                 this.lastInputAt = this.time;
             },
             move: (x, y) => {
-                if (!this.config.touch || !this.world?.manual) return;
+                if (this.lastPointerType !== 'touch' || !this.config.touch || !this.world?.manual || this.steerPointerId !== null) return;
+                this.touchPoint = { x, y };
                 this._steerFromScreenPoint(x, y);
                 this.lastInputAt = this.time;
             },
             end: () => {
-                if (this.steerPointerId === null) this.pointerSteer.active = false;
+                if (this.lastPointerType !== 'touch') return;
+                if (this.steerPointerId === null) {
+                    this.touchPoint = null;
+                    this.pointerSteer.active = false;
+                }
             },
         }));
     }
@@ -541,6 +587,9 @@ class GravitySucksAnimationManager {
                 try { btn.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
                 btn.style.transform = 'scale(0.94)';
                 onDown();
+            });
+            btn.addEventListener('pointermove', e => {
+                if (activePid !== null && e.pointerId === activePid) e.stopPropagation();
             });
             const release = e => {
                 if (activePid === null || (e.pointerId !== undefined && e.pointerId !== activePid)) return;
