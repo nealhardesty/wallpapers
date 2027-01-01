@@ -24,9 +24,10 @@ pixel art, with optional expanded *Sky Kitchen* breakfast flyers.
 
 **Settings and shortcuts.** Defaults to authentic **Classic 1990** (winged
 toasters & plain isometric toast on pure `#000000` black at uniform scale),
-with switches for **Sky Kitchen** (mugs, croissants & waffles), **Baby
-Toasterettes**, **Full Brunch**, **Toast darkness** (0.00 pale bread → 0.55
-golden → 1.00 charred & smoking), toppings (plain / butter / jam), sky
-backdrop, parallax toggle, flight direction, speed, and sprite size.
+with switches for **Toasters Only** (no toast), **Sky Kitchen** (mugs,
+croissants & waffles), **Baby Toasterettes**, **Full Brunch**, **Toast
+darkness** (0.00 pale bread → 0.55 golden → 1.00 charred & smoking), toppings
+(plain / butter / jam), sky backdrop, parallax toggle, flight direction,
+speed, and sprite size.
 Shortcuts: `V` next cast, `D` cycle toast darkness, `B` next backdrop,
 `Space` pop toast wave.

@@ -14,6 +14,9 @@ export default [
             const pop = m.world.popToastAt(t.x, t.y);
             if (pop !== 'pop') return 'tapping toaster did not pop toast: ' + pop;
             if (!m.world.flyers.every(f => f.kind === 'toaster' || f.kind === 'toast')) return 'default classic cast had non-toaster flyers';
+            m.nextCast(); // Toasters only (no toast)
+            if (m.config.cast !== 'toasters-only') return 'cast did not cycle to toasters-only';
+            if (!m.world.flyers.every(f => f.kind === 'toaster')) return 'toasters-only cast had non-toaster flyers';
             m.nextCast(); // Sky Kitchen expanded cast
             if (m.config.cast !== 'kitchen') return 'cast did not cycle to kitchen';
             m.cycleDarkness();

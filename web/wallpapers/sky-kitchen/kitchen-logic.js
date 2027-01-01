@@ -14,7 +14,7 @@ const SkyKitchenLogic = (() => {
     'use strict';
 
     const TAU = Math.PI * 2;
-    const CAST_ORDER = ['toasters', 'kitchen', 'babies', 'mixed'];
+    const CAST_ORDER = ['toasters', 'toasters-only', 'kitchen', 'babies', 'mixed'];
     const BACKDROP_ORDER = ['pitch', 'starry', 'midnight'];
     const WING_SEQ = [0, 1, 2, 3, 2, 1];
     // Authentic staggered crossing durations in seconds (fast, medium, common)
@@ -34,6 +34,7 @@ const SkyKitchenLogic = (() => {
 
     function pickKind(cast, rng) {
         const r = rng();
+        if (cast === 'toasters-only') return 'toaster';
         if (cast === 'toasters') return r < 0.68 ? 'toaster' : 'toast';
         if (cast === 'babies') return r < 0.68 ? 'baby' : 'toast';
         if (cast === 'mixed') {

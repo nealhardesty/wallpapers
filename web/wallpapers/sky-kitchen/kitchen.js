@@ -134,6 +134,7 @@ class SkyKitchenAnimationManager {
         const order = SkyKitchenLogic.CAST_ORDER;
         const labels = {
             toasters: '🍞 Classic 1990 Flying Toasters',
+            'toasters-only': '🪽 Toasters Only (no toast)',
             babies: '🐣 Classic + Baby Toasterettes',
             kitchen: '🍳 Expanded Sky Kitchen',
             mixed: '✨ Full Brunch Fleet',

@@ -3,6 +3,7 @@ WP.schema('sky-kitchen', [
     { group: '🍞 Flock & Breakfast' },
     { key: 'cast', label: 'Flock cast', type: 'select', options: [
         ['toasters', '🍞 Classic 1990 (flying toasters & toast)'],
+        ['toasters-only', '🪽 Toasters only (no toast)'],
         ['kitchen', '🍳 Sky Kitchen (toasters, winged mugs, croissants & waffles)'],
         ['babies', '🐣 Baby toasterettes'],
         ['mixed', '✨ Full brunch (adults, babies & pastries)'],

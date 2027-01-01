@@ -41,6 +41,9 @@ test('SkyKitchenLogic: 1990 purist cast, ping-pong wing cadence, toast pop, and 
     const purist = new SkyKitchenLogic.World({ seed: 7, width: 1280, height: 800, config: { cast: 'toasters', count: 20 } });
     assert.ok(purist.flyers.every(f => f.kind === 'toaster' || f.kind === 'toast'));
 
+    const toastersOnly = new SkyKitchenLogic.World({ seed: 7, width: 1280, height: 800, config: { cast: 'toasters-only', count: 20 } });
+    assert.ok(toastersOnly.flyers.length >= 15 && toastersOnly.flyers.every(f => f.kind === 'toaster'));
+
     const kitchen = new SkyKitchenLogic.World({ seed: 7, width: 1280, height: 800, config: { cast: 'kitchen', count: 28, toastDarkness: 0.9 } });
     const topToaster = [...kitchen.flyers].reverse().find(f => f.kind === 'toaster');
     assert.ok(topToaster, 'expected at least one toaster in kitchen cast');
