@@ -429,7 +429,7 @@ both. Behind Android's launcher `,`, `C` and `F` do nothing.
   bumped by hand, once per release, together with `WP.VERSION`
   (`core/wp.js`), Jellyfin's `VERSION` (`jellyfin/jellyfin.js`) and the
   example here; the tests keep the first three equal. The panel's last line
-  shows it ("Wallpapers 0.39.0"). `.agents/skills/releaseme` is how a
+  shows it ("Wallpapers 0.40.0"). `.agents/skills/releaseme` is how a
   release is cut.
 - **Homepage-as-URL alternative:** point Chrome's "Open a specific page" at
   the hosted URL. No extension needed, but the page doesn't replace the new tab.
