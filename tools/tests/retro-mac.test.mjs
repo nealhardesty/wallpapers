@@ -1,5 +1,6 @@
-// Pure-logic unit tests for the five retro Mac screensaver wallpapers:
-// Flurry, Sky Kitchen, Fuzzball Alert, Starship Patrol, and Fringe Patrol.
+// Pure-logic unit tests for the retro Mac screensaver wallpapers:
+// Flurry (BSD-3-Clause Calum Robinson port), Sky Kitchen (1990 Flying Toasters),
+// and Fringe Patrol (1991 Lunatic Fringe).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,91 +18,82 @@ function loadGlobal(relPath, globalName) {
 
 const FlurrySim = loadGlobal('web/wallpapers/flurry/flurry-sim.js', 'FlurrySim');
 const SkyKitchenLogic = loadGlobal('web/wallpapers/sky-kitchen/kitchen-logic.js', 'SkyKitchenLogic');
-const FuzzballLogic = loadGlobal('web/wallpapers/fuzzball-alert/fuzzball-logic.js', 'FuzzballLogic');
-const StarshipLogic = loadGlobal('web/wallpapers/starship-patrol/starship-logic.js', 'StarshipLogic');
 const FringeLogic = loadGlobal('web/wallpapers/fringe-patrol/fringe-logic.js', 'FringeLogic');
 
-test('FlurrySim: Star/Spark/Smoke physics emits and integrates finite ribbons across presets', () => {
-    for (const preset of ['classic', 'rgb', 'water', 'fire', 'psychedelic', 'insane']) {
+test('FlurrySim: Star/Spark/Smoke physics emits and integrates finite ribbons across official presets', () => {
+    for (const preset of ['classic', 'rgb', 'water', 'fire', 'big', 'psychedelic', 'insane']) {
         const w = new FlurrySim.World({ seed: 7, config: { preset } });
         for (let i = 0; i < 60; i++) w.step(1 / 60);
         assert.ok(w.aliveCount > 40, `expected active smoke puffs for ${preset}, got ${w.aliveCount}`);
-        for (const p of w.particles) {
-            if (!p.alive) continue;
-            assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z));
-            assert.ok(p.r >= 0 && p.r <= 1 && p.g >= 0 && p.g <= 1 && p.b >= 0 && p.b <= 1);
+        assert.ok(w.instances.length >= 1, `expected at least 1 Flurry instance for ${preset}`);
+        for (const inst of w.instances) {
+            for (const p of inst.particles) {
+                if (!p.alive) continue;
+                assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z));
+                assert.ok(p.r >= 0 && p.r <= 1 && p.g >= 0 && p.g <= 1 && p.b >= 0 && p.b <= 1);
+            }
         }
     }
 });
 
-test('SkyKitchenLogic: cast filtering, toast pop, and diagonal recycling', () => {
+test('SkyKitchenLogic: 1990 purist cast, ping-pong wing cadence, toast pop, and diagonal recycling', () => {
+    assert.deepEqual([...SkyKitchenLogic.WING_SEQ], [0, 1, 2, 3, 2, 1]);
     const purist = new SkyKitchenLogic.World({ seed: 7, width: 1280, height: 800, config: { cast: 'toasters', count: 20 } });
     assert.ok(purist.flyers.every(f => f.kind === 'toaster' || f.kind === 'toast'));
 
     const kitchen = new SkyKitchenLogic.World({ seed: 7, width: 1280, height: 800, config: { cast: 'kitchen', count: 28, toastDarkness: 0.9 } });
-    const firstToaster = kitchen.flyers.find(f => f.kind === 'toaster');
-    assert.ok(firstToaster, 'expected at least one toaster in kitchen cast');
+    const topToaster = [...kitchen.flyers].reverse().find(f => f.kind === 'toaster');
+    assert.ok(topToaster, 'expected at least one toaster in kitchen cast');
     const before = kitchen.flyers.length;
-    assert.equal(kitchen.popToastAt(firstToaster.x, firstToaster.y), 'pop');
+    assert.equal(kitchen.popToastAt(topToaster.x, topToaster.y), 'pop');
     assert.equal(kitchen.flyers.length, before + 1);
     for (let i = 0; i < 180; i++) kitchen.step(1 / 30);
     assert.ok(kitchen.flyers.length >= 20);
 });
 
-test('FuzzballLogic: geometric multiplication, pet-split, and transporter beam-out cycle', () => {
-    const w = new FuzzballLogic.World({ seed: 7, width: 800, height: 600, config: { rate: 'swarm', beamFill: 0.7 } });
-    const startCount = w.balls.length;
-    assert.ok(startCount >= 10);
-    const b0 = w.balls[0];
-    assert.equal(w.petAt(b0.x, b0.y), 'split');
-    assert.equal(w.balls.length, startCount + 1);
-
-    assert.equal(w.triggerBeamOut(), true);
-    assert.equal(w.phase, 'alert');
-    for (let i = 0; i < 400; i++) w.step(1 / 30);
-    assert.equal(w.phase, 'normal');
-    assert.ok(w.cyclesCompleted >= 1);
-    assert.ok(w.balls.length >= 3, 'survivors should remain to restart the infestation');
-});
-
-test('StarshipLogic: cycles through all 6 encounters via warp jump transitions', () => {
-    const w = new StarshipLogic.World({ seed: 7, config: { scene: 'cycle', sceneDuration: 15 } });
-    const seen = new Set([w.currentScene().id]);
-    for (let s = 0; s < 6; s++) {
-        w.jumpToNextScene();
-        assert.equal(w.warping, true);
-        for (let i = 0; i < 120; i++) w.step(1 / 30);
-        assert.equal(w.warping, false);
-        seen.add(w.currentScene().id);
-    }
-    assert.equal(seen.size, 6);
-    w.triggerScan(0.7, 0.4);
-    assert.equal(w.scans.length, 1);
-});
-
-test('FringeLogic: 5-system ship damage, Puffer inflation, autopilot combat, and records', () => {
+test('FringeLogic: Your Base docking, pushable asteroids, Enemy Base, 5-system Damage Control, and records', () => {
     const w = new FringeLogic.World({ seed: 7, config: { difficulty: 'normal' } });
     assert.ok(w.ship && w.ship.alive);
-    assert.ok(w.enemies.length >= 5);
+    assert.ok(w.homeBase && w.enemyBase, 'expected both Your Base and Enemy Base');
+    assert.ok(w.asteroids.length >= 6, 'expected pushable cratered asteroids');
+    assert.ok(w.enemies.length >= 5, 'expected initial Bestiary wave');
 
-    // Puffer swells when hit by player bullets!
-    w.enemies.length = 0;
-    w._spawnEnemy('puffer', w.ship.x + 120, w.ship.y);
-    const puffer = w.enemies[0];
-    const r0 = puffer.radius;
-    w.bullets.push({ x: puffer.x, y: puffer.y, vx: 0, vy: 0, angle: 0, dmg: 1, color: '#fff', pierce: false, age: 0, life: 1 });
+    // Shooting an asteroid accelerates it (Galactic Ordinance 729.881-ZT13)
+    const ast = w.asteroids[0];
+    const vx0 = ast.vx;
+    w.bullets.push({ x: ast.x, y: ast.y, vx: 600, vy: 0, angle: 0, dmg: 1, tier: 1, radius: 4, age: 0, life: 1 });
     w.step(FringeLogic.STEP_DT);
-    assert.ok(puffer.radius > r0, 'Puffer should inflate when shot');
+    assert.ok(ast.vx > vx0, 'shooting an asteroid should accelerate it');
 
-    // Damage depletes shields first, then hull + subsystems; Repair pod restores them
+    // Damage lowers condition and damages Damage Control subsystems; Repair Yummy restores them
     w.ship.invuln = 0;
-    w._damageShip(130);
-    assert.equal(w.ship.systems.shields, 0);
-    assert.ok(w.ship.systems.hull < 100);
+    w.ship.x = w.homeBase.x + 600;
+    w.ship.y = w.homeBase.y;
+    const cond0 = w.ship.condition;
+    w._damageShip(38);
+    assert.ok(w.ship.condition < cond0, 'damage should reduce ship condition');
+    w.ship.systems.engines = 45;
+    w.ship.systems.turnJets = 50;
+    w.ship.systems.guns = 55;
+    w.ship.systems.scanner = 60;
+    w.ship.systems.radar = 40;
     w._collectPod({ kind: 'repair', x: w.ship.x, y: w.ship.y });
-    assert.equal(w.ship.systems.weapons, 100);
-    assert.equal(w.ship.systems.thrusters, 100);
+    assert.equal(w.ship.systems.engines, 100);
+    assert.equal(w.ship.systems.turnJets, 100);
+    assert.equal(w.ship.systems.guns, 100);
+    assert.equal(w.ship.systems.scanner, 100);
     assert.equal(w.ship.systems.radar, 100);
+
+    // Docking over Your Base refuels and repairs condition
+    w.ship.x = w.homeBase.x;
+    w.ship.y = w.homeBase.y;
+    w.ship.vx = 0; w.ship.vy = 0;
+    w.ship.fuel = 40;
+    w.ship.condition = 60;
+    for (let i = 0; i < 30; i++) w.step(FringeLogic.STEP_DT);
+    assert.equal(w.ship.docked, true);
+    assert.ok(w.ship.fuel > 40, 'docking over Your Base should refuel');
+    assert.ok(w.ship.condition > 60, 'docking over Your Base should repair condition');
 
     // Hyper-jump works and triggers cooldown
     assert.equal(w.triggerHyperJump(), true);

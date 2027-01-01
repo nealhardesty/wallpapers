@@ -20,6 +20,14 @@ ported from elsewhere. None was found.
 | matrix | The "digital rain" from the film *The Matrix* | Our own strokes for the title sequence's glyphs (mirrored half-width katakana, numerals), in `matrix-logic.js`. No font and no film assets. |
 | wiki-pond | Hatnote's *Listen to Wikipedia* (Stephen LaPorte and Mahmoud Hashemi) | The idea of edits as rings coloured by who made them. Our own pond, lotuses and sounds, drawn and synthesised in code; no Hatnote code, sounds or assets. |
 | gravity-sucks | *Space Pulls* (Alex Gyurov) | Inspired by its toroidal gravity arena, evolution stages, slingshot physics and cosmic events. Our own single-player simulation, multi-archetype NPC AI and procedural pixel-art planet/nebula baker drawn purely in code; no copied code, sprites or audio. |
+| sky-kitchen | *After Dark: Flying Toasters* (Jack Eastman / Berkeley Systems, 1990) | Inspired by its isometric chrome winged toasters, ping-pong flapping wings and diagonal toast flight. All pixel art and animation are procedurally drawn in code (`kitchen-art.js`); no original `.AD` sprites or audio. |
+| fringe-patrol | *More After Dark: Lunatic Fringe* (Ben Haller / Berkeley Systems, 1991) | Inspired by its toroidal space combat, base refueling, pushable asteroids, enemy bestiary and Macintosh sidebar HUD. All 3D-shaded sprites, simulation and autopilot AI are original code (`fringe-art.js`, `fringe-logic.js`); no original module resources or audio. |
+
+## Open-source ports (BSD-3-Clause)
+
+| Item | Where | Notes |
+|---|---|---|
+| Flurry simulation & texture algorithm | `web/wallpapers/flurry/flurry-sim.js`, `web/wallpapers/flurry/flurry-gl.js` | JavaScript + WebGL port of Calum Robinson's *Flurry* screensaver ([calumr/flurry](https://github.com/calumr/flurry), 2001–2002, BSD 3-Clause License): Star/Spark/Smoke inverse-square gravity equations, 64-tile speckled cosine smoke texture atlas, and multi-Flurry presets. |
 
 ## Public-domain art
 

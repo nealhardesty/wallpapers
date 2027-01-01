@@ -1,19 +1,36 @@
 // ============================================================================
-// Sky Kitchen — crisp procedural pixel-art sprite baker & Canvas 2D renderer.
+// Sky Kitchen — authentic 1990 3/4 isometric 64x64 pixel-art sprite baker
+// (SPEC §10.58).
 //
-// All chrome toasters, baby toasterettes, winged mugs, toast slices (5 darkness
-// levels × toppings), flaky croissants and golden waffles are pre-baked onto
-// offscreen canvases once so runtime drawing is pure drawImage() blits.
+// Procedurally bakes crisp 64x64 256-color Mac pixel art matching the iconic
+// 1990 After Dark Flying Toasters perspective and shading:
+//   - Plump 3/4 downward-left isometric rounded chrome toaster with olive-dark
+//     metal end-panel, black push-down lever, dual glowing orange-rimmed top
+//     bread slots, curved reflective silver flank with dynamic cast wing shadow,
+//     and 4-frame ping-pong feathered white wings (plus far wing peeking over
+//     the top-left chrome ridge on upstrokes).
+//   - Flat diamond-oriented 3D isometric toast slices with thick browned crust
+//     sides and Bayer-dithered center shading controlled by Toast Darkness.
+//   - Matching 3/4 isometric Baby Toasterettes, winged diner mugs, waffles &
+//     croissants for the expanded Sky Kitchen cast.
 // ============================================================================
 
 const SkyKitchenArt = (() => {
     'use strict';
 
+    const TAU = Math.PI * 2;
+    const BAYER4 = [
+        [0, 8, 2, 10],
+        [12, 4, 14, 6],
+        [3, 11, 1, 9],
+        [15, 7, 13, 5],
+    ];
+
     const MUG_PALETTES = [
-        { body: '#e9eff7', shade: '#b7c5d8', hi: '#ffffff', rim: '#4f7fc4' }, // Classic diner cream & blue rim
-        { body: '#d94d4d', shade: '#992c2c', hi: '#ff9696', rim: '#f8e6d0' }, // Retro cherry red
-        { body: '#4da89b', shade: '#2c6f66', hi: '#94e3d7', rim: '#fff5e4' }, // Mid-century mint
-        { body: '#eab148', shade: '#b07820', hi: '#ffe092', rim: '#6b3e19' }, // Sunny mustard
+        { body: '#e9eff7', shade: '#a5b5c9', hi: '#ffffff', rim: '#4373ba' },
+        { body: '#d94848', shade: '#8a2323', hi: '#ff9696', rim: '#f8e6d0' },
+        { body: '#49a89a', shade: '#24665d', hi: '#94e6da', rim: '#fff5e4' },
+        { body: '#e8ae43', shade: '#9e6916', hi: '#ffe092', rim: '#5e3412' },
     ];
 
     function makeCanvas(w, h) {
@@ -23,253 +40,496 @@ const SkyKitchenArt = (() => {
         return c;
     }
 
-    function px(g, x, y, w, h, color) {
-        g.fillStyle = color;
-        g.fillRect(x, y, w, h);
+    function lerpRgb(a, b, t) {
+        const k = t < 0 ? 0 : t > 1 ? 1 : t;
+        return [
+            Math.round(a[0] + (b[0] - a[0]) * k),
+            Math.round(a[1] + (b[1] - a[1]) * k),
+            Math.round(a[2] + (b[2] - a[2]) * k),
+        ];
     }
 
-    // Feathered pixel wing rendered in 4 smooth flap poses (up, mid-up, mid-down, down)
-    function drawWing(g, ox, oy, frame, flipX, scale = 1) {
+    // Crisp feathered white wing drawn in 4 authentic ping-pong poses anchored mid-flank:
+    //   frame 0: swept high up-right    frame 1: outstretched back-right
+    //   frame 2: angled down-right      frame 3: swept low down-right below body
+    function drawFeatheredWing(g, ox, oy, frame, scale = 1.0) {
         g.save();
         g.translate(ox, oy);
-        if (flipX) g.scale(-1, 1);
         g.scale(scale, scale);
 
-        const poses = [
-            // 0: swept high up
-            [
-                [0, -2, 4, 3, '#d7e2f2'], [3, -6, 5, 4, '#eef4ff'], [6, -10, 6, 5, '#ffffff'],
-                [9, -13, 6, 4, '#ffffff'], [12, -15, 5, 3, '#e8f0ff'],
-                [5, -5, 5, 2, '#99aac4'], [8, -8, 6, 2, '#b5c4db'], [11, -11, 5, 2, '#c8d5e8'],
-            ],
-            // 1: horizontal outstretched glide
-            [
-                [0, -2, 5, 4, '#d7e2f2'], [4, -4, 7, 5, '#eef4ff'], [10, -5, 7, 5, '#ffffff'],
-                [15, -4, 5, 4, '#ffffff'], [18, -3, 3, 2, '#dce6f5'],
-                [4, 0, 7, 2, '#99aac4'], [10, 0, 7, 2, '#b0bfd6'], [15, -1, 4, 2, '#c8d5e8'],
-            ],
-            // 2: angled downward power stroke
-            [
-                [0, -1, 5, 4, '#c7d4e8'], [4, 1, 7, 5, '#e8f0ff'], [9, 4, 7, 5, '#ffffff'],
-                [13, 7, 6, 4, '#ffffff'], [16, 10, 4, 3, '#d7e2f2'],
-                [4, 5, 6, 2, '#8b9db8'], [9, 8, 6, 2, '#a7b7d0'],
-            ],
-            // 3: tucked low
-            [
-                [0, 0, 4, 4, '#c7d4e8'], [2, 3, 5, 5, '#e4edfc'], [5, 7, 6, 5, '#ffffff'],
-                [7, 11, 6, 4, '#eef4ff'], [9, 14, 4, 3, '#c7d4e8'],
-                [3, 7, 4, 3, '#8b9db8'], [6, 11, 4, 2, '#a7b7d0'],
-            ],
+        const configs = [
+            // 0: high swept up-back (iconic apex pose)
+            { angle: -0.78, len: 29, width: 13, bend: -4, feathers: 6 },
+            // 1: outstretched horizontal back
+            { angle: -0.14, len: 30, width: 12.5, bend: -2, feathers: 6 },
+            // 2: mid downstroke sweeping across flank
+            { angle: 0.34, len: 28, width: 11.5, bend: 3, feathers: 5 },
+            // 3: full downward power stroke extending past lower-right base
+            { angle: 0.72, len: 27, width: 12.5, bend: 5, feathers: 6 },
         ];
-        for (const [x, y, w, h, col] of poses[frame % 4]) {
-            px(g, x, y, w, h, col);
+        const cfg = configs[frame % 4];
+        g.rotate(cfg.angle);
+
+        // Soft cool-gray wing shadow/silhouette border
+        g.fillStyle = '#8b94a0';
+        g.beginPath();
+        g.moveTo(-2, -cfg.width * 0.42);
+        g.quadraticCurveTo(cfg.len * 0.55, -cfg.width * 0.65 + cfg.bend * 0.2, cfg.len + 2, -2);
+        g.quadraticCurveTo(cfg.len * 0.72, cfg.width * 0.68, -2, cfg.width * 0.46);
+        g.closePath();
+        g.fill();
+
+        // Main bright snowy-white wing body
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.moveTo(-1, -cfg.width * 0.36);
+        g.quadraticCurveTo(cfg.len * 0.52, -cfg.width * 0.58 + cfg.bend * 0.2, cfg.len + 1, -1.5);
+        g.quadraticCurveTo(cfg.len * 0.68, cfg.width * 0.45, -1, cfg.width * 0.36);
+        g.closePath();
+        g.fill();
+
+        // Layered primary feather tips along trailing edge (classic pixel-art scalloped plumes!)
+        for (let i = 0; i < cfg.feathers; i++) {
+            const frac = i / Math.max(1, cfg.feathers - 1);
+            const fx = 6 + frac * (cfg.len - 8);
+            const fy = (cfg.width * 0.26) * (1 - frac * 0.55);
+            const flen = 8 + (1 - Math.abs(frac - 0.55)) * 5;
+            // Subtle silver-gray feather divider line
+            g.strokeStyle = '#aeb7c4';
+            g.lineWidth = 1.1;
+            g.beginPath();
+            g.moveTo(fx - 4, fy - 3);
+            g.lineTo(fx + flen * 0.75, fy + 2.5);
+            g.stroke();
+            // White scalloped feather tip
+            g.fillStyle = i % 2 === 0 ? '#ffffff' : '#edf2f8';
+            g.beginPath();
+            g.ellipse(fx + flen * 0.35, fy + 1.5, flen * 0.5, 2.4, 0.25, 0, TAU);
+            g.fill();
         }
+
+        // Shoulder joint highlight
+        g.fillStyle = '#e2e8f0';
+        g.beginPath();
+        g.arc(1, 0.5, 3.6, 0, TAU);
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(0.5, -0.5, 2.2, 0, TAU);
+        g.fill();
+
         g.restore();
     }
 
-    function bakeToaster(frame, isBaby) {
-        const w = 56, h = 48;
-        const c = makeCanvas(w, h);
+    // Bake one crisp 64x64 3/4 downward-left isometric chrome toaster frame!
+    function bakeIsometricToaster(frame, isBaby) {
+        const size = 64;
+        const c = makeCanvas(size, size);
         const g = c.getContext('2d');
-        const wingScale = isBaby ? 0.72 : 1.0;
+        g.imageSmoothingEnabled = true;
 
-        // Back wing (behind chrome body)
-        drawWing(g, isBaby ? 31 : 34, isBaby ? 19 : 16, (frame + 3) % 4, false, wingScale * 0.85);
-
+        g.save();
         if (isBaby) {
-            // Adorable rounded mini chrome toasterette
-            px(g, 19, 18, 18, 15, '#1b202b'); // outline
-            px(g, 20, 17, 16, 15, '#b6c3d6');
-            px(g, 21, 18, 14, 13, '#d8e3f2');
-            px(g, 22, 18, 5, 12, '#ffffff');   // bright chrome specular
-            px(g, 29, 19, 5, 12, '#8b99b0');   // right chrome shadow
-            px(g, 20, 29, 16, 3, '#5c6678');   // bottom chrome trim
-            px(g, 21, 32, 3, 2, '#2d3340');    // feet
-            px(g, 32, 32, 3, 2, '#2d3340');
-            // Top slot
-            px(g, 22, 16, 12, 2, '#424b5c');
-            px(g, 24, 16, 8, 1, '#12151c');
-            // Cute tiny lever + rosy highlight
-            px(g, 17, 23, 3, 2, '#252a36');
-            px(g, 16, 22, 2, 3, '#e85d5d');
-            px(g, 23, 25, 2, 1, '#ff9aa8');
-            px(g, 31, 25, 2, 1, '#ff9aa8');
-            // Front wing
-            drawWing(g, 23, 22, frame, true, wingScale);
-        } else {
-            // Iconic 1940s curved chrome 2-slice toaster (3/4 isometric view)
-            // Outer silhouette
-            px(g, 14, 16, 26, 20, '#171b24');
-            px(g, 16, 14, 22, 22, '#171b24');
-            // Main polished chrome casing
-            px(g, 16, 15, 22, 19, '#a5b3c8');
-            px(g, 15, 17, 24, 16, '#c6d2e4');
-            // Vertical chrome sheen bands
-            px(g, 17, 16, 5, 17, '#eef4ff');
-            px(g, 18, 17, 2, 15, '#ffffff');
-            px(g, 23, 16, 4, 17, '#dce6f5');
-            px(g, 28, 16, 5, 17, '#95a5bd');
-            px(g, 33, 17, 5, 16, '#6d7c94');
-            // Top curved deck + dual bread slots
-            px(g, 17, 13, 20, 4, '#dfe8f7');
-            px(g, 19, 14, 15, 1, '#202633');
-            px(g, 20, 16, 14, 1, '#202633');
-            // Bakelite dark base & feet
-            px(g, 14, 33, 26, 3, '#2d3340');
-            px(g, 16, 34, 22, 1, '#4c5569');
-            px(g, 15, 36, 4, 2, '#1d222c');
-            px(g, 35, 36, 4, 2, '#1d222c');
-            // Lever slot & chrome/red handle on left face
-            px(g, 15, 21, 2, 8, '#384052');
-            px(g, 11, 24, 5, 2, '#222733');
-            px(g, 10, 23, 3, 4, '#d94c4c');
-            px(g, 10, 23, 2, 1, '#ff9090');
-            // Front feathered wing
-            drawWing(g, 22, 23, frame, true, wingScale);
+            g.translate(32, 34);
+            g.scale(0.68, 0.68);
+            g.translate(-32, -32);
         }
+
+        // 1. Far wing peeking over the top-left chrome ridge on upstrokes (frames 0 and 1!)
+        if (frame === 0 || frame === 1) {
+            g.save();
+            g.translate(16, frame === 0 ? 15 : 18);
+            g.rotate(frame === 0 ? -0.95 : -0.68);
+            g.fillStyle = '#9aa3b0';
+            g.beginPath();
+            g.ellipse(5, 0, 12, 5.5, 0, 0, TAU);
+            g.fill();
+            g.fillStyle = '#ffffff';
+            g.beginPath();
+            g.ellipse(5, -0.6, 10.5, 4.4, 0, 0, TAU);
+            g.fill();
+            g.strokeStyle = '#c2cbd6';
+            g.lineWidth = 1;
+            g.beginPath();
+            g.moveTo(2, 1); g.lineTo(13, 2);
+            g.moveTo(5, -1); g.lineTo(14, 0);
+            g.stroke();
+            g.restore();
+        }
+
+        // 2. Outer dark-olive/black silhouette of the plump 3/4 isometric toaster body
+        //    Front-left face (lever end): x ~ 4..18, y ~ 24..56
+        //    Curved top deck: arched from (6,24) through (34,11) to (52,20)
+        //    Curved front-right chrome flank: x ~ 17..53, y ~ 20..56
+        g.fillStyle = '#14160b';
+        g.beginPath();
+        g.moveTo(5, 29);
+        g.quadraticCurveTo(6, 19, 21, 13);
+        g.quadraticCurveTo(37, 8, 49, 17);
+        g.quadraticCurveTo(54, 22, 53, 35);
+        g.quadraticCurveTo(52, 46, 40, 52);
+        g.quadraticCurveTo(25, 59, 16, 57);
+        g.lineTo(6, 49);
+        g.quadraticCurveTo(3, 44, 5, 29);
+        g.closePath();
+        g.fill();
+
+        // 3. Olive-dark-chrome lower base skirt & front-left end-panel (classic 1990 warm reflective olive metal!)
+        const leftGr = g.createLinearGradient(4, 26, 19, 55);
+        leftGr.addColorStop(0, '#5a6128');
+        leftGr.addColorStop(0.5, '#3f451b');
+        leftGr.addColorStop(1, '#26290f');
+        g.fillStyle = leftGr;
+        g.beginPath();
+        g.moveTo(6, 29);
+        g.lineTo(17, 36);
+        g.lineTo(18, 55);
+        g.lineTo(7, 47);
+        g.quadraticCurveTo(5, 43, 6, 29);
+        g.closePath();
+        g.fill();
+
+        // Curved olive-bronze lower rim wrapping beneath the chrome flank
+        const skirtGr = g.createLinearGradient(17, 46, 52, 34);
+        skirtGr.addColorStop(0, '#3e441a');
+        skirtGr.addColorStop(0.55, '#596128');
+        skirtGr.addColorStop(1, '#2c3012');
+        g.fillStyle = skirtGr;
+        g.beginPath();
+        g.moveTo(17, 48);
+        g.quadraticCurveTo(34, 55, 51, 38);
+        g.lineTo(52, 42);
+        g.quadraticCurveTo(35, 58, 17, 56);
+        g.closePath();
+        g.fill();
+
+        // 4. Curved bright-white/silver top chrome crown deck
+        const topGr = g.createLinearGradient(8, 22, 48, 18);
+        topGr.addColorStop(0, '#d8dee6');
+        topGr.addColorStop(0.35, '#ffffff');
+        topGr.addColorStop(0.75, '#e8eef5');
+        topGr.addColorStop(1, '#b6c0cc');
+        g.fillStyle = topGr;
+        g.beginPath();
+        g.moveTo(6, 28);
+        g.quadraticCurveTo(8, 19, 22, 14);
+        g.quadraticCurveTo(37, 10, 48, 18);
+        g.quadraticCurveTo(50, 21, 46, 24);
+        g.quadraticCurveTo(32, 34, 17, 36);
+        g.closePath();
+        g.fill();
+
+        // 5. Large rounded front-right polished chrome side wall (signature Sunbeam oval mirror curve!)
+        const sideGr = g.createRadialGradient(31, 30, 3, 35, 36, 23);
+        sideGr.addColorStop(0, '#eef2f6');
+        sideGr.addColorStop(0.38, '#bfc7d1');
+        sideGr.addColorStop(0.72, '#8d96a2');
+        sideGr.addColorStop(1, '#5d656f');
+        g.fillStyle = sideGr;
+        g.beginPath();
+        g.moveTo(17, 36);
+        g.quadraticCurveTo(22, 23, 39, 19);
+        g.quadraticCurveTo(51, 18, 51, 31);
+        g.quadraticCurveTo(51, 44, 38, 50);
+        g.quadraticCurveTo(22, 55, 17, 47);
+        g.closePath();
+        g.fill();
+
+        // Crisp inner bevel highlight rim around the curved chrome flank
+        g.strokeStyle = '#e8eef5';
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(19, 44);
+        g.quadraticCurveTo(21, 25, 39, 21);
+        g.quadraticCurveTo(49, 20, 49, 31);
+        g.stroke();
+
+        // 6. Dual diagonal bread slots cut into the curved top crown with glowing orange-red inner edge!
+        const drawSlot = (x1, y1, x2, y2) => {
+            g.lineCap = 'round';
+            // Dark recessed bevel rim
+            g.strokeStyle = '#4f555e';
+            g.lineWidth = 5.4;
+            g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+            // Warm glowing orange-red heating coil lining along inner upper lip!
+            g.strokeStyle = '#d4420a';
+            g.lineWidth = 3.8;
+            g.beginPath(); g.moveTo(x1, y1 + 0.4); g.lineTo(x2, y2 + 0.4); g.stroke();
+            // Deep pitch-black slot opening
+            g.strokeStyle = '#0c0d10';
+            g.lineWidth = 2.4;
+            g.beginPath(); g.moveTo(x1 + 0.4, y1 + 0.8); g.lineTo(x2 - 0.4, y2 + 0.8); g.stroke();
+        };
+        drawSlot(14, 24, 35, 15.5);
+        drawSlot(19, 28.5, 41, 19.5);
+
+        // 7. Front-left vertical lever channel + black T-shaped push-down handle
+        g.fillStyle = '#14170a';
+        g.fillRect(10, 34, 3, 15);
+        // Black Bakelite push handle knob
+        g.fillStyle = '#0a0b0d';
+        g.beginPath();
+        g.roundRect(7, 34, 8, 5, 2);
+        g.fill();
+        g.fillStyle = '#484f32';
+        g.fillRect(8, 35, 5, 1.5);
+
+        // 8. Soft cast wing shadow onto the curved chrome side (shifts with flap pose!)
+        g.fillStyle = 'rgba(20, 26, 32, 0.24)';
+        g.beginPath();
+        if (frame === 2 || frame === 3) {
+            g.ellipse(34, 37, 11, 5, -0.45, 0, TAU);
+        } else {
+            g.ellipse(34, 39, 9, 4, -0.25, 0, TAU);
+        }
+        g.fill();
+
+        // 9. Near feathered white wing anchored mid-flank!
+        drawFeatheredWing(g, 29, 38, frame, 1.0);
+
+        g.restore();
+
+        // Crisp subtle pixel-art quantization feel: clear tiny alpha fringe < 40
+        const img = g.getImageData(0, 0, size, size);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 48) d[i + 3] = 0;
+        }
+        g.putImageData(img, 0, 0);
         return c;
     }
 
-    function bakeMug(frame, paletteIdx) {
-        const w = 52, h = 44;
-        const c = makeCanvas(w, h);
+    // Bake crisp 64x64 3D isometric flat-lying toast slice (exact diamond perspective + Bayer dithering!)
+    function bakeIsometricToast(darknessLevel, topping) {
+        const size = 64;
+        const c = makeCanvas(size, size);
+        const g = c.getContext('2d');
+        const t = darknessLevel / 4;
+
+        // Toast color ramp matching After Dark's 5 darkness steps
+        const rimCol = t < 0.75
+            ? lerpRgb([252, 232, 168], [238, 178, 72], t / 0.75)
+            : lerpRgb([238, 178, 72], [86, 62, 42], (t - 0.75) / 0.25);
+        const midCol = t < 0.55
+            ? lerpRgb([244, 212, 134], [202, 128, 36], t / 0.55)
+            : lerpRgb([202, 128, 36], [56, 36, 22], (t - 0.55) / 0.45);
+        const coreCol = t < 0.55
+            ? lerpRgb([234, 194, 108], [134, 68, 12], t / 0.55)
+            : lerpRgb([134, 68, 12], [28, 22, 20], (t - 0.55) / 0.45);
+        const leftCrust = t < 0.8
+            ? lerpRgb([204, 114, 34], [156, 62, 8], t / 0.8)
+            : [48, 30, 18];
+        const rightCrust = t < 0.8
+            ? lerpRgb([124, 64, 14], [78, 32, 4], t / 0.8)
+            : [24, 16, 12];
+
+        // Asymmetric 3/4 isometric bread slice basis matching the toaster's perspective:
+        // Wider thin slice (thickness 5 px) with a subtle sandwich-loaf rounded crown along the top edge.
+        const img = g.createImageData(size, size);
+        const d = img.data;
+        const setPx = (x, y, rgb) => {
+            if (x < 0 || x >= size || y < 0 || y >= size) return;
+            const o = (y * size + x) * 4;
+            d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255;
+        };
+
+        // Forward basis: x = 32 + 23*u - 21*v, y = 29 + 13*u + 11*v  (det = 23*11 - (-21)*13 = 526)
+        const isoCoords = (x, y) => {
+            const rx = x - 32;
+            const ry = y - 29;
+            const u = (11 * rx + 21 * ry) / 526;
+            const v = (-13 * rx + 23 * ry) / 526;
+            return [u, v];
+        };
+
+        const inBread = (u, v) => {
+            // Subtle bread-slice crown widening along the back-left loaf top (v < -0.35)
+            const crownBoost = v < -0.35 ? 0.06 * Math.sin(Math.min(1, (-v - 0.35) / 0.65) * Math.PI) : 0;
+            const ax = Math.abs(u) - crownBoost;
+            const ay = Math.abs(v);
+            if (ax > 0.98 || ay > 0.98) return false;
+            const cx = Math.max(0, ax - 0.87);
+            const cy = Math.max(0, ay - 0.87);
+            return cx * cx + cy * cy <= 0.11 * 0.11;
+        };
+
+        // 1. Crisp 5 px 3D crust rim (warm burnt-orange left-front wall, deep brown right-front wall)
+        for (let depth = 5; depth >= 1; depth--) {
+            for (let y = 8; y < 56; y++) {
+                for (let x = 4; x < 60; x++) {
+                    const [u, v] = isoCoords(x, y - depth);
+                    if (!inBread(u, v)) continue;
+                    const isRightWall = u > v;
+                    const base = isRightWall ? rightCrust : leftCrust;
+                    const shade = depth === 5 ? 0.52 : (1.0 - depth * 0.06);
+                    const grain = ((x * 13 + y * 29 + depth * 7) % 5 === 0) ? 0.82 : 1.0;
+                    setPx(x, y, [
+                        Math.round(base[0] * shade * grain),
+                        Math.round(base[1] * shade * grain),
+                        Math.round(base[2] * shade * grain),
+                    ]);
+                }
+            }
+        }
+
+        // 2. Flat toasted top face with bright golden rim and ordered Bayer dithering toward toasted center
+        for (let y = 8; y < 50; y++) {
+            for (let x = 4; x < 60; x++) {
+                const [u, v] = isoCoords(x, y);
+                if (!inBread(u, v)) continue;
+                const edgeDist = Math.max(Math.abs(u), Math.abs(v));
+                const dist = Math.hypot(u * 1.08, v * 1.08);
+                const bayer = (BAYER4[y & 3][x & 3] + 0.5) / 16.0;
+                let col;
+                if (edgeDist > 0.86) {
+                    // Crisp light golden crumb edge right along the crust (front edges brightest)
+                    col = (u > 0.72 || v > 0.72) ? lerpRgb(rimCol, [255, 246, 200], 0.35) : rimCol;
+                } else if (dist < 0.32 + t * 0.16) {
+                    const k = Math.max(0, Math.min(1, (dist - 0.15) / 0.28));
+                    col = k > bayer ? midCol : coreCol;
+                } else {
+                    const k = Math.max(0, Math.min(1, (dist - 0.30) / 0.52));
+                    col = k > bayer ? rimCol : midCol;
+                }
+                setPx(x, y, col);
+            }
+        }
+        g.putImageData(img, 0, 0);
+
+        // 3. Optional isometric melting butter pat or berry jam sitting flat on top
+        if (topping === 'butter') {
+            g.fillStyle = '#e5b822';
+            g.beginPath();
+            g.moveTo(31, 22); g.lineTo(39, 27); g.lineTo(31, 32); g.lineTo(23, 27);
+            g.closePath();
+            g.fill();
+            g.fillStyle = '#fff08a';
+            g.beginPath();
+            g.moveTo(31, 21); g.lineTo(38, 25.5); g.lineTo(31, 30); g.lineTo(24, 25.5);
+            g.closePath();
+            g.fill();
+        } else if (topping === 'jam') {
+            g.fillStyle = '#b51d42';
+            g.beginPath();
+            g.ellipse(31, 27, 10, 6, 0, 0, TAU);
+            g.fill();
+            g.fillStyle = '#e03660';
+            g.beginPath();
+            g.ellipse(30.5, 26, 7.5, 4.2, 0, 0, TAU);
+            g.fill();
+            g.fillStyle = '#ff9cb5';
+            g.fillRect(27, 24, 3, 2);
+        }
+
+        return c;
+    }
+
+    // Matching 3/4 isometric winged retro diner coffee mug (64x64)
+    function bakeIsometricMug(frame, paletteIdx) {
+        const c = makeCanvas(64, 64);
         const g = c.getContext('2d');
         const pal = MUG_PALETTES[paletteIdx % MUG_PALETTES.length];
 
-        // Back wing
-        drawWing(g, 32, 18, (frame + 3) % 4, false, 0.72);
-
-        // Mug handle (right side)
-        px(g, 32, 18, 6, 11, '#1b1f2a');
-        px(g, 32, 19, 5, 9, pal.shade);
-        px(g, 32, 21, 3, 5, '#000000'); // cutout (clear below)
-        g.clearRect(32, 21, 3, 5);
-
-        // Ceramic body
-        px(g, 16, 15, 17, 19, '#1b1f2a');
-        px(g, 17, 16, 15, 17, pal.body);
-        px(g, 18, 17, 4, 15, pal.hi);
-        px(g, 27, 17, 5, 15, pal.shade);
-        // Rim & steaming coffee surface
-        px(g, 17, 15, 15, 3, pal.rim);
-        px(g, 19, 16, 11, 2, '#3d2213');
-        px(g, 21, 16, 4, 1, '#7a4b2c');
-
-        // Front wing
-        drawWing(g, 20, 22, frame, true, 0.8);
-        return c;
-    }
-
-    function lerpColor(a, b, t) {
-        const r = Math.round(a[0] + (b[0] - a[0]) * t);
-        const g = Math.round(a[1] + (b[1] - a[1]) * t);
-        const bl = Math.round(a[2] + (b[2] - a[2]) * t);
-        return `rgb(${r},${g},${bl})`;
-    }
-
-    function bakeToast(darknessLevel, topping) {
-        // darknessLevel in 0..4 (0=pale, 1=light, 2=golden, 3=dark, 4=charred)
-        const t = darknessLevel / 4;
-        const c = makeCanvas(30, 30);
-        const g = c.getContext('2d');
-
-        const crust = t < 0.75
-            ? lerpColor([196, 146, 86], [108, 60, 24], t / 0.75)
-            : lerpColor([108, 60, 24], [32, 26, 24], (t - 0.75) / 0.25);
-        const crumb = t < 0.5
-            ? lerpColor([252, 240, 208], [218, 160, 82], t * 2)
-            : t < 0.85
-                ? lerpColor([218, 160, 82], [118, 66, 28], (t - 0.5) / 0.35)
-                : lerpColor([118, 66, 28], [46, 38, 36], (t - 0.85) / 0.15);
-        const speck = t < 0.75
-            ? lerpColor([230, 198, 144], [140, 84, 34], t / 0.75)
-            : '#221c1a';
-
-        // Classic mushroom-topped sandwich bread silhouette
-        px(g, 5, 6, 20, 7, crust);
-        px(g, 7, 4, 16, 4, crust);
-        px(g, 7, 12, 16, 13, crust);
-        // Inner toasted face
-        px(g, 7, 7, 16, 5, crumb);
-        px(g, 9, 6, 12, 3, crumb);
-        px(g, 9, 12, 12, 11, crumb);
-        // Porous toast speckles
-        px(g, 10, 9, 2, 1, speck);
-        px(g, 17, 11, 2, 1, speck);
-        px(g, 12, 16, 2, 2, speck);
-        px(g, 17, 19, 2, 1, speck);
-        px(g, 11, 20, 1, 2, speck);
-
-        if (topping === 'butter') {
-            px(g, 11, 11, 8, 7, '#f8d84e');
-            px(g, 12, 12, 5, 4, '#fff29c');
-            px(g, 13, 18, 3, 2, '#f2c738'); // melty drip
-        } else if (topping === 'jam') {
-            px(g, 10, 10, 10, 9, '#b82548');
-            px(g, 11, 11, 8, 7, '#de3761');
-            px(g, 12, 12, 3, 2, '#ff8aa8'); // glossy jam highlight
-            px(g, 15, 16, 2, 1, '#7a122b'); // berry seed
-            px(g, 12, 18, 4, 2, '#c72c52');
+        if (frame === 0 || frame === 1) {
+            g.save();
+            g.translate(18, frame === 0 ? 18 : 21);
+            g.rotate(frame === 0 ? -0.9 : -0.6);
+            g.fillStyle = '#ffffff';
+            g.beginPath(); g.ellipse(4, 0, 10, 4, 0, 0, TAU); g.fill();
+            g.restore();
         }
+
+        // Ceramic handle on left-rear
+        g.strokeStyle = pal.shade;
+        g.lineWidth = 4;
+        g.beginPath(); g.arc(16, 36, 7, Math.PI * 0.5, Math.PI * 1.5); g.stroke();
+
+        // Isometric cylinder body
+        const bGr = g.createLinearGradient(16, 24, 46, 48);
+        bGr.addColorStop(0, pal.hi);
+        bGr.addColorStop(0.55, pal.body);
+        bGr.addColorStop(1, pal.shade);
+        g.fillStyle = bGr;
+        g.beginPath();
+        g.moveTo(16, 24);
+        g.lineTo(16, 44);
+        g.ellipse(30, 44, 14, 7, 0, Math.PI, 0, true);
+        g.lineTo(44, 24);
+        g.closePath();
+        g.fill();
+
+        // Top oval rim + dark steaming coffee ellipse
+        g.fillStyle = pal.rim;
+        g.beginPath(); g.ellipse(30, 24, 14, 7, 0, 0, TAU); g.fill();
+        g.fillStyle = '#3b2011';
+        g.beginPath(); g.ellipse(30, 24, 11, 5, 0, 0, TAU); g.fill();
+        g.fillStyle = '#754424';
+        g.beginPath(); g.ellipse(28, 23, 5, 2, 0, 0, TAU); g.fill();
+
+        drawFeatheredWing(g, 31, 35, frame, 0.85);
         return c;
     }
 
-    function bakeCroissant() {
-        const c = makeCanvas(32, 24);
+    // Matching 3/4 isometric Belgian waffle & golden croissant (64x64)
+    function bakeIsometricWaffle() {
+        const c = makeCanvas(64, 64);
         const g = c.getContext('2d');
-        // Flaky curved golden crescent
-        px(g, 5, 12, 5, 6, '#9c5a1f');
-        px(g, 8, 8, 6, 8, '#c77c2c');
-        px(g, 12, 6, 8, 9, '#e69f3d');
-        px(g, 18, 8, 6, 8, '#c77c2c');
-        px(g, 22, 12, 5, 6, '#9c5a1f');
-        // Layered buttery highlights
-        px(g, 13, 7, 6, 4, '#ffd073');
-        px(g, 14, 8, 3, 2, '#ffebae');
-        px(g, 9, 9, 3, 3, '#f2b855');
-        px(g, 20, 9, 3, 3, '#f2b855');
-        // Crease seams
-        px(g, 12, 8, 1, 7, '#874814');
-        px(g, 19, 8, 1, 7, '#874814');
-        px(g, 8, 12, 1, 5, '#733b0f');
-        px(g, 23, 12, 1, 5, '#733b0f');
-        return c;
-    }
-
-    function bakeWaffle() {
-        const c = makeCanvas(30, 30);
-        const g = c.getContext('2d');
-        // Round golden Belgian waffle
-        px(g, 6, 4, 18, 22, '#995c1e');
-        px(g, 4, 6, 22, 18, '#995c1e');
-        px(g, 7, 5, 16, 20, '#e5a445');
-        px(g, 5, 7, 20, 16, '#e5a445');
-        // Crisp waffle pockets (grid)
-        for (let gy = 8; gy <= 20; gy += 4) {
-            for (let gx = 8; gx <= 20; gx += 4) {
-                px(g, gx, gy, 2, 2, '#a86520');
-                px(g, gx, gy, 1, 1, '#7a4511');
+        // 3D crust rim
+        g.fillStyle = '#854912';
+        g.beginPath(); g.ellipse(32, 34, 22, 13, 0, 0, TAU); g.fill();
+        // Golden top disc
+        g.fillStyle = '#e8a43e';
+        g.beginPath(); g.ellipse(32, 30, 21, 12, 0, 0, TAU); g.fill();
+        // Crisp isometric waffle grid pockets
+        g.fillStyle = '#9c5918';
+        for (let r = -2; r <= 2; r++) {
+            for (let k = -2; k <= 2; k++) {
+                const px = 32 + (k - r) * 5.2;
+                const py = 30 + (k + r) * 3.0;
+                if (((px - 32) / 17) ** 2 + ((py - 30) / 9.5) ** 2 < 1) {
+                    g.fillRect(px - 2, py - 1.2, 4, 2.4);
+                }
             }
         }
-        // Highlight edge + pat of melting butter + syrup glint
-        px(g, 8, 6, 12, 1, '#ffd478');
-        px(g, 12, 11, 6, 6, '#ffe56e');
-        px(g, 13, 12, 3, 3, '#fff7bd');
-        px(g, 16, 17, 2, 4, '#c46c14'); // amber syrup drip
+        // Melting square butter pat
+        g.fillStyle = '#fff08a';
+        g.beginPath();
+        g.moveTo(32, 25); g.lineTo(39, 29); g.lineTo(32, 33); g.lineTo(25, 29);
+        g.closePath();
+        g.fill();
+        return c;
+    }
+
+    function bakeIsometricCroissant() {
+        const c = makeCanvas(64, 64);
+        const g = c.getContext('2d');
+        g.save();
+        g.translate(32, 32);
+        g.rotate(-0.35);
+        g.fillStyle = '#8c4b14';
+        g.beginPath(); g.ellipse(0, 3, 21, 10, 0, Math.PI * 0.9, Math.PI * 2.1); g.fill();
+        const segs = [[-13, 2, 7, 5, '#b86820'], [-6, -2, 8, 6, '#dc8b2f'], [2, -3, 9, 7, '#f0a843'], [10, -1, 8, 6, '#d9872b'], [15, 3, 6, 4.5, '#ad5f1b']];
+        for (const [x, y, rx, ry, col] of segs) {
+            g.fillStyle = col;
+            g.beginPath(); g.ellipse(x, y, rx, ry, 0.15, 0, TAU); g.fill();
+            g.fillStyle = '#ffd985';
+            g.beginPath(); g.ellipse(x - 1, y - ry * 0.35, rx * 0.55, ry * 0.28, 0.15, 0, TAU); g.fill();
+        }
+        g.restore();
         return c;
     }
 
     class Renderer {
         constructor() {
-            this.toasters = [0, 1, 2, 3].map(f => bakeToaster(f, false));
-            this.babies = [0, 1, 2, 3].map(f => bakeToaster(f, true));
-            this.mugs = MUG_PALETTES.map((_, ci) => [0, 1, 2, 3].map(f => bakeMug(f, ci)));
+            this.toasters = [0, 1, 2, 3].map(f => bakeIsometricToaster(f, false));
+            this.babies = [0, 1, 2, 3].map(f => bakeIsometricToaster(f, true));
+            this.mugs = MUG_PALETTES.map((_, ci) => [0, 1, 2, 3].map(f => bakeIsometricMug(f, ci)));
             this.toasts = {};
             for (const top of ['plain', 'butter', 'jam']) {
-                this.toasts[top] = [0, 1, 2, 3, 4].map(d => bakeToast(d, top));
+                this.toasts[top] = [0, 1, 2, 3, 4].map(d => bakeIsometricToast(d, top));
             }
-            this.croissant = bakeCroissant();
-            this.waffle = bakeWaffle();
+            this.croissant = bakeIsometricCroissant();
+            this.waffle = bakeIsometricWaffle();
             this.glowSprite = this._makeGlowSprite();
         }
 
@@ -277,16 +537,16 @@ const SkyKitchenArt = (() => {
             const c = makeCanvas(48, 48);
             const g = c.getContext('2d');
             const gr = g.createRadialGradient(24, 24, 2, 24, 24, 24);
-            gr.addColorStop(0, 'rgba(255, 224, 138, 0.85)');
-            gr.addColorStop(0.5, 'rgba(255, 172, 74, 0.3)');
-            gr.addColorStop(1, 'rgba(255, 172, 74, 0)');
+            gr.addColorStop(0, 'rgba(255, 214, 128, 0.85)');
+            gr.addColorStop(0.5, 'rgba(255, 148, 62, 0.28)');
+            gr.addColorStop(1, 'rgba(255, 148, 62, 0)');
             g.fillStyle = gr;
             g.fillRect(0, 0, 48, 48);
             return c;
         }
 
         draw(ctx, world, { width: W, height: H, config, scrollX = 0.5 }) {
-            const backdrop = config.backdrop || 'starry';
+            const backdrop = config.backdrop || 'pitch';
             if (backdrop === 'midnight') {
                 const gr = ctx.createLinearGradient(0, 0, 0, H);
                 gr.addColorStop(0, '#040614');
@@ -311,17 +571,17 @@ const SkyKitchenArt = (() => {
                 ctx.globalAlpha = 1;
             }
 
-            const ps = config.pixelScale || 2.5;
+            const ps = config.pixelScale || 1.5;
             const darkBucket = Math.max(0, Math.min(4, Math.round((config.toastDarkness ?? 0.55) * 4)));
-            const parallaxShift = (scrollX - 0.5) * 70;
+            const parallaxShift = (scrollX - 0.5) * 60;
+            const seq = SkyKitchenLogic.WING_SEQ;
 
             ctx.imageSmoothingEnabled = false;
 
             for (const f of world.flyers) {
-                const frame = Math.floor(f.flapPhase) % 4;
-                const bob = f.flapHz > 0 ? Math.sin(world.time * f.flapHz * 1.1 + f.bobPhase) * 3.5 * f.scale : 0;
-                const sx = f.x - parallaxShift * (f.layer + 1) * 0.35;
-                const sy = f.y + bob;
+                const frame = seq[Math.floor(f.flapPhase) % seq.length];
+                const sx = Math.round(f.x - parallaxShift * (f.layer + 1) * 0.3);
+                const sy = Math.round(f.y);
                 const drawScale = f.scale * ps;
 
                 let spr;
@@ -332,8 +592,8 @@ const SkyKitchenArt = (() => {
                 else if (f.kind === 'croissant') spr = this.croissant;
                 else spr = this.waffle;
 
-                const dw = spr.width * drawScale;
-                const dh = spr.height * drawScale;
+                const dw = Math.round(spr.width * drawScale);
+                const dh = Math.round(spr.height * drawScale);
 
                 if (f.popGlow > 0.02) {
                     ctx.globalAlpha = f.popGlow * 0.85;
@@ -341,15 +601,15 @@ const SkyKitchenArt = (() => {
                     ctx.globalAlpha = 1;
                 }
 
-                ctx.save();
-                ctx.translate(sx, sy);
-                if (f.dir > 0 && (f.kind === 'toaster' || f.kind === 'baby' || f.kind === 'mug')) {
+                if (f.dir > 0) {
+                    ctx.save();
+                    ctx.translate(sx, sy);
                     ctx.scale(-1, 1);
-                } else if (f.flapHz === 0) {
-                    ctx.rotate(f.angle);
+                    ctx.drawImage(spr, -dw * 0.5, -dh * 0.5, dw, dh);
+                    ctx.restore();
+                } else {
+                    ctx.drawImage(spr, sx - dw * 0.5, sy - dh * 0.5, dw, dh);
                 }
-                ctx.drawImage(spr, -dw * 0.5, -dh * 0.5, dw, dh);
-                ctx.restore();
             }
 
             // Pooled crumbs, steam rings & sparkles
@@ -361,7 +621,7 @@ const SkyKitchenArt = (() => {
                     ctx.strokeStyle = p.color;
                     ctx.lineWidth = 1.6;
                     ctx.beginPath();
-                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.arc(p.x, p.y, p.size, 0, TAU);
                     ctx.stroke();
                 } else {
                     ctx.fillStyle = p.color;

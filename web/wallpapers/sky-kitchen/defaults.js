@@ -1,13 +1,14 @@
-// Default settings for Sky Kitchen (SPEC §10.58).
+// Default settings for Sky Kitchen / Flying Toasters (SPEC §10.58).
 WP.defaults('sky-kitchen', {
-    configVersion: 1,
-    cast: 'kitchen',
+    configVersion: 2,
+    cast: 'toasters',
     toastDarkness: 0.55,
-    toppings: 'mix',
-    count: 22,
+    toppings: 'plain',
+    count: 16,
     speed: 1.0,
+    parallax: false,
     direction: 'classic',
-    backdrop: 'starry',
-    pixelScale: 2.5,
+    backdrop: 'pitch',
+    pixelScale: 1.5,
     touch: true,
 });

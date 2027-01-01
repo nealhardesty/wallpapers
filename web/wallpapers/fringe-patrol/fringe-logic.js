@@ -1,13 +1,18 @@
 // ============================================================================
-// Fringe Patrol — pure deterministic arcade simulation (SPEC §10.61).
+// Fringe Patrol — faithful 1991 Lunatic Fringe simulation (SPEC §10.61).
 //
-// Faithful tribute to Ben Haller's 1991 More After Dark classic "Lunatic Fringe":
-//   - Open toroidal space sector with corner radar.
-//   - 5-system ship damage model: Shields, Weapons, Thrusters, Radar, Hull.
-//   - Whimsical alien roster: Cosmic Chicken, Puffer (inflates when hit!),
-//     HammerHead, MultiBlaster, Seeker Eye, Mine Layer & Mothership.
-//   - Collectible weapon/system pods: Spread, Rapid, Laser, Shield, Turbo, Repair.
-//   - Agile autopilot AI by default; instant takeover via touch, mouse, or keys.
+// Captures Ben Haller's original More After Dark (1991) mechanics:
+//   - Toroidal deep-space arena with Your Base (spoked wheel station where
+//     hovering refuels, repairs and recharges) and an Enemy Base (jagged
+//     asteroid fortress that launches raiders and explodes in a shockwave).
+//   - Pushable cratered asteroids ("Rocko and Pebbles") accelerated by shots.
+//   - Authentic 1991 Bestiary: MultiBlaster, Puffer (trailing smoke clouds),
+//     Hammerhead (spiked wrecking-ball rammer), Slicer (fast trident hunter),
+//     and Sludger ("cosmic chicken" laying glowing purple orb mines).
+//   - Authentic Condition, Fuel Level, 5-system Damage Control (Engines,
+//     Turn Jets, Guns, Scanner, Radar), Spare Parts, Lives, glossy 3D red
+//     upgradable shots, and Yummies (+Blue Parts, +Red Fuel, +Green Repair,
+//     Invulnerability Shield, Double-Chevron Turbo, 2x Score Multiplier).
 // ============================================================================
 
 const FringeLogic = (() => {
@@ -15,27 +20,25 @@ const FringeLogic = (() => {
 
     const TAU = Math.PI * 2;
     const STEP_DT = 1 / 60;
-    const WORLD_SIZE = 3000;
+    const WORLD_SIZE = 3200;
     const PALETTE_ORDER = ['classic', 'crt', 'phosphor'];
     const HUD_ORDER = ['adaptive', 'minimal', 'full', 'off'];
 
     const DIFFICULTY = {
-        chill: { enemyMult: 0.72, fireMult: 0.72, speedMult: 0.85, podChance: 0.42 },
-        normal: { enemyMult: 1.0, fireMult: 1.0, speedMult: 1.0, podChance: 0.32 },
-        intense: { enemyMult: 1.35, fireMult: 1.32, speedMult: 1.16, podChance: 0.28 },
+        chill: { enemyMult: 0.72, fireMult: 0.72, speedMult: 0.85, podChance: 0.48 },
+        normal: { enemyMult: 1.0, fireMult: 1.0, speedMult: 1.0, podChance: 0.36 },
+        intense: { enemyMult: 1.35, fireMult: 1.32, speedMult: 1.15, podChance: 0.30 },
     };
 
     const ENEMY_META = {
-        chicken: { name: 'Cosmic Chicken', hp: 2, radius: 22, points: 150, speed: 185 },
-        puffer: { name: 'Puffer', hp: 4, radius: 20, points: 200, speed: 115 },
-        hammerhead: { name: 'HammerHead', hp: 3, radius: 21, points: 250, speed: 245 },
-        multiblaster: { name: 'MultiBlaster', hp: 4, radius: 24, points: 350, speed: 120 },
-        eye: { name: 'Seeker Eye', hp: 3, radius: 20, points: 300, speed: 155 },
-        minelayer: { name: 'Mine Layer', hp: 5, radius: 26, points: 400, speed: 95 },
-        mothership: { name: 'Mothership', hp: 18, radius: 46, points: 1500, speed: 78 },
+        multiblaster: { name: 'MultiBlaster', hp: 4, radius: 22, points: 350, speed: 98 },
+        puffer: { name: 'Puffer', hp: 3, radius: 21, points: 250, speed: 155 },
+        hammerhead: { name: 'Hammerhead', hp: 4, radius: 22, points: 300, speed: 225 },
+        slicer: { name: 'Slicer', hp: 3, radius: 20, points: 400, speed: 255 },
+        sludger: { name: 'Sludger', hp: 3, radius: 22, points: 200, speed: 125 },
     };
 
-    const POD_TYPES = ['spread', 'rapid', 'laser', 'shield', 'turbo', 'repair'];
+    const YUMMY_TYPES = ['parts', 'fuel', 'repair', 'shield', 'turbo', 'double', 'weapon'];
 
     function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -99,7 +102,7 @@ const FringeLogic = (() => {
     function formatRecordsStatus(raw) {
         const r = normalizeRecords(raw);
         if (!r.bestScore && !r.runs) return 'No runs recorded yet — take over or watch a patrol';
-        return `Best score ${r.bestScore.toLocaleString()} · Wave ${r.bestWave} · ${r.totalDestroyed.toLocaleString()} aliens blasted`;
+        return `Best score ${r.bestScore.toLocaleString()} · Level ${r.bestWave} · ${r.totalDestroyed.toLocaleString()} aliens blasted`;
     }
 
     class World {
@@ -113,47 +116,77 @@ const FringeLogic = (() => {
             this.manual = false;
             this.manualInput = {
                 mode: 'smart',
-                x: 0, y: 0,        // smart steering direction
-                turn: 0, thrust: false, // classic rotate+thrust
+                x: 0, y: 0,
+                turn: 0, thrust: false,
                 fire: false,
                 turbo: false,
             };
 
             this.score = 0;
             this.wave = 1;
+            this.lives = 3;
             this.destroyed = 0;
+            this.doubleTimer = 0;
             this.waveBanner = 0;
             this.respawnTimer = 0;
             this.summaryCard = null;
             this.shake = 0;
             this.recordsQueue = [];
 
+            this.homeBase = { x: this.size * 0.5, y: this.size * 0.5, radius: 46, angle: 0 };
+            this.enemyBase = null;
             this.ship = null;
             this.enemies = [];
+            this.asteroids = [];
             this.bullets = [];
             this.enemyBullets = [];
             this.mines = [];
             this.pods = [];
+            this.smokePuffs = [];
             this.vfx = [];
             this.stars = [];
 
-            this.camX = this.size * 0.5;
-            this.camY = this.size * 0.5;
+            this.camX = this.homeBase.x;
+            this.camY = this.homeBase.y;
             this._buildStars();
             this._spawnShip();
+            this._spawnAsteroids();
             this._spawnWave(1);
         }
 
         _buildStars() {
             this.stars.length = 0;
-            const n = Math.round(180 * this.density);
+            const n = Math.round(210 * this.density);
+            const tints = ['#ffffff', '#dce8ff', '#ffe29c', '#ff9e9e', '#8ce0ff', '#c2a6ff'];
             for (let i = 0; i < n; i++) {
                 this.stars.push({
                     x: this.rng() * this.size,
                     y: this.rng() * this.size,
-                    depth: this.rng() < 0.55 ? 0.3 : this.rng() < 0.85 ? 0.6 : 0.95,
-                    size: this.rng() < 0.7 ? 1.5 : 2.3,
-                    tint: this.rng() < 0.2 ? '#9fd0ff' : this.rng() < 0.38 ? '#ffe2a6' : '#ffffff',
+                    depth: this.rng() < 0.55 ? 0.32 : this.rng() < 0.85 ? 0.62 : 0.95,
+                    size: this.rng() < 0.78 ? 1.5 : 2.2,
+                    tint: tints[Math.floor(this.rng() * tints.length)],
+                });
+            }
+        }
+
+        _spawnAsteroids() {
+            this.asteroids.length = 0;
+            const n = Math.round(14 * Math.max(0.6, this.density));
+            for (let i = 0; i < n; i++) {
+                const big = this.rng() < 0.52; // Rocko (big) vs Pebbles (small)
+                const a = this.rng() * TAU;
+                const dist = 260 + this.rng() * 1100;
+                const spd = 20 + this.rng() * 55;
+                const dir = this.rng() * TAU;
+                this.asteroids.push({
+                    x: wrap(this.homeBase.x + Math.cos(a) * dist, this.size),
+                    y: wrap(this.homeBase.y + Math.sin(a) * dist, this.size),
+                    vx: Math.cos(dir) * spd,
+                    vy: Math.sin(dir) * spd,
+                    radius: big ? 28 : 15,
+                    big,
+                    angle: this.rng() * TAU,
+                    spin: (this.rng() - 0.5) * 1.1,
                 });
             }
         }
@@ -181,27 +214,33 @@ const FringeLogic = (() => {
 
         _spawnShip() {
             this.ship = {
-                x: this.size * 0.5,
-                y: this.size * 0.5,
+                x: this.homeBase.x,
+                y: this.homeBase.y,
                 vx: 0, vy: 0,
                 angle: -Math.PI * 0.5,
-                radius: 17,
+                radius: 18,
                 alive: true,
-                // Authentic 5-system ship status (0..100 each)
+                condition: 100, // 4 orb lights
+                fuel: 100,      // Green / Yellow / Red gauge
+                spareParts: 100, // Royal blue bar (auto-repairs systems at base!)
+                // Exact 5 Damage Control rows from 1991 Lunatic Fringe!
                 systems: {
-                    shields: 100,
-                    weapons: 100,
-                    thrusters: 100,
+                    engines: 100,
+                    turnJets: 100,
+                    guns: 100,
+                    scanner: 100,
                     radar: 100,
-                    hull: 100,
                 },
-                weapon: 'standard', // standard | spread | rapid | laser
+                shotTier: 1, // 1 = small orange orb, 2 = medium red-orange orb, 3 = big glossy crimson orb!
                 weaponTimer: 0,
+                shieldCharges: 1,
+                turboCharges: 1,
                 invuln: 2.2,
                 turboTimer: 0,
                 fireCd: 0,
                 hyperCd: 0,
                 thrusting: false,
+                docked: true,
             };
             this.camX = this.ship.x;
             this.camY = this.ship.y;
@@ -210,7 +249,9 @@ const FringeLogic = (() => {
         resetGame() {
             this.score = 0;
             this.wave = 1;
+            this.lives = 3;
             this.destroyed = 0;
+            this.doubleTimer = 0;
             this.respawnTimer = 0;
             this.summaryCard = null;
             this.enemies.length = 0;
@@ -218,22 +259,32 @@ const FringeLogic = (() => {
             this.enemyBullets.length = 0;
             this.mines.length = 0;
             this.pods.length = 0;
+            this.smokePuffs.length = 0;
             this.vfx.length = 0;
             this._spawnShip();
+            this._spawnAsteroids();
             this._spawnWave(1);
         }
 
         triggerHyperJump() {
             const s = this.ship;
             if (!s || !s.alive || s.hyperCd > 0) return false;
-            this._burst(s.x, s.y, '#7bf0ff', 18, 220);
-            s.x = wrap(s.x + (this.rng() - 0.5) * 900, this.size);
-            s.y = wrap(s.y + (this.rng() - 0.5) * 900, this.size);
+            // Activate Invulnerability shield if charges remain, or short emergency hyper-jump!
+            if (s.shieldCharges > 0) {
+                s.shieldCharges--;
+                s.invuln = Math.max(s.invuln, 6.5);
+                s.hyperCd = 3.5;
+                this._burst(s.x, s.y, '#7bf0ff', 18, 210);
+                return true;
+            }
+            this._burst(s.x, s.y, '#7bf0ff', 16, 200);
+            s.x = wrap(s.x + (this.rng() - 0.5) * 850, this.size);
+            s.y = wrap(s.y + (this.rng() - 0.5) * 850, this.size);
             s.vx *= 0.25;
             s.vy *= 0.25;
             s.invuln = Math.max(s.invuln, 1.5);
             s.hyperCd = 4.5;
-            this._burst(s.x, s.y, '#ffe694', 18, 200);
+            this._burst(s.x, s.y, '#ffe694', 16, 180);
             return true;
         }
 
@@ -242,14 +293,14 @@ const FringeLogic = (() => {
         }
 
         _spawnEnemy(kind, x = null, y = null) {
-            const meta = ENEMY_META[kind] || ENEMY_META.chicken;
+            const meta = ENEMY_META[kind] || ENEMY_META.sludger;
             const d = this._diff();
             let ex = x, ey = y;
             if (ex === null || ey === null) {
                 const a = this.rng() * TAU;
-                const dist = 420 + this.rng() * 520;
-                const refX = this.ship ? this.ship.x : this.size * 0.5;
-                const refY = this.ship ? this.ship.y : this.size * 0.5;
+                const dist = 420 + this.rng() * 580;
+                const refX = this.ship ? this.ship.x : this.homeBase.x;
+                const refY = this.ship ? this.ship.y : this.homeBase.y;
                 ex = wrap(refX + Math.cos(a) * dist, this.size);
                 ey = wrap(refY + Math.sin(a) * dist, this.size);
             }
@@ -258,19 +309,18 @@ const FringeLogic = (() => {
             this.enemies.push({
                 kind,
                 x: ex, y: ey,
-                vx: Math.cos(ang) * spd * 0.6,
-                vy: Math.sin(ang) * spd * 0.6,
+                vx: Math.cos(ang) * spd * 0.55,
+                vy: Math.sin(ang) * spd * 0.55,
                 angle: ang,
-                hp: meta.hp + Math.floor((this.wave - 1) / 4),
-                maxHp: meta.hp + Math.floor((this.wave - 1) / 4),
+                hp: meta.hp + Math.floor((this.wave - 1) / 3),
+                maxHp: meta.hp + Math.floor((this.wave - 1) / 3),
                 radius: meta.radius,
-                baseRadius: meta.radius,
                 points: meta.points,
                 speed: spd,
-                fireCd: 1.0 + this.rng() * 2.2,
+                fireCd: 1.0 + this.rng() * 2.0,
+                smokeAcc: this.rng() * 0.4,
                 anim: this.rng() * TAU,
                 hitFlash: 0,
-                puffScale: 1, // Puffers swell larger each hit!
             });
         }
 
@@ -278,43 +328,53 @@ const FringeLogic = (() => {
             this.wave = waveNum;
             this.waveBanner = 2.4;
             const d = this._diff();
-            const count = Math.round((6 + Math.min(14, waveNum * 2)) * d.enemyMult * Math.max(0.65, this.density));
-            const pool = ['chicken', 'puffer', 'hammerhead'];
-            if (waveNum >= 2) pool.push('multiblaster', 'eye');
-            if (waveNum >= 3) pool.push('minelayer');
+            const count = Math.round((6 + Math.min(12, waveNum * 2)) * d.enemyMult * Math.max(0.65, this.density));
+            const pool = ['sludger', 'puffer', 'hammerhead'];
+            if (waveNum >= 2) pool.push('multiblaster', 'slicer');
+            else pool.push('multiblaster');
 
             for (let i = 0; i < count; i++) {
-                const kind = pool[Math.floor(this.rng() * pool.length)];
-                this._spawnEnemy(kind);
+                this._spawnEnemy(pool[Math.floor(this.rng() * pool.length)]);
             }
-            // Every 3rd wave brings a Mothership boss!
-            if (waveNum % 3 === 0) {
-                this._spawnEnemy('mothership');
-            }
-            // Always drift 2 helpful power-up pods into the sector
-            for (let i = 0; i < 2; i++) {
-                this._spawnPod(null, null, i === 0 ? 'repair' : null);
-            }
+
+            // Spawn a massive rocky Enemy Base opposite Your Base on every wave!
+            const ba = this.rng() * TAU;
+            const bdist = 780 + this.rng() * 480;
+            this.enemyBase = {
+                x: wrap(this.homeBase.x + Math.cos(ba) * bdist, this.size),
+                y: wrap(this.homeBase.y + Math.sin(ba) * bdist, this.size),
+                radius: 56,
+                hp: 16 + waveNum * 5,
+                maxHp: 16 + waveNum * 5,
+                spawnCd: 5.5,
+                hitFlash: 0,
+                angle: this.rng() * TAU,
+            };
+
+            // Drift 3 helpful Yummies into the sector
+            this._spawnPod(null, null, 'weapon');
+            this._spawnPod(null, null, 'repair');
+            this._spawnPod(null, null, 'fuel');
         }
 
         _spawnPod(x = null, y = null, forcedKind = null) {
-            if (this.pods.length >= 10) return;
-            const kind = forcedKind || POD_TYPES[Math.floor(this.rng() * POD_TYPES.length)];
+            if (this.pods.length >= 12) return;
+            const kind = forcedKind || YUMMY_TYPES[Math.floor(this.rng() * YUMMY_TYPES.length)];
             let px = x, py = y;
             if (px === null || py === null) {
                 const a = this.rng() * TAU;
-                const dist = 260 + this.rng() * 480;
-                px = wrap((this.ship?.x ?? this.size * 0.5) + Math.cos(a) * dist, this.size);
-                py = wrap((this.ship?.y ?? this.size * 0.5) + Math.sin(a) * dist, this.size);
+                const dist = 220 + this.rng() * 460;
+                px = wrap((this.ship?.x ?? this.homeBase.x) + Math.cos(a) * dist, this.size);
+                py = wrap((this.ship?.y ?? this.homeBase.y) + Math.sin(a) * dist, this.size);
             }
             this.pods.push({
                 kind,
                 x: px, y: py,
-                vx: (this.rng() - 0.5) * 32,
-                vy: (this.rng() - 0.5) * 32,
-                radius: 15,
+                vx: (this.rng() - 0.5) * 26,
+                vy: (this.rng() - 0.5) * 26,
+                radius: 14,
                 age: 0,
-                life: 24,
+                life: 28,
             });
         }
 
@@ -331,109 +391,110 @@ const FringeLogic = (() => {
                     color,
                     size: 2 + this.rng() * 3.5,
                     age: 0,
-                    life: 0.35 + this.rng() * 0.45,
+                    life: 0.35 + this.rng() * 0.5,
                 });
             }
+        }
+
+        _addScore(pts) {
+            this.score += this.doubleTimer > 0 ? pts * 2 : pts;
         }
 
         _firePlayerWeapon() {
             const s = this.ship;
             if (!s || !s.alive || s.fireCd > 0) return;
-            // Damaged weapons sputter occasionally & slow cadence (authentic Lunatic Fringe!)
-            const wHealth = s.systems.weapons / 100;
-            if (wHealth < 0.45 && this.rng() < 0.28) {
+            const gHealth = s.systems.guns / 100;
+            if (gHealth < 0.45 && this.rng() < 0.25) {
                 s.fireCd = 0.22;
                 return;
             }
-            const baseCd = s.weapon === 'rapid' ? 0.11 : s.weapon === 'laser' ? 0.24 : 0.18;
-            s.fireCd = baseCd * (1 + (1 - wHealth) * 0.7);
+            s.fireCd = (s.shotTier >= 3 ? 0.14 : 0.17) * (1 + (1 - gHealth) * 0.65);
 
-            const speed = s.weapon === 'laser' ? 860 : 620;
-            const spawnBolt = (angOff, dmg, color, life, pierce = false) => {
-                if (this.bullets.length >= 90) this.bullets.shift();
+            const speed = 640 + s.shotTier * 50;
+            const dmg = s.shotTier; // Bigger glossy red spheres hit harder!
+            const rad = s.shotTier === 1 ? 4.5 : s.shotTier === 2 ? 6.5 : 8.5;
+            const spawnOrb = angOff => {
+                if (this.bullets.length >= 80) this.bullets.shift();
                 const a = s.angle + angOff;
                 this.bullets.push({
-                    x: wrap(s.x + Math.cos(a) * 18, this.size),
-                    y: wrap(s.y + Math.sin(a) * 18, this.size),
-                    vx: s.vx * 0.35 + Math.cos(a) * speed,
-                    vy: s.vy * 0.35 + Math.sin(a) * speed,
-                    angle: a,
+                    x: wrap(s.x + Math.cos(a) * 19, this.size),
+                    y: wrap(s.y + Math.sin(a) * 19, this.size),
+                    vx: s.vx * 0.3 + Math.cos(a) * speed,
+                    vy: s.vy * 0.3 + Math.sin(a) * speed,
+                    tier: s.shotTier,
                     dmg,
-                    color,
-                    pierce,
+                    radius: rad,
                     age: 0,
-                    life,
+                    life: 1.15,
                 });
             };
-
-            if (s.weapon === 'spread') {
-                spawnBolt(-0.19, 1, '#ffcf54', 1.15);
-                spawnBolt(0, 1, '#fff099', 1.15);
-                spawnBolt(0.19, 1, '#ffcf54', 1.15);
-            } else if (s.weapon === 'rapid') {
-                spawnBolt(-0.04, 1, '#66f0ff', 1.1);
-                spawnBolt(0.04, 1, '#66f0ff', 1.1);
-            } else if (s.weapon === 'laser') {
-                spawnBolt(0, 3, '#ff64d8', 0.95, true);
-            } else {
-                spawnBolt(0, 1, '#82ff9e', 1.15);
+            spawnOrb(0);
+            if (s.shotTier >= 3) {
+                spawnOrb(-0.11);
+                spawnOrb(0.11);
             }
         }
 
         _damageShip(amount) {
             const s = this.ship;
             if (!s || !s.alive || s.invuln > 0) return;
-            this.shake = Math.min(14, this.shake + 7);
-            this._burst(s.x, s.y, '#ff9c4a', 10, 180);
+            this.shake = Math.min(14, this.shake + 6.5);
+            this._burst(s.x, s.y, '#ff9c4a', 10, 170);
 
-            // Shields absorb damage first; overflow damages Hull + a random ship system!
-            if (s.systems.shields > 0) {
-                const absorbed = Math.min(s.systems.shields, amount);
-                s.systems.shields = Math.max(0, s.systems.shields - absorbed);
-                amount -= absorbed;
-            }
-            if (amount > 0) {
-                s.systems.hull = Math.max(0, s.systems.hull - amount);
-                const sysKeys = ['weapons', 'thrusters', 'radar'];
-                const pick = sysKeys[Math.floor(this.rng() * sysKeys.length)];
-                s.systems[pick] = Math.max(15, s.systems[pick] - amount * 0.95);
-            }
+            s.condition = Math.max(0, s.condition - amount * 0.72);
+            const sysKeys = ['engines', 'turnJets', 'guns', 'scanner', 'radar'];
+            const hitSys = sysKeys[Math.floor(this.rng() * sysKeys.length)];
+            s.systems[hitSys] = Math.max(15, s.systems[hitSys] - amount * 0.85);
 
-            if (s.systems.hull <= 0) {
+            if (s.condition <= 0) {
                 s.alive = false;
-                this._burst(s.x, s.y, '#ffcf5c', 36, 320);
-                this._burst(s.x, s.y, '#ff594a', 26, 240);
+                this._burst(s.x, s.y, '#ffcf5c', 36, 310);
+                this._burst(s.x, s.y, '#ff594a', 26, 230);
                 this.shake = 16;
-                this.recordsQueue.push({ score: this.score, wave: this.wave, destroyed: this.destroyed });
-                this.summaryCard = {
-                    score: this.score,
-                    wave: this.wave,
-                    destroyed: this.destroyed,
-                    left: 3.0,
-                };
-                this.respawnTimer = 3.0;
+                this.lives--;
+                if (this.lives <= 0) {
+                    this.recordsQueue.push({ score: this.score, wave: this.wave, destroyed: this.destroyed });
+                    this.summaryCard = {
+                        score: this.score,
+                        wave: this.wave,
+                        destroyed: this.destroyed,
+                        left: 3.0,
+                    };
+                    this.respawnTimer = 3.0;
+                } else {
+                    // Relaunch next ship at Your Base after 1.6 s!
+                    this.respawnTimer = 1.6;
+                }
             }
         }
 
         _collectPod(pod) {
             const s = this.ship;
             if (!s) return;
-            this.score += 100;
-            this._burst(pod.x, pod.y, '#7bf2ff', 14, 170);
-            if (pod.kind === 'spread' || pod.kind === 'rapid' || pod.kind === 'laser') {
-                s.weapon = pod.kind;
-                s.weaponTimer = 18;
-            } else if (pod.kind === 'shield') {
-                s.systems.shields = 100;
-                s.invuln = Math.max(s.invuln, 6.0);
-            } else if (pod.kind === 'turbo') {
-                s.turboTimer = 12;
+            this._addScore(100);
+            this._burst(pod.x, pod.y, '#7bf2ff', 12, 160);
+            if (pod.kind === 'parts') {
+                s.spareParts = Math.min(100, s.spareParts + 50);
+            } else if (pod.kind === 'fuel') {
+                s.fuel = 100;
             } else if (pod.kind === 'repair') {
-                s.systems.shields = Math.min(100, s.systems.shields + 45);
-                s.systems.weapons = 100;
-                s.systems.thrusters = 100;
+                s.condition = Math.min(100, s.condition + 45);
+                s.systems.engines = 100;
+                s.systems.turnJets = 100;
+                s.systems.guns = 100;
+                s.systems.scanner = 100;
                 s.systems.radar = 100;
-                s.systems.hull = Math.min(100, s.systems.hull + 45);
+            } else if (pod.kind === 'shield') {
+                s.shieldCharges = Math.min(3, s.shieldCharges + 1);
+                s.invuln = Math.max(s.invuln, 5.5);
+            } else if (pod.kind === 'turbo') {
+                s.turboCharges = Math.min(3, s.turboCharges + 1);
+                s.turboTimer = 11;
+            } else if (pod.kind === 'double') {
+                this.doubleTimer = 18;
+            } else if (pod.kind === 'weapon') {
+                s.shotTier = Math.min(3, s.shotTier + 1);
+                s.weaponTimer = 22;
             }
         }
 
@@ -441,20 +502,31 @@ const FringeLogic = (() => {
             const s = this.ship;
             if (!s || !s.alive) return;
 
-            // 1. Seek nearest Repair / Weapon pod if hull/systems hurt or pod nearby
-            let targetPod = null;
-            let bestPodD = 380;
-            const needRepair = s.systems.hull < 65 || s.systems.weapons < 70 || s.systems.thrusters < 70;
-            for (const pod of this.pods) {
-                const d = Math.hypot(delta(s.x, pod.x, this.size), delta(s.y, pod.y, this.size));
-                const weight = (pod.kind === 'repair' && needRepair) ? 0.45 : 1.0;
-                if (d * weight < bestPodD) {
-                    bestPodD = d * weight;
-                    targetPod = pod;
+            // Return to Your Base if fuel or condition is low!
+            if (s.fuel < 28 || s.condition < 42) {
+                const dx = delta(s.x, this.homeBase.x, this.size);
+                const dy = delta(s.y, this.homeBase.y, this.size);
+                const d = Math.hypot(dx, dy);
+                if (d > 24) {
+                    const ang = Math.atan2(dy, dx);
+                    const diff = wrapAngle(ang - s.angle);
+                    s.angle = wrapAngle(s.angle + clamp(diff, -5.2 * h, 5.2 * h));
+                    s.thrusting = true;
+                    s.vx += Math.cos(s.angle) * 400 * h;
+                    s.vy += Math.sin(s.angle) * 400 * h;
+                } else {
+                    s.thrusting = false;
                 }
+                return;
             }
 
-            // 2. Find closest enemy threat & dodge vector from mines/bullets/rammers
+            let targetPod = null;
+            let bestPodD = 360;
+            for (const pod of this.pods) {
+                const d = Math.hypot(delta(s.x, pod.x, this.size), delta(s.y, pod.y, this.size));
+                if (d < bestPodD) { bestPodD = d; targetPod = pod; }
+            }
+
             let nearest = null;
             let bestD = Infinity;
             let evadeX = 0, evadeY = 0;
@@ -464,29 +536,36 @@ const FringeLogic = (() => {
                 const dy = delta(s.y, e.y, this.size);
                 const d = Math.hypot(dx, dy) || 1;
                 if (d < bestD) { bestD = d; nearest = e; }
-                const dangerR = e.kind === 'hammerhead' ? 210 : 155;
+                const dangerR = (e.kind === 'hammerhead' || e.kind === 'slicer') ? 210 : 145;
                 if (d < dangerR) {
                     const push = (dangerR - d) / dangerR;
                     evadeX -= (dx / d) * push * 2.2;
                     evadeY -= (dy / d) * push * 2.2;
                 }
             }
+            if (!nearest && this.enemyBase) {
+                const dx = delta(s.x, this.enemyBase.x, this.size);
+                const dy = delta(s.y, this.enemyBase.y, this.size);
+                bestD = Math.hypot(dx, dy) || 1;
+                nearest = { x: this.enemyBase.x, y: this.enemyBase.y, vx: 0, vy: 0 };
+            }
+
+            for (const a of this.asteroids) {
+                const dx = delta(s.x, a.x, this.size);
+                const dy = delta(s.y, a.y, this.size);
+                const d = Math.hypot(dx, dy) || 1;
+                if (d < a.radius + 95) {
+                    evadeX -= (dx / d) * 2.1;
+                    evadeY -= (dy / d) * 2.1;
+                }
+            }
             for (const m of this.mines) {
                 const dx = delta(s.x, m.x, this.size);
                 const dy = delta(s.y, m.y, this.size);
                 const d = Math.hypot(dx, dy) || 1;
-                if (d < 130) {
+                if (d < 120) {
                     evadeX -= (dx / d) * 2.4;
                     evadeY -= (dy / d) * 2.4;
-                }
-            }
-            for (const b of this.enemyBullets) {
-                const dx = delta(s.x, b.x, this.size);
-                const dy = delta(s.y, b.y, this.size);
-                const d = Math.hypot(dx, dy) || 1;
-                if (d < 120) {
-                    evadeX += (-b.vy / 250) * 1.4 - (dx / d);
-                    evadeY += (b.vx / 250) * 1.4 - (dy / d);
                 }
             }
 
@@ -498,31 +577,24 @@ const FringeLogic = (() => {
                 desireAngle = Math.atan2(evadeY, evadeX);
                 thrust = true;
             } else if (targetPod) {
-                const dx = delta(s.x, targetPod.x, this.size);
-                const dy = delta(s.y, targetPod.y, this.size);
-                desireAngle = Math.atan2(dy, dx);
+                desireAngle = Math.atan2(delta(s.y, targetPod.y, this.size), delta(s.x, targetPod.x, this.size));
                 thrust = true;
             } else if (nearest) {
-                // Lead target smoothly for accurate arcade fire
                 const dx = delta(s.x, nearest.x, this.size);
                 const dy = delta(s.y, nearest.y, this.size);
-                const leadT = clamp(bestD / 620, 0, 0.55);
-                const aimX = dx + nearest.vx * leadT;
-                const aimY = dy + nearest.vy * leadT;
-                desireAngle = Math.atan2(aimY, aimX);
+                const leadT = clamp(bestD / 650, 0, 0.5);
+                desireAngle = Math.atan2(dy + nearest.vy * leadT, dx + nearest.vx * leadT);
                 thrust = bestD > 250;
-                const err = Math.abs(wrapAngle(desireAngle - s.angle));
-                if (bestD < 520 && err < 0.24) fire = true;
+                if (bestD < 540 && Math.abs(wrapAngle(desireAngle - s.angle)) < 0.24) fire = true;
             }
 
-            // Smooth turn & thrust
+            const turnHealth = 0.55 + 0.45 * (s.systems.turnJets / 100);
             const diff = wrapAngle(desireAngle - s.angle);
-            const turnRate = 5.4;
-            s.angle = wrapAngle(s.angle + clamp(diff, -turnRate * h, turnRate * h));
-            s.thrusting = thrust;
-            if (thrust) {
-                const tHealth = 0.5 + 0.5 * (s.systems.thrusters / 100);
-                const accel = 420 * tHealth * (s.turboTimer > 0 ? 1.45 : 1.0);
+            s.angle = wrapAngle(s.angle + clamp(diff, -5.5 * turnHealth * h, 5.5 * turnHealth * h));
+            s.thrusting = thrust && s.fuel > 0;
+            if (s.thrusting) {
+                const eHealth = 0.55 + 0.45 * (s.systems.engines / 100);
+                const accel = 430 * eHealth * (s.turboTimer > 0 ? 1.45 : 1.0);
                 s.vx += Math.cos(s.angle) * accel * h;
                 s.vy += Math.sin(s.angle) * accel * h;
             }
@@ -533,26 +605,24 @@ const FringeLogic = (() => {
             const s = this.ship;
             if (!s || !s.alive) return;
             const inp = this.manualInput;
-            const tHealth = 0.5 + 0.5 * (s.systems.thrusters / 100);
-            const turboMult = (inp.turbo || s.turboTimer > 0) ? 1.5 : 1.0;
-            const accel = 520 * tHealth * turboMult;
+            const eHealth = 0.55 + 0.45 * (s.systems.engines / 100);
+            const tHealth = 0.55 + 0.45 * (s.systems.turnJets / 100);
+            const turboMult = (inp.turbo || s.turboTimer > 0) ? 1.48 : 1.0;
+            const accel = 520 * eHealth * turboMult;
 
             if (inp.mode === 'classic') {
-                const turnRate = 4.9 * tHealth;
-                s.angle = wrapAngle(s.angle + inp.turn * turnRate * h);
-                s.thrusting = !!inp.thrust;
-                if (inp.thrust) {
+                s.angle = wrapAngle(s.angle + inp.turn * 5.0 * tHealth * h);
+                s.thrusting = !!inp.thrust && s.fuel > 0;
+                if (s.thrusting) {
                     s.vx += Math.cos(s.angle) * accel * h;
                     s.vy += Math.sin(s.angle) * accel * h;
                 }
             } else {
-                // Smart 360° follow steering (WASD, Mouse, or Held Finger!)
                 const mag = Math.hypot(inp.x, inp.y);
-                if (mag > 0.06) {
+                if (mag > 0.06 && s.fuel > 0) {
                     const targetAng = Math.atan2(inp.y, inp.x);
                     const diff = wrapAngle(targetAng - s.angle);
-                    const turnRate = 9.5;
-                    s.angle = wrapAngle(s.angle + clamp(diff, -turnRate * h, turnRate * h));
+                    s.angle = wrapAngle(s.angle + clamp(diff, -9.5 * tHealth * h, 9.5 * tHealth * h));
                     const throttle = Math.min(1, mag);
                     s.vx += (inp.x / mag) * accel * throttle * h;
                     s.vy += (inp.y / mag) * accel * throttle * h;
@@ -561,7 +631,6 @@ const FringeLogic = (() => {
                     s.thrusting = false;
                 }
             }
-
             if (inp.fire) this._firePlayerWeapon();
         }
 
@@ -569,15 +638,17 @@ const FringeLogic = (() => {
             const h = clamp(dt, 0, 0.05);
             if (h <= 0) return;
             this.time += h;
+            this.homeBase.angle += h * 0.28;
             if (this.waveBanner > 0) this.waveBanner = Math.max(0, this.waveBanner - h);
+            if (this.doubleTimer > 0) this.doubleTimer = Math.max(0, this.doubleTimer - h);
             if (this.shake > 0) this.shake = Math.max(0, this.shake - h * 26);
 
-            // Handle post-destruction summary card & respawn
             if (this.respawnTimer > 0) {
                 this.respawnTimer -= h;
                 if (this.summaryCard) this.summaryCard.left = Math.max(0, this.respawnTimer);
                 if (this.respawnTimer <= 0) {
-                    this.resetGame();
+                    if (this.lives <= 0) this.resetGame();
+                    else this._spawnShip();
                     return;
                 }
             }
@@ -590,41 +661,120 @@ const FringeLogic = (() => {
                 if (s.turboTimer > 0) s.turboTimer = Math.max(0, s.turboTimer - h);
                 if (s.weaponTimer > 0) {
                     s.weaponTimer -= h;
-                    if (s.weaponTimer <= 0) s.weapon = 'standard';
+                    if (s.weaponTimer <= 0 && s.shotTier > 1) s.shotTier = 1;
                 }
-                // Gentle shield recharge
-                if (s.systems.shields < 100) {
-                    s.systems.shields = Math.min(100, s.systems.shields + h * 3.8);
+
+                // Docking over Your Base refuels & repairs using Spare Parts!
+                const distBase = Math.hypot(delta(s.x, this.homeBase.x, this.size), delta(s.y, this.homeBase.y, this.size));
+                s.docked = distBase < this.homeBase.radius + 14;
+                if (s.docked) {
+                    s.fuel = Math.min(100, s.fuel + h * 36);
+                    s.condition = Math.min(100, s.condition + h * 22);
+                    if (s.spareParts > 0) {
+                        for (const k of ['engines', 'turnJets', 'guns', 'scanner', 'radar']) {
+                            if (s.systems[k] < 100) {
+                                const fix = Math.min(100 - s.systems[k], h * 30);
+                                s.systems[k] += fix;
+                                s.spareParts = Math.max(0, s.spareParts - fix * 0.25);
+                            }
+                        }
+                    }
+                } else if (s.thrusting) {
+                    // Gentle authentic fuel burn (never leaves you stranded: trickle-recharges below 12%)
+                    s.fuel = Math.max(8, s.fuel - h * ((this.manualInput.turbo || s.turboTimer > 0) ? 2.4 : 1.1));
                 }
 
                 if (this.manual) this._runManualShip(h);
                 else this._runAutopilot(h);
 
-                // Ship velocity drag & speed cap
-                const drag = Math.pow(0.972, h * 60);
+                const drag = Math.pow(0.974, h * 60);
                 s.vx *= drag;
                 s.vy *= drag;
-                const maxSpd = 340 * (0.65 + 0.35 * (s.systems.thrusters / 100)) * ((this.manualInput.turbo || s.turboTimer > 0) ? 1.45 : 1.0);
+                const maxSpd = 350 * (0.65 + 0.35 * (s.systems.engines / 100)) * ((this.manualInput.turbo || s.turboTimer > 0) ? 1.45 : 1.0);
                 const spd = Math.hypot(s.vx, s.vy);
                 if (spd > maxSpd) { s.vx *= maxSpd / spd; s.vy *= maxSpd / spd; }
                 s.x = wrap(s.x + s.vx * h, this.size);
                 s.y = wrap(s.y + s.vy * h, this.size);
 
-                // Camera smoothly follows ship
                 this.camX = wrap(this.camX + delta(this.camX, s.x, this.size) * Math.min(1, h * 9), this.size);
                 this.camY = wrap(this.camY + delta(this.camY, s.y, this.size) * Math.min(1, h * 9), this.size);
             }
 
-            // Update player bullets
+            // Update pushable cratered asteroids ("Rocko & Pebbles")
+            for (const a of this.asteroids) {
+                a.x = wrap(a.x + a.vx * h, this.size);
+                a.y = wrap(a.y + a.vy * h, this.size);
+                a.angle += a.spin * h;
+                // Gentle speed cap
+                const aspd = Math.hypot(a.vx, a.vy);
+                if (aspd > 520) { a.vx *= 520 / aspd; a.vy *= 520 / aspd; }
+                if (s && s.alive) {
+                    const dx = delta(a.x, s.x, this.size);
+                    const dy = delta(a.y, s.y, this.size);
+                    const d = Math.hypot(dx, dy) || 1;
+                    if (d < a.radius + s.radius) {
+                        this._damageShip(a.big ? 24 : 14);
+                        s.vx += (dx / d) * 180;
+                        s.vy += (dy / d) * 180;
+                    }
+                }
+            }
+
+            // Update player shots (and accelerate hit asteroids per Galactic Ordinance 729.881-ZT13!)
             for (let i = this.bullets.length - 1; i >= 0; i--) {
                 const b = this.bullets[i];
                 b.age += h;
                 if (b.age >= b.life) { this.bullets.splice(i, 1); continue; }
                 b.x = wrap(b.x + b.vx * h, this.size);
                 b.y = wrap(b.y + b.vy * h, this.size);
+
+                let hitAst = false;
+                for (const a of this.asteroids) {
+                    if (Math.hypot(delta(a.x, b.x, this.size), delta(a.y, b.y, this.size)) < a.radius + b.radius) {
+                        const push = a.big ? 0.16 : 0.34;
+                        a.vx += b.vx * push;
+                        a.vy += b.vy * push;
+                        this._burst(b.x, b.y, '#cfd8e6', 5, 110);
+                        this.bullets.splice(i, 1);
+                        hitAst = true;
+                        break;
+                    }
+                }
+                if (hitAst) continue;
+
+                // Hits on Enemy Base
+                if (this.enemyBase && Math.hypot(delta(this.enemyBase.x, b.x, this.size), delta(this.enemyBase.y, b.y, this.size)) < this.enemyBase.radius + b.radius) {
+                    this.enemyBase.hp -= b.dmg;
+                    this.enemyBase.hitFlash = 1.0;
+                    this._burst(b.x, b.y, '#ffae4a', 6, 150);
+                    this.bullets.splice(i, 1);
+                    if (this.enemyBase.hp <= 0) {
+                        this._addScore(2000);
+                        this.destroyed++;
+                        this.shake = 18;
+                        this._burst(this.enemyBase.x, this.enemyBase.y, '#ffdf6b', 42, 340);
+                        this._burst(this.enemyBase.x, this.enemyBase.y, '#ff594a', 32, 260);
+                        this._spawnPod(this.enemyBase.x - 18, this.enemyBase.y, 'weapon');
+                        this._spawnPod(this.enemyBase.x + 18, this.enemyBase.y, 'repair');
+                        this._spawnPod(this.enemyBase.x, this.enemyBase.y + 18, 'double');
+                        this.enemyBase = null;
+                    }
+                }
             }
 
-            // Update enemy bullets & check ship hits
+            // Enemy Base spawns reinforcements periodically
+            if (this.enemyBase) {
+                this.enemyBase.angle += h * 0.14;
+                if (this.enemyBase.hitFlash > 0) this.enemyBase.hitFlash = Math.max(0, this.enemyBase.hitFlash - h * 5);
+                this.enemyBase.spawnCd -= h * this._diff().fireMult;
+                if (this.enemyBase.spawnCd <= 0 && this.enemies.length < 14) {
+                    this.enemyBase.spawnCd = 6.5;
+                    const kinds = ['hammerhead', 'slicer', 'puffer', 'multiblaster'];
+                    this._spawnEnemy(kinds[Math.floor(this.rng() * kinds.length)], this.enemyBase.x, this.enemyBase.y);
+                }
+            }
+
+            // Update enemy bullets
             for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
                 const b = this.enemyBullets[i];
                 b.age += h;
@@ -637,31 +787,30 @@ const FringeLogic = (() => {
                 }
             }
 
-            // Update proximity mines
+            // Update glossy purple Sludger mines
             for (let i = this.mines.length - 1; i >= 0; i--) {
                 const m = this.mines[i];
                 m.age += h;
                 if (m.age >= m.life) { this.mines.splice(i, 1); continue; }
-                if (s && s.alive && Math.hypot(delta(s.x, m.x, this.size), delta(s.y, m.y, this.size)) < s.radius + 14) {
-                    this._burst(m.x, m.y, '#ff684a', 18, 220);
+                if (s && s.alive && Math.hypot(delta(s.x, m.x, this.size), delta(s.y, m.y, this.size)) < s.radius + 12) {
+                    this._burst(m.x, m.y, '#c966ff', 16, 210);
                     this.mines.splice(i, 1);
-                    this._damageShip(28);
+                    this._damageShip(24);
                     continue;
                 }
-                // Player bullets can detonate mines safely
                 for (let j = this.bullets.length - 1; j >= 0; j--) {
                     const b = this.bullets[j];
-                    if (Math.hypot(delta(m.x, b.x, this.size), delta(m.y, b.y, this.size)) < 16) {
-                        this._burst(m.x, m.y, '#ff9d4a', 12, 160);
+                    if (Math.hypot(delta(m.x, b.x, this.size), delta(m.y, b.y, this.size)) < 15) {
+                        this._burst(m.x, m.y, '#d682ff', 10, 140);
                         this.mines.splice(i, 1);
-                        if (!b.pierce) this.bullets.splice(j, 1);
-                        this.score += 50;
+                        this.bullets.splice(j, 1);
+                        this._addScore(50);
                         break;
                     }
                 }
             }
 
-            // Update collectible pods
+            // Update collectible Yummies
             for (let i = this.pods.length - 1; i >= 0; i--) {
                 const pod = this.pods[i];
                 pod.age += h;
@@ -674,7 +823,17 @@ const FringeLogic = (() => {
                 }
             }
 
-            // Update enemies, AI behaviors & bullet collisions
+            // Update Puffer smoke puffs
+            for (let i = this.smokePuffs.length - 1; i >= 0; i--) {
+                const sm = this.smokePuffs[i];
+                sm.age += h;
+                if (sm.age >= sm.life) { this.smokePuffs.splice(i, 1); continue; }
+                sm.x = wrap(sm.x + sm.vx * h, this.size);
+                sm.y = wrap(sm.y + sm.vy * h, this.size);
+                sm.r += 16 * h;
+            }
+
+            // Update Bestiary enemies
             const d = this._diff();
             for (let i = this.enemies.length - 1; i >= 0; i--) {
                 const e = this.enemies[i];
@@ -684,129 +843,98 @@ const FringeLogic = (() => {
                 const dy = s ? delta(e.y, s.y, this.size) : 0;
                 const dist = Math.hypot(dx, dy) || 1;
 
-                if (e.kind === 'chicken') {
-                    // Flapping Cosmic Chicken zig-zags & drops explosive space eggs!
-                    const weave = Math.sin(e.anim * 0.7) * 1.1;
-                    const dir = Math.atan2(dy, dx) + weave;
-                    e.vx += (Math.cos(dir) * e.speed - e.vx) * h * 2.4;
-                    e.vy += (Math.sin(dir) * e.speed - e.vy) * h * 2.4;
-                    e.angle = Math.atan2(e.vy, e.vx);
-                    e.fireCd -= h * d.fireMult;
-                    if (e.fireCd <= 0 && dist < 560 && this.mines.length < 18) {
-                        e.fireCd = 3.2 + this.rng() * 2.0;
-                        this.mines.push({ x: e.x, y: e.y, age: 0, life: 11, egg: true });
-                    }
-                } else if (e.kind === 'hammerhead') {
-                    // Relentless charging rammer!
-                    const dir = Math.atan2(dy, dx);
-                    e.vx += (Math.cos(dir) * e.speed - e.vx) * h * 2.6;
-                    e.vy += (Math.sin(dir) * e.speed - e.vy) * h * 2.6;
-                    e.angle = dir;
-                } else if (e.kind === 'puffer') {
-                    // Bouncy inflatable orb
-                    e.angle += h * 0.9;
-                    e.vx += (dx / dist) * 28 * h;
-                    e.vy += (dy / dist) * 28 * h;
-                    const spd = Math.hypot(e.vx, e.vy);
-                    if (spd > e.speed) { e.vx *= e.speed / spd; e.vy *= e.speed / spd; }
-                } else if (e.kind === 'multiblaster') {
-                    // Rotating 4-way turret ship
-                    e.angle += h * 1.3;
-                    if (dist > 320) { e.vx += (dx / dist) * 65 * h; e.vy += (dy / dist) * 65 * h; }
+                if (e.kind === 'multiblaster') {
+                    e.angle += h * 1.4;
+                    if (dist > 310) { e.vx += (dx / dist) * 58 * h; e.vy += (dy / dist) * 58 * h; }
                     e.vx *= Math.pow(0.985, h * 60);
                     e.vy *= Math.pow(0.985, h * 60);
                     e.fireCd -= h * d.fireMult;
                     if (e.fireCd <= 0 && dist < 640 && this.enemyBullets.length < 48) {
-                        e.fireCd = 1.9 + this.rng() * 0.8;
+                        e.fireCd = 1.7 + this.rng() * 0.8;
                         for (let k = 0; k < 4; k++) {
                             const ba = e.angle + k * (Math.PI * 0.5);
-                            this.enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ba) * 270, vy: Math.sin(ba) * 270, color: '#ff8a4c', age: 0, life: 2.3 });
+                            this.enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ba) * 280, vy: Math.sin(ba) * 280, color: '#ff704a', age: 0, life: 2.3 });
                         }
                     }
-                } else if (e.kind === 'eye') {
-                    // Seeker Eye tracks player and fires aimed crimson bolts
-                    e.angle = Math.atan2(dy, dx);
-                    const orbit = dist > 260 ? 0.55 : -0.4;
-                    e.vx += (Math.cos(e.angle + orbit) * e.speed - e.vx) * h * 2.0;
-                    e.vy += (Math.sin(e.angle + orbit) * e.speed - e.vy) * h * 2.0;
-                    e.fireCd -= h * d.fireMult;
-                    if (e.fireCd <= 0 && dist < 620 && this.enemyBullets.length < 48) {
-                        e.fireCd = 1.7 + this.rng() * 0.9;
-                        this.enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(e.angle) * 320, vy: Math.sin(e.angle) * 320, color: '#ff4f7b', age: 0, life: 2.2 });
-                    }
-                } else if (e.kind === 'minelayer') {
+                } else if (e.kind === 'puffer') {
+                    // Purple smokestack craft that weaves & puffs smoke clouds!
+                    const dir = Math.atan2(dy, dx) + Math.sin(e.anim * 0.45) * 0.6;
+                    e.vx += (Math.cos(dir) * e.speed - e.vx) * h * 2.0;
+                    e.vy += (Math.sin(dir) * e.speed - e.vy) * h * 2.0;
                     e.angle = Math.atan2(e.vy, e.vx);
+                    e.smokeAcc += h * 4.5 * this.density;
+                    if (e.smokeAcc >= 1) {
+                        e.smokeAcc -= 1;
+                        if (this.smokePuffs.length >= 90) this.smokePuffs.shift();
+                        this.smokePuffs.push({ x: e.x, y: e.y, vx: -e.vx * 0.25, vy: -e.vy * 0.25, r: 8, age: 0, life: 1.5 });
+                    }
+                } else if (e.kind === 'hammerhead') {
+                    const dir = Math.atan2(dy, dx);
+                    e.vx += (Math.cos(dir) * e.speed - e.vx) * h * 2.4;
+                    e.vy += (Math.sin(dir) * e.speed - e.vy) * h * 2.4;
+                    e.angle = dir;
+                } else if (e.kind === 'slicer') {
+                    // Blistering fast trident hunter!
+                    const dir = Math.atan2(dy, dx) + Math.cos(e.anim * 0.8) * 0.25;
+                    e.vx += (Math.cos(dir) * e.speed - e.vx) * h * 3.1;
+                    e.vy += (Math.sin(dir) * e.speed - e.vy) * h * 3.1;
+                    e.angle = Math.atan2(e.vy, e.vx);
+                } else {
+                    // Sludger ("cosmic chicken"): dumb purple cluster laying glowing purple orb mines!
+                    const weave = Math.sin(e.anim * 0.4) * 1.2;
+                    const dir = Math.atan2(dy, dx) + weave;
+                    e.vx += (Math.cos(dir) * e.speed - e.vx) * h * 1.5;
+                    e.vy += (Math.sin(dir) * e.speed - e.vy) * h * 1.5;
+                    e.angle += h * 0.6;
                     e.fireCd -= h * d.fireMult;
                     if (e.fireCd <= 0 && this.mines.length < 18) {
-                        e.fireCd = 2.6 + this.rng() * 1.4;
-                        this.mines.push({ x: e.x, y: e.y, age: 0, life: 14, egg: false });
-                    }
-                } else if (e.kind === 'mothership') {
-                    e.angle += h * 0.45;
-                    e.vx += (dx / dist) * 32 * h;
-                    e.vy += (dy / dist) * 32 * h;
-                    const spd = Math.hypot(e.vx, e.vy);
-                    if (spd > e.speed) { e.vx *= e.speed / spd; e.vy *= e.speed / spd; }
-                    e.fireCd -= h * d.fireMult;
-                    if (e.fireCd <= 0) {
-                        e.fireCd = 2.8;
-                        if (this.enemies.length < 18) this._spawnEnemy('hammerhead', e.x, e.y);
-                        for (let k = 0; k < 6; k++) {
-                            const ba = e.angle + k * (TAU / 6);
-                            this.enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(ba) * 240, vy: Math.sin(ba) * 240, color: '#d87bff', age: 0, life: 2.6 });
-                        }
+                        e.fireCd = 3.0 + this.rng() * 1.8;
+                        this.mines.push({ x: e.x, y: e.y, age: 0, life: 14 });
                     }
                 }
 
                 e.x = wrap(e.x + e.vx * h, this.size);
                 e.y = wrap(e.y + e.vy * h, this.size);
 
-                // Ship collision
+                // High-speed pushable asteroids can smash enemies!
+                for (const a of this.asteroids) {
+                    const aspd = Math.hypot(a.vx, a.vy);
+                    if (aspd > 170 && Math.hypot(delta(e.x, a.x, this.size), delta(e.y, a.y, this.size)) < a.radius + e.radius) {
+                        e.hp -= 3;
+                        e.hitFlash = 1.0;
+                    }
+                }
+
                 if (s && s.alive && dist < s.radius + e.radius) {
-                    this._damageShip(e.kind === 'mothership' ? 32 : 22);
+                    this._damageShip(22);
                     e.vx -= (dx / dist) * 180;
                     e.vy -= (dy / dist) * 180;
                 }
 
-                // Player bullet hits
-                let dead = false;
                 for (let j = this.bullets.length - 1; j >= 0; j--) {
                     const b = this.bullets[j];
-                    if (Math.hypot(delta(e.x, b.x, this.size), delta(e.y, b.y, this.size)) < e.radius + 7) {
+                    if (Math.hypot(delta(e.x, b.x, this.size), delta(e.y, b.y, this.size)) < e.radius + b.radius + 3) {
                         e.hp -= b.dmg;
                         e.hitFlash = 1.0;
-                        if (e.kind === 'puffer') {
-                            // Classic Lunatic Fringe Puffer inflates bigger when shot!
-                            e.puffScale = Math.min(1.85, e.puffScale + 0.25);
-                            e.radius = e.baseRadius * e.puffScale;
-                        }
-                        if (!b.pierce) this.bullets.splice(j, 1);
-                        this._burst(b.x, b.y, '#ffe88c', 5, 130);
-                        if (e.hp <= 0) {
-                            dead = true;
-                            this.score += e.points;
-                            this.destroyed++;
-                            this._burst(e.x, e.y, e.kind === 'chicken' ? '#ffdf6b' : '#7ef0ff', e.kind === 'mothership' ? 34 : 16, 230);
-                            if (e.kind === 'mothership') {
-                                this._spawnPod(e.x - 16, e.y, 'repair');
-                                this._spawnPod(e.x + 16, e.y, null);
-                            } else if (this.rng() < d.podChance) {
-                                this._spawnPod(e.x, e.y, null);
-                            }
-                            this.enemies.splice(i, 1);
-                            break;
-                        }
+                        this.bullets.splice(j, 1);
+                        this._burst(b.x, b.y, '#ffcf6e', 5, 130);
+                        break;
                     }
                 }
-                if (dead) continue;
+
+                if (e.hp <= 0) {
+                    this._addScore(e.points);
+                    this.destroyed++;
+                    this._burst(e.x, e.y, e.kind === 'sludger' ? '#c76bff' : '#ffad54', 16, 220);
+                    if (this.rng() < d.podChance) this._spawnPod(e.x, e.y, null);
+                    this.enemies.splice(i, 1);
+                }
             }
 
-            // Advance wave once all aliens are cleared!
-            if (this.enemies.length === 0 && s && s.alive) {
+            if (this.enemies.length === 0 && !this.enemyBase && s && s.alive) {
                 this._spawnWave(this.wave + 1);
             }
 
-            // Update VFX particles
             for (let i = this.vfx.length - 1; i >= 0; i--) {
                 const p = this.vfx[i];
                 p.age += h;
@@ -825,7 +953,7 @@ const FringeLogic = (() => {
         PALETTE_ORDER,
         HUD_ORDER,
         ENEMY_META,
-        POD_TYPES,
+        YUMMY_TYPES,
         wrap,
         delta,
         emptyRecords,

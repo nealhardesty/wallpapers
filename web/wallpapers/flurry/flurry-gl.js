@@ -1,19 +1,21 @@
 // ============================================================================
-// Flurry — authentic WebGL additive ribbon renderer + Canvas 2D fallback.
+// Flurry — authentic WebGL renderer (SPEC §10.57, BSD 3-Clause port of
+// Calum Robinson's Texture.c, Smoke.c and FlurryView.m).
 //
-// Matches Mac OS X Jaguar's OpenGL pipeline:
-//   1. Translucent black persistence veil (smooth trail decay, never hard clear)
-//   2. GL_SRC_ALPHA / GL_ONE additive blending over a single dynamic vertex
-//      buffer of velocity-stretched smoke quads textured with a radial
-//      (1 - r^2)^2 Gaussian-like smoke puff.
+// Key fidelity details that eliminate the "blurry blob" look:
+//   1. Exact 256×256 8×8 animated speckled cosine atlas from Texture.c
+//      (SpeckleTexture + 2x SmoothTexture, cycling animFrame 0..63 per frame).
+//   2. Exact GL_LUMINANCE_ALPHA modulation (rgb = tex, a = tex) with
+//      GL_SRC_ALPHA / GL_ONE additive blending for razor-crisp smoky fibers.
+//   3. Exact tapered filament quad geometry from DrawSmoke_Scalar in Smoke.c.
+//   4. Automatic Canvas 2D fallback when WebGL is unavailable.
 // ============================================================================
 
 const FlurryArt = (() => {
     'use strict';
 
-    const MAX_QUADS = FlurrySim.MAX_PARTICLES;
-    // 6 vertices per quad, 8 floats per vertex: x, y, u, v, r, g, b, a
-    const FLOATS_PER_VERT = 8;
+    const MAX_QUADS = FlurrySim.MAX_PARTICLES_TOTAL;
+    const FLOATS_PER_VERT = 8; // x, y, u, v, r, g, b, a
 
     const FADE_VS = `
 attribute vec2 aPos;
@@ -44,8 +46,8 @@ uniform sampler2D uTex;
 varying vec2 vUv;
 varying vec4 vCol;
 void main() {
-    float m = texture2D(uTex, vUv).a;
-    gl_FragColor = vec4(vCol.rgb, vCol.a * m);
+    vec4 t = texture2D(uTex, vUv);
+    gl_FragColor = vCol * t;
 }`;
 
     function compile(gl, type, src) {
@@ -68,28 +70,93 @@ void main() {
         return p;
     }
 
-    function makeSmokeAlphaBytes(size) {
-        const bytes = new Uint8Array(size * size * 4);
-        const half = (size - 1) * 0.5;
-        for (let y = 0; y < size; y++) {
-            const dy = (y - half) / half;
-            for (let x = 0; x < size; x++) {
-                const dx = (x - half) / half;
-                const r2 = dx * dx + dy * dy;
-                let a = 0;
-                if (r2 < 1) {
-                    // Authentic Calum Robinson falloff: soft radiant core + silky smoky halo
-                    const d = 1 - r2;
-                    a = Math.min(1, d * d * 0.85 + Math.pow(d, 5) * 0.45);
+    // Exact port of Calum Robinson's Texture.c: 8x8 grid of speckled 32x32 cosine discs (256x256 RGBA)
+    function makeCalumSmokeAtlas() {
+        let s = 1337;
+        const randBit = () => {
+            s = (s * 1664525 + 1013904223) >>> 0;
+            return (s >>> 24) & 1;
+        };
+
+        const small = new Uint8Array(32 * 32);
+        const tmp = new Uint8Array(32 * 32);
+        const big = new Uint8Array(256 * 256);
+
+        const smooth = () => {
+            tmp.set(small);
+            for (let i = 1; i < 31; i++) {
+                const row = i * 32;
+                for (let j = 1; j < 31; j++) {
+                    const idx = row + j;
+                    tmp[idx] = ((small[idx] * 4 + small[idx - 32] + small[idx + 32] + small[idx - 1] + small[idx + 1]) >> 3);
                 }
-                const idx = (y * size + x) * 4;
-                bytes[idx] = 255;
-                bytes[idx + 1] = 255;
-                bytes[idx + 2] = 255;
-                bytes[idx + 3] = Math.round(a * 255);
+            }
+            small.set(tmp);
+        };
+
+        const speckle = () => {
+            for (let i = 2; i < 30; i++) {
+                const row = i * 32;
+                for (let j = 2; j < 30; j++) {
+                    const idx = row + j;
+                    let speck = 1;
+                    while (speck <= 32 && randBit()) {
+                        small[idx] = Math.min(255, small[idx] + speck);
+                        speck <<= 1;
+                    }
+                    speck = 1;
+                    while (speck <= 32 && randBit()) {
+                        small[idx] = Math.max(0, small[idx] - speck);
+                        speck <<= 1;
+                    }
+                }
+            }
+        };
+
+        let first = true;
+        for (let ty = 0; ty < 8; ty++) {
+            for (let tx = 0; tx < 8; tx++) {
+                if (ty === 7 && tx === 7) {
+                    for (let i = 0; i < 32; i++) {
+                        for (let j = 0; j < 32; j++) {
+                            small[i * 32 + j] = (small[i * 32 + j] + big[i * 256 + j]) >> 1;
+                        }
+                    }
+                } else {
+                    for (let i = 0; i < 32; i++) {
+                        for (let j = 0; j < 32; j++) {
+                            const r = Math.hypot(i - 15.5, j - 15.5);
+                            const t = r > 15.0 ? 0 : 255.0 * Math.cos(r * Math.PI / 31.0);
+                            const idx = i * 32 + j;
+                            small[idx] = first ? Math.round(t) : Math.min(255, Math.round((t + small[idx] * 2) / 3));
+                        }
+                    }
+                    first = false;
+                    speckle();
+                    smooth();
+                    smooth();
+                }
+
+                const oy = ty * 32, ox = tx * 32;
+                for (let i = 0; i < 32; i++) {
+                    for (let j = 0; j < 32; j++) {
+                        big[(oy + i) * 256 + (ox + j)] = small[i * 32 + j];
+                    }
+                }
             }
         }
-        return bytes;
+
+        // Convert to GL_LUMINANCE_ALPHA equivalent in RGBA (R=G=B=A=val)
+        const rgba = new Uint8Array(256 * 256 * 4);
+        for (let i = 0; i < 256 * 256; i++) {
+            const v = big[i];
+            const o = i * 4;
+            rgba[o] = v;
+            rgba[o + 1] = v;
+            rgba[o + 2] = v;
+            rgba[o + 3] = v;
+        }
+        return rgba;
     }
 
     class GlFlurryRenderer {
@@ -137,11 +204,12 @@ void main() {
 
                     const tex = this.tex = gl.createTexture();
                     gl.bindTexture(gl.TEXTURE_2D, tex);
-                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 64, 64, 0, gl.RGBA, gl.UNSIGNED_BYTE, makeSmokeAlphaBytes(64));
-                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, makeCalumSmokeAtlas());
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
                     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST);
+                    gl.generateMipmap(gl.TEXTURE_2D);
 
                     gl.disable(gl.DEPTH_TEST);
                     gl.enable(gl.BLEND);
@@ -150,7 +218,6 @@ void main() {
                     return;
                 }
             }
-            // Canvas 2D fallback (zero external dependencies)
             this.ctx = this.canvas.getContext('2d', { alpha: false });
             this._buildFallbackSprites();
         }
@@ -160,15 +227,15 @@ void main() {
             this.fallbackSprites = new Array(count);
             for (let i = 0; i < count; i++) {
                 const c = document.createElement('canvas');
-                c.width = c.height = 64;
+                c.width = c.height = 32;
                 const g = c.getContext('2d');
                 const hue = Math.round((i / count) * 360);
-                const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-                gr.addColorStop(0, `hsla(${hue}, 95%, 72%, 0.95)`);
-                gr.addColorStop(0.35, `hsla(${hue}, 92%, 55%, 0.45)`);
+                const gr = g.createRadialGradient(16, 16, 0, 16, 16, 15);
+                gr.addColorStop(0, `hsla(${hue}, 95%, 74%, 0.9)`);
+                gr.addColorStop(0.55, `hsla(${hue}, 92%, 55%, 0.35)`);
                 gr.addColorStop(1, `hsla(${hue}, 90%, 45%, 0)`);
                 g.fillStyle = gr;
-                g.fillRect(0, 0, 64, 64);
+                g.fillRect(0, 0, 32, 32);
                 this.fallbackSprites[i] = c;
             }
         }
@@ -188,39 +255,25 @@ void main() {
             }
         }
 
-        clear() {
-            this.firstFrame = true;
-            if (this.gl) {
-                this.gl.clearColor(0, 0, 0, 1);
-                this.gl.clear(this.gl.COLOR_BUFFER_BIT);
-            } else if (this.ctx) {
-                this.ctx.globalCompositeOperation = 'source-over';
-                this.ctx.fillStyle = '#000';
-                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-            }
-        }
-
-        draw(world, dt, { fade = 0.11, brightness = 1.0, scrollX = 0.5 } = {}) {
+        draw(world, dt, { fade = 0.08, brightness = 1.0, streamSize = 1.0, scrollX = 0.5 } = {}) {
             const cw = this.canvas.width;
             const ch = this.canvas.height;
             if (!cw || !ch) return;
 
-            // Frame-rate independent persistence veil
-            const stepFrames = Math.max(0.25, Math.min(4.0, (dt || 0.016) * 60));
-            const veilAlpha = this.firstFrame ? 1.0 : Math.min(0.65, 1 - Math.pow(1 - Math.min(0.4, fade), stepFrames));
+            // Faithful FlurryView.m persistence veil: alpha = min(0.2, 5.0 * dt) scaled by fade setting
+            const fadeRate = (fade / 0.08) * 5.0;
+            const veilAlpha = this.firstFrame ? 1.0 : Math.min(0.28, Math.max(0.01, fadeRate * (dt || 1 / 60)));
             this.firstFrame = false;
 
-            const scaleRef = Math.min(cw, ch);
-            const camShiftX = (scrollX - 0.5) * 0.22;
-
+            const camShiftX = (scrollX - 0.5) * cw * 0.14;
             if (this.gl) {
-                this._drawGl(world, cw, ch, scaleRef, veilAlpha, brightness, camShiftX);
+                this._drawGl(world, cw, ch, veilAlpha, brightness, streamSize, camShiftX);
             } else if (this.ctx) {
-                this._draw2d(world, cw, ch, scaleRef, veilAlpha, brightness, camShiftX);
+                this._draw2d(world, cw, ch, veilAlpha, brightness, streamSize, camShiftX);
             }
         }
 
-        _drawGl(world, cw, ch, scaleRef, veilAlpha, brightness, camShiftX) {
+        _drawGl(world, cw, ch, veilAlpha, brightness, streamSizeMult, camShiftX) {
             const gl = this.gl;
             if (gl.isContextLost()) return;
 
@@ -234,73 +287,96 @@ void main() {
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
             gl.disableVertexAttribArray(this.fadePosLoc);
 
-            // 2. Build additive velocity-stretched ribbon quads in NDC
-            const particles = world.particles;
+            // 2. Exact DrawSmoke_Scalar filament quads across all Flurry instances
             const verts = this.verts;
-            const invW = 2 / cw;
-            const invH = 2 / ch;
-            const focal = scaleRef * 1.05;
-            const baseRadius = scaleRef * 0.024;
-            const densityGain = Math.min(1.35, 1 / Math.sqrt(Math.max(0.35, world.density)));
-            const streamComp = Math.min(1.1, Math.sqrt(5 / Math.max(2, world.activeStreams)));
-            const alphaScale = 0.088 * brightness * densityGain * streamComp;
+            const invW = 2.0 / cw;
+            const invH = 2.0 / ch;
+            const screenRatio = cw / 1024.0;
+            const wslash2 = cw * 0.5 + camShiftX;
+            const hslash2 = ch * 0.5;
+            const baseStreamSize = FlurrySim.BASE_STREAM_SIZE * streamSizeMult;
+            const brightScale = brightness * Math.min(1.35, 1.0 / Math.sqrt(Math.max(0.4, world.density)));
 
             let vIdx = 0;
             let quadCount = 0;
 
-            for (let i = 0; i < MAX_QUADS; i++) {
-                const p = particles[i];
-                if (!p.alive) continue;
+            for (let instIdx = 0; instIdx < world.instances.length; instIdx++) {
+                const inst = world.instances[instIdx];
+                const particles = inst.particles;
+                const exp = inst.streamExpansion;
+                const maxWidth = (baseStreamSize + 2.5 * exp) * screenRatio;
+                const fTime = inst.fTime;
 
-                const z1 = 1050 + p.z;
-                const z0 = 1050 + p.oz;
-                if (z1 < 120 || z0 < 120) continue;
+                for (let i = 0; i < particles.length && quadCount < MAX_QUADS; i++) {
+                    const p = particles[i];
+                    if (!p.alive) continue;
 
-                const s1 = focal / z1;
-                const s0 = focal / z0;
-                const x1 = cw * (0.5 + camShiftX) + p.x * s1;
-                const y1 = ch * 0.5 - p.y * s1;
-                const x0 = cw * (0.5 + camShiftX) + p.ox * s0;
-                const y0 = ch * 0.5 - p.oy * s0;
+                    const age = fTime - p.bornAt;
+                    const thisWidth = (baseStreamSize + age * exp) * screenRatio;
+                    if (thisWidth >= maxWidth) {
+                        p.alive = false;
+                        continue;
+                    }
 
-                const life = p.age / p.maxAge;
-                const env = Math.sin(life * Math.PI);
-                const alpha = Math.min(0.85, env * env * alphaScale);
-                if (alpha < 0.004) continue;
+                    const z = p.z;
+                    const oldz = p.oz;
+                    if (z < 25.0 || oldz < 25.0) continue;
 
-                const width = baseRadius * p.size * (0.55 + life * 1.35) * (1050 / z1);
-                let dx = x1 - x0;
-                let dy = y1 - y0;
-                let len = Math.hypot(dx, dy);
-                if (len < 0.5) {
-                    dx = 1; dy = 0; len = 1;
-                } else {
-                    dx /= len; dy /= len;
+                    const sx = (p.x * cw) / z + wslash2;
+                    const sy = (p.y * cw) / z + hslash2;
+                    if (sx > cw + 50 || sx < -50 || sy > ch + 50 || sy < -50) continue;
+
+                    const oldsx = (p.ox * cw) / oldz + wslash2;
+                    const oldsy = (p.oy * cw) / oldz + hslash2;
+                    const dx = sx - oldsx;
+                    const dy = sy - oldsy;
+                    const d = Math.hypot(dx, dy);
+
+                    const w = Math.max(1.0, thisWidth / z);
+                    const ow = Math.max(1.0, thisWidth / oldz);
+                    const sm = d > 0.001 ? w / d : 0.0;
+                    const os = d > 0.001 ? ow / d : 0.0;
+                    const m = 1.0 + sm;
+
+                    const dxs = dx * sm;
+                    const dys = dy * sm;
+                    const dxos = dx * os;
+                    const dyos = dy * os;
+                    const dxm = dx * m;
+                    const dym = dy * m;
+
+                    // Cycle through the 8x8 speckled atlas every frame!
+                    p.animFrame = (p.animFrame + 1) & 63;
+                    const u0 = (p.animFrame & 7) * 0.125;
+                    const v0 = (p.animFrame >> 3) * 0.125;
+                    const u1 = u0 + 0.125;
+                    const v1 = v0 + 0.125;
+
+                    const cm = (1.375 - thisWidth / maxWidth) * brightScale;
+                    const r = p.r * cm;
+                    const g = p.g * cm;
+                    const b = p.b * cm;
+                    const a = Math.min(1.0, p.a * (1.375 - thisWidth / maxWidth));
+
+                    const x0 = (sx + dxm - dys) * invW - 1.0;
+                    const y0 = (sy + dym + dxs) * invH - 1.0;
+                    const x1 = (sx + dxm + dys) * invW - 1.0;
+                    const y1 = (sy + dym - dxs) * invH - 1.0;
+                    const x2 = (oldsx - dxm + dyos) * invW - 1.0;
+                    const y2 = (oldsy - dym - dxos) * invH - 1.0;
+                    const x3 = (oldsx - dxm - dyos) * invW - 1.0;
+                    const y3 = (oldsy - dym + dxos) * invH - 1.0;
+
+                    // Tri 1: 0, 1, 2
+                    verts[vIdx++] = x0; verts[vIdx++] = y0; verts[vIdx++] = u0; verts[vIdx++] = v0; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = a;
+                    verts[vIdx++] = x1; verts[vIdx++] = y1; verts[vIdx++] = u0; verts[vIdx++] = v1; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = a;
+                    verts[vIdx++] = x2; verts[vIdx++] = y2; verts[vIdx++] = u1; verts[vIdx++] = v1; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = a;
+                    // Tri 2: 0, 2, 3
+                    verts[vIdx++] = x0; verts[vIdx++] = y0; verts[vIdx++] = u0; verts[vIdx++] = v0; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = a;
+                    verts[vIdx++] = x2; verts[vIdx++] = y2; verts[vIdx++] = u1; verts[vIdx++] = v1; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = a;
+                    verts[vIdx++] = x3; verts[vIdx++] = y3; verts[vIdx++] = u1; verts[vIdx++] = v0; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = a;
+                    quadCount++;
                 }
-
-                // Stretch quad smoothly along motion direction so puffs fuse into silk ribbons
-                const stretch = Math.min(width * 3.4, Math.max(width, len * 1.85));
-                const px = -dy * width;
-                const py = dx * width;
-                const tx = dx * stretch;
-                const ty = dy * stretch;
-
-                const ax = (x1 - tx - px) * invW - 1, ay = 1 - (y1 - ty - py) * invH;
-                const bx = (x1 + tx - px) * invW - 1, by = 1 - (y1 + ty - py) * invH;
-                const cx = (x1 + tx + px) * invW - 1, cy = 1 - (y1 + ty + py) * invH;
-                const ex = (x1 - tx + px) * invW - 1, ey = 1 - (y1 - ty + py) * invH;
-
-                const r = p.r, g = p.g, b = p.b;
-
-                // Tri 1: a, b, c
-                verts[vIdx++] = ax; verts[vIdx++] = ay; verts[vIdx++] = 0; verts[vIdx++] = 0; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = alpha;
-                verts[vIdx++] = bx; verts[vIdx++] = by; verts[vIdx++] = 1; verts[vIdx++] = 0; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = alpha;
-                verts[vIdx++] = cx; verts[vIdx++] = cy; verts[vIdx++] = 1; verts[vIdx++] = 1; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = alpha;
-                // Tri 2: a, c, e
-                verts[vIdx++] = ax; verts[vIdx++] = ay; verts[vIdx++] = 0; verts[vIdx++] = 0; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = alpha;
-                verts[vIdx++] = cx; verts[vIdx++] = cy; verts[vIdx++] = 1; verts[vIdx++] = 1; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = alpha;
-                verts[vIdx++] = ex; verts[vIdx++] = ey; verts[vIdx++] = 0; verts[vIdx++] = 1; verts[vIdx++] = r; verts[vIdx++] = g; verts[vIdx++] = b; verts[vIdx++] = alpha;
-                quadCount++;
             }
 
             if (quadCount === 0) return;
@@ -325,46 +401,41 @@ void main() {
             gl.drawArrays(gl.TRIANGLES, 0, quadCount * 6);
         }
 
-        _draw2d(world, cw, ch, scaleRef, veilAlpha, brightness, camShiftX) {
+        _draw2d(world, cw, ch, veilAlpha, brightness, streamSizeMult, camShiftX) {
             const ctx = this.ctx;
             ctx.globalCompositeOperation = 'source-over';
             ctx.fillStyle = `rgba(0,0,0,${veilAlpha.toFixed(3)})`;
             ctx.fillRect(0, 0, cw, ch);
 
             ctx.globalCompositeOperation = 'lighter';
-            const particles = world.particles;
-            const focal = scaleRef * 1.15;
-            const baseRadius = scaleRef * 0.04;
+            const screenRatio = cw / 1024.0;
+            const wslash2 = cw * 0.5 + camShiftX;
+            const hslash2 = ch * 0.5;
+            const baseStreamSize = FlurrySim.BASE_STREAM_SIZE * streamSizeMult;
             const sprites = this.fallbackSprites;
-            const alphaScale = 0.24 * brightness;
 
-            for (let i = 0; i < MAX_QUADS; i++) {
-                const p = particles[i];
-                if (!p.alive) continue;
-                const z1 = 1050 + p.z;
-                if (z1 < 120) continue;
-                const s1 = focal / z1;
-                const x1 = cw * (0.5 + camShiftX) + p.x * s1;
-                const y1 = ch * 0.5 - p.y * s1;
-                const life = p.age / p.maxAge;
-                const env = Math.sin(life * Math.PI);
-                const alpha = Math.min(0.85, env * env * alphaScale);
-                if (alpha < 0.006) continue;
-                const rad = baseRadius * p.size * (0.55 + life * 1.35) * (1050 / z1);
-
-                // Quantize particle RGB to nearest hue sprite
-                const max = Math.max(p.r, p.g, p.b);
-                const min = Math.min(p.r, p.g, p.b);
-                const d = max - min;
-                let h = 0;
-                if (d > 0.001) {
-                    if (max === p.r) h = ((p.g - p.b) / d + (p.g < p.b ? 6 : 0)) / 6;
-                    else if (max === p.g) h = ((p.b - p.r) / d + 2) / 6;
-                    else h = ((p.r - p.g) / d + 4) / 6;
+            for (const inst of world.instances) {
+                const exp = inst.streamExpansion;
+                const maxWidth = (baseStreamSize + 2.5 * exp) * screenRatio;
+                for (const p of inst.particles) {
+                    if (!p.alive || p.z < 25) continue;
+                    const thisWidth = (baseStreamSize + (inst.fTime - p.bornAt) * exp) * screenRatio;
+                    if (thisWidth >= maxWidth) continue;
+                    const sx = (p.x * cw) / p.z + wslash2;
+                    const sy = ch - ((p.y * cw) / p.z + hslash2);
+                    const rad = Math.max(2, thisWidth / p.z);
+                    const max = Math.max(p.r, p.g, p.b);
+                    const min = Math.min(p.r, p.g, p.b);
+                    const d = max - min;
+                    let h = 0;
+                    if (d > 0.001) {
+                        if (max === p.r) h = ((p.g - p.b) / d + (p.g < p.b ? 6 : 0)) / 6;
+                        else if (max === p.g) h = ((p.b - p.r) / d + 2) / 6;
+                        else h = ((p.r - p.g) / d + 4) / 6;
+                    }
+                    ctx.globalAlpha = Math.min(0.6, (1.375 - thisWidth / maxWidth) * 0.25 * brightness);
+                    ctx.drawImage(sprites[Math.floor(h * sprites.length) % sprites.length], sx - rad, sy - rad, rad * 2, rad * 2);
                 }
-                const spr = sprites[Math.floor(h * sprites.length) % sprites.length];
-                ctx.globalAlpha = alpha;
-                ctx.drawImage(spr, x1 - rad, y1 - rad, rad * 2, rad * 2);
             }
             ctx.globalAlpha = 1;
             ctx.globalCompositeOperation = 'source-over';

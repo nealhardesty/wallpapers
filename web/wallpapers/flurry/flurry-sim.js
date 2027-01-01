@@ -1,89 +1,86 @@
 // ============================================================================
-// Flurry — pure deterministic particle physics (SPEC §10.57).
+// Flurry — authentic port of Calum Robinson's Mac OS X 10.2 Jaguar Flurry
+// (SPEC §10.57, BSD 3-Clause algorithm from calumr/flurry).
 //
-// Faithful recreation of Calum Robinson's 2002 Mac OS X 10.2 Jaguar Flurry:
-//   - A wandering central Star emits Smoke puffs aimed toward N orbiting Sparks.
-//   - Every Spark pulls every Smoke puff via inverse-square gravity, with an 8x
-//     stronger attraction from the puff's own stream Spark — creating Flurry's
-//     signature whipping, curling, luminous aurora ribbons.
-//   - Pure logic (no DOM / WebGL), safe for Node unit tests.
+// Exact physics & multi-Flurry composition from Star.c, Spark.c, Smoke.c,
+// Gl_saver.h and FlurryUtils.m:
+//   - Multiple independent Flurry instances for authentic presets (RGB = 3
+//     flurries, Water = 9 flurries, Classic = 1 5-stream tiedye flurry).
+//   - Exact constants: seraphDistance = 2000, fieldRange = 1000,
+//     gravity = 1500000, streamBias = 7.0 (8x home spark), streamSpeed = 450,
+//     incohesion = 0.07, streamSize = 25000, drag = pow(0.9965, dt * 85).
+//   - Pure logic (no DOM / WebGL), unit-tested in tools/tests/retro-mac.test.mjs.
 // ============================================================================
 
 const FlurrySim = (() => {
     'use strict';
 
     const TAU = Math.PI * 2;
-    const MAX_PARTICLES = 1800;
+    const BIGMYSTERY = 1800.0;
+    const MAXANGLES = 16384.0;
+    const SERAPH_DISTANCE = 2000.0;
+    const FIELD_RANGE = 1000.0;
+    const BASE_GRAVITY = 1500000.0;
+    const BASE_STREAM_SPEED = 450.0;
+    const BASE_INCOHESION = 0.07;
+    const COLOR_INCOHERENCE = 0.15;
+    const BASE_STREAM_SIZE = 25000.0;
+    const STREAM_BIAS = 7.0;
+    const MAX_PARTICLES_TOTAL = 3600;
     const MAX_STREAMS = 12;
 
-    const PRESETS = {
-        classic: {
-            name: 'Classic',
-            streams: 5,
-            colorMode: 'slowCyclic',
-            fieldSpeed: 12.0,
-            gravity: 1.0,
-            incohesion: 1.0,
-            streamSize: 1.0,
-            rotSpeed: 1.0,
-        },
-        rgb: {
-            name: 'RGB',
-            streams: 3,
-            colorMode: 'rgb',
-            fieldSpeed: 14.0,
-            gravity: 1.05,
-            incohesion: 0.9,
-            streamSize: 1.12,
-            rotSpeed: 1.15,
-        },
-        water: {
-            name: 'Water',
-            streams: 9,
-            colorMode: 'water',
-            fieldSpeed: 10.5,
-            gravity: 0.92,
-            incohesion: 1.25,
-            streamSize: 1.05,
-            rotSpeed: 0.85,
-        },
-        fire: {
-            name: 'Fire',
-            streams: 10,
-            colorMode: 'fire',
-            fieldSpeed: 16.5,
-            gravity: 1.25,
-            incohesion: 1.15,
-            streamSize: 1.0,
-            rotSpeed: 1.35,
-        },
-        psychedelic: {
-            name: 'Psychedelic',
-            streams: 8,
-            colorMode: 'psychedelic',
-            fieldSpeed: 15.0,
-            gravity: 1.15,
-            incohesion: 1.1,
-            streamSize: 1.1,
-            rotSpeed: 1.3,
-        },
-        insane: {
-            name: 'Insane',
-            streams: 12,
-            colorMode: 'rainbow',
-            fieldSpeed: 21.0,
-            gravity: 1.45,
-            incohesion: 1.35,
-            streamSize: 0.92,
-            rotSpeed: 1.65,
-        },
+    // Exact Calum Robinson color mode indices from Gl_saver.h
+    const COLOR_MODE_ID = {
+        red: 0,
+        magenta: 1,
+        blue: 2,
+        cyan: 3,
+        green: 4,
+        yellow: 5,
+        slowCyclic: 6,
+        cyclic: 7,
+        tiedye: 8,
+        rainbow: 9,
+        white: 10,
+        multi: 11,
+        fire: 12,
+        water: 13,
     };
 
-    const CYCLE_PRESETS = ['classic', 'water', 'fire', 'rgb', 'psychedelic', 'insane'];
     const COLOR_MODES = [
-        'slowCyclic', 'cyclic', 'tiedye', 'rainbow', 'water', 'fire',
+        'tiedye', 'slowCyclic', 'cyclic', 'rainbow', 'water', 'fire',
         'red', 'magenta', 'blue', 'cyan', 'green', 'yellow', 'white', 'multi',
     ];
+
+    // Exact multi-Flurry presets from FlurryUtils.m (+ Fire & Insane)
+    const PRESETS = {
+        classic: [
+            { streams: 5, colorMode: 'tiedye', thickness: 100, rotSpeed: 1.0 },
+        ],
+        rgb: [
+            { streams: 3, colorMode: 'red', thickness: 100, rotSpeed: 0.8 },
+            { streams: 3, colorMode: 'green', thickness: 100, rotSpeed: 0.8 },
+            { streams: 3, colorMode: 'blue', thickness: 100, rotSpeed: 0.8 },
+        ],
+        water: Array.from({ length: 9 }, () => ({
+            streams: 1, colorMode: 'blue', thickness: 100, rotSpeed: 2.0,
+        })),
+        fire: [
+            { streams: 10, colorMode: 'fire', thickness: 120, rotSpeed: 1.2 },
+        ],
+        big: [
+            { streams: 12, colorMode: 'slowCyclic', thickness: 10000, rotSpeed: 0.0 },
+        ],
+        psychedelic: [
+            { streams: 10, colorMode: 'rainbow', thickness: 200, rotSpeed: 2.0 },
+        ],
+        insane: [
+            { streams: 8, colorMode: 'rainbow', thickness: 160, rotSpeed: 1.8 },
+            { streams: 6, colorMode: 'tiedye', thickness: 140, rotSpeed: 1.4 },
+        ],
+    };
+
+    const CYCLE_PRESETS = ['classic', 'rgb', 'water', 'fire', 'big', 'psychedelic', 'insane'];
 
     function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -97,357 +94,392 @@ const FlurrySim = (() => {
         };
     }
 
-    function hsvToRgb(h, s, v) {
-        const hh = ((h % 1) + 1) % 1 * 6;
-        const i = Math.floor(hh);
-        const f = hh - i;
-        const p = v * (1 - s);
-        const q = v * (1 - s * f);
-        const t = v * (1 - s * (1 - f));
-        switch (i) {
-            case 0: return [v, t, p];
-            case 1: return [q, v, p];
-            case 2: return [p, v, t];
-            case 3: return [p, q, v];
-            case 4: return [t, p, v];
-            default: return [v, p, q];
-        }
+    function randBell(rng, scale) {
+        return scale * (1.0 - (rng() + rng() + rng()) / 1.5);
     }
 
-    function sparkColor(mode, time, streamIdx, streamCount) {
-        const frac = streamCount > 0 ? streamIdx / streamCount : 0;
-        const inco = 0.14 * Math.sin(time * 0.35 + streamIdx * 1.7);
-        switch (mode) {
-            case 'rgb': {
-                const rgb = [[1.0, 0.18, 0.14], [0.16, 1.0, 0.25], [0.20, 0.45, 1.0]];
-                const base = rgb[streamIdx % 3];
-                const sh = 0.08 * Math.sin(time * 0.9 + streamIdx * 2.1);
-                return [clamp(base[0] + sh, 0, 1), clamp(base[1] - sh * 0.5, 0, 1), clamp(base[2] + sh, 0, 1)];
-            }
-            case 'red':
-                return hsvToRgb(0.98 + 0.06 * Math.sin(time * 0.5 + streamIdx), 0.92, 1.0);
-            case 'magenta':
-                return hsvToRgb(0.84 + 0.07 * Math.sin(time * 0.5 + streamIdx), 0.88, 1.0);
-            case 'blue':
-                return hsvToRgb(0.61 + 0.06 * Math.sin(time * 0.45 + streamIdx), 0.90, 1.0);
-            case 'cyan':
-                return hsvToRgb(0.51 + 0.05 * Math.sin(time * 0.5 + streamIdx), 0.86, 1.0);
-            case 'green':
-                return hsvToRgb(0.35 + 0.07 * Math.sin(time * 0.5 + streamIdx), 0.88, 1.0);
-            case 'yellow':
-                return hsvToRgb(0.14 + 0.04 * Math.sin(time * 0.5 + streamIdx), 0.90, 1.0);
-            case 'white': {
-                const tint = 0.12 * Math.sin(time * 0.4 + streamIdx * 1.3);
-                return [clamp(0.92 + tint, 0.75, 1), clamp(0.94, 0.8, 1), clamp(0.98 - tint, 0.8, 1)];
-            }
-            case 'water':
-                return hsvToRgb(0.54 + 0.11 * Math.sin(time * 0.25 + frac * TAU), 0.82 + 0.12 * Math.cos(streamIdx), 1.0);
-            case 'fire':
-                return hsvToRgb(0.02 + 0.095 * (0.5 + 0.5 * Math.sin(time * 0.7 + frac * TAU)), 0.94, 1.0);
-            case 'tiedye':
-                return hsvToRgb(time * 0.045 + frac * 0.75 + inco, 0.88, 1.0);
-            case 'rainbow':
-                return hsvToRgb(time * 0.09 + frac + inco * 0.4, 0.94, 1.0);
-            case 'psychedelic':
-                return hsvToRgb(time * 0.24 + frac * 1.35 + 0.15 * Math.sin(time * 1.4 + streamIdx), 0.98, 1.0);
-            case 'cyclic':
-                return hsvToRgb(time * 0.065 + inco * 0.6 + frac * 0.18, 0.88, 1.0);
-            case 'multi':
-                return hsvToRgb(frac + 0.08 * Math.sin(time * 0.4 + streamIdx * 2.3), 0.92, 1.0);
-            case 'slowCyclic':
-            default:
-                // Classic Mac OS X Jaguar palette: sweeping blue/violet/magenta/cyan aurora hues
-                return hsvToRgb(0.58 + time * 0.022 + frac * 0.38 + 0.07 * Math.sin(time * 0.25 + streamIdx * 1.1), 0.88, 1.0);
+    // Faithful to Spark.c color computation
+    function computeSparkColor(colorMode, fTime, randomSeed, thisPointInRadians, thisAngle, out) {
+        if (colorMode === 'fire') {
+            const p = 0.5 + 0.5 * Math.cos(3.0 * (thisPointInRadians + thisAngle));
+            out[0] = 0.24 + 0.07 * p;
+            out[1] = 0.06 + 0.14 * p;
+            out[2] = 0.01 + 0.03 * p * p;
+            return;
         }
+        if (colorMode === 'water') {
+            const p = 0.5 + 0.5 * Math.sin(2.5 * (thisPointInRadians + thisAngle));
+            out[0] = 0.02 + 0.06 * p;
+            out[1] = 0.10 + 0.12 * p;
+            out[2] = 0.22 + 0.07 * (1 - p);
+            return;
+        }
+
+        const modeId = COLOR_MODE_ID[colorMode] ?? COLOR_MODE_ID.tiedye;
+        let cycleTime = 20.0;
+        if (modeId === 9) cycleTime = 1.5;       // rainbow
+        else if (modeId === 8) cycleTime = 4.5;  // tiedye
+        else if (modeId === 7) cycleTime = 20.0; // cyclic
+        else if (modeId === 6) cycleTime = 120.0;// slowCyclic
+
+        const colorRot = TAU / cycleTime;
+        const redPhaseShift = 0.0;
+        const greenPhaseShift = cycleTime / 3.0;
+        const bluePhaseShift = (cycleTime * 2.0) / 3.0;
+
+        let baseRed, baseGreen, baseBlue;
+        if (modeId === 10) { // white
+            baseRed = baseGreen = baseBlue = 0.1875;
+        } else if (modeId === 11) { // multi
+            baseRed = baseGreen = baseBlue = 0.0625;
+        } else {
+            const colorTime = modeId < 6
+                ? (modeId / 6.0) * cycleTime
+                : fTime + randomSeed;
+            baseRed = 0.109375 * (Math.cos((colorTime + redPhaseShift) * colorRot) + 1.0);
+            baseGreen = 0.109375 * (Math.cos((colorTime + greenPhaseShift) * colorRot) + 1.0);
+            baseBlue = 0.109375 * (Math.cos((colorTime + bluePhaseShift) * colorRot) + 1.0);
+        }
+
+        out[0] = Math.max(0, baseRed + 0.0625 * (0.5 + Math.cos(15.0 * (thisPointInRadians + 3.0 * thisAngle)) + Math.sin(7.0 * (thisPointInRadians + thisAngle))));
+        out[1] = Math.max(0, baseGreen + 0.0625 * (0.5 + Math.sin(thisPointInRadians + thisAngle)));
+        out[2] = Math.max(0, baseBlue + 0.0625 * (0.5 + Math.cos(37.0 * (thisPointInRadians + thisAngle))));
     }
 
-    class World {
-        constructor({ seed = 7, config = {}, density = 1 } = {}) {
-            this.rng = makeRng(seed);
-            this.config = { ...config };
-            this.density = clamp(density, 0.25, 1.25);
-            this.time = 0;
-            this.cycleIndex = 0;
-            this.cycleTimer = 0;
-            this.emitAcc = 0;
+    // One independent Flurry emitter (Star + N Sparks + pooled Smoke particles)
+    class FlurryInstance {
+        constructor({ rng, streams, colorMode, thickness, rotSpeed, maxParticles }) {
+            this.rng = rng;
+            this.numStreams = clamp(Math.round(streams), 1, MAX_STREAMS);
+            this.colorMode = colorMode;
+            this.streamExpansion = thickness;
+            this.randomSeed = rng() * 300.0;
+            this.fTime = this.randomSeed;
+            this.lastParticleTime = this.fTime;
+            this.firstTime = true;
 
-            // Central Star
-            this.star = { x: 0, y: 0, z: 0, rotSpeed: 1.0, mystery: 1.6 };
+            this.star = {
+                x: (rng() - 0.5) * 200,
+                y: (rng() - 0.5) * 200,
+                z: SERAPH_DISTANCE,
+                oldX: 0, oldY: 0, oldZ: SERAPH_DISTANCE,
+                rotSpeed: rotSpeed ?? (0.4 + rng() * 0.5),
+                mystery: rng() * 10.0,
+            };
 
-            // Up to 12 Sparks (each owns a smoke stream)
             this.sparks = [];
             for (let i = 0; i < MAX_STREAMS; i++) {
                 this.sparks.push({
-                    x: 0, y: 0, z: 0,
-                    r: 1, g: 1, b: 1,
-                    mystery: 1.8 * (i + 1) / 5,
-                    phase: i * 1.37 + this.rng() * 0.5,
+                    x: 0, y: 0, z: SERAPH_DISTANCE,
+                    color: [0.2, 0.2, 0.2],
+                    mystery: (BIGMYSTERY * (i + 1)) / 13.0,
                 });
             }
 
-            // Pooled Smoke particles (zero allocation during frames)
-            this.particles = new Array(MAX_PARTICLES);
-            for (let i = 0; i < MAX_PARTICLES; i++) {
+            this.maxParticles = maxParticles;
+            this.particles = new Array(maxParticles);
+            for (let i = 0; i < maxParticles; i++) {
                 this.particles[i] = {
                     alive: false,
-                    stream: 0,
-                    x: 0, y: 0, z: 0,
-                    ox: 0, oy: 0, oz: 0,
-                    vx: 0, vy: 0, vz: 0,
-                    r: 1, g: 1, b: 1,
-                    age: 0,
-                    maxAge: 2.4,
-                    size: 1,
+                    stream: i % this.numStreams,
+                    x: 0, y: 0, z: SERAPH_DISTANCE,
+                    ox: 0, oy: 0, oz: SERAPH_DISTANCE,
+                    dx: 0, dy: 0, dz: 0,
+                    r: 0, g: 0, b: 0, a: 0,
+                    bornAt: 0,
+                    animFrame: 0,
                 };
             }
             this.nextSlot = 0;
             this.aliveCount = 0;
 
-            // Optional pointer/touch attractor in normalized world coords
-            this.pointer = { active: false, x: 0, y: 0 };
-
-            this._syncPreset();
-            this._updateStarAndSparks();
+            this._updateStar(1.0);
+            this.star.oldX = this.star.x;
+            this.star.oldY = this.star.y;
+            this.star.oldZ = this.star.z;
+            this._updateSparks(1.0, this.colorMode);
         }
 
-        _resolvedPreset() {
+        _updateStar(speedMult) {
+            const s = this.star;
+            const rps = (TAU * 12.0 / MAXANGLES) * s.rotSpeed * speedMult;
+            const thisAngle = this.fTime * rps;
+            const cf = (Math.cos(7.0 * thisAngle) + Math.cos(3.0 * thisAngle) + Math.cos(13.0 * thisAngle)) / 6.0 + 0.75;
+            const thisPointInRadians = TAU * s.mystery / BIGMYSTERY;
+
+            let x = 250.0 * cf * Math.cos(11.0 * (thisPointInRadians + 3.0 * thisAngle));
+            let y = 250.0 * cf * Math.sin(12.0 * (thisPointInRadians + 4.0 * thisAngle));
+            let z = 250.0 * Math.cos(23.0 * (thisPointInRadians + 12.0 * thisAngle));
+
+            let rot = thisAngle * 0.501 + 5.01 * s.mystery / BIGMYSTERY;
+            let cr = Math.cos(rot), sr = Math.sin(rot);
+            let tx1 = x * cr - y * sr, ty1 = y * cr + x * sr, tz1 = z;
+            let tx2 = tx1 * cr - tz1 * sr, ty2 = ty1, tz2 = tz1 * cr + tx1 * sr;
+            let tx3 = tx2, ty3 = ty2 * cr - tz2 * sr, tz3 = tz2 * cr + ty2 * sr + SERAPH_DISTANCE;
+
+            rot = thisAngle * 2.501 + 85.01 * s.mystery / BIGMYSTERY;
+            cr = Math.cos(rot); sr = Math.sin(rot);
+            s.x = tx3 * cr - ty3 * sr;
+            s.y = ty3 * cr + tx3 * sr;
+            s.z = tz3;
+        }
+
+        _updateSparks(speedMult, activeColorMode) {
+            const fieldSpeed = 12.0 * speedMult;
+            const rps = (TAU * fieldSpeed) / MAXANGLES;
+            const thisAngle = this.fTime * rps;
+            const cf = (Math.cos(7.0 * thisAngle) + Math.cos(3.0 * thisAngle) + Math.cos(13.0 * thisAngle)) / 6.0 + 2.0;
+
+            for (let i = 0; i < this.numStreams; i++) {
+                const sp = this.sparks[i];
+                const thisPointInRadians = TAU * sp.mystery / BIGMYSTERY;
+                computeSparkColor(activeColorMode, this.fTime, this.randomSeed, thisPointInRadians, thisAngle, sp.color);
+
+                let x = FIELD_RANGE * cf * Math.cos(11.0 * (thisPointInRadians + 3.0 * thisAngle));
+                let y = FIELD_RANGE * cf * Math.sin(12.0 * (thisPointInRadians + 4.0 * thisAngle));
+                let z = FIELD_RANGE * Math.cos(23.0 * (thisPointInRadians + 12.0 * thisAngle));
+
+                let rot = thisAngle * 0.501 + 5.01 * sp.mystery / BIGMYSTERY;
+                let cr = Math.cos(rot), sr = Math.sin(rot);
+                let tx1 = x * cr - y * sr, ty1 = y * cr + x * sr, tz1 = z;
+                let tx2 = tx1 * cr - tz1 * sr, ty2 = ty1, tz2 = tz1 * cr + tx1 * sr;
+                let tx3 = tx2, ty3 = ty2 * cr - tz2 * sr, tz3 = tz2 * cr + ty2 * sr + SERAPH_DISTANCE;
+
+                rot = thisAngle * 2.501 + 85.01 * sp.mystery / BIGMYSTERY;
+                cr = Math.cos(rot); sr = Math.sin(rot);
+                sp.x = tx3 * cr - ty3 * sr;
+                sp.y = ty3 * cr + tx3 * sr;
+                sp.z = tz3;
+            }
+        }
+
+        step(dt, { speedMult, gravMult, incoMult, colorOverride, density, pointer, pointerMode }) {
+            this.fTime += dt;
+            this._updateStar(speedMult);
+            const activeColor = (colorOverride && colorOverride !== 'preset') ? colorOverride : this.colorMode;
+            this._updateSparks(speedMult, activeColor);
+
+            const st = this.star;
+            const emitPeriod = 1.0 / Math.max(24, 121.0 * density);
+
+            if (!this.firstTime) {
+                if (this.fTime - this.lastParticleTime >= emitPeriod) {
+                    const deltax = (st.oldX - st.x) * 5.0;
+                    const deltay = (st.oldY - st.y) * 5.0;
+                    const deltaz = (st.oldZ - st.z) * 5.0;
+                    const effInco = BASE_INCOHESION * incoMult;
+
+                    for (let i = 0; i < this.numStreams; i++) {
+                        const p = this.particles[this.nextSlot];
+                        this.nextSlot = (this.nextSlot + 1) % this.maxParticles;
+                        const sp = this.sparks[i];
+                        const dx = st.x - sp.x;
+                        const dy = st.y - sp.y;
+                        const dz = st.z - sp.z;
+                        const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1.0;
+                        const coh = Math.max(0.0, 1.0 + randBell(this.rng, 0.25 * effInco));
+                        const mag = (BASE_STREAM_SPEED * coh) / dist;
+
+                        p.alive = true;
+                        p.stream = i;
+                        p.x = p.ox = st.x;
+                        p.y = p.oy = st.y;
+                        p.z = p.oz = st.z;
+                        p.dx = deltax - dx * mag;
+                        p.dy = deltay - dy * mag;
+                        p.dz = deltaz - dz * mag;
+                        p.r = sp.color[0] * (1.0 + randBell(this.rng, COLOR_INCOHERENCE));
+                        p.g = sp.color[1] * (1.0 + randBell(this.rng, COLOR_INCOHERENCE));
+                        p.b = sp.color[2] * (1.0 + randBell(this.rng, COLOR_INCOHERENCE));
+                        p.a = 0.85 * (1.0 + randBell(this.rng, 0.5 * COLOR_INCOHERENCE));
+                        p.bornAt = this.fTime;
+                        p.animFrame = Math.floor(this.rng() * 64) & 63;
+                    }
+                    this.lastParticleTime = this.fTime;
+                }
+            } else {
+                this.lastParticleTime = this.fTime;
+                this.firstTime = false;
+            }
+
+            st.oldX = st.x;
+            st.oldY = st.y;
+            st.oldZ = st.z;
+
+            // Exact Smoke.c gravity & drag integration
+            const drag = Math.pow(0.9965, dt * 85.0);
+            const gScale = BASE_GRAVITY * gravMult * (dt * 42.5);
+            const ptrOn = pointer.active && pointerMode !== 'off';
+            const ptrG = gScale * (pointerMode === 'strong' ? 5.5 : 2.2);
+            const px = pointer.x, py = pointer.y;
+            const n = this.numStreams;
+            let alive = 0;
+
+            for (let i = 0; i < this.maxParticles; i++) {
+                const p = this.particles[i];
+                if (!p.alive) continue;
+
+                // Expire at exact 2.5 s lifetime (matching Smoke.c: streamSize + 2.5 * streamExpansion)
+                if (this.fTime - p.bornAt >= 2.5) {
+                    p.alive = false;
+                    continue;
+                }
+
+                let vx = p.dx, vy = p.dy, vz = p.dz;
+                for (let j = 0; j < n; j++) {
+                    const sp = this.sparks[j];
+                    const dx = p.x - sp.x;
+                    const dy = p.y - sp.y;
+                    const dz = p.z - sp.z;
+                    const r2 = dx * dx + dy * dy + dz * dz + 120.0;
+                    let f = gScale / r2;
+                    if (p.stream === j) f *= 1.0 + STREAM_BIAS;
+                    const mag = f / Math.sqrt(r2);
+                    vx -= dx * mag;
+                    vy -= dy * mag;
+                    vz -= dz * mag;
+                }
+
+                if (ptrOn) {
+                    const dx = p.x - px;
+                    const dy = p.y - py;
+                    const dz = p.z - SERAPH_DISTANCE;
+                    const r2 = dx * dx + dy * dy + dz * dz + 4000.0;
+                    const mag = (ptrG / r2) / Math.sqrt(r2);
+                    vx -= dx * mag;
+                    vy -= dy * mag;
+                    vz -= dz * mag;
+                }
+
+                vx *= drag;
+                vy *= drag;
+                vz *= drag;
+
+                if (vx * vx + vy * vy + vz * vz >= 25000000.0) {
+                    p.alive = false;
+                    continue;
+                }
+
+                p.dx = vx; p.dy = vy; p.dz = vz;
+                p.ox = p.x; p.oy = p.y; p.oz = p.z;
+                p.x += vx * dt;
+                p.y += vy * dt;
+                p.z += vz * dt;
+                alive++;
+            }
+            this.aliveCount = alive;
+        }
+    }
+
+    class World {
+        constructor({ seed = 7, config = {}, density = 1 } = {}) {
+            this.seed = seed;
+            this.rng = makeRng(seed);
+            this.config = { ...config };
+            this.density = clamp(density, 0.3, 1.25);
+            this.time = 0;
+            this.cycleIndex = 0;
+            this.cycleTimer = 0;
+            this.instances = [];
+            this.aliveCount = 0;
+            this.pointer = { active: false, x: 0, y: 0 };
+
+            this._buildInstances();
+        }
+
+        _presetSpecs() {
             const p = this.config.preset || 'classic';
             if (p === 'random') {
                 return PRESETS[CYCLE_PRESETS[this.cycleIndex % CYCLE_PRESETS.length]];
             }
             if (p === 'custom') {
-                return {
-                    name: 'Custom',
+                return [{
                     streams: clamp(Math.round(this.config.streams || 5), 1, MAX_STREAMS),
-                    colorMode: this.config.colorMode === 'preset' ? 'slowCyclic' : (this.config.colorMode || 'slowCyclic'),
-                    fieldSpeed: 12.0,
-                    gravity: 1.0,
-                    incohesion: 1.0,
-                    streamSize: 1.0,
+                    colorMode: this.config.colorMode === 'preset' ? 'tiedye' : (this.config.colorMode || 'tiedye'),
+                    thickness: 100,
                     rotSpeed: 1.0,
-                };
+                }];
             }
             return PRESETS[p] || PRESETS.classic;
         }
 
-        _syncPreset() {
-            const pr = this._resolvedPreset();
-            this.activeStreams = clamp(pr.streams, 1, MAX_STREAMS);
-            this.activeColorMode = (this.config.colorMode && this.config.colorMode !== 'preset')
-                ? this.config.colorMode
-                : pr.colorMode;
-            this.effFieldSpeed = pr.fieldSpeed * (this.config.fieldSpeed ?? 1.0);
-            this.effGravity = pr.gravity * (this.config.gravity ?? 1.0);
-            this.effIncohesion = pr.incohesion * (this.config.incohesion ?? 1.0);
-            this.effStreamSize = pr.streamSize * (this.config.streamSize ?? 1.0);
-            this.effRotSpeed = pr.rotSpeed * (this.config.fieldSpeed ?? 1.0);
-            for (let i = 0; i < this.activeStreams; i++) {
-                this.sparks[i].mystery = 1.8 * (i + 1) / Math.max(1, this.activeStreams);
-            }
+        _buildInstances() {
+            const specs = this._presetSpecs();
+            const perInst = Math.max(240, Math.floor(MAX_PARTICLES_TOTAL / specs.length));
+            this.instances = specs.map(spec => new FlurryInstance({
+                rng: this.rng,
+                streams: spec.streams,
+                colorMode: spec.colorMode,
+                thickness: spec.thickness,
+                rotSpeed: spec.rotSpeed,
+                maxParticles: perInst,
+            }));
+            this.aliveCount = 0;
         }
 
         applyConfig(config) {
+            const rebuild = config.preset !== this.config.preset
+                || (config.preset === 'custom' && config.streams !== this.config.streams);
             this.config = { ...this.config, ...config };
-            this._syncPreset();
+            if (rebuild) {
+                this._buildInstances();
+                for (let i = 0; i < 60; i++) this.step(1 / 60);
+            }
         }
 
         setDensity(density) {
-            this.density = clamp(density, 0.25, 1.25);
+            this.density = clamp(density, 0.3, 1.25);
         }
 
         setPointer(active, normX = 0, normY = 0) {
             this.pointer.active = !!active;
             if (active) {
-                this.pointer.x = normX * 420;
-                this.pointer.y = normY * 420;
+                this.pointer.x = normX * 900;
+                this.pointer.y = normY * 900;
             }
         }
 
         burst() {
-            // Excite all active particles slightly outward for a satisfying bloom
-            for (let i = 0; i < MAX_PARTICLES; i++) {
-                const p = this.particles[i];
-                if (!p.alive) continue;
-                const d = Math.hypot(p.x, p.y) || 1;
-                p.vx += (p.x / d) * 180;
-                p.vy += (p.y / d) * 180;
+            for (const inst of this.instances) {
+                for (const p of inst.particles) {
+                    if (!p.alive) continue;
+                    const d = Math.hypot(p.x, p.y) || 1;
+                    p.dx += (p.x / d) * 380;
+                    p.dy += (p.y / d) * 380;
+                }
             }
-        }
-
-        _updateStarAndSparks() {
-            const t = this.time;
-            // Star wanders smoothly in a wide multi-harmonic Lissajous loop (faithful to Star.c)
-            const sr = t * 0.38 * this.effRotSpeed;
-            const sf = 210;
-            this.star.x = sf * (Math.cos(sr * 1.0) * 0.55 + Math.sin(sr * 1.7) * 0.45);
-            this.star.y = sf * (Math.sin(sr * 1.3) * 0.55 + Math.cos(sr * 2.1) * 0.45);
-            this.star.z = 140 * Math.sin(sr * 0.85);
-
-            // Sparks orbit along wide 3D harmonic trajectories across the viewport (faithful to Spark.c)
-            const n = this.activeStreams;
-            const baseR = 540;
-            const speed = this.effFieldSpeed * 0.045;
-            for (let i = 0; i < n; i++) {
-                const s = this.sparks[i];
-                const ph = s.phase;
-                const rot = t * speed * s.mystery;
-                const cf = Math.cos(rot * 2.0 + ph) + Math.cos(rot * 3.0 - ph * 0.5) * 0.85 + Math.cos(rot * 5.0) * 0.55;
-                const sf2 = Math.sin(rot * 2.0 + ph) + Math.sin(rot * 3.0 + ph * 0.7) * 0.85 + Math.sin(rot * 4.0) * 0.55;
-                const zf = Math.sin(rot * 2.7 + ph * 1.3) + Math.cos(rot * 4.1 - ph) * 0.7;
-
-                const scale = baseR * 0.46;
-                // Gentle 3D rotation around the center
-                const a1 = t * 0.21 * this.effRotSpeed;
-                const ca = Math.cos(a1), sa = Math.sin(a1);
-                const rx = cf * scale;
-                const ry = sf2 * scale * 0.82;
-                const rz = zf * scale * 0.65;
-
-                s.x = rx * ca - rz * sa;
-                s.y = ry;
-                s.z = rx * sa + rz * ca;
-
-                const col = sparkColor(this.activeColorMode, t, i, n);
-                s.r = col[0];
-                s.g = col[1];
-                s.b = col[2];
-            }
-        }
-
-        _spawnForStream(i) {
-            const p = this.particles[this.nextSlot];
-            this.nextSlot = (this.nextSlot + 1) % MAX_PARTICLES;
-            const s = this.sparks[i];
-            const st = this.star;
-            const dx = s.x - st.x;
-            const dy = s.y - st.y;
-            const dz = s.z - st.z;
-            const d = Math.hypot(dx, dy, dz) || 1;
-
-            const spread = 125 * this.effIncohesion;
-            const launch = 390 + 130 * this.rng();
-
-            p.alive = true;
-            p.stream = i;
-            p.x = st.x + (this.rng() - 0.5) * 18;
-            p.y = st.y + (this.rng() - 0.5) * 18;
-            p.z = st.z + (this.rng() - 0.5) * 18;
-            p.ox = p.x;
-            p.oy = p.y;
-            p.oz = p.z;
-            p.vx = (dx / d) * launch + (this.rng() - 0.5) * spread;
-            p.vy = (dy / d) * launch + (this.rng() - 0.5) * spread;
-            p.vz = (dz / d) * launch + (this.rng() - 0.5) * spread;
-            p.r = s.r;
-            p.g = s.g;
-            p.b = s.b;
-            p.age = 0;
-            p.maxAge = 2.2 + this.rng() * 0.9;
-            p.size = (0.75 + this.rng() * 0.48) * this.effStreamSize;
         }
 
         step(dt) {
             const h = clamp(dt, 0, 0.05);
             if (h <= 0) return;
-
             this.time += h;
 
             if (this.config.preset === 'random') {
                 this.cycleTimer += h;
-                if (this.cycleTimer >= 32) {
+                if (this.cycleTimer >= 35) {
                     this.cycleTimer = 0;
                     this.cycleIndex = (this.cycleIndex + 1) % CYCLE_PRESETS.length;
-                    this._syncPreset();
+                    this._buildInstances();
                 }
             }
 
-            this._updateStarAndSparks();
+            const params = {
+                speedMult: this.config.fieldSpeed ?? 1.0,
+                gravMult: this.config.gravity ?? 1.0,
+                incoMult: this.config.incohesion ?? 1.0,
+                colorOverride: this.config.colorMode || 'preset',
+                density: this.density,
+                pointer: this.pointer,
+                pointerMode: this.config.pointerPull || 'gentle',
+            };
 
-            // Emit rate scaled by quality density so Low tier stays well under budget
-            const emitHz = 48 * this.density;
-            this.emitAcc += h * emitHz;
-            const maxBursts = 3;
-            let bursts = 0;
-            while (this.emitAcc >= 1 && bursts < maxBursts) {
-                this.emitAcc -= 1;
-                bursts++;
-                for (let i = 0; i < this.activeStreams; i++) {
-                    this._spawnForStream(i);
-                }
+            let total = 0;
+            for (const inst of this.instances) {
+                inst.step(h, params);
+                total += inst.aliveCount;
             }
-            if (this.emitAcc > maxBursts) this.emitAcc = 0;
-
-            // Inverse-square gravity from every Spark (8x stronger from home Spark!)
-            const n = this.activeStreams;
-            const gBase = 1650000 * this.effGravity;
-            const softSq = 12500;
-            const drag = Math.pow(0.982, h * 60);
-            const ptrMode = this.config.pointerPull || 'gentle';
-            const ptrOn = this.pointer.active && ptrMode !== 'off';
-            const ptrG = ptrMode === 'strong' ? gBase * 6.5 : gBase * 2.8;
-            const px = this.pointer.x, py = this.pointer.y;
-
-            let alive = 0;
-            for (let i = 0; i < MAX_PARTICLES; i++) {
-                const p = this.particles[i];
-                if (!p.alive) continue;
-
-                p.age += h;
-                if (p.age >= p.maxAge) {
-                    p.alive = false;
-                    continue;
-                }
-                alive++;
-
-                p.ox = p.x;
-                p.oy = p.y;
-                p.oz = p.z;
-
-                let ax = 0, ay = 0, az = 0;
-                for (let j = 0; j < n; j++) {
-                    const s = this.sparks[j];
-                    const dx = s.x - p.x;
-                    const dy = s.y - p.y;
-                    const dz = s.z - p.z;
-                    const d2 = dx * dx + dy * dy + dz * dz + softSq;
-                    const invD = 1 / Math.sqrt(d2);
-                    const mult = j === p.stream ? 8.0 : 1.0;
-                    const f = (gBase * mult) / d2;
-                    ax += dx * invD * f;
-                    ay += dy * invD * f;
-                    az += dz * invD * f;
-                }
-
-                if (ptrOn) {
-                    const dx = px - p.x;
-                    const dy = py - p.y;
-                    const dz = -p.z;
-                    const d2 = dx * dx + dy * dy + dz * dz + 4200;
-                    const invD = 1 / Math.sqrt(d2);
-                    const f = ptrG / d2;
-                    ax += dx * invD * f;
-                    ay += dy * invD * f;
-                    az += dz * invD * f;
-                }
-
-                p.vx = (p.vx + ax * h) * drag;
-                p.vy = (p.vy + ay * h) * drag;
-                p.vz = (p.vz + az * h) * drag;
-
-                // Soft speed cap prevents numerical spikes near spark cores
-                const spd2 = p.vx * p.vx + p.vy * p.vy + p.vz * p.vz;
-                if (spd2 > 1400 * 1400) {
-                    const sc = 1400 / Math.sqrt(spd2);
-                    p.vx *= sc;
-                    p.vy *= sc;
-                    p.vz *= sc;
-                }
-
-                p.x += p.vx * h;
-                p.y += p.vy * h;
-                p.z += p.vz * h;
-            }
-            this.aliveCount = alive;
+            this.aliveCount = total;
         }
     }
 
@@ -455,9 +487,8 @@ const FlurrySim = (() => {
         PRESETS,
         CYCLE_PRESETS,
         COLOR_MODES,
-        MAX_PARTICLES,
-        MAX_STREAMS,
+        BASE_STREAM_SIZE,
+        MAX_PARTICLES_TOTAL,
         World,
-        sparkColor,
     };
 })();
