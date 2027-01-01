@@ -6,7 +6,7 @@
     'use strict';
 
     // The version the panel shows: manifest.json's, bumped with it (the tests keep them equal).
-    WP.VERSION = '0.39.0';
+    WP.VERSION = '0.40.0';
 
     // Seasonal: the wallpapers for each calendar month (0 = January). They
     // take turns, one a day: the month's own wallpaper on the 1st, then
