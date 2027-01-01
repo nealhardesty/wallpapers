@@ -98,16 +98,12 @@ PARAMS['nine-lives-run'] = '&date=2026-06-20T19:10&seed=7';
 OVERRIDES['gravity-sucks'] = { configVersion: 1, hud: 'off', names: false, chevrons: false, planets: 112, camera: 'leader' };
 SETTLE_MS['gravity-sucks'] = 2500;
 // Retro Mac classics
-OVERRIDES.flurry = { configVersion: 1, preset: 'classic', brightness: 1.25 };
+OVERRIDES.flurry = { configVersion: 2, preset: 'classic' };
 SETTLE_MS.flurry = 2600;
-OVERRIDES['sky-kitchen'] = { configVersion: 1, cast: 'kitchen', count: 28, pixelScale: 3.0 };
-SETTLE_MS['sky-kitchen'] = 2000;
-OVERRIDES['fuzzball-alert'] = { configVersion: 1, room: 'cargoBay', rate: 'swarm', size: 1.1 };
-SETTLE_MS['fuzzball-alert'] = 3200;
-OVERRIDES['starship-patrol'] = { configVersion: 1, scene: 'planet', viewscreen: 'bridge' };
-SETTLE_MS['starship-patrol'] = 2000;
-OVERRIDES['fringe-patrol'] = { configVersion: 1, hud: 'minimal', difficulty: 'intense' };
-SETTLE_MS['fringe-patrol'] = 2400;
+OVERRIDES['sky-kitchen'] = { configVersion: 2, cast: 'toasters', count: 16 };
+SETTLE_MS['sky-kitchen'] = 2200;
+OVERRIDES['fringe-patrol'] = { configVersion: 1, hud: 'full', difficulty: 'normal' };
+SETTLE_MS['fringe-patrol'] = 2600;
 
 const browser = await launch({ width: 1280, height: 800 }), { cdp } = browser;
 try {

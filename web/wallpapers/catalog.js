@@ -595,35 +595,15 @@
               { keys: ['l'], label: 'Next color mode', run: m => m.nextColor() },
               { keys: [' '], label: 'Pulse an outward aurora surge', run: m => m.burstKey() },
           ] },
-        // Sky Kitchen (SPEC §10.58): expanded Flying Toasters tribute with mugs, toast darkness, croissants & waffles.
+        // Sky Kitchen (SPEC §10.58): authentic 1990 Flying Toasters + optional Sky Kitchen breakfast fleet.
         { id: 'sky-kitchen', name: 'Sky Kitchen', icon: '🍞', accent: '#f4b860', background: '#000000',
           scripts: ['sky-kitchen/kitchen-logic.js', 'sky-kitchen/kitchen-art.js', 'sky-kitchen/kitchen.js'],
           make: host => new SkyKitchenAnimationManager(host), cost: 'low', interactive: true,
           keys: [
-              { keys: ['v'], label: 'Next flock cast (Sky Kitchen, Purist Toasters, Baby Toasterettes, Full Brunch)', run: m => m.nextCast() },
+              { keys: ['v'], label: 'Next flock cast (Purist Toasters, Baby Toasterettes, Sky Kitchen, Full Brunch)', run: m => m.nextCast() },
               { keys: ['d'], label: 'Cycle toast darkness (pale to charred)', run: m => m.cycleDarkness() },
               { keys: ['b'], label: 'Next sky backdrop', run: m => m.nextBackdrop() },
               { keys: [' '], label: 'Pop a fresh wave of toast', run: m => m.popWaveKey() },
-          ] },
-        // Fuzzball Alert (SPEC §10.59): Tribbles tribute — multiplying purring fuzzballs and transporter beam-outs.
-        { id: 'fuzzball-alert', name: 'Fuzzball Alert', icon: '🧶', accent: '#e8a86b', background: '#121c22',
-          scripts: ['fuzzball-alert/fuzzball-logic.js', 'fuzzball-alert/fuzzball-art.js', 'fuzzball-alert/fuzzball-alert.js'],
-          make: host => new FuzzballAlertAnimationManager(host), cost: 'medium', interactive: true,
-          keys: [
-              { keys: ['b'], label: 'Energize transporter and beam the pile away', run: m => m.beamKey() },
-              { keys: ['d'], label: 'Open overhead grain chute', run: m => m.ventKey() },
-              { keys: ['p'], label: 'Next fur palette', run: m => m.nextPalette() },
-              { keys: ['r'], label: 'Next starship compartment', run: m => m.nextRoom() },
-          ] },
-        // Starship Patrol (SPEC §10.60): animated retro sci-fi mission encounters & warp jumps.
-        { id: 'starship-patrol', name: 'Starship Patrol', icon: '🚀', accent: '#6ecbff', background: '#03050d',
-          scripts: ['starship-patrol/starship-logic.js', 'starship-patrol/starship-patrol-art.js', 'starship-patrol/starship-patrol.js'],
-          make: host => new StarshipPatrolAnimationManager(host), cost: 'low', interactive: true,
-          keys: [
-              { keys: ['n', ' '], label: 'Engage warp jump to the next encounter', run: m => m.nextEncounterKey() },
-              { keys: ['s'], label: 'Sweep deflector sensor scan', run: m => m.scanKey() },
-              { keys: ['v'], label: 'Cycle viewscreen frame (minimal, bridge bezel, borderless)', run: m => m.cycleViewscreen() },
-              { keys: ['l'], label: 'Cycle display style (vivid, warm CRT, amber monitor)', run: m => m.cycleStyle() },
           ] },
         // Fringe Patrol (SPEC §10.61): faithful 1991 Lunatic Fringe space shooter with autopilot & touch.
         { id: 'fringe-patrol', name: 'Fringe Patrol', icon: '👾', accent: '#66f0c8', background: '#030510',

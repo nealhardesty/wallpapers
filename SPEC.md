@@ -664,6 +664,4 @@ Wallpapers with a chapter of their own (the rest are in
 | [gravity-sucks](docs/spec/wallpapers/gravity-sucks.md) | §10.56 |
 | [flurry](docs/spec/wallpapers/flurry.md) | §10.57 |
 | [sky-kitchen](docs/spec/wallpapers/sky-kitchen.md) | §10.58 |
-| [fuzzball-alert](docs/spec/wallpapers/fuzzball-alert.md) | §10.59 |
-| [starship-patrol](docs/spec/wallpapers/starship-patrol.md) | §10.60 |
 | [fringe-patrol](docs/spec/wallpapers/fringe-patrol.md) | §10.61 |

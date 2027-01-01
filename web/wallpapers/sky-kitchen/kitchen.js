@@ -133,10 +133,10 @@ class SkyKitchenAnimationManager {
     nextCast() {
         const order = SkyKitchenLogic.CAST_ORDER;
         const labels = {
-            kitchen: '🍳 Sky Kitchen',
-            toasters: '🍞 Purist Flying Toasters',
-            babies: '🐣 Baby Toasterettes',
-            mixed: '✨ Full Brunch',
+            toasters: '🍞 Classic 1990 Flying Toasters',
+            babies: '🐣 Classic + Baby Toasterettes',
+            kitchen: '🍳 Expanded Sky Kitchen',
+            mixed: '✨ Full Brunch Fleet',
         };
         const next = order[(order.indexOf(this.config.cast) + 1) % order.length];
         this.config = { ...this.config, cast: next };

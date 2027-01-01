@@ -662,7 +662,7 @@ class FringePatrolAnimationManager {
 
     cycleHud() {
         const order = FringeLogic.HUD_ORDER;
-        const labels = { adaptive: 'HUD: Adaptive', minimal: 'HUD: Minimal', full: 'HUD: Full 5-System', off: 'HUD: Hidden' };
+        const labels = { adaptive: 'HUD: Adaptive', minimal: 'HUD: Minimal', full: 'HUD: Classic 1991 Sidebar', off: 'HUD: Hidden' };
         const next = order[(order.indexOf(this.config.hud) + 1) % order.length];
         this.config = { ...this.config, hud: next };
         WP.settings.save(this.config);

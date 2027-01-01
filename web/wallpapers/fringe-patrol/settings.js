@@ -12,9 +12,9 @@ WP.schema('fringe-patrol', [
         ['phosphor', '💚 Green Phosphor'],
     ] },
     { key: 'hud', label: 'HUD & Radar', type: 'select', options: [
-        ['adaptive', '✨ Adaptive (minimal in autopilot, full 5-system HUD when playing)'],
+        ['adaptive', '✨ Adaptive (minimal in autopilot, 1991 sidebar when playing)'],
         ['minimal', '🔹 Minimal (radar & score)'],
-        ['full', '📊 Full 5-system HUD'],
+        ['full', '📊 Classic 1991 Macintosh sidebar HUD'],
         ['off', '🚫 Hidden'],
     ] },
 

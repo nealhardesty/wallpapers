@@ -47,13 +47,14 @@ class FlurryAnimationManager {
         this._resize();
         this._listen();
 
-        // Warm up physics & persistence buffer so frame 1 is already blooming with ribbons
-        for (let i = 0; i < 90; i++) this.world.step(1 / 60);
-        for (let i = 0; i < 22; i++) {
+        // Warm up physics & persistence buffer so frame 1 is already blooming with crisp ribbons
+        for (let i = 0; i < 80; i++) this.world.step(1 / 60);
+        for (let i = 0; i < 24; i++) {
             this.world.step(1 / 60);
             this.renderer.draw(this.world, 1 / 60, {
                 fade: this.config.fade,
                 brightness: this.config.brightness,
+                streamSize: this.config.streamSize,
                 scrollX: this.scrollX,
             });
         }
@@ -121,6 +122,7 @@ class FlurryAnimationManager {
             this.renderer.draw(this.world, subDt || 1 / 60, {
                 fade: this.config.fade,
                 brightness: this.config.brightness,
+                streamSize: this.config.streamSize,
                 scrollX: this.scrollX,
             });
         }
@@ -167,12 +169,13 @@ class FlurryAnimationManager {
 
     // ---- Catalog Shortcuts --------------------------------------------------
     nextPreset() {
-        const order = ['classic', 'rgb', 'water', 'fire', 'psychedelic', 'insane', 'random'];
+        const order = ['classic', 'rgb', 'water', 'fire', 'big', 'psychedelic', 'insane', 'random'];
         const labels = {
             classic: '🌌 Classic (Mac OS X)',
             rgb: '🔴 RGB',
             water: '🌊 Water',
             fire: '🔥 Fire',
+            big: '✨ Big Flurry',
             psychedelic: '🌈 Psychedelic',
             insane: '⚡ Insane',
             random: '🎲 Cycle presets',
